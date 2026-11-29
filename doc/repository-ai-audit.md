@@ -110,10 +110,38 @@ Scheduled runs validate but do not publish.
 
 The browser app uses trusted HTML sinks and generated CSP. Intervals.icu credentials remain browser-side and are excluded from backup exports. Container publication uses pinned digests, non-root runtime, immutable actions, signed artifacts, and exact image promotion.
 
-Remaining external settings:
+Remaining external settings (need a token with admin scope on the repo, e.g. `GH_TOKEN=...`):
 
-- Master branch protection
-- Required workflow checks
+- Master branch protection with required checks and code-owner review. The contexts are the
+  `name:` values of the jobs in `.github/workflows/publish-image.yml` that run on pull requests
+  to master; `require_code_owner_reviews=true` activates `.github/CODEOWNERS`. Re-run with
+  updated contexts when jobs are added or renamed.
+
+  ```sh
+  gh api -X PUT repos/tomvlf/too-many-watts/branches/master/protection \
+    -f allow_force_pushes=false -f allow_deletions=false -f enforce_admins=true \
+    -f 'required_pull_request_reviews[dismiss_stale_reviews]=true' \
+    -f 'required_pull_request_reviews[require_code_owner_reviews]=true' \
+    -f 'required_pull_request_reviews[required_approving_review_count]=1' \
+    -f 'required_status_checks[strict]=true' \
+    -F 'required_status_checks[contexts][]=workflow-lint' \
+    -F 'required_status_checks[contexts][]=dependency-review' \
+    -F 'required_status_checks[contexts][]=secret-scan' \
+    -F 'required_status_checks[contexts][]=codeql' \
+    -F 'required_status_checks[contexts][]=quality' \
+    -F 'required_status_checks[contexts][]=browser-e2e' \
+    -F 'required_status_checks[contexts][]=container-security'
+  ```
+
+- Prune remote branches that are merged into master (unmerged work such as
+  `feat/similar-efforts` is kept; `git branch -d` refuses unmerged branches):
+
+  ```sh
+  git fetch --prune origin
+  git branch -r --merged master | grep -vE 'origin/(HEAD|master)$' | sed 's|^origin/||' | xargs -r -n1 git push origin --delete
+  git branch --merged master | grep -vE '^\*|master$' | xargs -r -n1 git branch -d
+  ```
+
 - Production environment reviewers
 - Repository secret-scanning and push-protection settings
 

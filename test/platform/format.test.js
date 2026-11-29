@@ -4,7 +4,8 @@
  * data, not live sensor or map requests.
  */
 
-import { escape, time, number, trainingSummary, profileGraph } from '../../src/platform/format.js';
+import { escape, time, number, trainingSummary, profileGraph, activityStreaks, weeklyLoadChart } from '../../src/platform/format.js';
+import { addDays } from '../../src/coaching/domain.js';
 
 test('escapes user-supplied content and formats missing values explicitly', () => {
     expect(escape('<img src=x onerror="x">&')).toBe('&lt;img src=x onerror=&quot;x&quot;&gt;&amp;');
@@ -50,6 +51,42 @@ test('empty training history does not invent metrics', () => {
     expect(summary.adherence).toBeNull();
     expect(summary.upcoming).toEqual([]);
     expect(summary.days.every(day => day.seconds === 0)).toBe(true);
+});
+
+test('activity streaks count consecutive days, stay null without history and pause after a gap', () => {
+    const day = '2026-03-20';
+    const at = offset => ({day: addDays(day, -offset)});
+    expect(activityStreaks([at(0), at(1), at(2), at(4), at(5)], day))
+        .toEqual({current: 3, longest: 3, last: day});
+    const paused = activityStreaks([at(2), at(3), at(4)], day);
+    expect(paused.current).toBe(0);
+    expect(paused.longest).toBe(3);
+    expect(paused.last).toBe(addDays(day, -2));
+    expect(activityStreaks([], day)).toEqual({current: null, longest: null, last: null});
+    expect(activityStreaks(undefined, day)).toEqual({current: null, longest: null, last: null});
+    expect(activityStreaks([{day: 'not-a-date'}, {}], day)).toEqual({current: null, longest: null, last: null});
+});
+
+test('weekly load chart groups daily loads into Monday-start weeks and keeps unknown weeks null', () => {
+    const day = '2026-03-20'; // Friday; the current week starts Monday 2026-03-16
+    const dailyLoad = [];
+    for(let offset = 49; offset >= 0; offset--) {
+        const entryDay = addDays(day, -offset);
+        dailyLoad.push({day: entryDay, load: 10, duration: 3600, incomplete: entryDay === '2026-03-18'});
+    }
+    const weeks = weeklyLoadChart(dailyLoad, day, 8);
+    expect(weeks).toHaveLength(8);
+    expect(weeks[0].start).toBe('2026-01-26');
+    expect(weeks[7].start).toBe('2026-03-16');
+    expect(weeks[6].load).toBe(70);
+    expect(weeks[6].partial).toBe(false);
+    expect(weeks[7].load).toBe(50);
+    expect(weeks[7].partial).toBe(true);
+    expect(weeklyLoadChart([], day)).toEqual([]);
+    expect(weeklyLoadChart(null, day)).toEqual([]);
+    const sparse = weeklyLoadChart([{day, load: 5, incomplete: false}], day, 8);
+    expect(sparse[7].load).toBe(5);
+    expect(sparse[0].load).toBeNull();
 });
 
 test('workout profile uses real interval durations and finite power targets', () => {
