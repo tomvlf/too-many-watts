@@ -793,7 +793,7 @@ class TrainingCalendar extends HTMLElement {
             </section>`;
     }
 
-    // Offer export/status/substitute controls only when the plan's safety/status checks allow.
+    // Offer export/status/substitute controls only when the plan's status checks allow.
     // Substitute choices are same-day activities not already matched to another session.
     renderCoachingActions(entry) {
         const workout = entry.coaching;
@@ -801,10 +801,10 @@ class TrainingCalendar extends HTMLElement {
         const today = localDay(new Date().toISOString(), data.profile.timeZone);
         const activities = data.activities.filter(a => a.day === workout.date &&
             !data.plan.workouts.some(w => w.matchedActivity === a.id));
-        return `${!data.plan.trainingPaused && !data.safetyStatus && data.profile.adultAthleteConfirmed === true &&
+        return `${data.profile.adultAthleteConfirmed === true &&
                 (workout.sport !== 'running' || data.profile.thresholdPace > 0)
                 ? `<button type="button" data-action="coach-export" data-entry="${escapeHTML(entry.id)}">Export ZWO</button>` : ''}
-            ${!data.plan.trainingPaused && !data.safetyStatus && data.profile.adultAthleteConfirmed === true &&
+            ${data.profile.adultAthleteConfirmed === true &&
                 workout.status === 'scheduled' && workout.date <= today && data.plan.status === 'active' ? `
                 <button type="button" data-action="coach-missed" data-entry="${escapeHTML(entry.id)}">Missed</button>
                 <button type="button" data-action="coach-failed" data-entry="${escapeHTML(entry.id)}">Not completed</button>
@@ -815,13 +815,13 @@ class TrainingCalendar extends HTMLElement {
             ` : ''}`;
     }
 
-    // Only today's scheduled cycling session in an active, unpaused, adult-confirmed plan
+    // Only today's scheduled cycling session in an active, adult-confirmed plan
     // gets an indoor Start button; runs are followed outside this player.
     canStartCoaching(workout) {
         const data = coachingData();
         // Runs happen away from the indoor player: follow them on a watch or export the ZWO.
         return workout.sport !== 'running' && data.profile.adultAthleteConfirmed === true &&
-            !data.plan.trainingPaused && !data.safetyStatus && data.plan.status === 'active' && workout.status === 'scheduled' &&
+            data.plan.status === 'active' && workout.status === 'scheduled' &&
             workout.date === localDay(new Date().toISOString(), data.profile.timeZone);
     }
 

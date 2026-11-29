@@ -74,12 +74,6 @@ export async function acceptMicrocycle(service, review) {
         throw new Error('Microcycle candidate is stale; review the current plan again.');
     }
     if(review.state.athleteId !== current.profile.id || review.context.goalId !== current.goal.id) throw new Error('Microcycle candidate does not belong to the configured athlete and goal.');
-    if(review.state.safetyStatus !== current.safetyStatus) {
-        recordMicrocycleEvent({type: 'stale_review_rejected', timestamp: service.clock(),
-            planRevision: current.plan.revision, trigger: review.automaticTrigger?.kind ?? null,
-            errorCode: MICROCYCLE_ERROR_CODES.stale});
-        throw new Error('Safety status changed during the microcycle review.');
-    }
     const acceptanceDay = date(localDay(service.clock(), current.profile.timeZone));
     if(acceptanceDay > current.plan.endDate) {
         recordMicrocycleEvent({type: 'stale_review_rejected', timestamp: service.clock(),

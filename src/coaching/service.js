@@ -5,7 +5,7 @@
  * not a remote AI. Methods that save return Promises and must be awaited before reporting success.
  */
 
-import { VERSION, DEFAULTS, addDays, localDay, sportOf, goalRegistry, validateProfile,
+import { VERSION, DEFAULTS, localDay, sportOf, goalRegistry, validateProfile,
     validateGoal, validateCoachingConfig, date } from './domain.js';
 import { normalizeActivity } from './normalizer.js';
 import { estimateState } from './state.js';
@@ -17,7 +17,7 @@ import { FAMILIES } from './workouts.js';
 const KEY = 'too-many-watts-coaching-v1';
 /** The blank saved record: no profile, goal, activities, snapshots, revisions or plan yet. */
 const empty = () => ({version: VERSION, profile: null, goal: null, activities: [],
-    snapshots: [], revisions: [], plan: null, safetyStatus: null, microcycleReviews: []});
+    snapshots: [], revisions: [], plan: null, microcycleReviews: []});
 
 // A plain object is a data record (not a list or function), the only shape accepted in saved state.
 const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -33,12 +33,10 @@ export function validateCoachingState(state) {
         }
     }
     if(!Array.isArray(state.microcycleReviews)) state.microcycleReviews = [];
-    if(state.safetyStatus == null) state.safetyStatus = null;
     for(const [key, value] of Object.entries({
         profile: state.profile,
         goal: state.goal,
         plan: state.plan,
-        safetyStatus: state.safetyStatus,
     })) {
         if(value != null && !isPlainObject(value)) {
             throw new Error(`Invalid coaching ${key}; export or repair it before continuing.`);
@@ -82,7 +80,7 @@ export class CoachingService {
         this.rules = validateCoachingConfig(rules);
         const stored = storage.getItem(KEY);
         this.data = stored ? validateCoachingState(JSON.parse(stored)) : empty();
-        this.data.safetyStatus ??= null;
+        delete this.data.safetyStatus;
         if(!Array.isArray(this.data.microcycleReviews)) this.data.microcycleReviews = [];
     }
     /**
@@ -146,7 +144,6 @@ export class CoachingService {
                 ({date: workout.date, status: workout.status, quality: workout.completionQuality,
                     family: workout.family, activityId: workout.matchedActivity,
                     expectedRpe: workout.expectedRpe, progressionEligible: workout.progressionEligible})) || []);
-        state.safetyStatus = next.safetyStatus;
         state.id += `:${next.snapshots.length + 1}`;
         const candidate = generatePlan({profile, goal, state,
             startDate, generatedAt: this.clock()});
@@ -245,7 +242,6 @@ export class CoachingService {
                 progressionEligible: w.progressionEligible ?? false})) || [];
         if(outcome) outcomes.push(outcome);
         const state = estimateState(data.activities, data.profile, asOf, this.rules, outcomes);
-        state.safetyStatus = data.safetyStatus;
         state.id += `:${data.snapshots.length + 1}`;
         data.snapshots.push(state);
         return state;
@@ -260,7 +256,6 @@ export class CoachingService {
         const next = JSON.parse(JSON.stringify(this.data));
         if(!next.profile || !next.goal) throw new Error('Configure an athlete and dated goal first.');
         if(next.profile.adultAthleteConfirmed !== true) throw new Error('Confirm that the athlete is 18 or older before generating a plan.');
-        if(next.safetyStatus) throw new Error('Training is paused while pain or illness is reported. Update the symptom status before generating a plan.');
         if(next.plan?.status === 'active') throw new Error('Archive the current plan before generating another.');
         const state = this.snapshot(next, date(startDate));
         next.plan = generatePlan({profile: next.profile, goal: next.goal, state,
@@ -309,31 +304,6 @@ export class CoachingService {
         next.microcycleReviews = next.microcycleReviews.slice(-50);
         await this.commit(next);
         return this.data;
-    }
-    /**
-     * Persist a pain/illness report or clear it. An active plan is adjusted and marked paused while
-     * a report is present. Clearing a report is not medical clearance and does not prove the
-     * athlete is ready.
-     */
-    async setSafetyStatus(status, asOf) {
-        if(status !== null && !['pain', 'illness'].includes(status)) {
-            throw new Error('Safety status must be pain, illness, or null.');
-        }
-        if(status === this.data.safetyStatus) return this.data;
-        const next = JSON.parse(JSON.stringify(this.data));
-        next.safetyStatus = status;
-        if(next.plan?.status === 'active') {
-            const today = date(asOf || localDay(this.clock(), next.profile.timeZone));
-            const adaptationDate = today >= next.plan.endDate ? addDays(next.plan.endDate, -1) : today;
-            if(adaptationDate >= next.plan.startDate) {
-                const state = this.snapshot(next, adaptationDate);
-                next.plan = adaptPlan({plan: next.plan, profile: next.profile, state,
-                    trigger: 'recovery', date: adaptationDate, timestamp: this.clock()});
-            }
-            next.plan.trainingPaused = status !== null;
-            next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
-        }
-        return this.commit(next);
     }
     /**
      * Imports raw provider activity data and normalizes it into Too Many Watts's internal activity model.
@@ -467,9 +437,6 @@ export class CoachingService {
         const today = date(asOf || localDay(this.clock(), next.profile.timeZone));
         const activity = activityId ? next.activities.find(a => a.id === activityId) : null;
         if(activityId && !activity) throw new Error('Activity not found.');
-        if(next.safetyStatus && ['completed', 'substituted'].includes(trigger)) {
-            throw new Error('Training is paused while pain or illness is reported.');
-        }
         if(activity && next.plan.workouts.some(w => w.matchedActivity === activity.id)) {
             throw new Error('This activity is already matched to a workout.');
         }
@@ -528,11 +495,10 @@ export class CoachingService {
     }
     /**
      * Review unresolved sessions before today as missed, preserving a revision per outcome but
-     * saving once. A paused plan is left alone; a plan at its end date is marked finished.
+     * saving once. A plan at its end date is marked finished.
      */
     async advance(asOf) {
         if(this.data.plan?.status !== 'active') return this.data.plan;
-        if(this.data.plan.trainingPaused || this.data.safetyStatus) return this.data.plan;
         const today = date(asOf || localDay(this.clock(), this.data.profile.timeZone));
         const due = this.data.plan.workouts.filter(w => w.status === 'scheduled' && w.date < today);
         // Resolve overdue sessions in one persistent transaction, with one revision per outcome.

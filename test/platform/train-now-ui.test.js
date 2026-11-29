@@ -138,10 +138,9 @@ test('Train Now refuses an unfinished ride, then generates and starts an ad-hoc 
     const restData = {
         profile,
         goal: {name: 'Keep moving', type: 'general_fitness'},
-        plan: {status: 'active', trainingPaused: false, workouts: [], adaptations: [], weeks: []},
+        plan: {status: 'active', workouts: [], adaptations: [], weeks: []},
         activities: [],
         snapshots: [],
-        safetyStatus: null,
     };
     coachingData.mockReturnValue(restData);
     window.location.hash = '/';

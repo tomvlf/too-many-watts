@@ -88,12 +88,8 @@ describe('Adaptive Microcycle Engine Phase 3 service boundary', () => {
         expect(service.data.microcycleReviews).toEqual([]);
     });
 
-    test('rejects safety, plan-end and cross-tab changes during an open review', async () => {
+    test('rejects plan-end and cross-tab changes during an open review', async () => {
         const {service, storage} = await setup();
-        const safetyReview = reviewMicrocycle(service, start);
-        service.data.safetyStatus = 'illness';
-        await expect(acceptMicrocycle(service, safetyReview)).rejects.toThrow(/Safety status changed/);
-
         const endReview = reviewMicrocycle(service, start);
         service.clock = () => '2026-04-03T10:00:00Z';
         await expect(acceptMicrocycle(service, endReview)).rejects.toThrow(/plan ended|stale/);

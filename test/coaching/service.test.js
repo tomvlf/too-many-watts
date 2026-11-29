@@ -240,23 +240,6 @@ describe('persistent coaching loop', () => {
         await expect(service.configure({...profile, adultAthleteConfirmed: false}, goal))
             .rejects.toThrow(/18 or older/);
     });
-    test('pain or illness pauses execution and missed-session review until the status is cleared', async () => {
-        const {service, setDate} = await setup();
-        const workout = service.data.plan.workouts[0];
-        setDate(workout.date);
-        await service.setSafetyStatus('pain');
-        expect(service.data.plan.trainingPaused).toBe(true);
-        expect(service.data.plan.workouts.find(w => w.id === workout.id).duration)
-            .toBeLessThan(workout.duration);
-        const pausedRevision = service.data.plan.revision;
-        await service.advance(addDays(workout.date, 1));
-        expect(service.data.plan.revision).toBe(pausedRevision);
-        await expect(service.resolve({workoutId: workout.id, trigger: 'completed', asOf: workout.date}))
-            .rejects.toThrow(/paused/);
-        await service.setSafetyStatus(null, addDays(workout.date, 1));
-        expect(service.data.plan.trainingPaused).toBe(false);
-        expect(service.data.safetyStatus).toBeNull();
-    });
     test('late activity imports reconcile a matching workout already marked missed', async () => {
         const {service, setDate} = await setup();
         const workout = service.data.plan.workouts[0];

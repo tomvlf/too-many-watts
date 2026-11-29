@@ -45,12 +45,8 @@ export function todayRecommendation({data, state = data?.snapshots?.at(-1), now 
                 : `No dated athlete snapshot is available for ${day}. Review the latest evidence before training.`,
             snapshotDate: state?.date ?? null};
     }
-    const readiness = microcycleReadiness({...state, safetyStatus: data.safetyStatus});
+    const readiness = microcycleReadiness(state);
     const session = data.plan.workouts.find(workout => workout.date === day && workout.status === 'scheduled') ?? null;
-    if(readiness.status === 'paused' || data.plan.trainingPaused) {
-        return {day, status: 'paused', session: null, title: 'Training paused',
-            reason: readiness.reason, snapshotDate: state.date};
-    }
     if(!session) {
         const recentLoad = Number.isFinite(state.weeklyLoad)
             ? `Recent load is ${state.weeklyLoad >= 0 ? 'being monitored' : 'not available'}`

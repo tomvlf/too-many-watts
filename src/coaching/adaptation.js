@@ -227,8 +227,7 @@ export function adaptPlan({plan, profile, state, trigger, date, timestamp, worko
         target.completionDurationMinutes = activity ? activity.duration / 60 : null;
         changes.push({id: target.id, action: 'resolved', previous, current: {...target}});
     }
-    const reduceIntensity = state.readiness.status === 'caution' || trigger === 'recovery' || !!state.safetyStatus;
-    next.trainingPaused = !!state.safetyStatus;
+    const reduceIntensity = state.readiness.status === 'caution' || trigger === 'recovery';
     // Reductions are short-term responses; sessions beyond the window keep (or regain) their planned dose.
     const windowEnd = addDays(date, config.adaptationWindowDays);
     let reduction = reduceIntensity

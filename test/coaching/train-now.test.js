@@ -18,7 +18,7 @@ function steadyHistory() {
 
 function data(overrides = {}) {
     return {
-        profile, goal, activities: steadyHistory(), snapshots: [], safetyStatus: null,
+        profile, goal, activities: steadyHistory(), snapshots: [],
         plan: {
             status: 'active', coachingConfig: undefined, phases: [],
             workouts: [{
@@ -95,17 +95,15 @@ test('stays aerobic when history is insufficient for a hard prescription', () =>
 
 test('works without an active plan or goal', () => {
     const result = trainNowWorkout({data: {profile, goal: null, plan: null, activities: history(profile),
-        snapshots: [], safetyStatus: null}, asOf: start});
+        snapshots: []}, asOf: start});
     expect(result.workout.trainNow.reasoning).toContain('independently of today\'s calendar');
     expect(result.signals.goal).toBeNull();
 });
 
-test('refuses missing profiles, running profiles, missing FTP and safety pauses', () => {
+test('refuses missing profiles, running profiles and missing FTP', () => {
     expect(() => trainNowWorkout({data: {activities: []}, asOf: start})).toThrow(/profile/i);
     expect(() => trainNowWorkout({data: {...data(), profile: {...profile, sport: 'running'}}, asOf: start}))
         .toThrow(/indoor cycling/i);
     expect(() => trainNowWorkout({data: {...data(), profile: {...profile, ftp: null}}, asOf: start}))
         .toThrow(/FTP/i);
-    expect(() => trainNowWorkout({data: {...data(), safetyStatus: 'pain'}, asOf: start}))
-        .toThrow(/paused/i);
 });

@@ -192,9 +192,6 @@ export function trainNowWorkout({data, asOf, restDay = false} = {}) {
     if(!isFinitePositive(profile.ftp)) {
         throw new Error('Set a valid FTP in Coach before using Train Now.');
     }
-    if(data.safetyStatus || data.plan?.trainingPaused) {
-        throw new Error('Training is paused while pain or illness is reported. Update your symptom status in Coach.');
-    }
     date(asOf);
     const rules = validateCoachingConfig(data.plan?.coachingConfig ?? data.snapshots?.at(-1)?.config ?? DEFAULTS);
     const state = estimateState(data.activities || [], profile, asOf, rules, outcomes(data));

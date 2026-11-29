@@ -470,10 +470,6 @@ export async function launchPlatform(root) {
             return todayCard('Review before training', escape(title), escape(reason),
                 link('coach', 'Review Coach proposal', 'button'), snapshot);
         }
-        if(daily.status === 'paused') {
-            return todayCard('Training paused', escape(title), escape(reason),
-                link('coach', 'Open Coach safety status', 'button secondary'), snapshot);
-        }
         if(daily.status === 'rest') {
             return todayCard('Recovery today', escape(title), escape(reason),
                 daily.canTrainNow
@@ -566,9 +562,6 @@ export async function launchPlatform(root) {
      */
     function startBlocker(data, planned) {
         if(!planned) return '';
-        if(data.plan.trainingPaused || data.safetyStatus) {
-            return 'Training is paused while pain or illness is reported. Update your symptom status in Coach before starting planned sessions.';
-        }
         if(data.profile?.adultAthleteConfirmed !== true) {
             return 'Confirm that the athlete is 18 or older by reconfiguring the plan in Coach before starting it.';
         }

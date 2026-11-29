@@ -91,15 +91,6 @@ test('coaching forms create a persistent plan that appears and adapts in the exi
         expect(service.data.plan.revision).toBe(2);
         expect(panel.textContent).toContain('Revision 2');
         expect(panel.querySelector('[role=alert]')).toBeNull();
-        service.data.safetyStatus = 'illness';
-        service.data.plan.trainingPaused = true;
-        panel.render();
-        expect(calendar.canStartCoaching(workout)).toBe(false);
-        expect(panel.textContent).toMatch(/Training is paused/);
-        const entry = calendar.coachingEntries().find(e => e.id === workout.id);
-        expect(calendar.renderCoachingActions(entry)).not.toContain('coach-export');
-        service.data.safetyStatus = null;
-        service.data.plan.trainingPaused = false;
     } finally {
         panel.remove();
         calendar.remove();

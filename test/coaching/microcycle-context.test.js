@@ -32,14 +32,10 @@ describe('Adaptive Microcycle Engine Phase 1 context', () => {
         expect(JSON.stringify(source)).toBe(before);
     });
 
-    test('blocks quality for caution or safety status without inventing readiness', () => {
+    test('blocks quality for caution without inventing readiness', () => {
         const snapshot = state();
         snapshot.readiness = {...snapshot.readiness, status: 'caution', reason: 'Combined warning signals.'};
         expect(microcycleReadiness(snapshot)).toMatchObject({status: 'caution', allowQuality: false});
-
-        snapshot.safetyStatus = 'illness';
-        expect(microcycleReadiness(snapshot)).toEqual({status: 'paused', allowQuality: false,
-            volumeFactor: 0, reason: 'Training is paused while illness is reported.'});
 
         const unknown = {...state(), sufficiency: 'limited', readiness: {status: 'unknown'}};
         expect(microcycleReadiness(unknown)).toMatchObject({status: 'unknown', allowQuality: false});

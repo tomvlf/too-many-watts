@@ -4,16 +4,12 @@ import { profile, start, state } from './fixtures.js';
 
 function data(overrides = {}) {
     const snapshot = state();
-    return {profile, safetyStatus: null, snapshots: [snapshot], plan: {id: 'plan', revision: 1,
+    return {profile, snapshots: [snapshot], plan: {id: 'plan', revision: 1,
         status: 'active', startDate: start, endDate: '2026-03-01', sourceSnapshot: snapshot.id,
-        trainingPaused: false, adaptations: []}, ...overrides};
+        adaptations: []}, ...overrides};
 }
 
-test('triggers safety, caution and new-evidence reviews with stable fingerprints', () => {
-    const safety = microcycleReviewTrigger({data: data({safetyStatus: 'illness'}), now: `${start}T10:00:00Z`});
-    expect(safety).toMatchObject({kind: 'safety', today: start});
-    expect(microcycleReviewTrigger({data: data({safetyStatus: 'illness'}), now: `${start}T10:00:00Z`})).toEqual(safety);
-
+test('triggers caution and new-evidence reviews with stable fingerprints', () => {
     const cautiousState = state();
     cautiousState.readiness = {...cautiousState.readiness, status: 'caution'};
     expect(microcycleReviewTrigger({data: data({snapshots: [cautiousState]}), now: `${start}T10:00:00Z`}).kind).toBe('caution');

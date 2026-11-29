@@ -7,7 +7,6 @@ import { daysBetween, localDay } from './domain.js';
 import { recordMicrocycleEvent } from './microcycle-diagnostics.js';
 
 const REVIEW_TRIGGERS = Object.freeze({
-    safety: 'Pain or illness status changed.',
     caution: 'Recent recovery signals reached the Coach caution threshold.',
     load: 'Recent training load or ramp exceeded the configured review threshold.',
     availability: 'Coach availability or session limits changed.',
@@ -61,17 +60,11 @@ export function microcycleReviewTrigger({data, now = new Date().toISOString()} =
         rampRate: state?.rampRate ?? null,
     });
     const fingerprint = [data.plan.id, data.plan.revision, state?.id ?? 'none', today,
-        data.safetyStatus ?? 'safe', state?.readiness?.status ?? 'unknown',
+        state?.readiness?.status ?? 'unknown',
         availabilityKey, loadKey].join(':');
     const status = (data.microcycleReviews || []).find(entry => entry.status === 'dismissed' &&
         entry.fingerprint === fingerprint);
     if(status) return null;
-    if(data.safetyStatus || data.plan.trainingPaused) {
-        const trigger = {kind: 'safety', reason: REVIEW_TRIGGERS.safety, today, fingerprint};
-        recordMicrocycleEvent({type: 'trigger_detected', timestamp: now, planRevision: data.plan.revision,
-            trigger: trigger.kind});
-        return trigger;
-    }
     if(state?.readiness?.status === 'caution') {
         const trigger = {kind: 'caution', reason: REVIEW_TRIGGERS.caution, today, fingerprint};
         recordMicrocycleEvent({type: 'trigger_detected', timestamp: now, planRevision: data.plan.revision,

@@ -1,6 +1,6 @@
 /*
  * The coaching setup form and plan dashboard: collect availability and goals,
- * show upcoming sessions, record feedback/symptom reports, and offer history backup.
+ * show upcoming sessions, record session feedback, and offer history backup.
  * Form submissions call the coaching service, which owns saved data and plan rules.
  *
  * connectedCallback listens when <coaching-panel> joins the page;
@@ -105,9 +105,7 @@ class CoachingPanel extends HTMLElement {
             setHTML(this, html`
                 ${this.error ? html`<p class="coach-alert" role="alert">${this.error}</p>` : ''}
                 ${this.notice ? html`<p class="coach-notice" role="status">${this.notice}</p>` : ''}
-                ${data.profile && !plan ? raw(this.safetyForm(data)) : ''}
                 ${plan ? raw(this.planView(data, plan)) : raw(this.setupForm(data))}
-                ${data.profile && plan ? raw(this.safetyForm(data)) : ''}
                 <p class="coach-disclaimer">Training decision support, not medical advice. Recommendations are
                     conservative, deterministic rules, not guarantees.</p>`);
             this.notice = '';
@@ -132,7 +130,7 @@ class CoachingPanel extends HTMLElement {
         for(const el of this.querySelectorAll('[data-coach-form=setup] [data-sport]')) el.hidden = el.dataset.sport !== sport;
     }
     // Return the plan dashboard: progress, next sessions, warnings, and adjustment tools.
-    // Adult confirmation and symptom status affect which next-session prompt is offered.
+    // Adult confirmation affects which next-session prompt is offered.
     planView(data, plan) {
         const profile = data.profile, state = data.snapshots.at(-1), goal = plan.goalDefinition || data.goal || {};
         const today = localDay(new Date().toISOString(), profile.timeZone);
@@ -148,14 +146,13 @@ class CoachingPanel extends HTMLElement {
         const daysLeft = Math.max(0, Math.round((Date.parse(goal.date || plan.endDate) - Date.parse(today)) / 86400000));
         const progress = workouts.length ? Math.round(done / workouts.length * 100) : 0;
         const adultConfirmed = profile.adultAthleteConfirmed === true;
-        const next = plan.trainingPaused || !adultConfirmed ? null : upcoming[0];
+        const next = !adultConfirmed ? null : upcoming[0];
         // Collect actionable attention items into one list instead of a row of alert boxes.
         const attention = [];
         if(ftpChanged) attention.push(`Your profile FTP has changed (plan: ${escape(profile.ftp ?? 'none')} W, profile: ${escape(db.ftp ?? 'none')} W). Archive and regenerate this plan before starting its workouts.`);
-        if(plan.trainingPaused || data.safetyStatus) attention.push(`Training is paused while ${escape(data.safetyStatus || 'symptom status is being reviewed')} is reported. Do not start or export planned sessions. If symptoms are concerning, persistent, worsening, or affect normal activity, seek assessment from a qualified healthcare professional.`);
         if(!adultConfirmed) attention.push('This legacy profile has no adult confirmation. Archive and reconfigure, confirming the athlete is 18 or older, before starting or exporting coached workouts.');
         if(!plan.workouts.length) attention.push('No sessions fit the current training-load and availability limits. Review the warnings below and check your history and profile before archiving and regenerating.');
-        const overdueAction = overdue && !plan.trainingPaused && adultConfirmed;
+        const overdueAction = overdue && adultConfirmed;
         return `
             <header class="coach-hero coach-hero--active">
                 <div class="coach-hero-copy">
@@ -192,7 +189,7 @@ class CoachingPanel extends HTMLElement {
                         ${next.date === today && !running
                             ? `<a class="button" href="#/workout/${encodeURIComponent(next.id)}">Prepare to ride</a>`
                             : '<a class="button" href="#/calendar">Open calendar</a>'} `
-                        : plan.trainingPaused || !adultConfirmed ? '<p class="muted">No session is offered until the safety and adult-confirmation requirements are met.</p>'
+                        : !adultConfirmed ? '<p class="muted">No session is offered until the adult-confirmation requirement is met.</p>'
                             : '<p class="muted">No more sessions are planned. Archive this plan and set a new goal to continue.</p>'}
                 </section>
                 <section class="coach-card coach-card--upcoming">
@@ -210,7 +207,7 @@ class CoachingPanel extends HTMLElement {
                 <div class="coach-actions">
                     <div><button type="button" class="secondary" data-coach="recovery">Make upcoming training easier</button>
                         <p class="muted">Feeling tired, ill or short on time? Future sessions are reduced; nothing is made up later.</p></div>
-                    ${overdue || plan.trainingPaused || !adultConfirmed ? '' : `<div><button type="button" class="secondary" data-coach="review">Review missed sessions</button>
+                    ${overdue || !adultConfirmed ? '' : `<div><button type="button" class="secondary" data-coach="review">Review missed sessions</button>
                         <p class="muted">Marks past, unmatched sessions as missed and adapts the plan.</p></div>`}
                     <div>${this.confirmArchive ? `<button type="button" class="danger" data-coach="archive">Yes, archive this plan</button>
                         <button type="button" class="secondary" data-coach="cancel-archive">Cancel</button>`
@@ -265,24 +262,6 @@ class CoachingPanel extends HTMLElement {
                 <button type="submit">Save feedback</button>
             </form>
         </details>`;
-    }
-    // Show the reported symptom status and a form to request a training pause/status update.
-    safetyForm(data) {
-        const status = data.safetyStatus || '';
-        return `<section class="coach-card">
-            <h3>Symptoms and training pause</h3>
-            ${status ? `<p class="coach-alert" role="status">Training is paused because ${escape(status)} was reported.</p>` : ''}
-            <p class="muted">Report pain or illness to pause coaching sessions. This tool cannot assess symptoms or clear you to train.
-                Resume only when symptoms have resolved; seek qualified healthcare advice for concerning, persistent or worsening symptoms.</p>
-            <form data-coach-form="safety">
-                <label>Current status<select name="status">
-                    <option value="" ${selected(!status)}>No reported pain or illness</option>
-                    <option value="pain" ${selected(status === 'pain')}>Pain</option>
-                    <option value="illness" ${selected(status === 'illness')}>Illness</option>
-                </select></label>
-                <button type="submit" class="secondary">${status ? 'Update symptom status' : 'Save status'}</button>
-            </form>
-        </section>`;
     }
     // Return import/backup controls; importing parses activity JSON only when submitted.
     historyTools() {
@@ -537,7 +516,7 @@ class CoachingPanel extends HTMLElement {
         this.render();
         this.querySelector('.coach-notice')?.scrollIntoView?.({behavior: 'smooth', block: 'center'});
     }
-    // Handle setup, symptom, history-import, or feedback forms through the service.
+    // Handle setup, history-import, or feedback forms through the service.
     // Setup also imports local ride summaries before optional plan generation.
     // On failure, show the error and retain field values so the rider can correct them.
     async submit(event) {
@@ -559,11 +538,6 @@ class CoachingPanel extends HTMLElement {
                 } else {
                     this.notice = 'Answers saved. Choose "Create my plan" when you are ready.';
                 }
-            } else if(form.dataset.coachForm === 'safety') {
-                await service.setSafetyStatus(values.get('status') || null);
-                this.notice = values.get('status')
-                    ? 'Training paused. Planned sessions cannot be started while symptoms are reported.'
-                    : 'Status updated. Upcoming training remains conservative; this is not medical clearance.';
             } else if(form.dataset.coachForm === 'import') {
                 const rides = JSON.parse(values.get('rides'));
                 await service.importActivities(rides);

@@ -155,16 +155,16 @@ describe('Adaptive Microcycle Engine review UI', () => {
         } finally { panel.remove(); }
     });
 
-    test('accept saves a reviewed caution candidate', async () => {
+    test('accept saves a reviewed candidate', async () => {
         const {service, panel} = await setup();
         try {
-            service.data.safetyStatus = 'illness';
+            panel.querySelector('[data-microcycle-row] [name=dayDate]').value = '2026-01-03';
+            panel.querySelector('[data-microcycle-row] [name=availability]').value = 'unavailable';
             await panel.click({target: panel.querySelector('[data-coach=microcycle-review]')});
             const revision = service.data.plan.revision;
             await panel.click({target: panel.querySelector('[data-coach=microcycle-accept]')});
             expect(service.data.plan.revision).toBe(revision + 1);
             expect(panel.textContent).toContain('accepted and saved');
-            service.data.safetyStatus = null;
         } finally { panel.remove(); }
     });
 

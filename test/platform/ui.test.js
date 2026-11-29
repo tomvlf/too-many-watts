@@ -542,11 +542,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     const session = {id: 'coach-today', date: today({profile: profileData}), status: 'scheduled', sport: 'cycling',
         title: 'Coach endurance', description: 'Steady aerobic ride', family: 'endurance', duration: 60, expectedRpe: 3,
         steps: [{duration: 60, power: .6}]};
-    const coachPlan = {status: 'active', trainingPaused: false, workouts: [session]};
-    coachingData.mockReturnValue({activities: [], plan: {...coachPlan, trainingPaused: true}, profile: profileData});
-    await go('workout/coach-today');
-    expect(root.querySelector('[data-action="start-workout"]')).toBeNull();
-    expect(root.textContent).toContain('Training is paused while pain or illness is reported');
+    const coachPlan = {status: 'active', workouts: [session]};
     coachingData.mockReturnValue({activities: [], plan: coachPlan, profile: profileData});
     await go('workout/coach-today');
     /**

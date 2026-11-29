@@ -43,7 +43,7 @@ describe('durable coaching IndexedDB storage', () => {
         await new Promise((resolve, reject) => {
             const transaction = legacyDatabase.transaction('state', 'readwrite');
             transaction.objectStore('state').put(JSON.stringify({version: 1, profile, goal,
-                activities: [], snapshots: [], revisions: [], plan: null, safetyStatus: null,
+                activities: [], snapshots: [], revisions: [], plan: null,
                 microcycleReviews: []}), legacyKey);
             transaction.oncomplete = resolve;
             transaction.onabort = () => reject(transaction.error);

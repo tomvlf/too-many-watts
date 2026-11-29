@@ -9,7 +9,7 @@ import { analyzeGaps, modelGoalDemand } from './demands.js';
 import { projectMicrocycle } from './microcycle.js';
 
 /**
- * Convert existing readiness and safety evidence into a conservative planning gate.
+ * Convert existing readiness evidence into a conservative planning gate.
  *
  * Unknown readiness remains unknown and never becomes proof that quality training is appropriate.
  *
@@ -17,10 +17,6 @@ import { projectMicrocycle } from './microcycle.js';
  * @returns {object} Readiness status, quality gate and volume factor.
  */
 export function microcycleReadiness(state) {
-    if(state.safetyStatus) {
-        return {status: 'paused', allowQuality: false, volumeFactor: 0,
-            reason: `Training is paused while ${state.safetyStatus} is reported.`};
-    }
     if(state.readiness?.status === 'caution') {
         return {status: 'caution', allowQuality: false,
             volumeFactor: state.config?.readinessConservativeFactor ?? 0.7,

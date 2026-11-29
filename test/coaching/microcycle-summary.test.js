@@ -5,8 +5,8 @@ import { profile, start, state } from './fixtures.js';
 
 const workout = {id: 'today', date: start, status: 'scheduled', family: 'threshold', title: 'Threshold 45 min',
     duration: 2700, expectedRpe: 7, description: 'Build sustainable power.'};
-const data = overrides => ({profile, safetyStatus: null, snapshots: [state()],
-    plan: {status: 'active', trainingPaused: false, workouts: [workout]}, ...overrides});
+const data = overrides => ({profile, snapshots: [state()],
+    plan: {status: 'active', workouts: [workout]}, ...overrides});
 
 test('returns today’s existing session without creating a separate prescription', () => {
     const input = data();
@@ -18,9 +18,7 @@ test('returns today’s existing session without creating a separate prescriptio
     expect(JSON.stringify(input)).toBe(before);
 });
 
-test('pauses or asks for review when safety/readiness evidence requires it', () => {
-    expect(todayRecommendation({data: data({safetyStatus: 'illness'}), now: `${start}T10:00:00Z`}))
-        .toMatchObject({status: 'paused', session: null});
+test('asks for review when readiness evidence requires it', () => {
     const cautious = state();
     cautious.readiness = {...cautious.readiness, status: 'caution', reason: 'Combined warning signals.'};
     expect(todayRecommendation({data: data({snapshots: [cautious]}), now: `${start}T10:00:00Z`}))

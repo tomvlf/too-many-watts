@@ -47,7 +47,7 @@ export function buildMicrocycleCandidate({context, plan, profile, state, timesta
     }
     if(!Number.isFinite(Date.parse(timestamp))) throw new Error('Candidate timestamp must be valid.');
     const beforePlan = clone(plan), beforeState = clone(state);
-    const trigger = ['paused', 'caution'].includes(context.readiness.status) ? 'recovery' : 'feedback';
+    const trigger = context.readiness.status === 'caution' ? 'recovery' : 'feedback';
     let candidatePlan = adaptPlan({plan, profile, state, trigger, date: context.window.startDate, timestamp});
     const normalized = normalizeDisruptions(disruptions, context.window);
     const disrupted = applyMicrocycleDisruptions({plan: candidatePlan, profile, state,
