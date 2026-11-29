@@ -167,6 +167,7 @@ dirty master.
 |---|---|---|---|
 | `chore/parallel-agent-safeguards` | Docker/CI, docs, governance | CODEOWNERS, CI coverage ratchet, this registry | open |
 | `feat/similar-efforts` | Activities and Intervals.icu integration | Similar-efforts route matching, see [proposals/similar-activities](../proposals/similar-activities/README.md) | open |
+| `fix/pin-babel-7` | Docker/CI, dependencies | Pin @babel/* devDeps to ^7 (Babel 8 broke Parcel and the Jest gate); dependabot ignores @babel majors | open |
 
 ## Architecture Implementation Status
 

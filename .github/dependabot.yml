@@ -29,6 +29,11 @@ updates:
       day: monday
     # Build tooling only; the shipped app has no runtime package imports.
     open-pull-requests-limit: 5
+    # Parcel requires @babel/core ^7 and Babel 8 is ESM-only, which Jest's CommonJS
+    # loader and Parcel's package manager cannot load. Major bumps break the build.
+    ignore:
+      - dependency-name: "@babel/*"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-development-dependencies:
         patterns:
