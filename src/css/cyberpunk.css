@@ -151,34 +151,24 @@ body.platform-app::before {
 
 #platform .brand {
     position: relative;
-    display: block;
-    width: 100%;
-    height: 78px;
-    padding: 0;
-    border: 1px solid rgba(255, 255, 255, .12);
-    border-radius: 13px;
-    background: #fff url("../images/logo/too-many-watts-sidebar.png") center / calc(100% - 16px) auto no-repeat;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, .16);
-    color: transparent;
-    text-indent: -9999px;
-    overflow: hidden;
-    transition: transform .16s ease, box-shadow .16s ease;
-}
-
-#platform .brand:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 16px 32px rgba(0, 0, 0, .2);
+    padding-bottom: 22px;
+    border-bottom: 0;
+    transition: transform .16s ease;
 }
 
 #platform .brand::after {
     content: "";
     position: absolute;
-    bottom: 9px;
-    left: 50%;
-    width: 44px;
-    height: 3px;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
     background: linear-gradient(90deg, var(--tmw-blue), var(--tmw-cyan));
-    transform: translateX(-50%);
+    opacity: .55;
+}
+
+#platform .brand:hover {
+    transform: translateY(-1px);
 }
 
 .sidebar nav {
@@ -2173,7 +2163,7 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
     .panel::after,
     .workout-card::after { display: none; }
     .sidebar { border-right: 1px solid CanvasText; }
-    #platform .brand { background: none; color: LinkText; }
+    #platform .brand { color: LinkText; border-color: CanvasText; }
 }
 
 @media (prefers-reduced-motion: reduce) {

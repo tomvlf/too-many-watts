@@ -149,7 +149,7 @@ export async function launchPlatform(root) {
             </div></div>`
         : Object.keys(routes).filter(r => r !== 'workout').map(route => link(route, routes[route][0]));
     setHTML(root, html`<a class="skip-link" href="#main-content">Skip to content</a>
-        <aside class="sidebar"><a class="brand" href="${mobile ? '/mobile' : '/'}" aria-label="Too Many Watts home">Too Many Watts</a>
+        <aside class="sidebar"><a class="brand" href="${mobile ? '/mobile' : '/'}" aria-label="Too Many Watts home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Too Many Watts</span><span class="brand-tagline">Indoor training</span></a>
             <nav aria-label="Main navigation">${navigation()}</nav>
             <div class="sidebar-bottom"><span>Train with intention.</span></div>
             ${mobile ? '' : versionMarkup({showRevision: false})}

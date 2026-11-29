@@ -28,11 +28,14 @@ body.platform-app, body:has(.auth-screen) { margin: 0; background: var(--platfor
 #platform p { margin: 10px 0 18px; }
 #platform .muted, #platform small { color: var(--platform-muted); font-size: 13px; }
 #platform .eyebrow { color: var(--platform-accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 10px; }
-#platform .brand { display: block; width: 190px; height: 55px; background: url('../images/logo/too-many-watts-horizontal-dark.png') center / contain no-repeat; text-indent: -9999px; overflow: hidden; }
+#platform .brand { display: block; padding-bottom: 20px; border-bottom: 1px solid #1e2c3b; text-decoration: none; }
+#platform .brand-mark { display: block; width: 64px; height: 20px; margin-bottom: 10px; background: url('../images/logo/too-many-watts-mark-white.png') center / contain no-repeat; }
+#platform .brand-name { display: block; font-size: 17px; font-weight: 800; letter-spacing: .01em; line-height: 1.2; color: #eef4fa; }
+#platform .brand-tagline { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; color: #a4b4c5; text-transform: uppercase; letter-spacing: .22em; }
 #platform .platform-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
 #platform .mobile-brand-mark { display: none; }
 .sidebar { position: fixed; inset: 0 auto 0 0; width: 230px; padding: 30px 20px; background: #101923; border-right: 1px solid var(--platform-border); display: flex; flex-direction: column; z-index: 20; }
-.sidebar nav { display: grid; gap: 5px; margin-top: 44px; }
+.sidebar nav { display: grid; gap: 5px; margin-top: 24px; }
 #platform .sidebar nav a { color: var(--platform-muted); padding: 10px 15px; border-radius: 8px; font-size: 14px; }
 #platform .sidebar nav a[aria-current="page"] { color: var(--platform-accent); background: #213831; font-weight: 700; }
 .sidebar-bottom { margin-top: auto; display: grid; gap: 10px; font-size: 12px; color: var(--platform-muted); padding: 20px 10px 0; }

@@ -83,6 +83,9 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     await settle();
     expect(document.body.classList.contains('mobile-app')).toBe(false);
     expect(root.querySelector('.sidebar .brand').getAttribute('aria-label')).toBe('Too Many Watts home');
+    expect(root.querySelector('.sidebar .brand .brand-name').textContent).toBe('Too Many Watts');
+    expect(root.querySelector('.sidebar .brand .brand-tagline').textContent).toBe('Indoor training');
+    expect(root.querySelector('.sidebar .brand .brand-mark').getAttribute('aria-hidden')).toBe('true');
     expect(root.querySelector('.mobile-brand-mark').getAttribute('aria-hidden')).toBe('true');
     const versions = root.querySelector('.sidebar > .app-versions');
     expect(versions).not.toBeNull();
