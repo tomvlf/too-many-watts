@@ -1,7 +1,28 @@
 # Proposal: home screen ("Overview") redesign
 
-Status: proposed
-Date: 2026-12-20
+Status: option A implemented (branch `feat/home-stats-dashboard`); options B and C remain proposed
+Date: 2026-12-20 · implemented 2026-12-20
+
+Implementation of option A (stats-first dashboard, Dreeve-inspired):
+
+- `src/platform/ui.js` — `dashboard()` now renders a 12-column bento: compact `.overview-today`
+  strip (all `dailyPrimaryView` states unchanged), `.overview-streak`, `.overview-goals`
+  (weekly target bars from `plan.weeks` + the nested daily-goal card), `.overview-week`
+  (stats + 7-day load heat strip from `state.dailyLoad`, falling back to the old minutes
+  `weekChart` without a Coach profile), `.overview-load` (8-week load chart from
+  `weeklyLoadChart`), `.overview-coach`, `.overview-activities` (recent rides table with a
+  planned-today row). The old "Coming next" card was removed; upcoming sessions live in the
+  calendar (linked from the table card).
+- `src/platform/format.js` — new `activityStreaks()` and `weeklyLoadChart()` helpers.
+- `src/platform/activities.js` — `loadLabels` exported for the table header.
+- `src/css/platform.css`, `src/css/cyberpunk.css` — component + theme styles for the strip,
+  heat strip, goal bars, load chart, bento grid (12-col > 1100px > single column at 700px).
+- Tests: `test/platform/dashboard-home.test.js` (full layout + unavailable/paused/partial
+  fallbacks), `test/platform/format.test.js` (streak and weekly-chart units).
+- Verified: full jest suite 1194 passed, coverage ratchet ok (`ui.js` 80.13% vs 78% floor),
+  `npm run build` ok, real-browser render (seeded Coach data) in
+  [shots/implemented-desktop.png](shots/implemented-desktop.png) and
+  [shots/implemented-mobile.png](shots/implemented-mobile.png), no console errors.
 Research: [research.md](research.md) — 18 comparable apps + a deep dive of
 [dreeveapp/dreeve](https://github.com/dreeveapp/dreeve) (demo inspected at
 <https://demo.dreeve.app/>), with sources.
