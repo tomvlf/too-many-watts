@@ -1,6 +1,6 @@
 # Stage 1 uses Node to turn editable source into browser-ready files.
 # The digest fixes the exact base image; it must be updated deliberately for patches.
-FROM docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
+FROM docker.io/library/node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
 
 WORKDIR /app
 
