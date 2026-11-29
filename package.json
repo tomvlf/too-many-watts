@@ -28,9 +28,9 @@
         "build": "node scripts/clean-build-output.mjs && parcel build && node scripts/rename-build-output.mjs && node scripts/strip-source-maps.mjs && node scripts/write-offline-manifest.mjs"
     },
     "devDependencies": {
-        "@babel/core": "^8.1.3",
-        "@babel/plugin-transform-dynamic-import": "^8.0.1",
-        "@babel/plugin-transform-modules-commonjs": "^8.1.3",
+        "@babel/core": "^7.29.7",
+        "@babel/plugin-transform-dynamic-import": "^7.29.7",
+        "@babel/plugin-transform-modules-commonjs": "^7.29.7",
         "@eslint/js": "^10.0.1",
         "@parcel/packager-raw-url": "^2.16.4",
         "@parcel/transformer-webmanifest": "^2.16.4",
