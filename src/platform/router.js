@@ -9,7 +9,6 @@ export const routes = Object.freeze({
     library: ['Workout library', 'Find your next session'],
     workout: ['Workout details', 'Know the work ahead'],
     player: ['Ride', 'One interval at a time'],
-    activities: ['Activities', 'Every ride is part of the story'],
     progress: ['Progress', 'Consistency, made visible'],
     settings: ['Settings', 'Your profile, devices and integrations'],
 });
@@ -22,13 +21,14 @@ export const mobileTabs = Object.freeze([
 ]);
 
 export const moreRoutes = Object.freeze([
-    'library', 'activities', 'progress', 'settings',
+    'library', 'progress', 'settings',
 ]);
 
 /** Retired routes that now live inside another page. */
 export const routeAliases = Object.freeze({
     devices: 'settings',
     plan: 'coach',
+    activities: 'calendar',
 });
 
 export const openOnMobile = new Set(['Up next', 'workout-notes', 'calendar-month']);

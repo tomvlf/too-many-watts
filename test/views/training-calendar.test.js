@@ -12,6 +12,7 @@
 
 import { localDate, TrainingCalendar } from '../../src/views/training-calendar.js';
 import { xf } from '../../src/functions.js';
+import { db } from '../../src/db.js';
 import { setAccountScope } from '../../src/storage/account.js';
 import { coachingData, coachingService } from '../../src/coaching/service.js';
 import { normalizeActivity } from '../../src/coaching/normalizer.js';
@@ -56,6 +57,7 @@ describe('training calendar', () => {
     beforeEach(() => {
         window.localStorage.clear();
         setAccountScope(null);
+        db.activity = [];
         coachingData.mockReset().mockReturnValue(null);
         coachingService.mockReset();
         estimateState.mockReset();
@@ -117,7 +119,7 @@ describe('training calendar', () => {
 
     test('shows a locally recorded ride and actual power profile in its calendar day', () => {
         const calendar = createCalendar();
-        calendar.localActivities = [{
+        db.activity = [{
             id: 'ride-local',
             start: new Date(2026, 10, 3, 23, 30).toISOString(),
             timestamp: new Date(2026, 10, 4, 0, 30).getTime(),
@@ -175,7 +177,7 @@ describe('training calendar', () => {
             plan: null,
         });
         const calendar = createCalendar();
-        calendar.localActivities = [
+        db.activity = [
             {id: 'ride-1', timestamp: new Date(2026, 10, 3, 12).getTime(), duration: 3600},
             {id: 'ride-2', timestamp: new Date(2026, 10, 4, 12).getTime(), duration: 1800, distance: 10000},
         ];
@@ -262,6 +264,69 @@ describe('training calendar', () => {
         expect(calendar.querySelector('[role="alert"]').textContent)
             .toContain('Weekly training metrics could not be calculated');
         expect(console.error).toHaveBeenCalled();
+    });
+
+    test('adds ride file actions and stream panels to completed-activity day cards', () => {
+        db.activity = [{id: 'tmw-1', timestamp: new Date(2026, 10, 3, 12).getTime(), duration: 600}];
+        coachingData.mockReturnValue({
+            profile: {timeZone: 'UTC'},
+            activities: [
+                {id: 'tmw-1', day: '2026-11-03', start: '2026-11-03T12:00:00Z', name: 'Saved ride',
+                    source: 'too-many-watts', duration: 600},
+                {id: 'ext-1', day: '2026-11-03', start: '2026-11-03T13:00:00Z', name: 'Imported ride',
+                    source: 'intervals', externalId: 'i-9', duration: 600},
+            ],
+            plan: null,
+        });
+        const calendar = createCalendar();
+        calendar.intervalsConnected = true;
+        calendar.render();
+
+        const entries = [...calendar.querySelectorAll('.training-calendar--entry.is-activity')];
+        const saved = entries.find(entry => entry.textContent.includes('Saved ride'));
+        const imported = entries.find(entry => entry.textContent.includes('Imported ride'));
+        expect(saved.querySelector('[data-download="tmw-1"]')).not.toBeNull();
+        expect(saved.querySelector('[data-upload-ride="tmw-1"]')).not.toBeNull();
+        expect(saved.querySelector('[data-delete-ride="tmw-1"]')).not.toBeNull();
+        expect(saved.querySelector('[data-load-activity]')).toBeNull();
+        expect(imported.querySelector('[data-download]')).toBeNull();
+        expect(imported.querySelector('[data-delete-ride]')).toBeNull();
+        expect(imported.querySelector('[data-load-activity="i-9"]').getAttribute('aria-expanded')).toBe('false');
+        expect(imported.querySelector('.activity-stream-panel').hidden).toBe(true);
+
+        // Disconnected riders keep reading actions but lose provider uploads and stream panels.
+        calendar.intervalsConnected = false;
+        calendar.render();
+        expect(calendar.querySelector('[data-upload-ride]')).toBeNull();
+        expect(calendar.querySelector('[data-load-activity]')).toBeNull();
+        expect(calendar.querySelector('[data-download="tmw-1"]')).not.toBeNull();
+        expect(calendar.querySelector('[data-delete-ride="tmw-1"]')).not.toBeNull();
+    });
+
+    test('switches to the activity list with history and recordings, and back to the grids', () => {
+        db.activity = [{id: 'pending', pendingSync: true,
+            timestamp: Date.parse('2026-11-01T10:00:00Z'), duration: 600}];
+        coachingData.mockReturnValue({
+            profile: {timeZone: 'UTC'},
+            activities: [{id: 'hist-1', day: '2026-11-03', start: '2026-11-03T12:00:00Z',
+                name: 'Imported', duration: 3600}],
+            plan: null,
+        });
+        const calendar = createCalendar();
+
+        calendar.onClick({target: calendar.querySelector('[data-action="list"]')});
+
+        expect(calendar.view).toBe('list');
+        expect(calendar.querySelector('.training-calendar--grid')).toBeNull();
+        expect(calendar.querySelector('.activity-history')?.textContent).toContain('Imported');
+        expect(calendar.querySelector('[data-download="pending"]')).not.toBeNull();
+        expect(calendar.querySelector('[data-action="retry-rides"]')).not.toBeNull();
+        expect(calendar.querySelector('[aria-label="This week activity totals"]')).not.toBeNull();
+
+        calendar.onClick({target: calendar.querySelector('[data-action="month"]')});
+
+        expect(calendar.view).toBe('month');
+        expect(calendar.querySelector('.training-calendar--grid')).not.toBeNull();
     });
 
     // HTML-looking names must be visible words, not executable elements in the calendar.

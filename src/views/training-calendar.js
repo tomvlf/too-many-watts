@@ -1,8 +1,10 @@
 /**
  * Combines saved ride history, library workouts scheduled by the rider,
- * Intervals.icu plans, and coached sessions in a week/month calendar.
- * Only locally scheduled entries are saved here; provider and coaching data
- * remain owned by their services. Buttons can also start a ride or export a file.
+ * Intervals.icu plans, and coached sessions in a week/month calendar, with a
+ * List view carrying the full activity history and ride file actions. Only
+ * locally scheduled entries are saved here; provider and coaching data remain
+ * owned by their services. Buttons can also start a ride, download or upload a
+ * FIT recording, or export a file.
  *
  * The constructor prepares state; connectedCallback reads storage and attaches
  * listeners when the custom tag joins the page; disconnectedCallback cancels them.
@@ -13,6 +15,8 @@
 import { xf } from '../functions.js';
 import { models } from '../models/models.js';
 import { isoDate } from '../utils.js';
+import { db } from '../db.js';
+import { ACTIVITY_EVENTS } from '../state/events.js';
 import { coachingService, coachingData } from '../coaching/service.js';
 import { toAppWorkout, exportZwo } from '../coaching/workouts.js';
 import { localDay } from '../coaching/domain.js';
@@ -21,6 +25,7 @@ import { estimateState } from '../coaching/state.js';
 import { fileHandler } from '../file.js';
 import { accountStorage, accountKey } from '../storage/account.js';
 import intervals from '../models/intervals.js';
+import { activityLists, renderActivityOverview, renderActivityPage } from '../platform/activities.js';
 import { renderPowerProfile } from './power-profile.js';
 import { activityIcon, activityTypeLabel } from './activity-icon.js';
 import { renderActivityDetails } from './activity-details.js';
@@ -104,7 +109,6 @@ class TrainingCalendar extends HTMLElement {
         this.workouts = [];
         this.plannedWorkouts = [];
         this.plannedByRange = new Map();
-        this.localActivities = [];
         this.intervalsConnected = null;
         this.checkingServices = false;
         this.ftp = 200;
@@ -112,6 +116,7 @@ class TrainingCalendar extends HTMLElement {
         this.weekStateSource = null;
         this.weekStates = new Map();
         this.weekStateError = '';
+        this.lastRide = null;
     }
 
     /**
@@ -141,9 +146,16 @@ class TrainingCalendar extends HTMLElement {
         this.addEventListener('click', this.onClick.bind(this), this.signal);
         this.addEventListener('submit', this.onSubmit.bind(this), this.signal);
         window.addEventListener('storage', this.onStorage.bind(this), this.signal);
-        xf.sub('activity:restore', () => this.loadRecordedActivities(), this.signal);
-        xf.sub('activity:add', (activity) => {
-            this.localActivities = [activity, ...this.localActivities.filter(item => item.id !== activity.id)];
+        // db.activity is the single ride-recording source; these events only trigger redraws.
+        xf.sub('activity:restore', () => this.render(), this.signal);
+        xf.sub('activity:add', () => this.render(), this.signal);
+        xf.sub('db:activity', () => {
+            this.lastRide = null;
+            this.render();
+        }, this.signal);
+        xf.sub(ACTIVITY_EVENTS.saveSuccess, (ride) => {
+            this.lastRide = ride;
+            this.view = 'list';
             this.render();
         }, this.signal);
         xf.sub('db:workouts', (workouts) => {
@@ -183,18 +195,6 @@ class TrainingCalendar extends HTMLElement {
 
     disconnectedCallback() {
         this.abortController.abort();
-    }
-
-    // Restore browser-saved rides; a successful result does not redraw a removed calendar.
-    async loadRecordedActivities() {
-        try {
-            this.localActivities = await models.activity.restore();
-            if(!this.signal.signal.aborted) this.render();
-        } catch(error) {
-            console.error('Unable to load recorded calendar activities:', error);
-            this.actionMessage = 'Recorded rides could not be loaded.';
-            this.render();
-        }
     }
 
     /**
@@ -261,6 +261,7 @@ class TrainingCalendar extends HTMLElement {
      * @returns {Promise<void>} Resolves after the visible range cache is updated or the request fails.
      */
     async loadPlannedMonth() {
+        if(this.view === 'list') return;
         const range = this.plannedRange();
         const rangeKey = `${range.oldest}:${range.newest}`;
         if(this.plannedByRange.has(rangeKey)) {
@@ -417,6 +418,7 @@ class TrainingCalendar extends HTMLElement {
                         ${navigationIcon('next')}
                     </button>
                     <button type="button" data-action="week">Week</button>
+                    <button type="button" data-action="list">List</button>
                 </div>
             </header>
             <details class="mobile-details" data-mobile-details="calendar-month"
@@ -546,7 +548,7 @@ class TrainingCalendar extends HTMLElement {
             });
     }
 
-    // Build a full day-detail card with only the actions appropriate to its source/status.
+    // Full day-detail card with only the actions appropriate to its source/status.
     renderEntry(entry) {
         const title = escapeHTML(entry.name || 'Workout');
         const metrics = this.workoutMetrics(entry);
@@ -555,6 +557,9 @@ class TrainingCalendar extends HTMLElement {
                 : entry.source === 'activity' ? `Completed ${this.activityLabel(entry.activity).toLowerCase()}` : 'Plan';
         const profile = this.renderEntryProfile(entry);
         const details = entry.source === 'activity' ? renderActivityDetails(entry.activity) : '';
+        const streamPanel = entry.source === 'activity' && this.intervalsConnected === true &&
+            entry.activity.source === 'intervals' && entry.activity.externalId
+            ? '<div class="activity-stream-panel" hidden></div>' : '';
 
         return `
             <li class="training-calendar--entry ${entry.source === 'activity' ? 'is-activity' : entry.source === 'coaching' ? 'is-coaching' : ''}">
@@ -573,6 +578,7 @@ class TrainingCalendar extends HTMLElement {
                         </div>` : ''}
                     ${profile}
                     ${details}
+                    ${streamPanel}
                 </div>
                 <div class="training-calendar--entry-actions">
                     ${entry.workout &&
@@ -588,9 +594,27 @@ class TrainingCalendar extends HTMLElement {
                         : entry.source !== 'planned' && entry.source !== 'activity'
                             ? `<button type="button" data-action="remove" data-entry="${escapeHTML(entry.id)}">Remove</button>`
                             : entry.source === 'planned'
-                                ? '<span class="training-calendar--source">Intervals.icu</span>' : ''}
+                                ? '<span class="training-calendar--source">Intervals.icu</span>'
+                                : this.activityActions(entry)}
                 </div>
             </li>`;
+    }
+
+    // Ride file actions for a completed activity, mirroring the history table's controls. A local
+    // FIT recording enables download and upload; only Too Many Watts recordings offer deletion.
+    activityActions(entry) {
+        const activity = entry.activity;
+        const id = String(activity.id);
+        const local = db.activity.some(item => String(item.id) === id);
+        const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
+        const connected = this.intervalsConnected === true;
+        const actions = [
+            local ? `<button type="button" class="secondary" data-download="${escapeHTML(id)}">Download FIT</button>` : '',
+            local && connected ? `<button type="button" class="secondary" data-upload-ride="${escapeHTML(id)}">Send to Intervals.icu</button>` : '',
+            connected && intervalsId ? `<button type="button" class="secondary" data-load-activity="${escapeHTML(intervalsId)}" aria-expanded="false">Route &amp; data</button>` : '',
+            activity.source === 'too-many-watts' ? `<button type="button" class="secondary" data-delete-ride="${escapeHTML(id)}">Delete</button>` : '',
+        ].filter(Boolean);
+        return actions.length ? `<div class="button-row activity-file-actions">${actions.join('')}</div>` : '';
     }
 
     // Prefer coaching/imported activity details; add local rides only when their ID is absent.
@@ -605,7 +629,7 @@ class TrainingCalendar extends HTMLElement {
                 activity,
             }));
         const externalIds = new Set(externalActivities.map(entry => String(entry.id)));
-        const localActivities = this.localActivities
+        const localActivities = db.activity
             .filter(activity => isoDate(new Date(activity.start ?? activity.timestamp)) === date &&
                 !externalIds.has(String(activity.id)))
             .map(activity => ({
@@ -735,6 +759,7 @@ class TrainingCalendar extends HTMLElement {
                         ${navigationIcon('next')}
                     </button>
                     <button type="button" data-action="month">Month</button>
+                    <button type="button" data-action="list">List</button>
                 </div>
             </header>
             ${this.renderCalendarTable([dates], heading)}`;
@@ -833,6 +858,49 @@ class TrainingCalendar extends HTMLElement {
             : 'Set a threshold pace to see pace targets; until then run by effort (RPE).';
     }
 
+    // Land retired #/activities deep links on the merged history list, always redrawing so the
+    // list reflects the latest recorded rides.
+    showListView() {
+        this.view = 'list';
+        this.render();
+    }
+
+    // Compose the visible view: month/week grids keep the day detail; List shows the full
+    // activity history with its file actions instead of the grid.
+    renderPage() {
+        if(this.view === 'list') return this.renderListView();
+        return `${this.renderTotals()}${this.view === 'month' ? this.renderMonth() : this.renderWeek()}${this.renderSelectedDate()}`;
+    }
+
+    // Weekly and monthly totals above the grid, shared with the history List view. The grid's
+    // per-week summaries remain the compact form; no separate model estimate is added here.
+    renderTotals() {
+        const data = coachingData();
+        const lists = activityLists(data, db.activity, false);
+        return renderActivityOverview(data, lists, null).toString();
+    }
+
+    // The full activity list page: just-saved ride, totals, pending and device-only recordings,
+    // and the normalized history table. Reuses the merged activity page composition.
+    renderListView() {
+        const data = coachingData();
+        const lists = activityLists(data, db.activity, false);
+        const timeZone = data?.profile?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+        return `
+            <header class="training-calendar--header">
+                <div><h2 class="list--sub-heading">Activity list</h2></div>
+                <div class="training-calendar--navigation">
+                    <button type="button" data-action="month">Month</button>
+                    <button type="button" data-action="week">Week</button>
+                </div>
+            </header>
+            ${renderActivityPage(data, lists, {
+                timeZone,
+                connected: this.intervalsConnected === true,
+                lastRide: this.lastRide,
+            }).toString()}`;
+    }
+
     // Save scroll position, selection, and focus before replacing HTML, then find their
     // replacement elements. This keeps keyboard navigation stable during data updates.
     render() {
@@ -849,7 +917,7 @@ class TrainingCalendar extends HTMLElement {
             ? activeElement.value
             : this.querySelector('[name="workout"]')?.value;
 
-        setHTML(this, html`${raw(this.view === 'month' ? this.renderMonth() : this.renderWeek())}${raw(this.renderSelectedDate())}`);
+        setHTML(this, html`${raw(this.renderPage())}`);
 
         const grid = this.querySelector('.training-calendar--grid-wrap');
         if(grid) grid.scrollLeft = gridScrollLeft;
@@ -938,6 +1006,9 @@ class TrainingCalendar extends HTMLElement {
             this.plannedWorkouts = [];
             this.render();
             this.loadPlannedMonth();
+        } else if(action.dataset.action === 'list') {
+            this.view = 'list';
+            this.render();
         } else if(action.dataset.action === 'previous') {
             this.displayMonth = new Date(
                 this.displayMonth.getFullYear(),

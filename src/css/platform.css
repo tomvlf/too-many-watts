@@ -191,6 +191,7 @@ body.platform-app, body:has(.auth-screen) { margin: 0; background: var(--platfor
 #platform .activity-file-actions { min-width: 0; margin: 0; }
 #platform .activity-file-actions button { max-width: 96px; padding: 8px; white-space: normal; font-size: 12px; }
 #platform .activity-stream-panel { width: min(74vw, 680px); max-width: calc(100vw - 48px); margin-top: 12px; }
+#platform .training-calendar--entry .activity-stream-panel { width: 100%; max-width: 100%; }
 #platform .activity-stream-data { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--platform-border); border-radius: 10px; background: var(--platform-surface); }
 #platform .activity-route, #platform .activity-stream-chart { min-width: 0; margin: 0; }
 #platform .activity-route figcaption, #platform .activity-stream-chart figcaption { display: flex; justify-content: space-between; gap: 8px; color: var(--platform-text); font-size: 12px; font-weight: 600; }

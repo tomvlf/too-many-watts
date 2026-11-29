@@ -36,3 +36,9 @@ test('sends the retired training plan route to the Coach page', () => {
     expect(routes.plan).toBeUndefined();
     expect(moreRoutes).not.toContain('plan');
 });
+
+test('sends the retired activities route to the calendar page', () => {
+    expect(parsePlatformRoute('#/activities')).toEqual({route: 'calendar', selectedId: ''});
+    expect(routes.activities).toBeUndefined();
+    expect(moreRoutes).not.toContain('activities');
+});

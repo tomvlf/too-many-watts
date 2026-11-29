@@ -10,6 +10,7 @@ import { renderPowerProfile } from '../views/power-profile.js';
 import { activityIcon, activityTypeLabel } from '../views/activity-icon.js';
 import { renderActivityDetails } from '../views/activity-details.js';
 import { number, time, mobileDetails } from './format.js';
+import { card, empty, link, stat } from './markup.js';
 import { html } from '../html.js';
 
 const loadLabels = {
@@ -345,4 +346,27 @@ export function renderActivityStreamData(data) {
             ${sampleCount.toLocaleString()} samples are available for CSV export.</p>
         <button type="button" class="secondary" data-download-activity-csv>Download full streams as CSV</button>
     </section>`;
+}
+
+/**
+ * Compose the full activity list page: the just-saved ride, weekly and monthly totals, pending
+ * and device-only recordings with their recovery actions, and the normalized history table.
+ * The calendar's List view renders this; unavailable history stays distinct from empty history.
+ */
+export function renderActivityPage(data, lists, {timeZone, connected = false, state = null, lastRide = null} = {}) {
+    return html`${lastRide ? card('Ride saved', html`<div class="stats">${stat('Duration', time(lastRide.duration))}
+        ${stat('Average power', number(lastRide.averagePower), 'W')}${stat('Average HR', number(lastRide.averageHeartRate), 'bpm')}</div>
+        <p>Saved on this device. No account or upload is required.
+        Add session feedback in Coach to inform your next session.</p>${link('coach', 'Add feedback', 'button secondary')}`) : ''}
+        ${renderActivityOverview(data, lists, state)}
+        ${lists.pending.length ? card('Awaiting local coaching update', html`<p>Your recordings are safely stored on this device.</p>
+            <ul class="session-list">${lists.pending.map(activity => localActivityRow(activity, timeZone))}</ul><button data-action="retry-rides">Retry synchronization</button>`) : ''}
+        ${lists.cached.length ? card('Device recordings', html`<p>Earlier recordings are still available on this device.</p>
+            <ul class="session-list">${lists.cached.map(activity => localActivityRow(activity, timeZone))}</ul>`) : ''}
+        ${card('Activity history', !lists.historyAvailable ? html`<p role="status">Activity history is currently unavailable.</p>` :
+            lists.history.length ? html`<div class="table-scroll"><table><thead><tr><th>Activity</th><th>Duration</th><th>Distance</th>
+            <th>Avg power</th><th>Avg HR</th><th>Load / feedback</th><th>Source</th><th>File</th></tr></thead><tbody>${lists.history.map(activity =>
+            historyActivityRow(activity, lists.localById.get(String(activity.id)), connected))}</tbody></table></div>` :
+            empty('Your activities will appear here after you finish a workout or connect Intervals.icu.', 'settings', 'Connect an integration'), 'activity-history')}
+        <p class="muted">Missing measurements are shown as --, not estimated. FIT downloads are retained locally for the most recent seven rides.</p>`;
 }

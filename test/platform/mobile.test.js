@@ -7,6 +7,8 @@
 
 /** @jest-environment jsdom */
 import { launchPlatform } from '../../src/platform/ui.js';
+// The calendar hosts the merged activity list; upgrade the real element for list-view coverage.
+import '../../src/views/training-calendar.js';
 import { xf } from '../../src/functions.js';
 import { db } from '../../src/db.js';
 
@@ -27,7 +29,10 @@ jest.mock('../../src/db.js', () => ({db: {
 jest.mock('../../src/coaching/service.js', () => ({
     coachingData: () => ({activities: [], profile: null, plan: null}), coachingService: () => ({data: {}, revision: 0}),
 }));
-jest.mock('../../src/models/models.js', () => ({models: {ftp: {toAbsolute: (v, ftp) => v * ftp}}}));
+jest.mock('../../src/models/models.js', () => ({models: {
+    ftp: {toAbsolute: (v, ftp) => v * ftp},
+    planned: {list: () => [], getIntervals: jest.fn().mockResolvedValue([])},
+}}));
 jest.mock('../../src/functions.js', () => {
     const actual = jest.requireActual('../../src/functions.js');
     return {...actual, xf: {...actual.xf, dispatch: jest.fn(actual.xf.dispatch)}};
@@ -68,7 +73,7 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     expect(tabLabels()).toEqual(['Today', 'Calendar', 'Ride', 'Coach', 'More']);
     expect(moreMenu().hidden).toBe(true);
     expect([...moreMenu().querySelectorAll('a')].map(a => a.getAttribute('href')))
-        .toEqual(['#/library', '#/activities', '#/progress', '#/settings']);
+        .toEqual(['#/library', '#/progress', '#/settings']);
     expect(document.body.dataset.route).toBe('player');
     expect(activeTab()).toBe('Ride');
     expect(root.querySelector('nav [aria-current="page"]').textContent.trim()).toBe('Ride');
@@ -123,12 +128,12 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     await Promise.resolve();
     expect(dispatch).toHaveBeenCalledWith('ui:watchStop');
     xf.dispatch('activity:save:success', {id: 'saved', duration: 90, averagePower: 200, averageHeartRate: 145});
-    await waitFor(() => document.body.dataset.route === 'activities');
-    expect(document.body.dataset.route).toBe('activities');
+    await waitFor(() => document.body.dataset.route === 'calendar');
+    expect(document.body.dataset.route).toBe('calendar');
     expect(root.textContent).toContain('Ride saved');
     expect(root.textContent).toContain('1:30');
     expect(root.textContent).toContain('200W');
-    expect(activeTab()).toBe('More');
+    expect(activeTab()).toBe('Calendar');
     root.querySelector('[data-tab="more"]').click();
     moreMenu().querySelector('a[href="#/settings"]').click();
     expect(moreMenu().hidden).toBe(true);

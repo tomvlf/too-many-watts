@@ -7,6 +7,8 @@
 
 /** @jest-environment jsdom */
 import { launchPlatform } from '../../src/platform/ui.js';
+// The calendar hosts the merged activity list; upgrade the real element for list-view coverage.
+import '../../src/views/training-calendar.js';
 import { xf } from '../../src/functions.js';
 import { db } from '../../src/db.js';
 import intervals from '../../src/models/intervals.js';
@@ -48,6 +50,7 @@ jest.mock('../../src/storage/idb.js', () => ({idb: {getChecked: jest.fn(), remov
 jest.mock('../../src/models/models.js', () => ({models: {
     ftp: {toAbsolute: (value, ftp) => value < 9 ? Math.round(value * ftp) : value},
     activity: {},
+    planned: {list: () => [], getIntervals: jest.fn().mockResolvedValue([])},
     api: {intervals: {getAthlete: jest.fn()}},
     workout: {readFromFile: jest.fn(), parse: jest.fn()},
     workouts: {save: jest.fn()},
@@ -124,6 +127,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(document.body.dataset.route).toBe('coach');
     expect(root.textContent).toContain('on-device Coach');
     await go('activities');
+    expect(document.body.dataset.route).toBe('calendar');
     expect(root.textContent).toContain('Your activities will appear here');
     await go('progress');
     expect(root.textContent).toContain('No inferred fitness score');
@@ -472,7 +476,6 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(rideCount.textContent).toBe('2');
     expect(root.querySelectorAll('.power-profile--recorded')).toHaveLength(2);
     expect(root.querySelector('.activity-history').textContent).toContain('RPE 6');
-    expect(root.querySelector('[aria-label="Current training load"]')).not.toBeNull();
     expect(root.querySelectorAll('[data-download="synced"]')).toHaveLength(1);
     expect(root.querySelector('[data-download="pending"]')).not.toBeNull();
     models.activity.download = jest.fn().mockResolvedValue();
@@ -512,16 +515,6 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(service.deleteRide).toHaveBeenCalledTimes(2);
     expect(root.querySelector('[data-delete-ride="synced"]')).toBeNull();
     window.confirm.mockRestore();
-
-    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
-    xf.dispatch('coaching:changed');
-    expect(root.querySelector('[aria-label="Current training load"]')).toBeNull();
-    coachingData.mockReturnValue({activities: [synced], plan: null, profile: profileData});
-    xf.dispatch('coaching:changed');
-    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
-    xf.dispatch('coaching:changed');
-    await settle();
-    expect(root.querySelector('[aria-label="Current training load"]')).toBeNull();
 
     service.advance = jest.fn().mockResolvedValue();
     intervals.status.mockReturnValue({configured: true, connected: true, status: 'connected'});

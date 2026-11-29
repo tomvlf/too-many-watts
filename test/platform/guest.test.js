@@ -7,6 +7,8 @@
 
 /** @jest-environment jsdom */
 import { launchPlatform } from '../../src/platform/ui.js';
+// The calendar hosts the merged activity list; upgrade the real element for list-view coverage.
+import '../../src/views/training-calendar.js';
 import { coachingService } from '../../src/coaching/service.js';
 import { xf } from '../../src/functions.js';
 
@@ -31,7 +33,10 @@ jest.mock('../../src/coaching/service.js', () => ({
     coachingData: () => ({activities: [], profile: null, plan: null}),
     coachingService: jest.fn(() => ({advance: jest.fn().mockResolvedValue()})),
 }));
-jest.mock('../../src/models/models.js', () => ({models: {ftp: {toAbsolute: (v, ftp) => v * ftp}}}));
+jest.mock('../../src/models/models.js', () => ({models: {
+    ftp: {toAbsolute: (v, ftp) => v * ftp},
+    planned: {list: () => [], getIntervals: jest.fn().mockResolvedValue([])},
+}}));
 jest.mock('../../src/functions.js', () => {
     const actual = jest.requireActual('../../src/functions.js');
     return {...actual, xf: {...actual.xf, dispatch: jest.fn(actual.xf.dispatch)}};
@@ -104,6 +109,7 @@ test('mobile guests can ride and use local features without a backend version di
     expect(xf.dispatch).toHaveBeenCalledWith('ui:power-target-inc');
     xf.dispatch('activity:save:success', {id: 'local-ride', duration: 60});
     await go('activities');
+    expect(document.body.dataset.route).toBe('calendar');
     expect(root.textContent).toContain('No account or upload is required');
     expect(root.textContent).toContain('Original FIT ride');
     expect(root.querySelector('[data-download="original-ride"]')).not.toBeNull();

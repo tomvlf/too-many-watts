@@ -28,7 +28,7 @@ domain rule. Use these route and behavior boundaries before searching broadly.
 | Overview / Today dashboard | `src/platform/ui.js` dashboard and recovery cards | `test/platform/ui.test.js`, `test/platform/train-now-ui.test.js` |
 | Workout library or workout details | `src/platform/library.js`, `src/platform/ui.js`, `src/workouts/workouts.js`, `src/workouts/zwo.js` | `test/platform/library.test.js`, `test/workouts/library.test.js`, `test/workouts/zwo.test.js` |
 | Workout editor | `src/views/editor.js`, `src/workouts/workouts.js`, `src/workouts/zwo.js` | `test/views/imported-workout-xss.test.js`, `test/workouts/workouts.test.js` |
-| Training calendar | `src/views/training-calendar.js`, `src/coaching/storage.js`, `src/platform/ui.js` | `test/views/training-calendar.test.js`, `test/platform/ui.test.js` |
+| Training calendar and activity history | `src/views/training-calendar.js`, `src/platform/activities.js`, `src/coaching/storage.js`, `src/platform/ui.js` | `test/views/training-calendar.test.js`, `test/platform/activities.test.js`, `test/platform/ui.test.js` |
 | Training plan or plan rendering | `src/platform/plan-view.js`, `src/platform/ui.js`, `src/coaching/planner.js`, `src/coaching/adaptation.js` | `test/platform/plan-view.test.js`, `test/coaching/planning.test.js`, `test/coaching/microcycle.test.js` |
 | Coach profile, sessions or feedback | `src/views/coaching-panel.js`, `src/coaching/service.js`, `src/coaching/domain.js`, `src/coaching/planner.js` | `test/coaching/service.test.js`, `test/coaching/ui.test.js`, `test/coaching/planning.test.js`, `test/views/activity-details.test.js` |
 | Ride cockpit or live readings | `src/platform/ui.js`, `src/platform/ride.js`, `src/watch.js`, `src/timer.js`, `src/views/watch.js`, `src/views/data-views.js` | `test/platform/ride.test.js`, `test/platform/ride-cockpit.test.js`, `test/watch/watch.test.js`, `test/watch/timer.test.js` |
@@ -42,6 +42,10 @@ domain rule. Use these route and behavior boundaries before searching broadly.
 | PWA, offline caching or service worker | `src/platform/pwa.js`, `src/sw.js`, `src/platform/start.js`, `src/manifest.webmanifest` | `test/platform/sw.test.js`, `test/platform/security-headers.test.js` |
 | Docker, Nginx, Caddy or image release | `Dockerfile`, `nginx.conf`, `Caddyfile`, `compose*.yaml`, `scripts/`, `.github/workflows/` | `test/platform/security-headers.test.js`, `test/platform/version-build.test.js` |
 | Browser E2E behavior | `test/e2e/app.spec.js` and existing `test/platform/` coverage | `npm run test:e2e` |
+
+The former `activities` route is merged into the calendar page (`#/calendar`): the calendar's
+List view carries the activity history table and ride file actions, and `#/activities` is a
+retired route alias in `src/platform/router.js`.
 
 ## Event and Storage Tracing
 

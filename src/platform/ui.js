@@ -16,7 +16,7 @@ import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-su
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
 import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, mobileDetails } from './format.js';
 import { html, raw, setHTML, insertHTML } from '../html.js';
-import { activityLists, historyActivityRow, localActivityRow, renderActivityOverview, renderActivityStreamData } from './activities.js';
+import { renderActivityStreamData } from './activities.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
 import { ridePowerZone, rideTimeline, ridePosition, rideProfile } from './ride.js';
 import { mountVersions, versionMarkup } from './version.js';
@@ -37,7 +37,6 @@ const icons = {
     coach: icon('<path d="M4 5h16v11h-9l-4 4v-4H4z"/><path d="M8 9h8M8 12.5h5"/>'),
     more: icon(`${dot(5.5, 12)}${dot(12, 12)}${dot(18.5, 12)}`),
     library: icon(`<path d="M9 6.5h11M9 12h11M9 17.5h11"/>${dot(4.5, 6.5)}${dot(4.5, 12)}${dot(4.5, 17.5)}`),
-    activities: icon('<path d="M3 12h4l2.5-6 5 12 2.5-6H21"/>'),
     progress: icon('<path d="M6 19v-6M12 19V6M18 19v-9"/>'),
     settings: icon('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
 };
@@ -45,17 +44,7 @@ const devices = {
     controllable: 'Smart trainer', heartRateMonitor: 'Heart rate',
     powerMeter: 'Power meter', speedCadenceSensor: 'Speed / cadence',
 };
-/**
- * These small helpers assemble repeated HTML fragments such as cards, links and statistics.
- * Callers pass fragments produced by `html`; text is escaped automatically.
- */
-const card = (title, body, className = '', compact = false) => html`<section class="panel ${className}">${compact
-    ? mobileDetails(title, title, html`<h2 class="desktop-section-title">${title}</h2>${body}`)
-    : html`<h2>${title}</h2>${body}`}</section>`;
-const link = (route, text, className = '') => html`<a class="${className}" href="#/${route}">${text}</a>`;
-const empty = (text, route = 'library', action = 'Browse workouts') =>
-    html`<div class="empty-state"><p>${text}</p>${link(route, action, 'button secondary')}</div>`;
-const stat = (label, value, unit = '') => html`<div class="stat"><span>${label}</span><strong>${value}<small>${unit}</small></strong></div>`;
+import { card, link, empty, stat } from './markup.js';
 const stepSignature = step => [step.power, step.cadence, step.slope].map(value =>
     Number.isFinite(value) ? value : '').join(':');
 
@@ -257,7 +246,6 @@ export async function launchPlatform(root) {
     });
     let coachingError = '';
     let profileSyncError = '';
-    let lastRide;
     let savingRide = false;
     let timeline;
     let state;
@@ -650,29 +638,6 @@ export async function launchPlatform(root) {
                 </section>
             </div>
         </article>`;
-    }
-    /**
-     * Show normalized history alongside pending/device-only FIT recordings without duplicating the
-     * same ride. File actions reflect which local/provider data is available.
-     */
-    function activities(data) {
-        const lists = activityLists(data, db.activity, false);
-        const timeZone = data?.profile?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-        return html`${lastRide ? card('Ride saved', html`<div class="stats">${stat('Duration', time(lastRide.duration))}
-            ${stat('Average power', number(lastRide.averagePower), 'W')}${stat('Average HR', number(lastRide.averageHeartRate), 'bpm')}</div>
-            <p>Saved on this device. No account or upload is required.
-            Add session feedback in Coach to inform your next session.</p>${link('coach', 'Add feedback', 'button secondary')}`) : ''}
-            ${renderActivityOverview(data, lists, state)}
-            ${lists.pending.length ? card('Awaiting local coaching update', html`<p>Your recordings are safely stored on this device.</p>
-                <ul class="session-list">${lists.pending.map(activity => localActivityRow(activity, timeZone))}</ul><button data-action="retry-rides">Retry synchronization</button>`) : ''}
-            ${lists.cached.length ? card('Device recordings', html`<p>Earlier recordings are still available on this device.</p>
-                <ul class="session-list">${lists.cached.map(activity => localActivityRow(activity, timeZone))}</ul>`) : ''}
-            ${card('Activity history', !lists.historyAvailable ? html`<p role="status">Activity history is currently unavailable.</p>` :
-                lists.history.length ? html`<div class="table-scroll"><table><thead><tr><th>Activity</th><th>Duration</th><th>Distance</th>
-                <th>Avg power</th><th>Avg HR</th><th>Load / feedback</th><th>Source</th><th>File</th></tr></thead><tbody>${lists.history.map(activity =>
-                historyActivityRow(activity, lists.localById.get(String(activity.id)), integration?.connected))}</tbody></table></div>` :
-                empty('Your activities will appear here after you finish a workout or connect Intervals.icu.', 'settings', 'Connect an integration'), 'activity-history')}
-            <p class="muted">Missing measurements are shown as --, not estimated. FIT downloads are retained locally for the most recent seven rides.</p>`;
     }
     /**
      * Show cycling-duration trends and available Coach estimates with their units and uncertainty,
@@ -1069,7 +1034,7 @@ export async function launchPlatform(root) {
         legacy.hidden = !['calendar', 'coach', 'editor'].includes(route);
         setHTML(content, route === 'player' ? player() : route === 'dashboard' ? dashboard(data) : route === 'library' ? renderLibrary(db.workouts, libraryFilters,
             {page: libraryPage, pageSize: mobile ? 6 : Infinity})
-            : route === 'workout' ? details(data) : route === 'activities' ? activities(data) : route === 'progress' ? progress(data)
+            : route === 'workout' ? details(data) : route === 'progress' ? progress(data)
                     : route === 'settings' ? settings()
                         : route === 'coach' ? html`<p class="muted">Your on-device Coach plans around your goal, schedule and ride history.</p>` : html``);
         updateRideBanner();
@@ -1089,7 +1054,12 @@ export async function launchPlatform(root) {
         report(profileSyncError || coachingError, Boolean(profileSyncError || coachingError));
         render();
         if(route === 'settings') void loadIntegration();
-        if(route === 'calendar') void legacy.querySelector('training-calendar').loadPlannedMonth();
+        if(route === 'calendar') {
+            const calendar = legacy.querySelector('training-calendar');
+            // Retired #/activities deep links land on the merged history list.
+            if(calendar && /^#\/?activities(\/|$)/.test(window.location.hash)) calendar.showListView?.();
+            void calendar?.loadPlannedMonth();
+        }
         root.querySelector('#route-title').focus?.();
     }
     /**
@@ -1362,7 +1332,6 @@ export async function launchPlatform(root) {
                         throw new Error(`Activity history could not be deleted; retry. Any local FIT recording has already been removed: ${error.message}`);
                     }
                 }
-                if(lastRide && String(lastRide.id) === deleteRide) lastRide = null;
                 xf.dispatch('coaching:changed');
                 render();
                 report('Activity deleted. External uploads and previous plan decisions were not changed.');
@@ -1384,7 +1353,8 @@ export async function launchPlatform(root) {
         const activityButton = event.target.closest('[data-load-activity]');
         if(activityButton) {
             const activityId = activityButton.dataset.loadActivity;
-            const panel = activityButton.closest('tr')?.querySelector('.activity-stream-panel');
+            // The panel's container is a table row in the history list or a calendar entry card.
+            const panel = activityButton.closest('tr, li')?.querySelector('.activity-stream-panel');
             if(!panel || !activityId) return;
             if(!panel.hidden) {
                 panel.hidden = true;
@@ -1410,7 +1380,7 @@ export async function launchPlatform(root) {
             return;
         }
         if(event.target.closest('[data-download-activity-csv]')) {
-            const row = event.target.closest('tr');
+            const row = event.target.closest('tr, li');
             const activityId = row?.querySelector('[data-load-activity]')?.dataset.loadActivity;
             const streams = activityDataCache.get(activityId)?.streams;
             if(!streams) return;
@@ -1755,7 +1725,7 @@ export async function launchPlatform(root) {
                 if(version !== stateVersion) return;
                 try { state = estimateState(data.activities, data.profile, today(data)); }
                 catch(error) { report(`Training load could not be calculated: ${error.message}`, true); }
-                if(['dashboard', 'progress', 'activities'].includes(route)) render();
+                if(['dashboard', 'progress'].includes(route)) render();
             }, error => {
                 if(version === stateVersion) report(`Training load could not be calculated: ${error.message}`, true);
             });
@@ -1769,9 +1739,8 @@ export async function launchPlatform(root) {
     });
     xf.sub(ACTIVITY_EVENTS.saveSuccess, ride => {
         savingRide = false;
-        lastRide = ride;
         void requestPersistentStorage();
-        if(route === 'player') window.location.hash = '/activities';
+        if(route === 'player') window.location.hash = '/calendar';
     });
     xf.sub(ACTIVITY_EVENTS.saveFail, () => {
         savingRide = false;
