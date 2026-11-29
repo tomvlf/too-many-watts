@@ -9,7 +9,7 @@
 // FITjs
 //
 
-import { equals, first, dataviewToArray } from '../functions.js';
+import { print,  equals, first, dataviewToArray } from '../functions.js';
 
 import { CRC } from './crc.js';
 import { HeaderType, RecordType } from './common.js';
@@ -85,7 +85,7 @@ function FitRecord() {
             const headerLength = fileHeaderJS.length;
             unfinished = byteLength !== (dataSize + headerLength + CRC.size);
 
-            console.log(`:fit :decode :headerLength ${headerLength} :dataSize ${dataSize} :byteLength ${byteLength} :unfinished ${unfinished}`);
+            print.log(`:fit :decode :headerLength ${headerLength} :dataSize ${dataSize} :byteLength ${byteLength} :unfinished ${unfinished}`);
 
             return fileHeaderJS;
         }
@@ -124,7 +124,7 @@ function FITjsParser() {
 
         fitJS.reduce(function(acc, recordJS) {
             if((acc.i + recordJS.length) > viewSize) {
-                console.log(
+                print.log(
                     `LocalActivity encode view size error: ${viewSize}/${acc.i}, ${recordJS.name}:${recordJS.length}`);
                 return acc;
             }

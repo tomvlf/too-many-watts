@@ -5,7 +5,7 @@
  * point list supports the course graph alongside the original detail.
  */
 
-import { exists, equals, first, toFixed, } from '../functions.js';
+import { print,  exists, equals, first, toFixed, } from '../functions.js';
 import { FITjs } from './fitjs.js';
 import { g } from '../views/graph.js';
 
@@ -68,7 +68,7 @@ function courseName(course, fileName) {
 // At least one distance sample with altitude is required to seed the elevation history.
 function decode(view, fileName) {
     const courseJS = FITjs.decode(view);
-    console.log(courseJS);
+    print.log(courseJS);
 
     const name = courseName(courseJS, fileName);
     const author = `n/a`;
@@ -85,7 +85,7 @@ function decode(view, fileName) {
     const points = dataRecords.reduce((acc, m, i, xs) => {
         if(!exists(m.fields.altitude)) {
             m.fields.altitude = prevAltitude;
-            console.log(prevAltitude);
+            print.log(prevAltitude);
         } else {
             prevAltitude = m.fields.altitude;
         }

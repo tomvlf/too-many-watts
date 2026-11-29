@@ -307,6 +307,8 @@ body[data-route="devices"] #platform-content > .devices-source-heading { grid-co
 .auth-card .brand { margin-bottom: 35px; }
 .skip-link { position: fixed; top: 10px; left: 250px; z-index: 100; background: #223141; padding: 10px; transform: translateY(calc(-100% - 20px)); }
 .skip-link:focus { transform: none; }
+/* Non-fatal background-failure notice from src/platform/unhandled-rejection.js; click to dismiss. */
+.toast { position: fixed; right: 16px; bottom: 16px; z-index: 100; max-width: min(420px, calc(100vw - 32px)); padding: 12px 16px; border: 1px solid var(--platform-border); border-radius: 9px; background: #223141; color: var(--platform-text); font-size: 13px; line-height: 1.5; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); overflow-wrap: anywhere; }
 
 /* Preserve the original custom elements and controls; route only their presentation. */
 #legacy-slot .wrapper { max-width: none; width: 100%; margin: 0; padding: 0; }

@@ -29,6 +29,7 @@ import { html, raw, setHTML } from '../html.js';
 const storageKey = 'training-calendar';
 const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+// Escape names and labels before placing them into calendar HTML, so text cannot become markup.
 function escapeHTML(value = '') {
     return String(value).replace(/[&<>"']/g, (character) => ({
         '&': '&amp;',
@@ -52,6 +53,7 @@ function weekNumber(date) {
     return Math.ceil(((thursday - yearStart) / 86400000 + 1) / 7);
 }
 
+// Draw the previous/next chevron shown inside the month and week navigation buttons.
 function navigationIcon(direction) {
     const path = direction === 'previous'
         ? 'M15 18l-6-6 6-6'

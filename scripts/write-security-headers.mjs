@@ -56,6 +56,11 @@ writeFileSync(destination, [
     'add_header X-Content-Type-Options "nosniff" always;',
     'add_header X-Frame-Options "DENY" always;',
     'add_header Referrer-Policy "no-referrer" always;',
+    // Tell browsers to keep using HTTPS for this host and its subdomains. The
+    // origin is always reached over TLS through the edge, so this is safe to
+    // send on every response. Add "preload" only when every subdomain is
+    // HTTPS-only as well.
+    'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;',
     // Keep this document from sharing a browsing-context group or being read as
     // a cross-origin subresource. The app needs neither capability.
     'add_header Cross-Origin-Opener-Policy "same-origin" always;',

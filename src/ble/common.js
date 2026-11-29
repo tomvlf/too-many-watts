@@ -5,7 +5,7 @@
  * unchanged messages to tolerate before treating the sensor as stopped.
  */
 
-import { equals, existance, curry2, avg, clamp } from '../functions.js';
+import { print,  equals, existance, curry2, avg, clamp } from '../functions.js';
 
 // Build field conversions from declared step sizes, defaults and bounds; no device I/O occurs here.
 function Spec(args = {}) {
@@ -96,7 +96,7 @@ function State(args = {}) {
 
     function setMaxRateCount(maxCount) {
         maxRateCount = existance(maxCount, defaults.maxRateCount);
-        console.log(`maxRateCount: ${maxRateCount}`);
+        print.log(`maxRateCount: ${maxRateCount}`);
         return maxRateCount;
     }
 
@@ -286,7 +286,7 @@ function RateAdjuster(args = {}) {
 
         const maxRateCount = clamp(2, 15, Math.round(_maxStillTime / tsAvgDiff) - 1);
 
-        console.log(`rateAdjuster :on ${sensor} :tsAvgDiff ${tsAvgDiff} :result ${maxRateCount}`);
+        print.log(`rateAdjuster :on ${sensor} :tsAvgDiff ${tsAvgDiff} :result ${maxRateCount}`);
 
         return maxRateCount;
     }

@@ -14,6 +14,10 @@ export const mainDatabaseMigrations = Object.freeze([
     {version: 3, name: 'preserve-session-workouts-activity-latest', apply() {}},
 ]);
 
+/**
+ * Apply every named migration the current database has not received yet, in version order. The
+ * browser's upgrade event supplies the old and new versions.
+ */
 export function runMainDatabaseMigrations({oldVersion, newVersion, createStore, storeNames = []}) {
     for(const migration of mainDatabaseMigrations) {
         if(migration.version <= oldVersion || migration.version > newVersion) continue;

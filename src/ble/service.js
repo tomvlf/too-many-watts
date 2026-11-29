@@ -118,9 +118,9 @@ function Service(args = {}) {
         return true;
     }
 
-    // Keep decoded messages visible in the console when no application callback was supplied.
+    // Keep decoded messages visible in the debug log when no application callback was supplied.
     function defaultCallback(msg) {
-        console.log(`ble: ${getName()} on-data: `, msg);
+        print.log(`ble: ${getName()} on-data: `, msg);
     }
 
     // if a parser is not configured in the spec object the default one will used

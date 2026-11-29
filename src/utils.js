@@ -5,7 +5,7 @@
  * formatting. None of these helpers stores training data.
  */
 
-import { exists, existance, first, last, equals, isObject, isFunction, isArray } from './functions.js';
+import { print,  exists, existance, first, last, equals, isObject, isFunction, isArray } from './functions.js';
 
 /**
  * Turn text characters that have a special meaning in HTML into harmless character references. Use
@@ -76,6 +76,7 @@ function dateToDashString(date) {
     return `${day}-${month}-${year}-at-${hour}-${minute}h`;
 }
 
+/** Build an hours:minutes:seconds:milliseconds stamp used to prefix console log lines. */
 function time() {
     const date = new Date();
     const hours = (date.getHours()).toString().padStart(2,'0');
@@ -154,14 +155,17 @@ function isToday(dateString) {
     );
 }
 
+/** Round a number to a fixed number of decimal places (three by default). */
 function format(x, precision = 1000) {
     return Math.round(x * precision) / precision;
 }
 
+/** Convert a speed from kilometres per hour into metres per second. */
 function kphToMps(kph) {
     return format(kph / 3.6);
 };
 
+/** Convert a speed from metres per second back into kilometres per hour. */
 function mpsToKph(mps) {
     return 3.6 * mps;
 };
@@ -199,7 +203,7 @@ async function backoff(args = {}) {
             return success(result);
         } catch(e) {
             if(max <= 0) return fail(e);
-            if(exists(msg)) console.log(`:retry :${msg} :in ${rate(wait)} :left ${max}`);
+            if(exists(msg)) print.log(`:retry :${msg} :in ${rate(wait)} :left ${max}`);
             await new Promise(resolve => setTimeout(resolve, wait));
             return recur(max-1, rate(wait), fn, success, fail, msg);
         }
@@ -225,14 +229,17 @@ function semicirclesToDeg(semicircles) {
     return semicircles * dob;
 }
 
+/** Count how many decimal digits a whole number has, such as 3 for 745 watts. */
 function digits(n) {
     return Math.log(n) * Math.LOG10E + 1 | 0;
 }
 
+/** Pick a random whole number between min and max, both ends included. */
 function rand(min = 0, max = 10) {
     return Math.floor(Math.random() * (max - min + 1) + min);
 }
 
+// Plain comparisons used by sort and filter callbacks: each reports whether a relates to b.
 function gte(a, b) { return a >= b; }
 function lte(a, b) { return a <= b; }
 function gt(a, b) { return a > b; }
@@ -277,6 +284,7 @@ function translate(value, leftMin, leftMax, rightMin, rightMax) {
  * These two helpers translate between hexadecimal colour text and numeric red/green/blue channel
  * lists for chart colour calculations.
  */
+// Convert a CSS hex color such as "#65e4be" to its red/green/blue number parts and back.
 function hexColorToArray(hex) {
     return hex.replace('#','').match(/.{1,2}/g).map(x => parseInt(x, 16));
 }
@@ -317,6 +325,7 @@ function toJsTimestamp(fitTimestamp) {
     return (fitTimestamp * 1000) + garmin_epoch;
 }
 
+/** Take the current moment and express it as FIT seconds, ready for a workout record. */
 function now() {
     return toFitTimestamp(Date.now());
 }

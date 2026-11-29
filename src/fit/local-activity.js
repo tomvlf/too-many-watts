@@ -10,7 +10,7 @@
 // Local Activity Encoder
 //
 
-import { first, last, empty, expect, } from '../functions.js';
+import { print,  first, last, empty, expect, } from '../functions.js';
 import { profiles } from './profiles/profiles.js';
 import productMessageDefinitions from './profiles/product-message-definitions.js';
 import { CRC } from './crc.js';
@@ -267,24 +267,24 @@ function LocalActivity(args = {}) {
         const _records = window.structuredClone(records);
         const _laps = window.structuredClone(laps);
         const _events = window.structuredClone(events);
-        console.log('----');
-        console.log('records');
-        console.log(_records.map(timestampToDate));
-        // console.log(records);
-        console.log('laps');
-        console.log(_laps.map(timestampToDate));
-        // console.log(laps);
-        console.log('events');
-        console.log(_events.map(timestampToDate));
-        // console.log(events);
-        console.log('----');
+        print.log('----');
+        print.log('records');
+        print.log(_records.map(timestampToDate));
+        // print.log(records);
+        print.log('laps');
+        print.log(_laps.map(timestampToDate));
+        // print.log(laps);
+        print.log('events');
+        print.log(_events.map(timestampToDate));
+        // print.log(events);
+        print.log('----');
     }
 
     // Log a cloned subset of useful data records, hiding definition/header detail for debugging.
     function printFITjs(structure) {
         const select = ['record', 'event', 'lap', 'session', 'activity'];
 
-        console.log('----');
+        print.log('----');
         const _structure = window.structuredClone(structure);
         const _filtered = [];
         for(let record of _structure) {
@@ -297,8 +297,8 @@ function LocalActivity(args = {}) {
                 }
             }
         }
-        console.log(_filtered);
-        console.log('----');
+        print.log(_filtered);
+        print.log('----');
     }
 
     // {records: [{<field>: Any}], laps: [{<field>: Any}]}

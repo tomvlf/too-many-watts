@@ -21,3 +21,10 @@ app.example.com {
         respond "{err.status_code} {err.status_text}" {err.status_code}
     }
 }
+
+# Force plaintext HTTP to HTTPS. Caddy already redirects when it manages the
+# site's TLS, but this makes the redirect explicit so no page is ever served
+# over an unencrypted connection.
+http://app.example.com {
+    redir https://app.example.com{uri} permanent
+}

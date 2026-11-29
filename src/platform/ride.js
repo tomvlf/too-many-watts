@@ -16,6 +16,7 @@ const powerZones = [
     {max: Infinity, name: 'Z7 · Neuromuscular', color: '#FE340B'},
 ];
 
+/** Name the power zone a target falls in, so the profile can colour and label it. */
 export function ridePowerZone(power, ftp) {
     if(!Number.isFinite(power) || !Number.isFinite(ftp) || ftp <= 0) return null;
     return powerZones.find(zone => power / ftp < zone.max) || powerZones.at(-1);

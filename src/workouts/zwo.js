@@ -152,6 +152,7 @@ function OffStep(element) {
     return attributesToStep(spec);
 }
 
+/** Recognize the text-message tag whatever letter case the file uses. */
 function isTextEventTag(name) {
     return equals(String(name).toLowerCase(), 'textevent');
 }
@@ -1007,6 +1008,7 @@ function Body() {
     });
 }
 
+/** Join slope/time or slope/distance pairs back into the comma-separated text Sim and Track store. */
 function encodeSim(arr) {
     return arr.join(',');
 }

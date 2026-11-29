@@ -80,7 +80,7 @@ class Watch {
                 // reset to slope mode 0% when workout is done
                 xf.dispatch('ui:slope-target-set', 0);
                 xf.dispatch('ui:mode-set', ControlMode.sim);
-                console.log(`Workout done!`);
+                print.log(`Workout done!`);
             }
         });
         xf.sub('db:workout',       workout => {
@@ -93,7 +93,7 @@ class Watch {
             } else {
                 self.workoutType = "workout";
             }
-            console.log(`:workout :type ${self.workoutType}`);
+            print.log(`:workout :type ${self.workoutType}`);
             self.dispatchTextEvent();
         });
         xf.sub('db:power1s', self.onPower1s.bind(this));

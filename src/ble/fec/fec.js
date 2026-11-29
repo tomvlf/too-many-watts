@@ -8,7 +8,7 @@
 //
 // FEC over BLE
 //
-import { exists, expect, compose2, wait } from '../../functions.js';
+import { print,  exists, expect, compose2, wait } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { ControlMode, } from '../enums.js';
 import { Service } from '../service.js';
@@ -53,7 +53,7 @@ function FEC(args = {}) {
 
     // Alternate reply handler, currently not wired in spec; log a response and release the write gate.
     function onControlResponse(msg) {
-        console.log(`ble: fec: on-control-response: `, msg);
+        print.log(`ble: fec: on-control-response: `, msg);
         let control = service.characteristics.control;
         control.release();
     }
@@ -63,7 +63,7 @@ function FEC(args = {}) {
         let control = service.characteristics.control;
 
         await wait(txRate);
-        console.log(`${userData.userWeight()} ${userData.bikeWeight()}`);
+        print.log(`${userData.userWeight()} ${userData.bikeWeight()}`);
         let resUserData = await setUserData({
             userWeight: userData.userWeight(),
             bikeWeight: userData.bikeWeight()

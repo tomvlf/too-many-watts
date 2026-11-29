@@ -8,7 +8,7 @@
 //
 // Web Serial
 //
-import { existance } from '../functions.js';
+import { print,  existance } from '../functions.js';
 import { SerialPort } from './web-serial-polyfill.js';
 
 const values = {
@@ -136,9 +136,9 @@ function SerialDriver(args = {}) {
         }
     }
 
-    // With no application callback, make received packets visible in the browser console.
+    // With no application callback, trace received packets through the gated debug log.
     function defaultOnData(data) {
-        console.log(data);
+        print.log(data);
     }
 
     // Send only the bytes covered by this DataView, not unrelated bytes in its backing buffer.

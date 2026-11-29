@@ -9,7 +9,7 @@
  * replaces the picture after workout, reference-power, or screen-size changes.
  */
 
-import { xf, exists, existance, equals, clamp, debounce, toFixed  } from '../functions.js';
+import { print,  xf, exists, existance, equals, clamp, debounce, toFixed  } from '../functions.js';
 import { formatTime, translate } from '../utils.js';
 import { models } from '../models/models.js';
 import { g } from './graph.js';
@@ -30,7 +30,7 @@ import { html, setHTML } from '../html.js';
  */
 function powerToHeight(power, powerMax, viewPort) {
     const height = translate(power, 0, powerMax, 0, viewPort.height * 0.90);
-    // console.log(`${viewPort.height} -> ${height}`);
+    // print.log(`${viewPort.height} -> ${height}`);
     if(height < (viewPort.height * 0.10)) {
         return viewPort.height * 0.14;
     }

@@ -19,6 +19,8 @@ const powerZoneStops = [
 
 let gradientSequence = 0;
 
+// Build the SVG colour gradient that shades a profile by power zone; the caller's
+// id links the gradient definition to the one chart that uses it.
 function renderPowerGradient(id, maxWatts, threshold, top, bottom) {
     const visibleStops = powerZoneStops.filter(([share]) => share * threshold <= maxWatts);
     const stops = visibleStops.map(([share, color]) =>

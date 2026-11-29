@@ -5,7 +5,7 @@
  * tracking.
  */
 
-import { xf, equals, exists, first, } from './functions.js';
+import { print,  xf, equals, exists, first, } from './functions.js';
 import { models } from './models/models.js';
 import { Status, ControlMode, } from './ble/enums.js';
 
@@ -44,7 +44,7 @@ function Course() {
     function restore() {
     }
     function onCourseIndex(courseIndex) {
-        console.log(`:course :index ${courseIndex}`);
+        print.log(`:course :index ${courseIndex}`);
         index = courseIndex;
     }
     /**
@@ -56,7 +56,7 @@ function Course() {
 
         while((pointIndex % maxPointIndex) < course.points.length) {
             if((value % courseDistance) > course.points[pointIndex].distance) {
-                // console.log(`< ${pointIndex}/${value} : ${pointIndex} ${course.points[pointIndex].distance}`);
+                // print.log(`< ${pointIndex}/${value} : ${pointIndex} ${course.points[pointIndex].distance}`);
                 pointIndex += 1;
             } else {
                 var p0 = course.points[pointIndex-1]?.distance ?? 0;
@@ -65,7 +65,7 @@ function Course() {
                 var p0d = Math.abs(p0 - value);
                 var p1d = Math.abs(p1 - value);
 
-                // console.log(`>= ${pointIndex}/${value} : ${p0} ~${p0d}, ${p1} ~${p1d}`);
+                // print.log(`>= ${pointIndex}/${value} : ${p0} ~${p0d}, ${p1} ~${p1d}`);
 
                 if(p0d < p1d) {
                     xf.dispatch('course:position', {
@@ -104,7 +104,7 @@ function Course() {
         course = workout;
 
         if(exists(course?.points)) {
-            console.log(first(course.points).y);
+            print.log(first(course.points).y);
 
             setCourse(course);
             setSegment(index);
@@ -137,7 +137,7 @@ function Course() {
 
         xf.dispatch(`ui:slope-target-set`, slope);
         xf.dispatch(`ui:mode-set`, ControlMode.sim);
-        console.log(`start a course ...`);
+        print.log(`start a course ...`);
     }
     /** Cache the route's point/segment bounds and total distance for subsequent distance updates. */
     function setCourse(course) {

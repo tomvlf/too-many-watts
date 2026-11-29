@@ -111,7 +111,7 @@ function ReactiveConnectable(args = {}) {
 
         if('batteryLevel' in data) {
             xf.dispatch(`${getIdentifier()}:batteryLevel`, data.batteryLevel);
-            console.log(`:ble :device ${connectable.getName()} ${getIdentifier()} :battery-level ${data.batteryLevel}`);
+            print.log(`:ble :device ${connectable.getName()} ${getIdentifier()} :battery-level ${data.batteryLevel}`);
         }
 
         if('currentSaturatedHemoglobin' in data) {

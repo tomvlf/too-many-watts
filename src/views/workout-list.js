@@ -10,7 +10,7 @@
  * also pictures described by shapes rather than image files.
  */
 
-import { xf, exists, empty, equals, debounce } from '../functions.js';
+import { print,  xf, exists, empty, equals, debounce } from '../functions.js';
 import { html, raw, setHTML } from '../html.js';
 import { models } from '../models/models.js';
 import { intervalsToGraph, courseToGraph, renderInfo } from './workout-graph.js';
@@ -266,7 +266,7 @@ class WorkoutListItem extends HTMLElement {
         xf.dispatch('ui:workout:select', this.id);
     }
     onRemove(e) {
-        console.log(`:ui :workout :remove :id '${this.id}'`);
+        print.log(`:ui :workout :remove :id '${this.id}'`);
         xf.dispatch('ui:workout:remove', this.id);
     }
     onUpdate(value) {

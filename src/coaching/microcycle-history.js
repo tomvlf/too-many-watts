@@ -56,6 +56,7 @@ export function microcycleRevisionHistory(data, limit = 10) {
         .slice(0, limit).map(clone);
 }
 
+/** Shrink a workout to the few fields the audit trail records, or null when there is no workout. */
 const workoutAudit = workout => workout ? {
     workoutId: workout.id,
     date: workout.date,
@@ -67,6 +68,7 @@ const workoutAudit = workout => workout ? {
     environment: workout.environment,
 } : null;
 
+/** Read one plan as a seven-day microcycle projection so forecasts can compare before and after. */
 const projectionFor = (plan, startDate) => {
     const endDate = addDays(startDate, 6);
     return {sessions: (plan?.workouts || []).filter(workout =>
@@ -144,4 +146,5 @@ export function microcycleAuditTrail(data) {
         String(b.acceptedAt).localeCompare(String(a.acceptedAt))).map(clone);
 }
 
+/** Difference between the forecast load totals, rounded to one decimal place. */
 const roundLoad = (before, after) => Math.round((after - before) * 10) / 10;

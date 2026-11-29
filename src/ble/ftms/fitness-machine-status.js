@@ -9,7 +9,7 @@
 // 4.17 Fitness Machine Status (characteristic)
 //
 
-import { equals, exists, existance } from '../../functions.js';
+import { print,  equals, exists, existance } from '../../functions.js';
 import { hex } from '../../utils.js';
 
 import { control } from './control-point.js';
@@ -21,7 +21,7 @@ const logs = true;
 // Keep status diagnostics behind one logging switch.
 function log(msg) {
     if(logs) {
-        console.log(msg);
+        print.log(msg);
     }
 }
 

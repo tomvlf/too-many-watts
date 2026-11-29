@@ -10,6 +10,7 @@
  * a button usually sends a request rather than saving or controlling hardware itself.
  */
 
+import { print } from '../functions.js';
 import './connection-switch.js';
 import './data-views.js';
 import './effect-views.js';
@@ -28,8 +29,9 @@ import './watch.js';
 import './ant-device-scan.js';
 import './keyboard.js';
 
+// Log a marker once every screen component file has been imported and registered.
 function start() {
-    console.log('start views.');
+    print.log('start views.');
 }
 
 start();

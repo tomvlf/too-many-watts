@@ -48,6 +48,8 @@ const WORDS = {
  */
 const wordsFor = plan => WORDS[plan?.sport === 'running' || plan?.workouts?.[0]?.sport === 'running' ? 'running' : 'cycling'];
 
+// Small helpers that turn plan data into the words and marks the page shows: names, date ranges,
+// day counts and status chips.
 const phaseName = type => PHASES[type]?.[0] || String(type ?? '').replaceAll('_', ' ');
 /**
  * Format a calendar-only date in UTC so the displayed day does not shift with the browser's time

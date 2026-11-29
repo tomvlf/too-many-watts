@@ -5,7 +5,7 @@
  * model/storage calls, so changing a live reading alone does not save it.
  */
 
-import { xf, exists, equals } from './functions.js';
+import { print,  xf, exists, equals } from './functions.js';
 import { models } from './models/models.js';
 import { Sound } from './sound.js';
 import { idb } from './storage/idb.js';
@@ -189,7 +189,7 @@ xf.reg('ble:openBikeControl:buttonState', (messages, db) => {
 xf.reg(models.sources.prop, (sources, db) => {
     db.sources = models.sources.set(db.sources, sources);
     models.sources.backup(db.sources);
-    console.log(db.sources);
+    print.log(db.sources);
 });
 
 xf.reg(models.dockMode.prop, (value, db) => {
@@ -593,7 +593,7 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
  * in the app:start handler.
  */
 function start () {
-    console.log('start db');
+    print.log('start db');
     xf.dispatch('db:start');
 
     // UI test

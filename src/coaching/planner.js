@@ -447,6 +447,10 @@ const RUN_STRENGTH_ADVICE = 'Consider progressive strength training for running 
     'for unfamiliar heavy or plyometric exercises, and account for the extra fatigue; strength is not scheduled or tracked here.';
 
 /**
+ * Check a whole plan against every safety and consistency rule: phase coverage, session limits,
+ * weekly caps, hard-session spacing and progression ceilings. Throw when any rule is broken and
+ * return the list of warnings otherwise.
+ *
  * @param {string|null} [asOf=null] - Adaptation date. Session spike caps apply only to scheduled sessions
  *   on or after it: completed sessions are history and overdue ones can no longer be reshaped.
  */

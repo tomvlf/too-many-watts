@@ -157,6 +157,11 @@ export function prepareBackupRestore(backup) {
     };
 }
 
+/**
+ * Save the validated backup, storage system by storage system, and report what was restored. Each
+ * system commits on its own, so a later coaching failure is reported without undoing restored
+ * workouts and files.
+ */
 export async function commitBackupRestore(prepared) {
     const database = await openDatabase();
     const report = {
@@ -205,6 +210,7 @@ export async function commitBackupRestore(prepared) {
     } finally { database.close(); }
 }
 
+/** Check the backup and restore it in one call, for screens that do not need the two steps split. */
 export async function restoreBackup(backup) {
     const prepared = prepareBackupRestore(backup);
     return commitBackupRestore(prepared);

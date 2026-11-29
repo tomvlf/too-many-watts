@@ -5,7 +5,7 @@
  * messages to tolerate before displaying zero.
  */
 
-import { equals, expect, clamp, } from '../../functions.js';
+import { print,  equals, expect, clamp, } from '../../functions.js';
 
 /**
  * Keep the previous reading for one sensor. resolution converts supplied time
@@ -55,7 +55,7 @@ function RevsOverTime(args = {}) {
     // Change how many unchanged/too-close samples may retain the previous reading.
     function setMaxRateCount(maxCount) {
         maxRateCount = maxCount ?? defaults.maxRateCount;
-        console.log(`maxRateCount: ${maxRateCount}`);
+        print.log(`maxRateCount: ${maxRateCount}`);
         return maxRateCount;
     }
 
@@ -192,7 +192,7 @@ function RateAdjuster(args = {}) {
 
         const maxRateCount = clamp(2, 15, Math.round(_maxStillTime / tsAvgDiff) - 1);
 
-        console.log(`rateAdjuster on: ${sensor} tsAvgDiff: ${tsAvgDiff} result: ${maxRateCount}`);
+        print.log(`rateAdjuster on: ${sensor} tsAvgDiff: ${tsAvgDiff} result: ${maxRateCount}`);
 
         return maxRateCount;
     }

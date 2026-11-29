@@ -8,7 +8,7 @@
  * text are escaped before insertion into HTML so they remain text, not page code.
  */
 
-import { xf, formatDate, } from '../functions.js';
+import { print,  xf, formatDate, } from '../functions.js';
 import { html, setHTML } from '../html.js';
 import { models } from '../models/models.js';
 import { formatTime, } from '../utils.js';
@@ -327,7 +327,7 @@ class ActivityItem extends HTMLElement {
     // Route card requests: show menus, delete locally, download, or ask a provider to upload.
     // Later success/failure messages change the indicator, not the stored ride here.
     onAction(action) {
-        console.log(action, this.id);
+        print.log(action, this.id);
 
         if(action === ':options') {
             this.classList.toggle('options');

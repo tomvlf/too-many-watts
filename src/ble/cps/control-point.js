@@ -5,14 +5,14 @@
  * implemented. Nothing in this file writes to a device.
  */
 
-import { existance, dataviewToArray }  from '../../functions.js';
+import { print,  existance, dataviewToArray } from '../../functions.js';
 
 const logs = true;
 
 // Keep diagnostic output behind the module's logging switch.
 function log(msg) {
     if(logs) {
-        console.log(msg);
+        print.log(msg);
     }
 }
 

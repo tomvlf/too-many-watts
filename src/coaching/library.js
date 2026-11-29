@@ -21,6 +21,8 @@ export const TEMPLATE_RULES = Object.freeze({});
 const TECHNIQUE_TEMPLATES = new Set([
     'Cadence Foundations 30', 'Cadence Control 40', 'Cadence Endurance 50',
 ]);
+// Small measuring helpers used while fitting a template: total seconds, seconds of hard work,
+// number of hard efforts, and rounding to two decimals.
 const total = steps => steps.reduce((sum, s) => sum + s.duration, 0);
 const hardSeconds = (steps, rules) => total(steps.filter(s => s.power > rules.libraryHardPowerThreshold));
 const efforts = (steps, rules) => steps.filter(s => s.power >= rules.libraryEffortPowerThreshold).length;

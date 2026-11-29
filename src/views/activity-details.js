@@ -9,6 +9,7 @@
 
 import { html } from '../html.js';
 
+// Number helpers for the metric rows: num rejects missing values, round formats for display.
 const num = value => typeof value === 'number' && Number.isFinite(value);
 const round = (value, digits = 0) => Number(value.toFixed(digits)).toLocaleString('en', {maximumFractionDigits: digits});
 

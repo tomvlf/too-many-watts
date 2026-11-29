@@ -9,7 +9,7 @@
  * (pictures made from shapes) that the browser can safely resize.
  */
 
-import { xf, empty, } from '../functions.js';
+import { print,  xf, empty, } from '../functions.js';
 import { isoDate, isoDateToWeekDay } from '../utils.js';
 import { html, raw, setHTML } from '../html.js';
 import { models } from '../models/models.js';
@@ -77,10 +77,10 @@ class PlannedList extends HTMLElement {
         }
 
         if(action === ':intervals:athlete:sucess') {
-            console.log(':intervals:athlete:sucess');
+            print.log(':intervals:athlete:sucess');
         }
         if(action === ':intervals:athlete:fail') {
-            console.log(':intervals:athlete:fail');
+            print.log(':intervals:athlete:fail');
         }
 
         if(action === ':trainingPeaks:wod') {
@@ -267,7 +267,7 @@ class PlannedListItem extends HTMLElement {
         this.selected = false;
     }
     onRemove() {
-        console.log(`:remove`);
+        print.log(`:remove`);
         // TODO: delete
     }
     onToggle() {

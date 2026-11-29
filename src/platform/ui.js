@@ -24,6 +24,10 @@ import { mountVersions, versionMarkup } from './version.js';
 import { requestPersistentStorage, storageStatus } from '../storage/persist.js';
 import { routes, mobileTabs, moreRoutes, openOnMobile, parsePlatformRoute } from './router.js';
 import { APP_EVENTS, COACH_EVENTS, ACTIVITY_EVENTS, DB_EVENTS } from '../state/events.js';
+/**
+ * Draw the small line icons used in navigation, settings and cards. `icon` wraps path data in a
+ * shared svg shell; `dot` adds the round marks some icons are built from.
+ */
 const icon = paths => html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" fill="none"
     stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${raw(paths)}</svg>`;
 const dot = (x, y) => html`<circle cx="${x}" cy="${y}" r="1.6" fill="currentColor" stroke="none"/>`;
@@ -57,6 +61,10 @@ const stat = (label, value, unit = '') => html`<div class="stat"><span>${label}<
 const stepSignature = step => [step.power, step.cadence, step.slope].map(value =>
     Number.isFinite(value) ? value : '').join(':');
 
+/**
+ * Collapse a workout's flat step list into display blocks: a run of steps moving one way becomes a
+ * ramp, and a repeated step pattern becomes one block carrying a repeat count.
+ */
 function workoutBlocks(workout) {
     const steps = (workout?.intervals || []).flatMap(interval => interval.steps || []);
     const blocks = [];

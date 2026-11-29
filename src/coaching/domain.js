@@ -121,6 +121,8 @@ export const mean = values => values.length ? sum(values) / values.length : null
 export const positive = value => Number.isFinite(value) && value > 0;
 export const round = value => Math.round(value * 100) / 100;
 
+// Two checks used while validating coaching rules: a number inside its allowed range, and a list
+// of numbers that must each be larger than the one before it.
 const bounded = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 const increasingThresholds = values => Array.isArray(values) && values.length > 0 &&
     values.every((value, i) => positive(value) && (i === 0 || value > values[i - 1]));

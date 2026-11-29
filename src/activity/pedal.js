@@ -5,6 +5,11 @@
  */
 export const AUTO_PAUSE_SECONDS = 5;
 
+/**
+ * Decide the watch action for one second of riding: start when a stopped watch sees pedaling,
+ * resume when a paused one does, and pause once the rest seconds reach the limit. The returned
+ * idleSeconds carries the running rest count to the next call.
+ */
 export function evaluatePedalState({
     power,
     watchStatus,

@@ -4,8 +4,12 @@
  * text in the page, not hidden behind a blank screen.
  */
 import { setAccountScope } from '../storage/account.js';
+import { registerUnhandledRejection } from './unhandled-rejection.js';
 
 const root = document.querySelector('#platform');
+
+// Cover background promise failures from the first moment of startup.
+registerUnhandledRejection();
 
 /**
  * Select unscoped local storage without deleting older account data, redirect the retired account

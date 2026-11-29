@@ -223,10 +223,13 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/mobile)" = "200"
           test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18080/)" = "405"
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/.git/config)" = "404"
+          # Source maps must not be published: they reconstruct the original source.
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/ui.js.map)" = "404"
           headers="$(curl -sSI http://127.0.0.1:18080/ | tr -d '\r')"
           grep -qi '^Content-Security-Policy:' <<<"$headers"
           grep -qi '^X-Content-Type-Options: nosniff' <<<"$headers"
           grep -qi '^X-Frame-Options: DENY' <<<"$headers"
+          grep -qi '^Strict-Transport-Security:' <<<"$headers"
 
       - name: Upload image scan report
         if: ${{ always() && hashFiles('trivy-image.json') != '' }}
@@ -345,7 +348,10 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/mobile)" = "200"
           test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18081/)" = "405"
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/.git/config)" = "404"
+          # Source maps must not be published: they reconstruct the original source.
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18081/ui.js.map)" = "404"
           headers="$(curl -sSI http://127.0.0.1:18081/ | tr -d '\r')"
           grep -qi '^Content-Security-Policy:' <<<"$headers"
           grep -qi '^X-Content-Type-Options: nosniff' <<<"$headers"
           grep -qi '^X-Frame-Options: DENY' <<<"$headers"
+          grep -qi '^Strict-Transport-Security:' <<<"$headers"

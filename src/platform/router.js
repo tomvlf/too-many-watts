@@ -33,6 +33,11 @@ export const routeAliases = Object.freeze({
 
 export const openOnMobile = new Set(['Up next', 'workout-notes', 'calendar-month']);
 
+/**
+ * Split a #/page/item address into the page to show and the item selected on it. Unknown page
+ * names fall back to the dashboard, and retired names are redirected to the page that replaced
+ * them.
+ */
 export function parsePlatformRoute(hash) {
     const [name, id] = String(hash || '').replace(/^#\/?/, '').split('/');
     let selectedId = '';

@@ -7,7 +7,7 @@
  * disconnectedCallback when it leaves. The constructor finds its existing controls.
  */
 
-import { xf, empty, last } from '../functions.js';
+import { print,  xf, empty, last } from '../functions.js';
 import { html, insertHTML } from '../html.js';
 import { models } from '../models/models.js';
 import { utils } from '../ant/message.js';
@@ -86,7 +86,7 @@ class Request extends HTMLElement {
 
         els.forEach(el => el.style.backgroundColor = '#fff');
         el.style.backgroundColor = '#efefef';
-        console.log(`:view :device-selected ${id}`);
+        print.log(`:view :device-selected ${id}`);
         xf.dispatch(`ui:ant:request:selected`, id);
     }
     show() {

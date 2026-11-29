@@ -9,7 +9,7 @@
  * its listeners. Rendering only changes the page, not a saved workout library.
  */
 
-import { xf, equals, exists, empty, first, second, last, toFixed } from '../functions.js';
+import { print,  xf, equals, exists, empty, first, second, last, toFixed } from '../functions.js';
 import { models, } from '../models/models.js';
 import { formatTime } from '../utils.js';
 import { zwo } from '../workouts/zwo.js';
@@ -417,7 +417,7 @@ function Editor() {
         workout.meta = Object.assign(workout.meta, meta);
         workout.intervals = Object.assign(workout.intervals, intervals);
 
-        console.log(workout);
+        print.log(workout);
     }
     function format(args = {}) {
         return toZwo(workout);
@@ -739,7 +739,7 @@ class WorkoutEditor extends HTMLElement {
         this.editor.save();
         const file = this.editor.format({format: 'zwo'});
         const name = `${this.editor.getName()}.zwo`;
-        console.log(file);
+        print.log(file);
         fileHandler.download()(file, name, fileHandler.Type.TextPlain);
     }
 }

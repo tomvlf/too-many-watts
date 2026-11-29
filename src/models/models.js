@@ -6,7 +6,7 @@
  * explicitly call browser storage.
  */
 
-import { xf, exists, existance, empty, equals, mavg, avg, max,
+import { print,  xf, exists, existance, empty, equals, mavg, avg, max,
          first, second, last, clamp, toFixed, isArray,
          isString, isObject } from '../functions.js';
 
@@ -79,7 +79,7 @@ class Model {
         const self = this;
         if(self.isValid(value)) {
             self.state = value;
-            // console.log(`${this.prop} : ${this.state}`);
+            // print.log(`${this.prop} : ${this.state}`);
             return value;
         } else {
             self.defaultOnInvalid(value);
@@ -871,7 +871,7 @@ class Activity extends Model {
         // migrate summary.status String to {strava: String, intervals: String}
         records.forEach((record) => {
             if(typeof record.summary.status === 'string') {
-                console.log(`:activity :migrating `, record.id);
+                print.log(`:activity :migrating `, record.id);
                 record.summary.status = {strava: 'none', intervals: 'none'};
                 idb.put('activity', record);
             }
@@ -940,7 +940,7 @@ class Workout extends Model {
         if(isArray(result) || isObject(result)) {
             const view = new DataView(result);
             const courseJS = fit.localCourse.decode(view, name);
-            console.log(courseJS);
+            print.log(courseJS);
             return courseJS;
         }
         return zwo.readToInterval(result);
@@ -1066,7 +1066,7 @@ class Workouts extends Model {
      */
     save(workout) {
         const self = this;
-        console.log(`:models :workouts :save`);
+        print.log(`:models :workouts :save`);
         return idb.putChecked(self.name, idb.setId(workout));
     }
     remove(workouts, id) {
@@ -1084,6 +1084,9 @@ class Workouts extends Model {
     }
 }
 
+/**
+ * Report whether the timestamp falls on an earlier calendar day than today.
+ */
 function yesterdayOrOlder(timestamp) {
     return new Date().getDate() - new Date(timestamp).getDate() > 0;
 }
@@ -1134,11 +1137,11 @@ class Planned {
         return this.data.workouts.length === 0;
     }
     restore() {
-        console.log(':planned :restore');
+        print.log(':planned :restore');
 
         this.data = this.storage.restore();
 
-        console.log(`:planned :up-to-date`);
+        print.log(`:planned :up-to-date`);
         xf.dispatch(`action:planned`, ':data');
     }
     backup() {
@@ -1219,7 +1222,7 @@ function Session(args = {}) {
     async function restore(db) {
         const sessions = await idb.getAllChecked(`${name}`);
         xf.dispatch(`${name}:restore`, sessions);
-        console.log(`:idb :restore '${name}' :length ${sessions.length}`);
+        print.log(`:idb :restore '${name}' :length ${sessions.length}`);
 
         let session = last(sessions);
 
@@ -1401,7 +1404,7 @@ function Session(args = {}) {
         if(equals(db.elapsed % 60, 0)) {
             // models.session.backup(db);
             backup(db);
-            console.log(`backing up of ${db.records.length} records ...`);
+            print.log(`backing up of ${db.records.length} records ...`);
         }
     }
 

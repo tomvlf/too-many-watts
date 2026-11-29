@@ -15,9 +15,11 @@ import { openCoachingStorage } from './storage.js';
 import { FAMILIES } from './workouts.js';
 
 const KEY = 'too-many-watts-coaching-v1';
+/** The blank saved record: no profile, goal, activities, snapshots, revisions or plan yet. */
 const empty = () => ({version: VERSION, profile: null, goal: null, activities: [],
     snapshots: [], revisions: [], plan: null, safetyStatus: null, microcycleReviews: []});
 
+// A plain object is a data record (not a list or function), the only shape accepted in saved state.
 const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 /** Validate the Coach state shape before it reaches rendering or planning logic. */

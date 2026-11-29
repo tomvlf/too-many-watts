@@ -7,7 +7,7 @@
  * special numbers meaning "not available"; no function here sends radio data.
  */
 
-import { equals, existance, curry2, xor,
+import { print,  equals, existance, curry2, xor,
          nthBit, nthBitToBool } from '../functions.js';
 import { format } from '../utils.js';
 import { DataPage } from './common.js';
@@ -370,7 +370,7 @@ function EquipmentType() {
         if(equals(number, 23)) return 'Climber';
         if(equals(number, 24)) return 'Nordic Skier';
         if(equals(number, 25)) return 'Trainer/Stationary Bike';
-        // console.log(`Unknown equipment type number: ${number}`);
+        // print.log(`Unknown equipment type number: ${number}`);
         return 'Unset';
     };
 
@@ -381,7 +381,7 @@ function EquipmentType() {
         if(equals(str, 'Climber'))                 return 23;
         if(equals(str, 'Nordic Skier'))            return 24;
         if(equals(str, 'Trainer/Stationary Bike')) return 25;
-        console.log('Unknown equipment type name');
+        print.log('Unknown equipment type name');
         return 25;
     };
 

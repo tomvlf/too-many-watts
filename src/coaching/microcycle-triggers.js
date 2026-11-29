@@ -15,6 +15,8 @@ const REVIEW_TRIGGERS = Object.freeze({
     weekly: 'A new seven-day review is due.',
 });
 
+// Two trigger checks used below: whether the athlete's availability settings changed since the plan
+// was made, and whether recent load has risen faster than the configured ramp limit.
 const availabilityChanged = (data) => {
     const current = data.profile;
     const planned = data.plan.profileSnapshot || data.snapshots?.at(-1)?.profileInputs || null;

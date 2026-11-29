@@ -9,7 +9,7 @@
 // Race Controller Service
 //
 
-import { expect } from '../../functions.js';
+import { print,  expect } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
 import { Characteristic } from '../characteristic.js';
@@ -65,14 +65,14 @@ function RCS(args = {}) {
 
     // Forward a decoded reply to the unfinished shared-key step.
     function onResponse(msg) {
-        console.log(`ble: rcs: on-response: `, msg);
+        print.log(`ble: rcs: on-response: `, msg);
         // Step 3: create shared key
         crypto.createSharedKey(msg);
     }
 
     // Unwired diagnostic callback retained for future control-channel handling.
     function onControl(msg) {
-        console.log(`ble: rcs: on-control: `, msg);
+        print.log(`ble: rcs: on-control: `, msg);
     }
 
     const spec = {

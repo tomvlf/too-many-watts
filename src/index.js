@@ -5,7 +5,7 @@
  * offline registration belongs to platform/pwa.js.
  */
 
-import { xf } from './functions.js';
+import { print,  xf } from './functions.js';
 import './db.js';
 import './views/views.js';
 import './ble/devices.js';
@@ -33,9 +33,9 @@ function startServiceWorker() {
                 {type: 'module'}
             );
 
-            console.log(`SW: register success.`);
+            print.log(`SW: register success.`);
         } catch(err) {
-            console.log(`SW: register error: `, err);
+            print.log(`SW: register error: `, err);
         }
     };
 }
@@ -47,7 +47,7 @@ function startServiceWorker() {
  * active modules, and lets the rest of the UI boot in a consistent order.
  */
 function start() {
-    console.log('start app.');
+    print.log('start app.');
 
     // startServiceWorker(); // stable version only
     xf.dispatch('app:start');

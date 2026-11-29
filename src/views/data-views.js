@@ -10,7 +10,7 @@
  * text or styling. textContent displays words literally, not as HTML instructions.
  */
 
-import { xf, exists, existance, validate, equals, isNumber, last, empty, avg, toFixed, formatDate, } from '../functions.js';
+import { print,  xf, exists, existance, validate, equals, isNumber, last, empty, avg, toFixed, formatDate, } from '../functions.js';
 import { formatTime } from '../utils.js';
 import { models } from '../models/models.js';
 import { DialogMsg } from '../models/enums.js';
@@ -761,7 +761,7 @@ class ZStack extends HTMLElement {
     }
     onSources(value) {
         const index = parseInt(value[this.key] ?? this.activeIndex);
-        // console.log(`:onSources ${index} === ${this.activeIndex}`);
+        // print.log(`:onSources ${index} === ${this.activeIndex}`);
         if(index === this.activeIndex) return;
         this.activeIndex = index;
         this.render();
@@ -1414,7 +1414,7 @@ class NavigationStack extends HTMLElement {
     }
     // Route named navigation requests; the profile request uses the app's URL route.
     onAction(action) {
-        console.log(action);
+        print.log(action);
 
         if(action === 'settings') {
             this.switch('settings', this.tabs);
@@ -1503,7 +1503,7 @@ class ViewAction extends HTMLElement {
             if(stopPropagation) {
                 e.stopPropagation();
             }
-            // console.log(`action${topic}`, action, stopPropagation);
+            // print.log(`action${topic}`, action, stopPropagation);
             xf.dispatch(`action${topic}`, action);
             this.postAction();
         }, this.signal);
@@ -1615,13 +1615,13 @@ class OAuth extends HTMLElement {
     // Extract the provider from the addressed action; only Intervals is handled here.
     onAction(action) {
         const self = this;
-        console.log(action);
+        print.log(action);
 
         let service = action.split(':')[1];
 
         if(service === 'intervals') {
 
-            console.log(this.services[service]);
+            print.log(this.services[service]);
             if(this.services[service]) {
                 models.api[service].disconnect();
             } else {

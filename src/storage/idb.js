@@ -9,7 +9,7 @@
 // IDB
 //
 
-import { exists, existance, empty, } from '../functions.js';
+import { print,  exists, existance, empty, } from '../functions.js';
 import { uuid } from './uuid.js';
 import { runMainDatabaseMigrations } from './migrations.js';
 
@@ -58,13 +58,13 @@ function IDB(args = {}) {
      * successive cases so an older database receives every intervening update.
      */
     function open(name, version, storeNames) {
-        console.log(`:idb :open :db '${name}' :store-name '${storeNames}' ...`);
+        print.log(`:idb :open :db '${name}' :store-name '${storeNames}' ...`);
         let openReq = window.indexedDB.open(name, version);
 
         return new Promise((resolve, reject) => {
             openReq.onupgradeneeded = function(e) {
                 setDB(openReq.result);
-                console.log(`:idb :version ${db.version} :old ${e.oldVersion}`);
+                print.log(`:idb :version ${db.version} :old ${e.oldVersion}`);
 
                 runMainDatabaseMigrations({
                     oldVersion: e.oldVersion,
@@ -79,7 +79,7 @@ function IDB(args = {}) {
             };
             openReq.onsuccess = function() {
                 setDB(openReq.result);
-                console.log(`:idb :version ${db.version}`);
+                print.log(`:idb :version ${db.version}`);
                 return resolve(openReq.result);
             };
         });
@@ -89,7 +89,7 @@ function IDB(args = {}) {
         let deleteReq = db.deleteObjectStore(name);
 
         return promisify(deleteReq).then(res => {
-            console.log(`:idb :delete-store '${name}'`);
+            print.log(`:idb :delete-store '${name}'`);
             return res;
         }).catch(err => {
             console.error(`:idb :error :delete-store '${name}'`, err);
@@ -104,7 +104,7 @@ function IDB(args = {}) {
     function createStore(name, keyPath = 'id') {
         if (!db.objectStoreNames.contains(name)) {
             db.createObjectStore(name, {keyPath: keyPath});
-            console.log(`:idb :create-store '${name}'`);
+            print.log(`:idb :create-store '${name}'`);
         } else {
             console.warn(`:idb :error :createStore 'trying to create store with existing name: ${name}'`);
         }
@@ -122,13 +122,13 @@ function IDB(args = {}) {
 
     /** During a version upgrade, add any requested collections that the older database did not have. */
     async function update(storeNames) {
-        console.log(`:idb :update :stores ${storeNames}`);
+        print.log(`:idb :update :stores ${storeNames}`);
         // create IndexedDB > db > session, workouts
         await createStores(storeNames);
     }
 
     function latest(storeNames) {
-        console.log(`:idb :latest :stores ${storeNames}`);
+        print.log(`:idb :latest :stores ${storeNames}`);
     }
 
     /**
@@ -151,7 +151,7 @@ function IDB(args = {}) {
         }
 
         return promisify(req).then(res => {
-            console.log(`:idb :${method} :store '${storeName}' :success`);
+            print.log(`:idb :${method} :store '${storeName}' :success`);
             return res;
         }).catch(err => {
             console.error(`:idb :error :${method} :store '${storeName}'`, err);
@@ -283,7 +283,7 @@ function IDB(args = {}) {
                 id = uuid();
             };
             item.id = id;
-            console.log(`:idb :setId`, id);
+            print.log(`:idb :setId`, id);
         }
         return item;
     }

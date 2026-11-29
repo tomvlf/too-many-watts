@@ -6,7 +6,7 @@
  * translate training targets into outgoing control messages.
  */
 
-import { xf, equals, exists, existance, dataviewToArray } from '../functions.js';
+import { print,  xf, equals, exists, existance, dataviewToArray } from '../functions.js';
 import { time } from '../utils.js';
 import { events, keys } from './constants.js';
 import { message } from './message.js';
@@ -52,7 +52,7 @@ function Device(args = {}) {
         if(abortController) return;
         abortController = new AbortController();
         const options = {signal: abortController.signal};
-        console.log(`:ant :${profile} :start`);
+        print.log(`:ant :${profile} :start`);
         xf.sub(`ui:${name}:switch`, onSwitch, options);
         xf.sub(`ant:search:pair`, onPair, options);
         xf.sub('ant:search:cancel', onCancelSearch, options);
@@ -62,7 +62,7 @@ function Device(args = {}) {
     }
 
     function stop() {
-        console.log(`:ant :${profile} :stop`);
+        print.log(`:ant :${profile} :stop`);
         abortController?.abort();
         abortController = undefined;
         q.rejectAll();
@@ -129,7 +129,7 @@ function Device(args = {}) {
         xf.dispatch('ant:search:start');
         xf.dispatch(`${name}:connecting`);
         _searching = true;
-        console.log(`:channel :${channelNumber} :search `, config);
+        print.log(`:channel :${channelNumber} :search `, config);
 
         const commands = [
             message.unassignChannel.encode(config),
@@ -159,7 +159,7 @@ function Device(args = {}) {
             status: 'tracking'
         });
 
-        console.log(`:channel :${channelNumber} :track `, config);
+        print.log(`:channel :${channelNumber} :track `, config);
 
         await write(message.closeChannel.encode(config)); // 76
         await write(message.unassignChannel.encode(config)); // 65
@@ -253,7 +253,7 @@ function Device(args = {}) {
 
     // Begin waiting before dispatching bytes, so even an immediate reply can find its command.
     async function write(dataview) {
-        console.log(`[${time()}] :ant :tx ${dataviewToArray(dataview)}`);
+        print.log(`[${time()}] :ant :tx ${dataviewToArray(dataview)}`);
         const response = q.push(dataview);
         xf.dispatch('ant:driver:tx', dataview);
         return response;
@@ -355,7 +355,7 @@ function Controllable() {
         abortController = new AbortController();
         const options = {signal: abortController.signal};
         device.start();
-        console.log(':ant :controllable :start');
+        print.log(':ant :controllable :start');
         xf.sub('db:mode', onMode, options);
         xf.sub('db:powerTarget', onPowerTarget, options);
         xf.sub('db:resistanceTarget', onResistanceTarget, options);

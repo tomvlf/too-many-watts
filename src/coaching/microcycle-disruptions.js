@@ -81,6 +81,10 @@ export function normalizeDisruptionRows(rows = [], window) {
         environmentByDate, notesByDate, note}, window);
 }
 
+/**
+ * Build a same-family library variant of a session for a temporary indoor/outdoor requirement, or
+ * return null when no conservative variant of equal or lesser dose exists.
+ */
 const environmentVariant = ({workout, profile, state, environment, limit}) => {
     if(!environment || environment === 'either') return workout;
     if(workout.suitability && !workout.suitability.includes(environment)) return null;

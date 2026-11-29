@@ -16,6 +16,8 @@
  * the tests and the surrounding callers in the same review.
  */
 
+import { print } from '../functions.js';
+
 // export enum SerialPolyfillProtocol {
 //     UsbCdcAcm,
 // }
@@ -130,7 +132,7 @@ class UsbEndpointUnderlyingSource {
                 const result = await this.device_.transferIn(this.endpoint_.endpointNumber, chunkSize);
 
                 if (result.status != 'ok') {
-                    console.log(`:serial-polyfill :usb :error: ${result.status}`);
+                    print.log(`:serial-polyfill :usb :error: ${result.status}`);
                     controller.error(`USB error: ${result.status}`);
                     this.onError_();
                 }
@@ -491,7 +493,7 @@ class SerialPort {
         }, buffer);
 
         if (result.status != 'ok') {
-            console.log(result);
+            print.log(result);
             throw new DOMException('NetworkError', 'Failed to set line coding.');
         }
     }

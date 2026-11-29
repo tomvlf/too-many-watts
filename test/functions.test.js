@@ -68,6 +68,9 @@ import {
     nthBit,
     nthBitToBool,
     xor,
+
+    // logging
+    Print,
 } from '../src/functions.js';
 
 describe('exists', () => {
@@ -603,6 +606,62 @@ describe('xor', () => {
         let dataview = new DataView(uint8.buffer);
 
         expect(xor(dataview)).toBe(81);
+    });
+});
+
+describe('Print debug-logging gate', () => {
+    const DEBUG_KEY = 'too-many-watts-debug';
+
+    beforeEach(() => {
+        window.localStorage.clear();
+    });
+
+    test('debug output stays silent in a production-like environment without the flag', () => {
+        const spy = jest.spyOn(console, 'log').mockImplementation(() => {});
+        try {
+            Print().log(':test :quiet', {power: 200});
+            expect(spy).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    test('the too-many-watts-debug flag enables debug output and forwards every argument', () => {
+        window.localStorage.setItem(DEBUG_KEY, 'true');
+        const spy = jest.spyOn(console, 'log').mockImplementation(() => {});
+        try {
+            Print().log(':test :loud', {power: 200});
+            // Print also emits one :env startup line when logging is enabled.
+            const messageCall = spy.mock.calls.find(call => call.includes(':test :loud'));
+            expect(messageCall).toBeDefined();
+            const [prefix, ...args] = messageCall;
+            expect(prefix).toMatch(/^\[\d{2}:\d{2}:\d{4}\]$/);
+            expect(args).toEqual([':test :loud', {power: 200}]);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    test('a value other than the exact flag string does not enable debug output', () => {
+        window.localStorage.setItem(DEBUG_KEY, '1');
+        const spy = jest.spyOn(console, 'log').mockImplementation(() => {});
+        try {
+            Print().log(':test :quiet');
+            expect(spy).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    test('warnings stay enabled without the flag', () => {
+        const spy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            Print().warn(':test :careful');
+            expect(spy).toHaveBeenCalledTimes(1);
+            expect(spy.mock.calls[0][0]).toMatch(/^\[\d{2}:\d{2}:\d{4}\] :test :careful$/);
+        } finally {
+            spy.mockRestore();
+        }
     });
 });
 

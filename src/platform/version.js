@@ -8,6 +8,7 @@ import { html } from '../html.js';
 
 const frontendVersion = frontendBuildInfo.version?.trim() || 'development';
 const frontendRevision = frontendBuildInfo.revision?.trim() || '';
+// Compose the version and revision into display text, with and without the full revision.
 const label = (version, revision) => revision ? `${version} (${revision.slice(0, 12)})` : version;
 const fullLabel = (version, revision) => revision ? `${version} / ${revision}` : version;
 

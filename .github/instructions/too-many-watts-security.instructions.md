@@ -14,8 +14,14 @@ The app is browser-only. Protect browser state, IndexedDB, backups, local Interv
 - Route provider/user data through `html`, `textOf`, `setHTML`, `insertHTML`, and `trustedScriptURL`.
 - Preserve the generated CSP and Trusted Types policy. Never add unsafe inline script allowances or arbitrary innerHTML sinks.
 - Re-run `scripts/write-security-headers.mjs` after built HTML or import-map changes.
+- Never publish source maps; the build strips `.map` files and `sourceMappingURL` comments.
 - Keep no secrets in backup exports or bundled application code.
 - Intervals.icu credentials stay browser-side and are excluded from backups.
+
+## Transport Security
+
+- Serve only over HTTPS and redirect plaintext HTTP to HTTPS.
+- Send `Strict-Transport-Security` on every response (origin nginx headers and the Caddyfile).
 
 ## Untrusted Data
 

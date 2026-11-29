@@ -41,6 +41,7 @@ test('authorizes the exact generated import map without allowing arbitrary inlin
     expect(result).toContain('bluetooth=(self), serial=(self), usb=(self), screen-wake-lock=(self)');
     expect(result).toContain('add_header Cross-Origin-Opener-Policy "same-origin" always;');
     expect(result).toContain('add_header Cross-Origin-Resource-Policy "same-origin" always;');
+    expect(result).toContain('add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;');
     expect(headers(`<script type=importmap>${content.replace('app.12345678', 'app.87654321')}</script>`))
         .not.toContain(`'sha256-${hash}'`);
 });

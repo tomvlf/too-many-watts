@@ -7,6 +7,10 @@
 import { localDay, sportOf } from './domain.js';
 import { microcycleReadiness } from './microcycle-context.js';
 
+/**
+ * Turn Coach text that arrives in URL-encoded form into readable sentences: plus signs and
+ * percent-encoded spaces and tabs become ordinary spaces.
+ */
 export const visibleCoachText = value => {
     let text = String(value ?? '').replace(/\+/g, ' ');
     try { text = decodeURIComponent(text); } catch {}

@@ -225,6 +225,7 @@ function getIn(...args) {
     }, collection);
 }
 
+/** Write one property onto a collection and return the collection; the single-level step behind setIn. */
 function set(coll, k, v) {
     coll = (coll || {});
     coll[k] = v;
@@ -281,10 +282,12 @@ function sum(xs, path = false) {
     }
 };
 
+/** Pick a random whole number between min and max, both ends included. */
 function rand(min = 0, max = 10) {
     return Math.floor(Math.random() * (max - min + 1) + min);
 }
 
+/** Turn the first letter of some text into a capital letter. */
 function capitalize(str) {
     return str.trim().replace(/^\w/, (c) => c.toUpperCase());
 }
@@ -528,6 +531,7 @@ async function delay(ms) {
     return await new Promise(res => setTimeout(res, ms));
 }
 
+/** The same pause as delay under its earlier name, kept for existing callers. */
 async function wait(ms) {
     return await new Promise(res => setTimeout(res, ms));
 }
@@ -693,10 +697,12 @@ function dataviewToString(dataview) {
     return utf8decoder.decode(dataview.buffer);
 }
 
+/** Copy a whole raw binary buffer into a list of unsigned bytes. */
 function arrayBufferToArray(buffer) {
     return Array.from(new Uint8Array(buffer));
 }
 
+/** Turn text into the list of character-code numbers the letters stand for. */
 function stringToCharCodes(str) {
     return str.split('').map(c => c.charCodeAt(0));
 }
@@ -713,6 +719,7 @@ function stringToDataview(str) {
     return dataview;
 }
 
+/** Build a minutes:seconds:milliseconds stamp used to prefix console log lines. */
 function time() {
     const d = new Date();
     const mm = (d.getMinutes()).toString().padStart(2, '0');
@@ -843,18 +850,31 @@ function Spec(args = {}) {
  * jokes, not application features or external actions.
  */
 function Print() {
-    if(!exists(process)) {
-        var process = {env: {NODE_ENV: "development"}};
+    // A development build logs freely; a production build stays quiet unless the
+    // `too-many-watts-debug` local-storage key is set to "true". The key is read once when this
+    // factory runs, so enabling it requires a reload and hot device-data paths never touch local
+    // storage per message. The former `var process` fallback declared a local that always shadowed
+    // the real NODE_ENV, which kept debug logging permanently enabled in production browsers.
+    const nodeEnv = typeof process === 'undefined'
+        ? 'development'
+        : (process?.env?.NODE_ENV ?? 'development');
+    let printLog = nodeEnv === 'development';
+    if(!printLog) {
+        try {
+            printLog = window.localStorage.getItem('too-many-watts-debug') === 'true';
+        } catch {
+            printLog = false;
+        }
     }
-
-    let printLog = (process?.env?.NODE_ENV ?? "development") === "development";
     let printWarn = true;
 
-    console.log(`:env ${process?.env?.NODE_ENV} :print ${printLog}`);
+    if(printLog) {
+        console.log(`:env ${nodeEnv} :print ${printLog}`);
+    }
 
-    function log(msg) {
+    function log(...args) {
         if(printLog) {
-            console.log(`[${time()}] ${msg}`);
+            console.log(`[${time()}]`, ...args);
         }
     }
 
@@ -960,6 +980,7 @@ export {
     time,
     formatDate,
     print,
+    Print,
     Spec,
 
     // bits

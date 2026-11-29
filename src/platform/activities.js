@@ -108,6 +108,7 @@ export function summarizeActivityPeriods(lists, {day, timeZone, loadSource = 'po
     };
 }
 
+/** Present a duration in whole hours and minutes, for example 1h 5m. */
 function durationLabel(seconds) {
     const minutes = Math.round(seconds / 60);
     const hours = Math.floor(minutes / 60);

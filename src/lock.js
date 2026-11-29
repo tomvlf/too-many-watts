@@ -4,7 +4,7 @@
  * and page-exit notifications let other modules attempt ride recovery checkpoints.
  */
 
-import { xf } from './functions.js';
+import { print,  xf } from './functions.js';
 
 /**
  * Track browser support, initial visibility and whether a screen-awake request is active.
@@ -65,7 +65,7 @@ class WakeLock {
                 lock.addEventListener('release', e => {
                     self.isLocked = false;
                     xf.dispatch('lock:release');
-                    console.log(`Wake lock released.`);
+                    print.log(`Wake lock released.`);
                 });
             } catch(e) {
                 console.warn(`wake-lock: not-supported:`, e);

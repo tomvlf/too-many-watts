@@ -26,10 +26,18 @@ export const COACH_STATE_KEYS = Object.freeze([
     'workouts', 'workout',
 ]);
 
+/**
+ * Gather the ride-related state fields listed above into one plain object, so callers can read a
+ * consistent snapshot without touching the whole live db.
+ */
 export function getRideSlice(db) {
     return Object.fromEntries(RIDE_STATE_KEYS.map(key => [key, db[key]]));
 }
 
+/**
+ * Gather the device-related state fields listed above into one plain object, the device-side
+ * counterpart of getRideSlice.
+ */
 export function getDeviceSlice(db) {
     return Object.fromEntries(DEVICE_STATE_KEYS.map(key => [key, db[key]]));
 }

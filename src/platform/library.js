@@ -51,6 +51,7 @@ export function filterWorkouts(workouts, filters) {
     return filtered;
 }
 
+/** Build one dropdown choice for the filter panel, marking the currently selected value. */
 const option = (value, label, selected) =>
     html`<option value="${value}"${value === selected ? ' selected' : ''}>${label}</option>`;
 
