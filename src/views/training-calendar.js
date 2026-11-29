@@ -560,6 +560,9 @@ class TrainingCalendar extends HTMLElement {
         const streamPanel = entry.source === 'activity' && this.intervalsConnected === true &&
             entry.activity.source === 'intervals' && entry.activity.externalId
             ? '<div class="activity-stream-panel" hidden></div>' : '';
+        const similarPanel = entry.source === 'activity' && this.intervalsConnected === true &&
+            entry.activity.source === 'intervals' && entry.activity.externalId
+            ? `<div class="activity-similar-panel" hidden></div>` : '';
 
         return `
             <li class="training-calendar--entry ${entry.source === 'activity' ? 'is-activity' : entry.source === 'coaching' ? 'is-coaching' : ''}">
@@ -579,6 +582,7 @@ class TrainingCalendar extends HTMLElement {
                     ${profile}
                     ${details}
                     ${streamPanel}
+                    ${similarPanel}
                 </div>
                 <div class="training-calendar--entry-actions">
                     ${entry.workout &&
@@ -612,6 +616,7 @@ class TrainingCalendar extends HTMLElement {
             local ? `<button type="button" class="secondary" data-download="${escapeHTML(id)}">Download FIT</button>` : '',
             local && connected ? `<button type="button" class="secondary" data-upload-ride="${escapeHTML(id)}">Send to Intervals.icu</button>` : '',
             connected && intervalsId ? `<button type="button" class="secondary" data-load-activity="${escapeHTML(intervalsId)}" aria-expanded="false">Route &amp; data</button>` : '',
+            connected && intervalsId ? `<button type="button" class="secondary" data-load-similar="${escapeHTML(id)}" aria-expanded="false">Similar efforts</button>` : '',
             activity.source === 'too-many-watts' ? `<button type="button" class="secondary" data-delete-ride="${escapeHTML(id)}">Delete</button>` : '',
         ].filter(Boolean);
         return actions.length ? `<div class="button-row activity-file-actions">${actions.join('')}</div>` : '';

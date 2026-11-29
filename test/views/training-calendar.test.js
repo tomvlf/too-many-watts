@@ -293,12 +293,16 @@ describe('training calendar', () => {
         expect(imported.querySelector('[data-delete-ride]')).toBeNull();
         expect(imported.querySelector('[data-load-activity="i-9"]').getAttribute('aria-expanded')).toBe('false');
         expect(imported.querySelector('.activity-stream-panel').hidden).toBe(true);
+        expect(imported.querySelector('[data-load-similar="ext-1"]').getAttribute('aria-expanded')).toBe('false');
+        expect(imported.querySelector('.activity-similar-panel').hidden).toBe(true);
 
         // Disconnected riders keep reading actions but lose provider uploads and stream panels.
         calendar.intervalsConnected = false;
         calendar.render();
         expect(calendar.querySelector('[data-upload-ride]')).toBeNull();
         expect(calendar.querySelector('[data-load-activity]')).toBeNull();
+        expect(calendar.querySelector('[data-load-similar]')).toBeNull();
+        expect(calendar.querySelector('.activity-similar-panel')).toBeNull();
         expect(calendar.querySelector('[data-download="tmw-1"]')).not.toBeNull();
         expect(calendar.querySelector('[data-delete-ride="tmw-1"]')).not.toBeNull();
     });

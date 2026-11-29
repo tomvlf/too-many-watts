@@ -93,6 +93,7 @@ The workflow now has:
 - Secret scanning
 - CodeQL
 - Jest and coverage
+- Per-file coverage ratchet on key modules (`check:ratchet`)
 - Parcel build
 - Internal documentation link check
 - Playwright Chromium
@@ -121,7 +122,23 @@ Remaining external settings:
 - Pull request and issue templates now exist.
 - A coverage threshold now exists.
 - A lint gate and Playwright gate now exist.
+- `.github/CODEOWNERS` mirrors the AGENTS.md routing table so each change area has a reviewer;
+  enabling master branch protection with required checks remains a repository setting.
 - Architecture decision records remain optional and should be created only for significant lasting decisions.
+
+## In-Flight Work Registry
+
+Parallel agents coordinate through task branches and this registry instead of editing the same
+files at the same time. Before starting a change on a new branch, add a row naming the branch,
+the routing-table area being touched, and a one-line summary; mark it `merged` or remove the
+row when the branch lands. If your change overlaps an existing row, coordinate first in the PR
+or in a [proposal](../proposals/README.md) entry. Keep one branch per task and never work on a
+dirty master.
+
+| Branch | Area (AGENTS.md routing table) | Summary | Status |
+|---|---|---|---|
+| `chore/parallel-agent-safeguards` | Docker/CI, docs, governance | CODEOWNERS, CI coverage ratchet, this registry | open |
+| `feat/similar-efforts` | Activities and Intervals.icu integration | Similar-efforts route matching, see [proposals/similar-activities](../proposals/similar-activities/README.md) | open |
 
 ## Architecture Implementation Status
 

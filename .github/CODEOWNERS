@@ -1,0 +1,63 @@
+# CODEOWNERS mirrors the "Fast Repository Routing" table in AGENTS.md so every change
+# area has a named reviewer. Keep this file in sync with that table; add per-area owners
+# as the team grows. Enable master branch protection with this file required for review.
+
+# Default owner for everything not listed below.
+* @tomvlf
+
+# App startup, navigation, hash routes, dashboard, plan view, ride cockpit, settings UI
+/src/platform/ @tomvlf
+
+# Reusable UI widgets and route-level views (editor, calendar, coach panel, watch)
+/src/views/ @tomvlf
+
+# Workout library, workout editor data, ZWO parsing
+/src/workouts/ @tomvlf
+
+# Coach domain rules, planner, adaptation, service, Coach storage
+/src/coaching/ @tomvlf
+
+# IndexedDB helpers, backup/restore, migrations, ride outbox and sync
+/src/storage/ @tomvlf
+
+# Live page state (not IndexedDB)
+/src/db.js @tomvlf
+
+# Activity recording, save/discard/recovery
+/src/activity/ @tomvlf
+
+# Live ride readings and timer
+/src/watch.js @tomvlf
+/src/timer.js @tomvlf
+
+# Shared models, FIT decoding, Intervals.icu integration
+/src/models/ @tomvlf
+/src/fit/ @tomvlf
+
+# Bluetooth / FTMS/WCPS and ANT+ equipment
+/src/ble/ @tomvlf
+/src/ant/ @tomvlf
+
+# Styles, themes, mobile layout
+/src/css/ @tomvlf
+
+# PWA, offline caching, service worker, manifest
+/src/sw.js @tomvlf
+/src/manifest.webmanifest @tomvlf
+
+# Docker, Nginx/Caddy, Compose, CI/CD, releases, repository scripts
+/Dockerfile @tomvlf
+/nginx.conf @tomvlf
+/Caddyfile @tomvlf
+/compose*.yaml @tomvlf
+/scripts/ @tomvlf
+/.github/ @tomvlf
+
+# Tests mirror the src/ areas
+/test/ @tomvlf
+
+# Documentation, proposals, and agent entry points
+/doc/ @tomvlf
+/proposals/ @tomvlf
+/AGENTS.md @tomvlf
+/llms.txt @tomvlf

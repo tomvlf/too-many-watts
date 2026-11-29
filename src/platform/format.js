@@ -4,7 +4,7 @@
  * names/descriptions from being interpreted as page instructions.
  */
 
-import { addDays, localDay } from '../coaching/domain.js';
+import { addDays, localDay, weekday } from '../coaching/domain.js';
 import { html, raw, escapeHTML } from '../html.js';
 
 /**
@@ -73,6 +73,49 @@ export function trainingSummary(data, day = today(data)) {
             return {date, seconds: week.filter(a => a.day === date).reduce((total, a) => total + a.duration, 0)};
         }),
     };
+}
+
+/**
+ * Count consecutive days with a recorded activity: the streak still alive on `day` (last activity
+ * today or yesterday) and the longest run in the history. Empty or undated history stays null
+ * rather than reporting a zero streak.
+ */
+export function activityStreaks(activities, day) {
+    const days = [...new Set((Array.isArray(activities) ? activities : [])
+        .map(activity => activity?.day)
+        .filter(value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)))].sort();
+    if(!days.length) return {current: null, longest: null, last: null};
+    const runEndingAt = index => {
+        let count = 1;
+        while(index - count >= 0 && addDays(days[index - count], 1) === days[index - count + 1]) count++;
+        return count;
+    };
+    const last = days[days.length - 1];
+    const longest = days.reduce((best, _, index) => Math.max(best, runEndingAt(index)), 1);
+    const alive = last === day || addDays(day, -1) === last;
+    return {current: alive ? runEndingAt(days.length - 1) : 0, longest, last};
+}
+
+/**
+ * Group dated daily loads into Monday-start weeks and return the last `count` weeks ending with
+ * the current one. A week without daily entries keeps load null; a week with partially measured
+ * days keeps the partial flag so charts can mark it instead of implying complete data.
+ */
+export function weeklyLoadChart(dailyLoad, day, count = 8) {
+    if(!Array.isArray(dailyLoad) || !dailyLoad.length || !count) return [];
+    const currentWeekStart = addDays(day, -((weekday(day) + 6) % 7));
+    const first = addDays(currentWeekStart, -(count - 1) * 7);
+    return Array.from({length: count}, (_, index) => {
+        const start = addDays(first, index * 7);
+        const entries = dailyLoad.filter(entry => entry.day >= start && entry.day < addDays(start, 7));
+        return {
+            start,
+            load: entries.length
+                ? entries.reduce((total, entry) => total + (Number.isFinite(entry.load) ? entry.load : 0), 0)
+                : null,
+            partial: entries.some(entry => entry.incomplete),
+        };
+    });
 }
 
 /**

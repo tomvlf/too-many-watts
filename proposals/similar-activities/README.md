@@ -1,6 +1,8 @@
 # Proposal: "Similar efforts" route matching (ported from Dreeve's "Similar activities"), on top of full-activity Intervals.icu sync
 
-Status: proposed
+Status: implemented on branch `feat/similar-efforts` (all six tasks landed: route-signature
+matcher, `activity-data` store + schema v4, full-activity sync + read-through, "Similar efforts"
+UI, docs, tests). Reference artifact below stays for review.
 Date: 2026-12-20
 Artifacts: [reference-implementation.mjs](reference-implementation.mjs) — a plain-JS port of
 Dreeve's matcher with self-tests, re-runnable from the repo root via

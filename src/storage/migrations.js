@@ -12,6 +12,15 @@ export const mainDatabaseMigrations = Object.freeze([
     },
     {version: 2, name: 'preserve-session-workouts-activity', apply() {}},
     {version: 3, name: 'preserve-session-workouts-activity-latest', apply() {}},
+    {
+        version: 4,
+        name: 'add-activity-data-store',
+        apply({createStore}) {
+            // Full synced activity data (streams, GPS route, route signature) lives beside the
+            // recent-FIT cache. Kept out of the v1 store list so fresh installs don't double-create.
+            createStore('activity-data');
+        },
+    },
 ]);
 
 /**

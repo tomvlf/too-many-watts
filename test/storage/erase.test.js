@@ -27,7 +27,7 @@ beforeEach(async () => {
         request.onerror = () => reject(request.error);
     });
     await new Promise((resolve, reject) => {
-        const request = indexedDB.open('store', 3);
+        const request = indexedDB.open('store', 4);
         request.onupgradeneeded = () => {
             request.result.createObjectStore('workouts', {keyPath: 'id'});
             request.result.createObjectStore('activity', {keyPath: 'id'});

@@ -76,6 +76,25 @@ keep existing history and completed batches, and show an error; choose
 **Sync now** to retry. The whole import is not one transaction that rolls all
 earlier batches back.
 
+### Full activity data (streams and GPS route)
+
+During sync, activities that advertise sensor or GPS streams in
+`stream_types` are downloaded in full: the `time`, `watts`, `heartrate` and
+`cadence` streams plus the GPS route from `/activity/{id}/map`. Fetches run a
+few at a time and treat provider 400/404 as "not available"; rate limits pause
+the batch so it can resume. Each activity's full data is packed and stored in
+the `activity-data` object store of the main IndexedDB (schema version 4), keyed
+by the normalized activity id, together with a route signature used by the
+"Similar efforts" feature (`src/activity/route-signature.js`, ported from
+Dreeve). Activities whose provider `analyzed` flag is unchanged are not
+downloaded again.
+
+The store is a derived cache: it is bounded (512 KB per record, 100 MB total,
+oldest-first eviction), excluded from backups, and rebuilt by the next sync
+after a restore or reconnect. "Route & data" and "Similar efforts" therefore
+work offline once synced, and `activityData()` only contacts the provider for
+activities that were never synced.
+
 ## Planned workouts, routes and uploads
 
 - The calendar fetches planned workouts directly for its visible date range and
@@ -142,5 +161,9 @@ explicitly. No request falls back to an Too Many Watts server.
 
 - [Browser integration](../src/models/intervals.js)
 - [Provider activity mapping](../src/models/intervals-data.js)
+- [Full activity data store](../src/storage/activity-data.js)
+- [Route signatures / Similar efforts matching](../src/activity/route-signature.js)
+- [Similar efforts UI](../src/platform/similar-activities.js)
 - [Integration tests](../test/models/intervals.test.js)
+- [Similar efforts tests](../test/platform/similar-activities.test.js)
 - [Local coaching](../src/coaching/service.js)

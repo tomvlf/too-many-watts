@@ -25,9 +25,11 @@ import { GOALS, RUN_GOALS, DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
 import { describeRunPaces, formatPace, paceForIntensity } from '../coaching/running.js';
 import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-summary.js';
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
-import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, mobileDetails } from './format.js';
+import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, mobileDetails,
+    activityStreaks, weeklyLoadChart } from './format.js';
 import { html, raw, setHTML, insertHTML } from '../html.js';
-import { renderActivityStreamData } from './activities.js';
+import { renderActivityStreamData, loadLabels } from './activities.js';
+import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
 import { ridePowerZone, rideTimeline, ridePosition, rideProfile } from './ride.js';
 import { mountVersions, versionMarkup } from './version.js';
@@ -329,9 +331,6 @@ export async function launchPlatform(root) {
             ${Object.entries(devices).map(([id, name]) => deviceRow(id, name))}
             <p class="settings-note">A connected device can stay paired without supplying every reading. Choose one source per measurement in the ride screen's device settings.</p>`;
     };
-    const workoutRow = workout => html`<li class="session-row"><div><span class="eyebrow">${workout.date} / ${workout.family}</span>
-        <strong>${workout.title}</strong><span>${minutes(workout.duration)} · ${workout.status}</span></div>
-        ${link(`workout/${encodeURIComponent(workout.id)}`, 'View session', 'button secondary')}</li>`;
     /**
      * Choose the latest available plan-change or state explanation; without one, show setup
      * guidance rather than inventing a recommendation.
@@ -446,10 +445,12 @@ export async function launchPlatform(root) {
      * missing Coach shows a recovery message while local riding remains available.
      */
     const todayCard = (label, title, reason, actions, snapshot = '') => html`<section class="panel overview-today hero">
-        <p class="eyebrow">${label}</p>
-        <h2 class="hero-title">${title}</h2>
-        <p class="overview-today-copy">${reason}</p>
-        ${snapshot}
+        <div class="overview-today-main">
+            <p class="eyebrow">${label}</p>
+            <h2 class="hero-title">${title}</h2>
+            <p class="overview-today-copy">${reason}</p>
+            ${snapshot}
+        </div>
         <div class="button-row overview-today-actions">${actions}</div>
     </section>`;
     const dailyPrimaryView = (data, daily) => {
@@ -488,55 +489,133 @@ export async function launchPlatform(root) {
         if(!data) return card('Training data unavailable', html`<p>${coachingError || 'Your local training data has not loaded.'}</p>
             <button data-action="reload">Reload training data</button><p class="muted">Your local workout library and ride controls remain available.</p>`);
         const summary = trainingSummary(data);
+        const day = today(data);
         const daily = todayRecommendation({data, state, now: new Date().toISOString()});
-        const calendar = legacy.querySelector('training-calendar');
-        const next = [...summary.upcoming.filter(w => w.date > today(data))];
-        if(calendar) {
-            for(let offset = 1; offset <= 14; offset++) {
-                for(const entry of calendar.entriesForDate(addDays(today(data), offset))) {
-                    if(entry.source === 'coaching' || !entry.workout) continue;
-                    next.push({id: entry.workout.id, date: entry.date, title: entry.name, family: entry.source,
-                        status: 'scheduled', duration: entry.workout.meta.duration || 0});
-                }
-            }
-            next.sort((a, b) => a.date.localeCompare(b.date));
-        }
         const goalPanel = dailyGoalEditor ? quickGoalEditorView(data) : dailyGoalCard(data);
         const goalPreview = dailyGoalPreview ? html`<section class="panel overview-goal-preview" tabindex="-1" data-daily-goal-preview><h2>Goal change preview</h2><p><strong>Current:</strong> ${escape(visibleText(data.goal?.name || 'No goal'))}</p>
             <p><strong>New:</strong> ${escape(visibleText(dailyGoalPreview.goal.name))}</p>
             <p>Difference: ${Math.round(dailyGoalPreview.forecast.afterMinutes - dailyGoalPreview.forecast.beforeMinutes)} planned minutes · ${Math.round((dailyGoalPreview.forecast.afterLoad - dailyGoalPreview.forecast.beforeLoad) * 10) / 10} load points.</p>
             ${dailyGoalPreview.warnings.length ? html`<div role="alert" class="daily-preview-warnings">${[...new Set(dailyGoalPreview.warnings.map(visibleText))].slice(0, 3).map(warning => html`<p>${escape(warning)}</p>`)}</div>` : ''}
             <div class="button-row"><button data-action="daily-accept">Accept new goal</button><button class="secondary" data-action="daily-cancel">Cancel</button></div></section>` : '';
-        const weekly = html`<section class="panel overview-week">
+        const plan = data?.plan?.status === 'archived' ? null : data?.plan;
+        const planWeek = (plan?.weeks || []).find(week => week.startDate <= day && day <= week.endDate) || null;
+        const activities = Array.isArray(data?.activities) ? data.activities : null;
+        const streak = activityStreaks(activities, day);
+        /**
+         * One progress bar per weekly target. An unknown actual or target stays -- rather than
+         * rendering as 0%, because missing data is not zero progress.
+         */
+        const goalBar = (label, actual, target) => {
+            const pct = Number.isFinite(actual) && Number.isFinite(target) && target > 0
+                ? Math.min(100, Math.round(actual / target * 100)) : null;
+            return html`<div class="goal-bar-row">
+                <div class="goal-bar-head"><span>${label}</span>
+                    <span class="muted">${Number.isFinite(actual) ? number(actual, 1) : '--'} of ${Number.isFinite(target) ? number(target) : '--'}${pct == null ? '' : ` · ${pct}%`}</span></div>
+                <div class="goal-bar" role="img" aria-label="${label}: ${pct == null ? 'unavailable' : `${pct} percent of target`}">${pct == null ? '' : html`<i style="width:${pct}%"></i>`}</div>
+            </div>`;
+        };
+        const weekSessions = planWeek
+            ? (plan.workouts || []).filter(workout => workout.date >= planWeek.startDate && workout.date <= planWeek.endDate)
+            : [];
+        const weekDone = weekSessions.filter(workout => ['completed', 'substituted'].includes(workout.status)).length;
+        const streakCard = card('Streak', activities == null
+            ? html`<p class="muted">Activity history is unavailable right now; the streak is unknown, not zero.</p>`
+            : streak.current == null
+                ? html`<p class="muted">No recorded sessions yet — your streak starts with the first saved ride.</p>`
+                : html`<div class="stat"><span>${streak.current ? 'Current streak' : 'Streak paused'}</span>
+                        <strong>${streak.current} ${streak.current === 1 ? 'day' : 'days'}</strong></div>
+                    <p class="muted">${streak.current ? 'Keep the chain alive with a session today.' : `Last ride ${streak.last}.`} Longest run: ${streak.longest} ${streak.longest === 1 ? 'day' : 'days'}.</p>`,
+            'overview-streak');
+        const goalsCard = card('Goals this week', html`
+            ${planWeek ? html`
+                ${goalBar('Ride time (min)', summary.seconds / 60, planWeek.targetMinutes)}
+                ${goalBar('Training load', state?.weeklyLoad, planWeek.targetLoad)}
+                ${goalBar('Sessions', weekDone, weekSessions.length)}`
+            : html`<p class="muted">Set a dated goal in Coach to get weekly targets for time, load and sessions.</p>`}
+            ${dailyGoalEditor ? '' : goalPanel}`,
+            'overview-goals');
+        const loadByDay = new Map((state?.dailyLoad || []).map(entry => [entry.day, entry]));
+        const heatDays = summary.days.map(({date, seconds}) => {
+            const entry = loadByDay.get(date);
+            return {date, seconds, load: entry && Number.isFinite(entry.load) ? entry.load : null,
+                partial: Boolean(entry?.incomplete)};
+        });
+        const maxLoad = Math.max(0, ...heatDays.map(entry => entry.load ?? 0));
+        const heatStrip = html`<div class="heat-strip" role="img" aria-label="Training load per day for the last seven days">
+            ${heatDays.map(entry => {
+                const level = entry.load == null || entry.load <= 0 || maxLoad <= 0 ? 0
+                    : 1 + Math.min(2, Math.floor(entry.load / maxLoad * 3));
+                const detail = `${new Date(`${entry.date}T12:00:00`).toLocaleDateString(undefined, {weekday: 'long'})}: ${entry.load == null ? 'no load data' : `${number(entry.load)} load`}${entry.partial ? ', partial data' : ''}`;
+                return html`<div class="heat-cell h${level}${entry.date === day ? ' today' : ''}${entry.partial ? ' partial' : ''}" title="${escape(detail)}">
+                    <strong>${entry.load == null ? '–' : number(entry.load)}</strong>
+                    <span>${new Date(`${entry.date}T12:00:00`).toLocaleDateString(undefined, {weekday: 'short'})}</span></div>`;
+            })}</div>`;
+        const weekCard = html`<section class="panel overview-week">
             <div class="overview-week-heading"><div><p class="eyebrow">Your momentum</p><h2>This week</h2></div>${link('progress', 'Full progress', 'overview-text-link')}</div>
             <div class="stats">${stat('Ride time', number(summary.seconds / 3600, 1), 'h')}${stat('Rides', summary.week.length)}
                 ${stat('Plan complete', summary.adherence == null ? '--' : `${Math.round(summary.adherence * 100)}%`)}</div>
+            ${state?.dailyLoad?.length ? heatStrip : weekChart(summary)}
             <p class="muted">${summary.due ? `${summary.completed} of ${summary.due} scheduled sessions completed or substituted.` : 'Start with one session. Consistency builds from there.'}</p>
-            ${weekChart(summary)}
         </section>`;
-        const nextCard = card('Coming next', next.length ? html`<ul class="session-list">${next.slice(0, 3).map(workoutRow)}</ul>${link('calendar', 'Open calendar', 'overview-text-link')}` :
-            html`<p class="overview-empty-title">Your next sessions will appear here.</p><p class="muted">Build a plan around your schedule, then let the calendar keep the next move visible.</p>${link('coach', 'Build my plan', 'button secondary')}`, 'overview-next', true);
+        const loadWeeks = weeklyLoadChart(state?.dailyLoad, day, 8);
+        const maxWeekLoad = Math.max(1, ...loadWeeks.map(week => week.load ?? 0));
+        const loadCard = card('Training load', !loadWeeks.length
+            ? html`<p class="muted">Set up your Coach profile to calculate weekly training load from your history. No load is shown without data.</p>`
+            : html`<p class="eyebrow">Scale: ${state.loadSource} / confidence: ${state.loadConfidence}</p>
+                <div class="load-chart" role="img" aria-label="Weekly training load for the last eight weeks">
+                    ${loadWeeks.map(week => html`<div class="${week.partial ? 'partial' : ''}" title="${escape(`${week.start}: ${week.load == null ? 'no data' : `${number(week.load, 1)} load`}${week.partial ? ', partial' : ''}`)}">
+                        <i style="height:${Math.max(2, Math.round((week.load ?? 0) / maxWeekLoad * 100))}%"></i>
+                        <small>${new Date(`${week.start}T12:00:00`).toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}</small></div>`)}
+                </div>
+                <div class="load-legend">
+                    <span>Weekly ${number(state.weeklyLoad, 1)}</span>
+                    <span>Acute 7d ${number(state.acuteLoad, 1)}</span>
+                    <span>Chronic 42d ${number(state.chronicLoad, 1)}</span>
+                    <span>Form ${number(state.formBalance, 1)}</span>
+                </div>
+                <p class="muted">${state.loadExplanation}</p>`,
+            'overview-load');
         const coachCard = card('Coach guidance', html`<p class="coach-note">${recommendation(data)}</p><p class="muted">Conservative training guidance. Not medical advice.</p>${link('coach', 'Open Coach', 'overview-text-link')}`, 'overview-coach', true);
-        if(mobile) return html`<div class="overview-page">
-            ${dailyGoalEditor ? html`<div class="overview-editor">${goalPanel}</div>` : ''}
-            ${dailyPrimaryView(data, daily)}
-            ${dailyGoalEditor ? '' : goalPanel}
-            ${goalPreview}
-            ${db.elapsed > 0 ? card('Ride recovery', html`<p>A ${time(db.elapsed)} ride is saved on this device. Reconnect your trainer before resuming.</p>${link('player', 'Return to ride', 'button')}`, 'overview-recovery') : ''}
-            ${weekly}
-            ${nextCard}
-            ${coachCard}
-        </div>`;
+        const loadSource = Object.hasOwn(loadLabels, state?.loadSource) ? state.loadSource : 'power';
+        const recent = (activities || []).filter(activity => activity.sport === 'cycling' && typeof activity.day === 'string')
+            .sort((a, b) => String(b.start ?? '').localeCompare(String(a.start ?? ''))).slice(0, 5);
+        const activityRow = activity => {
+            const load = loadSource === 'duration' ? activity.duration / 60 : activity.loadMetrics?.[loadSource]?.value;
+            const zone = ridePowerZone(activity.averagePower, data.profile?.ftp ?? db.ftp);
+            return html`<tr>
+                <td>${new Date(`${activity.day}T12:00:00`).toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}</td>
+                <td>${activity.name || 'Ride'}</td>
+                <td>${time(activity.duration)}</td>
+                <td>${number(load, 1)}</td>
+                <td>${Number.isFinite(activity.averagePower) ? `${number(activity.averagePower)} W` : '--'}</td>
+                <td>${zone ? html`<span class="zone-chip" style="background:${zone.color}" aria-hidden="true"></span>${zone.name}` : '--'}</td>
+            </tr>`;
+        };
+        const plannedRow = daily?.status === 'planned' && daily.session ? html`<tr class="planned-row">
+            <td>Today</td>
+            <td>${visibleText(daily.title)} <small class="muted">planned</small></td>
+            <td>${minutes(daily.session.duration)}</td>
+            <td>--</td><td>--</td><td>${daily.session.family || ''}</td>
+        </tr>` : '';
+        const activitiesCard = card('Most recent activities', html`<p class="muted">Cycling sessions on this device · ${link('calendar', 'View all', 'overview-text-link')}</p>
+            ${activities == null ? html`<p class="muted">Activity history is unavailable right now; it is not empty.</p>`
+                : !recent.length && !plannedRow ? html`<p class="muted">No recorded rides yet — they appear here after your first saved session.</p>`
+                : html`<div class="table-scroll"><table>
+                    <thead><tr><th>Date</th><th>Session</th><th>Duration</th><th>${loadLabels[loadSource]}</th><th>Avg power</th><th>Intensity</th></tr></thead>
+                    <tbody>${plannedRow}${recent.map(activityRow)}</tbody>
+                </table></div>`}`,
+            'overview-activities');
         return html`<div class="overview-page">
             ${dailyGoalEditor ? html`<div class="overview-editor">${goalPanel}</div>` : ''}
-            <div class="overview-lead ${dailyGoalEditor ? 'overview-lead-single' : ''}">
-                ${dailyPrimaryView(data, daily)}
-                ${dailyGoalEditor ? '' : html`<div class="overview-side">${goalPanel}</div>`}
-            </div>
+            ${dailyPrimaryView(data, daily)}
             ${goalPreview}
             ${db.elapsed > 0 ? card('Ride recovery', html`<p>A ${time(db.elapsed)} ride is saved on this device. Reconnect your trainer before resuming.</p>${link('player', 'Return to ride', 'button')}`, 'overview-recovery') : ''}
-            ${weekly}
-            <div class="overview-bottom">${nextCard}${coachCard}</div>
+            ${streakCard}
+            ${goalsCard}
+            ${weekCard}
+            ${loadCard}
+            ${coachCard}
+            ${activitiesCard}
         </div>`;
     }
     /**
@@ -1603,6 +1682,58 @@ export async function launchPlatform(root) {
                     activityButton.textContent = 'Route & data';
                 }
             });
+            return;
+        }
+        const similarButton = event.target.closest('[data-load-similar]');
+        if(similarButton) {
+            const activityId = similarButton.dataset.loadSimilar;
+            // The panel's container is a table row in the history list or a calendar entry card.
+            const panel = similarButton.closest('tr, li')?.querySelector('.activity-similar-panel');
+            if(!panel || !activityId) return;
+            if(!panel.hidden) {
+                panel.hidden = true;
+                similarButton.setAttribute('aria-expanded', 'false');
+                return;
+            }
+            void run(async () => {
+                similarButton.disabled = true;
+                similarButton.textContent = 'Loading...';
+                try {
+                    const activity = [...(coachingData()?.activities || []), ...(db.activity || [])]
+                        .find(item => String(item.id) === String(activityId));
+                    const result = await loadSimilarEfforts(activity);
+                    if(!panel.isConnected) return;
+                    setHTML(panel, renderSimilarEfforts(activity, result));
+                    panel.hidden = false;
+                    similarButton.setAttribute('aria-expanded', 'true');
+                } finally {
+                    similarButton.disabled = false;
+                    similarButton.textContent = 'Similar efforts';
+                }
+            });
+            return;
+        }
+        const similarSort = event.target.closest('[data-similar-sort]');
+        if(similarSort) {
+            const section = similarSort.closest('.similar-efforts');
+            if(!section) return;
+            section.dataset.sort = similarSort.dataset.similarSort;
+            for(const button of section.querySelectorAll('[data-similar-sort]')) {
+                button.setAttribute('aria-pressed', String(button === similarSort));
+            }
+            return;
+        }
+        const gotoActivity = event.target.closest('[data-goto-activity]');
+        if(gotoActivity) {
+            // Inside the calendar the element's own [data-date] handling navigates to the day;
+            // in the history list, scroll to and open the matched activity's row instead.
+            const target = [...document.querySelectorAll('[data-load-similar]')]
+                .find(el => el.dataset.loadSimilar === gotoActivity.dataset.gotoActivity);
+            const row = target?.closest('tr, li');
+            if(row) {
+                row.scrollIntoView({block: 'center'});
+                target.click();
+            }
             return;
         }
         if(event.target.closest('[data-download-activity-csv]')) {

@@ -89,6 +89,8 @@ jobs:
         run: npm run lint
       - name: Run Jest coverage gate
         run: npm run test:coverage
+      - name: Check per-file coverage ratchet
+        run: npm run check:ratchet
       - name: Build Parcel assets
         run: npm run build
       - name: Check internal documentation links
