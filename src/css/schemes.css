@@ -5,6 +5,12 @@
  * excludes the ride cockpit (data-route="player"), which keeps its fixed
  * high-contrast light surfaces during workouts. The dark navy sidebar chrome
  * stays constant; dark schemes may re-tint it, light schemes keep it.
+ *
+ * Each scheme also links its page backdrop (body.platform-app::before, see
+ * cyberpunk.css) to one of the sport motifs in src/images/backgrounds/ by overriding
+ * the mask declaration; the mask tint follows the scheme tokens, so no per-scheme
+ * artwork is needed. --tmw-bg-art-opacity sets the strength: light schemes whisper,
+ * dark schemes carry more.
  */
 
 /*
@@ -21,18 +27,6 @@ body.platform-app[data-color-scheme="plum"]:not([data-route="player"]) {
     --tmw-cyan-ink: #7fdcee;
     --tmw-error-text: #f2a89e;
     --tmw-warn-text: #e7c287;
-}
-
-/* The decorative mark watermark is drawn in navy ink and disappears on dark
- * backgrounds; dark schemes swap in the white mark. */
-body.platform-app[data-color-scheme="slate"]:not([data-route="player"])::before,
-body.platform-app[data-color-scheme="charcoal"]:not([data-route="player"])::before,
-body.platform-app[data-color-scheme="dusk"]:not([data-route="player"])::before,
-body.platform-app[data-color-scheme="volt"]:not([data-route="player"])::before,
-body.platform-app[data-color-scheme="graphite"]:not([data-route="player"])::before,
-body.platform-app[data-color-scheme="plum"]:not([data-route="player"])::before {
-    background-image: url("../images/logo/too-many-watts-mark-white.png");
-    opacity: .05;
 }
 
 /* Slate night: the original proposal palette. Blue-slate darks, mint accent. */
@@ -86,6 +80,9 @@ body.platform-app[data-color-scheme="slate"]:not([data-route="player"]) {
     --input-color: #eef4fa;
     --toogle-inactive-color: #a4b4c5;
     --toogle-active-color: #65e4be;
+    -webkit-mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+    mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+    --tmw-bg-art-opacity: .85;
 }
 
 /* Soft charcoal: warm near-black, low contrast, desaturated sage accent. */
@@ -139,6 +136,9 @@ body.platform-app[data-color-scheme="charcoal"]:not([data-route="player"]) {
     --input-color: #e9e6e1;
     --toogle-inactive-color: #a09a92;
     --toogle-active-color: #a8c0a0;
+    -webkit-mask: url("../images/backgrounds/bg-streaks.svg") no-repeat top right / clamp(320px, 62vw, 900px) auto;
+    mask: url("../images/backgrounds/bg-streaks.svg") no-repeat top right / clamp(320px, 62vw, 900px) auto;
+    --tmw-bg-art-opacity: .85;
 }
 
 /* Dusk blue: the brand family softened; powder-blue accent on lifted slate. */
@@ -192,6 +192,9 @@ body.platform-app[data-color-scheme="dusk"]:not([data-route="player"]) {
     --input-color: #e4ebf3;
     --toogle-inactive-color: #9fadc0;
     --toogle-active-color: #8fb3d9;
+    -webkit-mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+    mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+    --tmw-bg-art-opacity: .85;
 }
 
 /* Warm paper: cream surfaces, espresso ink, terracotta accent. */
@@ -240,6 +243,9 @@ body.platform-app[data-color-scheme="paper"]:not([data-route="player"]) {
     --input-color: #33291f;
     --toogle-inactive-color: #83766a;
     --toogle-active-color: #c4704f;
+    -webkit-mask: url("../images/backgrounds/bg-ridge.svg") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
+    mask: url("../images/backgrounds/bg-ridge.svg") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
+    --tmw-bg-art-opacity: .48;
 }
 
 /* Sage light: cool-neutral light surfaces with a muted moss accent. */
@@ -288,6 +294,9 @@ body.platform-app[data-color-scheme="sage"]:not([data-route="player"]) {
     --input-color: #25301f;
     --toogle-inactive-color: #6f7d6d;
     --toogle-active-color: #5f7d5c;
+    -webkit-mask: url("../images/backgrounds/bg-topo.svg") no-repeat top right / clamp(280px, 46vw, 640px) auto;
+    mask: url("../images/backgrounds/bg-topo.svg") no-repeat top right / clamp(280px, 46vw, 640px) auto;
+    --tmw-bg-art-opacity: .45;
 }
 
 /* Volt: near-black with the brand orange at full intensity. */
@@ -341,6 +350,9 @@ body.platform-app[data-color-scheme="volt"]:not([data-route="player"]) {
     --input-color: #f2f2f0;
     --toogle-inactive-color: #9a9a96;
     --toogle-active-color: #fc4c02;
+    -webkit-mask: url("../images/backgrounds/bg-streaks.svg") no-repeat top right / clamp(320px, 62vw, 900px) auto;
+    mask: url("../images/backgrounds/bg-streaks.svg") no-repeat top right / clamp(320px, 62vw, 900px) auto;
+    --tmw-bg-art-opacity: .85;
 }
 
 /* Graphite mono: grayscale only; zone colors stay the only chroma on screen. */
@@ -394,6 +406,9 @@ body.platform-app[data-color-scheme="graphite"]:not([data-route="player"]) {
     --input-color: #e8e9ec;
     --toogle-inactive-color: #8f939b;
     --toogle-active-color: #d6d9df;
+    -webkit-mask: url("../images/backgrounds/bg-topo.svg") no-repeat top right / clamp(280px, 46vw, 640px) auto;
+    mask: url("../images/backgrounds/bg-topo.svg") no-repeat top right / clamp(280px, 46vw, 640px) auto;
+    --tmw-bg-art-opacity: .85;
 }
 
 /* Deep plum: violet-tinted dark with a soft lavender accent. */
@@ -447,4 +462,7 @@ body.platform-app[data-color-scheme="plum"]:not([data-route="player"]) {
     --input-color: #efeaf6;
     --toogle-inactive-color: #a89cb8;
     --toogle-active-color: #c0a6d9;
+    -webkit-mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+    mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+    --tmw-bg-art-opacity: .85;
 }

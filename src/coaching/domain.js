@@ -141,6 +141,33 @@ export const mean = values => values.length ? sum(values) / values.length : null
 export const positive = value => Number.isFinite(value) && value > 0;
 export const round = value => Math.round(value * 100) / 100;
 
+/** Heart-rate zone boundaries are stored as fractions of the chosen reference heart rate. */
+export const HR_ZONE_REFERENCES = Object.freeze(['maxHeartRate', 'thresholdHeartRate']);
+
+/** Named heart-rate zone models offered in Settings; cuts are fractions of the reference HR. */
+export const HR_ZONE_MODELS = Object.freeze({
+    standard: Object.freeze({reference: 'maxHeartRate', cuts: DEFAULTS.heartRateZones}),
+    lthr: Object.freeze({reference: 'thresholdHeartRate', cuts: DEFAULTS.heartRateZonesLthr}),
+    three: Object.freeze({reference: 'maxHeartRate', cuts: DEFAULTS.heartRateThreeZoneThresholds}),
+});
+
+/**
+ * Resolve the effective heart-rate zones for a sport: the profile's per-sport override when set,
+ * otherwise the built-in default anchored to threshold heart rate when declared, else maximum HR.
+ *
+ * @param {object} profile - Athlete profile, optionally with per-sport heartRateZones.
+ * @param {string} sport - 'cycling' or 'running'.
+ * @param {object} [config=DEFAULTS] - Coaching rules holding the built-in zone fractions.
+ * @returns {{reference: string, cuts: number[]}} Reference key and increasing fraction cuts.
+ */
+export function heartRateZonesFor(profile, sport, config = DEFAULTS) {
+    const zones = profile?.heartRateZones?.[sport];
+    if(zones) return {reference: zones.reference, cuts: [...zones.cuts]};
+    const lthr = positive(profile?.thresholdHeartRate);
+    return {reference: lthr ? 'thresholdHeartRate' : 'maxHeartRate',
+        cuts: [...(lthr ? config.heartRateZonesLthr : config.heartRateZones)]};
+}
+
 // Two checks used while validating coaching rules: a number inside its allowed range, and a list
 // of numbers that must each be larger than the one before it.
 const bounded = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
@@ -350,6 +377,21 @@ export function validateProfile(profile) {
     if(profile.thresholdHeartRate != null && profile.restingHeartRate != null &&
        profile.thresholdHeartRate <= profile.restingHeartRate) {
         throw new Error('Threshold heart rate must be higher than resting heart rate.');
+    }
+    if(profile.heartRateZones != null) {
+        if(typeof profile.heartRateZones !== 'object' || Array.isArray(profile.heartRateZones)) {
+            throw new Error('Invalid heart-rate zones.');
+        }
+        for(const [sport, zones] of Object.entries(profile.heartRateZones)) {
+            if(!SPORTS.includes(sport) || !zones || typeof zones !== 'object' || Array.isArray(zones) ||
+               !HR_ZONE_REFERENCES.includes(zones.reference) ||
+               !increasingThresholds(zones.cuts) || zones.cuts.some(cut => cut > 1.5)) {
+                throw new Error(`Invalid heart-rate zones for ${sport}.`);
+            }
+            if(zones.reference === 'thresholdHeartRate' && !positive(profile.thresholdHeartRate)) {
+                throw new Error('Threshold-based heart-rate zones require a threshold heart rate.');
+            }
+        }
     }
     for(const key of ['powerMeter', 'heartRateMonitor', 'smartTrainer']) {
         if(profile[key] != null && typeof profile[key] !== 'boolean') throw new Error(`Invalid ${key}.`);

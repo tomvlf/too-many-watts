@@ -75,18 +75,24 @@ body:has(.auth-screen) {
     font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+/*
+ * Page backdrop: a sport motif from src/images/backgrounds/ (proposals/backgrounds),
+ * tinted with the scheme's tokens through a CSS mask so it follows the active color
+ * scheme. The logo watermark is gone from the background; the TMW mark only remains
+ * in the sidebar/header brand. Each color scheme in schemes.css overrides the mask
+ * with its own motif. Hidden on the ride cockpit (see below) and in forced-colors
+ * mode; clamp() sizes keep it proportional on mobile.
+ */
 body.platform-app::before {
     content: "";
     position: fixed;
-    top: 112px;
-    right: -110px;
-    width: min(45vw, 720px);
-    aspect-ratio: 830 / 255;
+    inset: 0;
     z-index: -1;
-    background: url("../images/logo/too-many-watts-mark.png") center / contain no-repeat;
-    opacity: .035;
     pointer-events: none;
-    transform: rotate(-5deg);
+    background: linear-gradient(135deg, var(--tmw-blue), var(--tmw-cyan));
+    opacity: var(--tmw-bg-art-opacity, .5);
+    -webkit-mask: url("../images/backgrounds/bg-ridge.svg") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
+    mask: url("../images/backgrounds/bg-ridge.svg") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
 }
 
 #platform {
@@ -337,19 +343,6 @@ body.platform-app::before {
     isolation: isolate;
     background:
         var(--tmw-hero-today);
-}
-
-#platform .overview-today::before {
-    width: 52%;
-    height: auto;
-    aspect-ratio: 830 / 255;
-    top: 42px;
-    right: -9%;
-    bottom: auto;
-    border: 0;
-    background: url("../images/logo/too-many-watts-mark.png") center / contain no-repeat;
-    opacity: .075;
-    transform: rotate(-5deg);
 }
 
 #platform .overview-today::after {
@@ -1980,12 +1973,6 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
 }
 
 @media (max-width: 700px) {
-    body.platform-app::before {
-        top: 96px;
-        right: -32vw;
-        width: 84vw;
-    }
-
     .mobile-app .sidebar {
         padding: 7px 6px max(7px, env(safe-area-inset-bottom));
         border: 0;
@@ -2050,11 +2037,6 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
         min-height: 420px;
         justify-content: flex-end;
         padding: 30px 24px;
-    }
-    .overview-today::before {
-        top: 42px;
-        right: -16%;
-        width: 78%;
     }
     #platform .overview-today .hero-title {
         max-width: 10ch;
@@ -2556,6 +2538,169 @@ body[data-route="settings"] #platform .settings-file::file-selector-button {
 }
 
 body[data-route="settings"] #platform .settings-file::file-selector-button:hover { background: var(--tmw-tint); }
+
+/* Heart-rate zone bars in Settings > Rider. Segment colors come from the shared .zone-one..seven
+   classes in base.css, so every color scheme follows automatically. */
+body[data-route="settings"] #platform .hr-zones--bars { flex: 1 1 22rem; min-width: 0; max-width: 44rem; }
+
+body[data-route="settings"] #platform .hr-zones--sport-block { margin: 0 0 12px; }
+
+body[data-route="settings"] #platform .hr-zones--sport {
+    display: block;
+    margin: 0 0 5px;
+    color: var(--platform-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+body[data-route="settings"] #platform .hr-zone-bar {
+    display: flex;
+    height: 42px;
+    overflow: hidden;
+    border: 1px solid var(--platform-border);
+    border-radius: 9px;
+}
+
+body[data-route="settings"] #platform .hr-zone-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    color: #0a141f;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+body[data-route="settings"] #platform .hr-zone-seg.zone-one,
+body[data-route="settings"] #platform .hr-zone-seg.zone-six,
+body[data-route="settings"] #platform .hr-zone-seg.zone-seven { color: #fff; }
+
+body[data-route="settings"] #platform .hr-zone-seg span {
+    padding: 0 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body[data-route="settings"] #platform .hr-zone-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 12px;
+    margin: 6px 0 0;
+    color: var(--platform-muted);
+    font-size: 12px;
+}
+
+body[data-route="settings"] #platform .hr-zone-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin: 0 5px 0 0;
+    border-radius: 50%;
+}
+
+body[data-route="settings"] #platform .hr-zones--actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 0; }
+
+/* Heart-rate zone edit dialog (variant C: preset alternatives + custom boundaries). */
+body[data-route="settings"] #platform .hr-zones-dialog {
+    width: min(560px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    margin: auto;
+    padding: 20px clamp(18px, 2.4vw, 26px);
+    border: 1px solid var(--platform-border);
+    border-radius: 16px;
+    background: var(--tmw-paper);
+    color: var(--tmw-strong);
+}
+
+body[data-route="settings"] #platform .hr-zones-dialog::backdrop { background: rgba(7, 24, 39, .55); }
+
+body[data-route="settings"] #platform .hr-zones-dialog h3 { margin: 0 0 6px; font-size: 17px; font-weight: 780; letter-spacing: -.02em; }
+
+body[data-route="settings"] #platform .hr-zones-dialog .settings-row--help { max-width: none; margin-bottom: 14px; }
+
+body[data-route="settings"] #platform .hr-zones-models {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 14px;
+    padding: 0;
+    border: 0;
+}
+
+body[data-route="settings"] #platform .hr-zones-model {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border: 1px solid var(--platform-border);
+    border-radius: 11px;
+    background: var(--tmw-white);
+    cursor: pointer;
+}
+
+body[data-route="settings"] #platform .hr-zones-model:has(input:checked) { border-color: var(--tmw-blue); background: var(--tmw-tint); }
+
+body[data-route="settings"] #platform .hr-zones-model--disabled { opacity: .55; cursor: not-allowed; }
+
+body[data-route="settings"] #platform .hr-zones-model input { margin: 3px 0 0; accent-color: var(--tmw-blue); }
+
+body[data-route="settings"] #platform .hr-zones-model b { display: block; font-size: 13.5px; }
+
+body[data-route="settings"] #platform .hr-zones-model small { color: var(--platform-muted); font-size: 12px; }
+
+body[data-route="settings"] #platform .hr-zone-mini {
+    display: flex;
+    height: 9px;
+    margin: 7px 0 0;
+    overflow: hidden;
+    border-radius: 5px;
+}
+
+body[data-route="settings"] #platform .hr-zone-mini i { display: block; height: 100%; }
+
+body[data-route="settings"] #platform .hr-zones-custom {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 14px;
+    padding: 12px;
+    border: 1px solid var(--platform-border);
+    border-radius: 11px;
+    background: var(--tmw-white);
+}
+
+body[data-route="settings"] #platform .hr-zones-ref { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--platform-muted); }
+
+body[data-route="settings"] #platform .hr-zone-edit-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--tmw-strong);
+}
+
+body[data-route="settings"] #platform .hr-zone-edit-row input {
+    width: 5.2rem;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid var(--platform-border);
+    border-radius: 8px;
+    background: var(--tmw-paper);
+    color: var(--tmw-strong);
+    font: inherit;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 700px) {
+    body[data-route="settings"] #platform .hr-zones--bars { flex-basis: 100%; max-width: none; }
+    body[data-route="settings"] #platform .hr-zone-bar { height: 36px; }
+    body[data-route="settings"] #platform .hr-zones-dialog { width: calc(100vw - 24px); padding: 16px; }
+}
 
 /* Device rows reuse the settings row: name and state on the left, one pairing control on the right. */
 body[data-route="settings"] #platform .settings-row--device .device-connect {

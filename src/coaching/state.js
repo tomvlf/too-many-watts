@@ -6,8 +6,8 @@
  * kept separate.
  */
 
-import { DEFAULTS, VERSION, addDays, daysBetween, sum, mean, metric, positive, round, sportOf,
-    validateProfile, validateCoachingConfig } from './domain.js';
+import { DEFAULTS, VERSION, SPORTS, addDays, daysBetween, sum, mean, metric, positive, round, sportOf,
+    heartRateZonesFor, validateProfile, validateCoachingConfig } from './domain.js';
 
 export const POWER_DURATIONS = [5, 15, 30, 60, 180, 300, 720, 1200, 1800, 2400, 3600];
 
@@ -91,10 +91,10 @@ export function intensityDistribution(activities, profile, config = DEFAULTS) {
      * Place each valid sample into both detailed intensity bands and easy/moderate/hard bands,
      * without estimating time for unrecorded samples.
      */
-    function distribution(key, reference, thresholds, threeCuts, basis) {
+    function distribution(key, reference, thresholds, threeCuts, basis, items = activities) {
         const zones = Array(thresholds.length + 1).fill(0);
         const three = [0, 0, 0];
-        for(const a of activities) {
+        for(const a of items) {
             for(const v of a.streams[key] || []) {
                 if(!positive(reference)) continue;
                 const ratio = v / reference;
@@ -107,10 +107,35 @@ export function intensityDistribution(activities, profile, config = DEFAULTS) {
             referenceBasis: reference != null ? basis : null,
             thresholds, version: VERSION, confidence: sum(zones) ? 'medium' : 'unavailable'};
     }
+    /**
+     * Heart-rate samples are banded with the zones of each activity's sport when the profile
+     * declares per-sport zones; otherwise the built-in default applies to the whole history,
+     * exactly as before per-sport zones existed.
+     */
+    let heartRate;
+    if(profile.heartRateZones && Object.keys(profile.heartRateZones).length) {
+        const bySport = {};
+        for(const sport of SPORTS) {
+            const items = activities.filter(a => (a.sport === 'running' ? 'running' : 'cycling') === sport);
+            if(!items.length) continue;
+            const zones = heartRateZonesFor(profile, sport, config);
+            const threeCuts = zones.reference === 'thresholdHeartRate'
+                ? config.heartRateThreeZoneThresholdsLthr : config.heartRateThreeZoneThresholds;
+            bySport[sport] = distribution('heartRate',
+                zones.reference === 'thresholdHeartRate' ? profile.thresholdHeartRate : profile.maxHeartRate,
+                zones.cuts, threeCuts, zones.reference, items);
+        }
+        heartRate = bySport[sportOf(profile)] || distribution('heartRate',
+            lthr ? profile.thresholdHeartRate : profile.maxHeartRate, hrZones, hrCuts,
+            lthr ? 'thresholdHeartRate' : 'maxHeartRate');
+        if(Object.keys(bySport).length > 1) heartRate = {...heartRate, bySport};
+    } else {
+        heartRate = distribution('heartRate', lthr ? profile.thresholdHeartRate : profile.maxHeartRate,
+            hrZones, hrCuts, lthr ? 'thresholdHeartRate' : 'maxHeartRate');
+    }
     return {
         power: distribution('power', profile.ftp, config.powerZones, config.powerThreeZoneThresholds, 'ftp'),
-        heartRate: distribution('heartRate', lthr ? profile.thresholdHeartRate : profile.maxHeartRate,
-            hrZones, hrCuts, lthr ? 'thresholdHeartRate' : 'maxHeartRate'),
+        heartRate,
     };
 }
 

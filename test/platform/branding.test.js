@@ -1,8 +1,9 @@
 /** @jest-environment node */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const source = resolve('src');
+const css = path => readFileSync(resolve(source, path), 'utf8');
 const pngDimensions = path => {
     const bytes = readFileSync(resolve(source, path));
     expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
@@ -27,4 +28,47 @@ test.each(['index.html', 'privacy.html'])('%s points to correctly sized browser 
     const icons = [...html.matchAll(/<link rel="(?:apple-touch-icon|icon)"[^>]*sizes="(\d+)x\d+" href="([^"]+)"/g)];
     expect(icons).toHaveLength(4);
     for(const [, size, path] of icons) expect(pngDimensions(path)).toEqual([Number(size), Number(size)]);
+});
+
+test('page backdrop is a proposal motif from images/backgrounds, never the logo mark', () => {
+    const cyberpunk = css('css/cyberpunk.css');
+    const backdrop = cyberpunk.match(/body\.platform-app::before\s*{[^}]*}/);
+    expect(backdrop).toBeTruthy();
+    expect(backdrop[0]).toMatch(/images\/backgrounds\/bg-[a-z]+\.svg/);
+    expect(backdrop[0]).not.toMatch(/images\/logo/);
+    // The logo watermark must not be used as a page or hero background anywhere.
+    for(const sheet of ['css/base.css', 'css/platform.css', 'css/cyberpunk.css', 'css/schemes.css']) {
+        const body = css(sheet);
+        for(const rule of body.matchAll(/(body\.platform-app::before|\.overview-today::before)\s*{[^}]*}/g)) {
+            expect(rule[0]).not.toMatch(/images\/logo/);
+        }
+    }
+});
+
+test.each(['brand', 'slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graphite', 'plum'])(
+    'color scheme "%s" links an existing backdrop SVG and an art opacity', scheme => {
+    const cyberpunk = css('css/cyberpunk.css');
+    const schemes = css('css/schemes.css');
+    let block;
+    if(scheme === 'brand') {
+        // brand is the default carried by the ::before rule in cyberpunk.css
+        block = cyberpunk.match(/body\.platform-app::before\s*{[^}]*}/)[0];
+    } else {
+        // pick the scheme's own block, not the shared dark-scheme selector group
+        const blocks = [...schemes.matchAll(new RegExp(`data-color-scheme="${scheme}"\\]:not\\(\\[data-route="player"\\]\\)\\s*{[^}]*}`, 'g'))]
+            .map(match => match[0]);
+        block = blocks.find(candidate => candidate.includes('images/backgrounds/'));
+        expect(block).toBeTruthy();
+    }
+    const image = block.match(/images\/backgrounds\/(bg-[a-z-]+\.svg)/);
+    expect(image).toBeTruthy();
+    expect(existsSync(resolve(source, 'images/backgrounds', image[1]))).toBe(true);
+    expect(block).toMatch(/--tmw-bg-art-opacity/);
+});
+
+test('ride cockpit and forced-colors mode hide the backdrop layer', () => {
+    const cyberpunk = css('css/cyberpunk.css');
+    expect(cyberpunk).toMatch(/body\.platform-app\[data-route="player"\]::before\s*{\s*display:\s*none/);
+    const forcedColors = cyberpunk.match(/@media \(forced-colors: active\) {[^@]*}/g);
+    expect(forcedColors.some(block => block.includes('body.platform-app::before'))).toBe(true);
 });

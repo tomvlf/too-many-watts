@@ -55,6 +55,7 @@
 <script>
     const q = new URLSearchParams(location.search);
     document.body.dataset.colorScheme = q.get('scheme') || 'brand';
+    document.body.dataset.route = q.get('route') || 'overview';
     document.querySelector('.bg-art').dataset.proposal = q.get('proposal') || 'ridge';
     if (q.get('sparse')) document.querySelector('.dashboard-grid').remove();
 </script>

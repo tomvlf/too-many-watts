@@ -5,7 +5,7 @@
  * not a remote AI. Methods that save return Promises and must be awaited before reporting success.
  */
 
-import { VERSION, DEFAULTS, localDay, sportOf, goalRegistry, validateProfile,
+import { VERSION, DEFAULTS, SPORTS, localDay, sportOf, goalRegistry, validateProfile,
     validateGoal, validateCoachingConfig, date } from './domain.js';
 import { normalizeActivity } from './normalizer.js';
 import { estimateState } from './state.js';
@@ -119,6 +119,27 @@ export class CoachingService {
         }, profile));
         return this.commit({...this.data, activities, profile: JSON.parse(JSON.stringify(profile)),
             goal: JSON.parse(JSON.stringify(goal))});
+    }
+    /**
+     * Save or clear the heart-rate zones of one sport on the athlete profile. Unlike configure(),
+     * this does not require archiving an active plan: zones only change how history is banded and
+     * displayed, never the generated plan itself. Pass null to remove the sport override.
+     *
+     * @param {string} sport - 'cycling' or 'running'.
+     * @param {{reference: string, cuts: number[]}|null} zones - Zone reference and fraction cuts.
+     * @returns {Promise<object>} Updated coaching state with the zone override applied.
+     */
+    async setHeartRateZones(sport, zones) {
+        if(!this.data.profile) throw new Error('Set up the athlete profile in Coach first.');
+        if(!SPORTS.includes(sport)) throw new Error('Invalid coaching sport.');
+        const profile = JSON.parse(JSON.stringify(this.data.profile));
+        const overrides = {...(profile.heartRateZones || {})};
+        if(zones == null) delete overrides[sport];
+        else overrides[sport] = {reference: zones.reference, cuts: [...zones.cuts]};
+        if(Object.keys(overrides).length) profile.heartRateZones = overrides;
+        else delete profile.heartRateZones;
+        validateProfile(profile);
+        return this.commit({...this.data, profile});
     }
     /**
      * Build a read-only preview for a simple goal/profile change. It does not archive or alter

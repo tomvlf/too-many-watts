@@ -74,6 +74,33 @@ plus a footer with version info.
 - Pros: everything visible at once, no scroll/cut-off, room for secondary actions.
 - Cons: duplicates the tab bar and costs an extra tap.
 
+### D — Detailed Apple HIG / Material 3 specification
+
+`mockup-hig-material.html` renders both platform patterns with spec annotations and a
+comparison table; screenshots in `screenshots/`:
+
+- `hig-tabbar.png` / `hig-more-open.png` — Apple HIG tab bar on iPhone 390x844:
+  translucent bar (blur) of 49pt + safe-area, max 5 tabs, 25pt icon above a 10pt label,
+  selected tab in the tint (#1265FF) with a filled glyph, 44pt minimum tap height. More
+  than 5 destinations go in the "More" tab as a grouped list with a checkmark and Edit.
+- `m3-navbar.png` / `m3-drawer-open.png` — Material 3 navigation bar on Android 360x800:
+  80dp bar, 24dp icon inside a 64x32dp pill indicator in the primary color, 12sp label,
+  48dp touch target, 3-5 destinations; with 7 routes the extras (Progress, Settings) go
+  to a modal navigation drawer behind a scrim in front of the bar.
+- `hig-vs-m3-overview.png` — both phones side by side plus the full spec table
+  (HIG vs M3 vs current app).
+
+Notes:
+
+- The current tab bar's active pill (52x30px in the accent color) is already
+  Material-3-like; HIG would instead tint the icon/label without a pill.
+- Brand mapping: bar surface navy `#071827`, active blue `#1265FF` (the blue-to-cyan
+  gradient is allowed for selected state per brand guidelines), cyan `#00C8F8` stays
+  reserved for progress accents.
+- Whichever pattern is chosen, the overflow overlay must be rendered outside the
+  `backdrop-filter`-ed `.sidebar` (see root cause) or the bar must lose its blur —
+  otherwise any `position: fixed` overlay is clipped to the 66px bar.
+
 ## Inspiration from comparable apps
 
 - Strava: five bottom tabs with a raised central action button — model for A.
@@ -96,13 +123,17 @@ plus a footer with version info.
 3. Add a Playwright e2e check that at <=700px the open More menu is at least 50% of
    the viewport height and all its links fall inside the viewport — jsdom cannot
    catch this class of bug.
+4. Use option D as the detailed spec when implementing: it maps every measurement
+   (bar height, pill, icon, label, tap target, safe-area) to the brand tokens for both
+   Apple HIG and Material 3.
 
 ## Reproduce
 
 ```bash
 npm start -- --port 4174 &
-node proposals/mobile-menu/menu-probe.mjs     # evidence screenshots + measurements
-node proposals/mobile-menu/mock-shots.mjs     # regenerates screenshots/ from mockups.html
+node proposals/mobile-menu/menu-probe.mjs            # evidence screenshots + measurements
+node proposals/mobile-menu/mock-shots.mjs            # options A-C from mockups.html
+node proposals/mobile-menu/mock-hig-material-shots.mjs  # option D from mockup-hig-material.html
 ```
 
 `TMW_URL=http://localhost:3000 node proposals/mobile-menu/menu-probe.mjs` probes

@@ -10,7 +10,8 @@ import { xf } from '../functions.js';
 import intervals from '../models/intervals.js';
 import { coachingData, coachingService } from '../coaching/service.js';
 import { toAppWorkout } from '../coaching/workouts.js';
-import { GOALS, RUN_GOALS, addDays, localDay, sportForGoalType } from '../coaching/domain.js';
+import { GOALS, RUN_GOALS, DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
+    addDays, localDay, positive, sportForGoalType, sportOf, heartRateZonesFor } from '../coaching/domain.js';
 import { describeRunPaces, formatPace, paceForIntensity } from '../coaching/running.js';
 import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-summary.js';
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
@@ -797,6 +798,135 @@ export async function launchPlatform(root) {
             </details>
         </section>`;
     /**
+     * Heart-rate zone visualization for the Rider settings group. Bars reuse the shared zone
+     * palette, so every color scheme follows automatically. One bar is shown when cycling and
+     * running resolve to the same zones; when they differ, both sports are shown with a label.
+     * The bars are read-only: editing happens in the dialog opened by the edit buttons.
+     */
+    const hrZoneWords = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+    const hrZoneRefLabel = {maxHeartRate: 'maximum heart rate', thresholdHeartRate: 'threshold heart rate'};
+    // Split cuts into colored segments; the bar is scaled to the highest cut (at least 1.1).
+    const hrZoneSegments = cuts => {
+        const scale = Math.max(1.1, cuts.at(-1) || 1);
+        let prev = 0;
+        const segments = cuts.map((cut, i) => {
+            const segment = {cls: `zone-${hrZoneWords[i] || 'seven'}`, width: (cut - prev) / scale * 100, zone: i + 1};
+            prev = cut;
+            return segment;
+        });
+        segments.push({cls: `zone-${hrZoneWords[cuts.length] || 'seven'}`,
+            width: (scale - prev) / scale * 100, zone: cuts.length + 1});
+        return segments;
+    };
+    const hrZoneBar = (sport, zones, refValue) => {
+        const fmt = cut => positive(refValue) ? `${Math.round(cut * refValue)}` : `${Math.round(cut * 100)}%`;
+        let prev = 0;
+        const legend = zones.cuts.map((cut, i) => {
+            const range = prev === 0 ? `< ${fmt(cut)}` : `${fmt(prev)}–${fmt(cut)}`;
+            prev = cut;
+            return {cls: `zone-${hrZoneWords[i] || 'seven'}`, label: `Z${i + 1} ${range}`};
+        });
+        legend.push({cls: `zone-${hrZoneWords[zones.cuts.length] || 'seven'}`, label: `Z${zones.cuts.length + 1} ${fmt(zones.cuts.at(-1))}+`});
+        return html`<div class="hr-zones--sport-block">
+            <span class="hr-zones--sport">${sport === 'running' ? 'Running' : 'Cycling'} ·
+                ${hrZoneRefLabel[zones.reference]}${positive(refValue) ? ` ${refValue} bpm` : ' not set'}</span>
+            <div class="hr-zone-bar" role="img" aria-label="Heart-rate zones for ${sport}: ${legend.map(l => l.label).join(', ')}">
+                ${hrZoneSegments(zones.cuts).map(seg =>
+                    html`<div class="hr-zone-seg ${seg.cls}" style="width:${seg.width}%"><span>Z${seg.zone}</span></div>`)}
+            </div>
+            <div class="hr-zone-legend">${legend.map(item =>
+                html`<span><i class="hr-zone-dot ${item.cls}" aria-hidden="true"></i>${item.label}</span>`)}</div>
+        </div>`;
+    };
+    /**
+     * The edit dialog (variant C): preset zone models as alternatives plus custom bpm boundaries.
+     * Rendered with the values of the sport currently being edited (hrZonesSport).
+     */
+    function hrZonesDialog(profile) {
+        const sport = hrZonesSport && SPORTS.includes(hrZonesSport) ? hrZonesSport : sportOf(profile);
+        const zones = heartRateZonesFor(profile, sport, DEFAULTS);
+        const current = profile.heartRateZones?.[sport];
+        const refValue = zones.reference === 'thresholdHeartRate' ? profile.thresholdHeartRate : profile.maxHeartRate;
+        const model = !current ? (positive(profile.thresholdHeartRate) ? 'lthr' : 'standard')
+            : Object.entries(HR_ZONE_MODELS).find(([, m]) => m.reference === current.reference &&
+                JSON.stringify([...m.cuts]) === JSON.stringify(current.cuts))?.[0] || 'custom';
+        const modelOption = (value, title, help, disabled = false) => {
+            const preset = HR_ZONE_MODELS[value];
+            return html`
+            <label class="hr-zones-model${disabled ? ' hr-zones-model--disabled' : ''}">
+                <input type="radio" name="hrZoneModel" value="${value}" ${model === value ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+                <span><b>${title}</b><small>${help}${disabled ? ' — set a threshold heart rate in Coach first' : ''}</small>
+                ${preset ? html`<span class="hr-zone-mini" aria-hidden="true">${hrZoneSegments(preset.cuts).map(seg =>
+                    html`<i class="${seg.cls}" style="width:${seg.width}%"></i>`)}</span>` : ''}</span>
+            </label>`;
+        };
+        const customCuts = current?.cuts?.length === 4 ? current.cuts : zones.cuts.length === 4 ? zones.cuts : null;
+        const customValue = i => customCuts && positive(refValue) ? String(Math.round(customCuts[i] * refValue)) : '';
+        return html`<dialog id="hr-zones-dialog" class="dialog hr-zones-dialog" aria-labelledby="hr-zones-dialog-title">
+            <form id="hr-zones-form">
+                <h3 id="hr-zones-dialog-title">Heart-rate zones — ${sport === 'running' ? 'Running' : 'Cycling'}</h3>
+                <p class="settings-row--help">Choose a zone model or enter custom boundaries in bpm. Saved to your athlete profile
+                    and shown against your ${hrZoneRefLabel[zones.reference]}${positive(refValue) ? ` (${refValue} bpm)` : ''}.</p>
+                <fieldset class="hr-zones-models">
+                    ${modelOption('standard', 'Standard 5 zones', '60 / 70 / 80 / 90% of maximum heart rate')}
+                    ${modelOption('lthr', 'Threshold-based 5 zones (LTHR)', '81 / 89 / 95 / 103% of threshold heart rate',
+                        !positive(profile.thresholdHeartRate))}
+                    ${modelOption('three', '3 zones (easy / moderate / hard)', '70 / 90% of maximum heart rate')}
+                    ${modelOption('custom', 'Custom boundaries', 'Enter the upper boundary of each of the 5 zones in bpm')}
+                </fieldset>
+                <div class="hr-zones-custom" ${model === 'custom' ? '' : 'hidden'}>
+                    <label class="hr-zones-ref">Reference
+                        <select name="hrZoneReference">
+                            <option value="maxHeartRate" ${zones.reference === 'maxHeartRate' ? 'selected' : ''}>Maximum HR${positive(profile.maxHeartRate) ? ` (${profile.maxHeartRate})` : ''}</option>
+                            <option value="thresholdHeartRate" ${zones.reference === 'thresholdHeartRate' ? 'selected' : ''} ${positive(profile.thresholdHeartRate) ? '' : 'disabled'}>Threshold HR${positive(profile.thresholdHeartRate) ? ` (${profile.thresholdHeartRate})` : ''}</option>
+                        </select>
+                    </label>
+                    ${[0, 1, 2, 3].map(i => html`
+                        <label class="hr-zone-edit-row"><i class="hr-zone-dot zone-${hrZoneWords[i]}" aria-hidden="true"></i>
+                            Z${i + 1} up to<input type="number" name="hrZoneCut${i}" min="40" max="255" step="1"
+                                inputmode="numeric" value="${customValue(i)}" aria-label="Z${i + 1} upper boundary in bpm"> bpm
+                        </label>`)}
+                </div>
+                <div class="settings-foot">
+                    <button type="submit" class="settings-save">Apply</button>
+                    <button type="button" class="secondary" data-action="hr-zones-cancel">Cancel</button>
+                    ${current ? html`<button type="button" class="secondary" data-action="hr-zones-reset">Reset to default</button>` : ''}
+                </div>
+            </form>
+        </dialog>`;
+    }
+    /**
+     * The Rider settings row with the heart-rate zone bars and, when a profile exists, the edit
+     * dialog. Without a profile only a pointer to Coach is shown; zones cannot be saved yet.
+     */
+    function hrZonesBlock() {
+        const profile = coachingData()?.profile;
+        if(!profile) return html`<div class="settings-row settings-row--stack">
+            <div class="settings-row--text">
+                <span class="settings-row--label">Heart-rate zones</span>
+                <p class="settings-row--help">Set up your athlete profile in ${link('coach', 'Coach')} to see and edit heart-rate zones.</p>
+            </div>
+        </div>`;
+        const perSport = SPORTS.map(sport => ({sport, zones: heartRateZonesFor(profile, sport, DEFAULTS)}));
+        const same = JSON.stringify(perSport[0].zones) === JSON.stringify(perSport[1].zones);
+        const shown = same ? [perSport.find(entry => entry.sport === sportOf(profile)) || perSport[0]] : perSport;
+        return html`<div class="settings-row settings-row--stack hr-zones">
+            <div class="settings-row--text">
+                <span class="settings-row--label">Heart-rate zones</span>
+                <p class="settings-row--help">Bands used for heart-rate history. Both sports are shown when cycling and running zones differ. Edit in the popup; the bars themselves are read-only.</p>
+            </div>
+            <div class="hr-zones--bars">
+                ${shown.map(({sport, zones}) => {
+                    const refValue = zones.reference === 'thresholdHeartRate' ? profile.thresholdHeartRate : profile.maxHeartRate;
+                    return html`${hrZoneBar(sport, zones, refValue)}
+                        <div class="hr-zones--actions"><button type="button" class="secondary" data-action="hr-zones-edit"
+                            data-sport="${sport}">Edit ${same ? 'zones' : sport === 'running' ? 'running zones' : 'cycling zones'}</button></div>`;
+                })}
+            </div>
+        </div>
+        ${hrZonesDialog(profile)}`;
+    }
+    /**
      * Build local profile, integration and backup controls. Provider-managed FTP/body mass are
      * read-only while connected.
      */
@@ -830,7 +960,8 @@ export async function launchPlatform(root) {
                         </div>
                         <div class="settings-row--control"><button type="button" class="secondary" data-action="import-profile">Refresh Intervals.icu profile</button></div>
                     </div>` : ''}
-                </form>`)}
+                </form>
+                ${hrZonesBlock()}`)}
             ${settingsGroup('settings-appearance', 'Appearance', 'appearance', html`
                 <p class="settings-lede">Colors apply to this browser immediately and stay on this device. The ride cockpit keeps its fixed high-contrast layout during workouts.</p>
                 ${settingsRow('Color scheme', 'A palette for the whole interface. Saved and backed up with your other local settings.',
@@ -986,6 +1117,8 @@ export async function launchPlatform(root) {
     let libraryPage = 0;
     let dailyGoalEditor = false;
     let dailyGoalPreview = null;
+    // Sport whose heart-rate zones the settings dialog is editing; null means the profile sport.
+    let hrZonesSport = null;
     /**
      * A ride keeps running while the rider is elsewhere in the app. This banner makes the active
      * session visible and returns to it; it is never shown on the cockpit itself.
@@ -1192,6 +1325,11 @@ export async function launchPlatform(root) {
             root.querySelector(`#${event.target.id}`).focus();
             return;
         }
+        if(event.target.name === 'hrZoneModel') {
+            const custom = root.querySelector('.hr-zones-custom');
+            if(custom) custom.hidden = event.target.value !== 'custom';
+            return;
+        }
         if(event.target.id === 'ride-mode') xf.dispatch('ui:mode-set', event.target.value);
         if(event.target.id === 'color-scheme') xf.dispatch('ui:color-scheme', event.target.value);
         if(event.target.id === 'restore-backup') {
@@ -1224,12 +1362,44 @@ export async function launchPlatform(root) {
         }
     });
     root.addEventListener('submit', event => {
-        if(!['profile-form', 'intervals-connect'].includes(event.target.id)) return;
+        if(!['profile-form', 'intervals-connect', 'hr-zones-form'].includes(event.target.id)) return;
         event.preventDefault();
         const form = event.target;
         const values = new FormData(form);
         void run(async () => {
-            if(form.id === 'profile-form') {
+            if(form.id === 'hr-zones-form') {
+                const profile = coachingData()?.profile;
+                if(!profile) throw new Error('Set up the athlete profile in Coach first.');
+                const sport = hrZonesSport && SPORTS.includes(hrZonesSport) ? hrZonesSport : sportOf(profile);
+                const model = values.get('hrZoneModel');
+                let zones;
+                if(model === 'custom') {
+                    const reference = values.get('hrZoneReference');
+                    if(!HR_ZONE_REFERENCES.includes(reference)) throw new Error('Choose a heart-rate reference.');
+                    const refValue = reference === 'thresholdHeartRate' ? profile.thresholdHeartRate : profile.maxHeartRate;
+                    if(!positive(refValue)) throw new Error(`Set your ${hrZoneRefLabel[reference]} in Coach before entering bpm boundaries.`);
+                    const cuts = [0, 1, 2, 3].map(i => Number(values.get(`hrZoneCut${i}`)));
+                    if(cuts.some(cut => !Number.isFinite(cut) || cut < 40 || cut > 255)) {
+                        throw new Error('Zone boundaries must be whole numbers between 40 and 255 bpm.');
+                    }
+                    if(!cuts.every((cut, i) => i === 0 || cut > cuts[i - 1])) {
+                        throw new Error('Zone boundaries must increase from Z1 to Z4.');
+                    }
+                    zones = {reference, cuts: cuts.map(cut => cut / refValue)};
+                } else {
+                    const preset = HR_ZONE_MODELS[model];
+                    if(!preset) throw new Error('Choose a zone model.');
+                    if(preset.reference === 'thresholdHeartRate' && !positive(profile.thresholdHeartRate)) {
+                        throw new Error('Threshold-based zones require a threshold heart rate; set it in Coach first.');
+                    }
+                    zones = {reference: preset.reference, cuts: [...preset.cuts]};
+                }
+                await coachingService().setHeartRateZones(sport, zones);
+                hrZonesSport = null;
+                xf.dispatch('coaching:changed');
+                render();
+                report(`Heart-rate zones saved for ${sport === 'running' ? 'running' : 'cycling'}.`);
+            } else if(form.id === 'profile-form') {
                 if(intervals.status().connected) throw new Error('FTP and body mass are managed by Intervals.icu. Change them there, or disconnect first.');
                 xf.dispatch('ui:ftp-set', Number(values.get('ftp')));
                 xf.dispatch('ui:weight-set', Number(values.get('weight')));
@@ -1545,7 +1715,39 @@ export async function launchPlatform(root) {
             void syncIntegration().catch(error => report(error.message, true));
             return;
         }
+        if(action === 'hr-zones-edit') {
+            const sport = event.target.closest('[data-action="hr-zones-edit"]')?.dataset.sport;
+            hrZonesSport = SPORTS.includes(sport) ? sport : null;
+            render();
+            const dialog = root.querySelector('#hr-zones-dialog');
+            if(dialog) {
+                if(typeof dialog.showModal === 'function') dialog.showModal();
+                else dialog.setAttribute('open', '');
+                dialog.querySelector('input:not([disabled]), select, button')?.focus();
+            }
+            return;
+        }
+        if(action === 'hr-zones-cancel') {
+            const dialog = root.querySelector('#hr-zones-dialog');
+            if(dialog) {
+                if(typeof dialog.close === 'function') dialog.close();
+                else dialog.removeAttribute('open');
+            }
+            hrZonesSport = null;
+            return;
+        }
         void run(async () => {
+            if(action === 'hr-zones-reset') {
+                const profile = coachingData()?.profile;
+                if(!profile) throw new Error('Set up the athlete profile in Coach first.');
+                const sport = hrZonesSport && SPORTS.includes(hrZonesSport) ? hrZonesSport : sportOf(profile);
+                await coachingService().setHeartRateZones(sport, null);
+                hrZonesSport = null;
+                xf.dispatch('coaching:changed');
+                render();
+                report(`Heart-rate zones for ${sport === 'running' ? 'running' : 'cycling'} reset to the default.`);
+                return;
+            }
             if(engineModels.activity?.pendingRecording && !['recover-download', 'recover-save'].includes(action)) {
                 throw new Error('Save or download the unsaved FIT recording before continuing.');
             }
