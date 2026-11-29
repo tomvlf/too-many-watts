@@ -13,7 +13,7 @@ import { number, time, mobileDetails } from './format.js';
 import { card, empty, link, stat } from './markup.js';
 import { html } from '../html.js';
 
-const loadLabels = {
+export const loadLabels = {
     power: 'Power load',
     sessionRpe: 'Session RPE load',
     heartRate: 'Heart-rate load',
