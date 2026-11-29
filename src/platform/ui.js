@@ -135,6 +135,11 @@ export async function launchPlatform(root) {
     document.body.classList.add('platform-app');
     document.body.classList.toggle('mobile-app', mobile);
     /**
+     * Apply the stored color scheme to the shell; the selector on the settings page and the
+     * startup restore both dispatch db:colorScheme through the engine.
+     */
+    xf.sub('db:colorScheme', scheme => { document.body.dataset.colorScheme = scheme; });
+    /**
      * Build either desktop page links or mobile tabs plus the More menu; resizing replaces only
      * this navigation, not the ride engine.
      */
@@ -756,6 +761,7 @@ export async function launchPlatform(root) {
      */
     const settingsIcons = {
         rider: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c.9-4 3.7-6.5 7-6.5s6.1 2.5 7 6.5"/>',
+        appearance: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 14.5h16"/><path d="M12 14.5V20"/>',
         integration: '<path d="M10.6 13.4a4.6 4.6 0 0 0 6.5 0l2.1-2.1a4.6 4.6 0 0 0-6.5-6.5l-1.1 1.1"/><path d="M13.4 10.6a4.6 4.6 0 0 0-6.5 0l-2.1 2.1a4.6 4.6 0 0 0 6.5 6.5l1.1-1.1"/>',
         backup: '<path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4.5 16.5v2.2a1.8 1.8 0 0 0 1.8 1.8h11.4a1.8 1.8 0 0 0 1.8-1.8v-2.2"/>',
         storage: '<rect x="3.6" y="4.5" width="16.8" height="6.5" rx="2"/><rect x="3.6" y="14" width="16.8" height="5.5" rx="2"/><path d="M7 7.8h.01M7 16.8h.01"/>',
@@ -764,12 +770,25 @@ export async function launchPlatform(root) {
     };
     const settingsSections = [
         ['settings-rider', 'Rider', 'rider'],
+        ['settings-appearance', 'Appearance', 'appearance'],
         ['settings-devices', 'Devices', 'devices'],
         ['settings-intervals', 'Intervals.icu', 'integration'],
         ['settings-backup', 'Backup', 'backup'],
         ['settings-storage', 'Storage', 'storage'],
         ['settings-danger', 'Delete', 'danger'],
     ];
+    /** Selector labels for the color scheme ids stored by models.colorScheme. */
+    const colorSchemeLabels = {
+        brand: 'Brand light',
+        slate: 'Slate night',
+        charcoal: 'Soft charcoal',
+        dusk: 'Dusk blue',
+        paper: 'Warm paper',
+        sage: 'Sage light',
+        volt: 'Volt',
+        graphite: 'Graphite mono',
+        plum: 'Deep plum',
+    };
     /** One labelled setting: explanation on the left, control on the right, hairline above. */
     const settingsRow = (label, help, control, {for: target = '', helpId = '', className = ''} = {}) => html`
         <div class="settings-row${className ? ` ${className}` : ''}">
@@ -847,6 +866,14 @@ export async function launchPlatform(root) {
                         <div class="settings-row--control"><button type="button" class="secondary" data-action="import-profile">Refresh Intervals.icu profile</button></div>
                     </div>` : ''}
                 </form>`)}
+            ${settingsGroup('settings-appearance', 'Appearance', 'appearance', html`
+                <p class="settings-lede">Colors apply to this browser immediately and stay on this device. The ride cockpit keeps its fixed high-contrast layout during workouts.</p>
+                ${settingsRow('Color scheme', 'A palette for the whole interface. Saved and backed up with your other local settings.',
+                    html`<select id="color-scheme" aria-describedby="color-scheme-help">
+                        ${Object.entries(colorSchemeLabels).map(([value, label]) =>
+                            html`<option value="${value}"${value === db.colorScheme ? ' selected' : ''}>${label}</option>`)}
+                    </select>`, {for: 'color-scheme', helpId: 'color-scheme-help'})}
+            `)}
             ${settingsGroup('settings-devices', 'Devices', 'devices', devicesGroup())}
             ${settingsGroup('settings-intervals', 'Intervals.icu', 'integration', integrationView())}
             ${settingsGroup('settings-backup', 'Local backup', 'backup', html`
@@ -1196,6 +1223,7 @@ export async function launchPlatform(root) {
             return;
         }
         if(event.target.id === 'ride-mode') xf.dispatch('ui:mode-set', event.target.value);
+        if(event.target.id === 'color-scheme') xf.dispatch('ui:color-scheme', event.target.value);
         if(event.target.id === 'restore-backup') {
             const file = event.target.files[0];
             if(!file) return;
@@ -1785,6 +1813,7 @@ export async function launchPlatform(root) {
     ({db} = await import('../db.js'));
     ({models: engineModels} = await import('../models/models.js'));
     await started;
+    if(db.colorScheme) document.body.dataset.colorScheme = db.colorScheme;
     try {
         if(intervals.status().connected) {
             setHTML(content, html`<p role="status">Syncing FTP and body mass from Intervals.icu...</p>`);

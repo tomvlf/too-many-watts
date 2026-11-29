@@ -613,6 +613,24 @@ class Theme extends Model {
 }
 
 /**
+ * Store the platform color scheme selection. Values must match the
+ * data-color-scheme rules in src/css/schemes.css; 'brand' is the default look.
+ */
+class ColorScheme extends Model {
+    postInit(args = {}) {
+        const self = this;
+        const storageModel = {
+            key: self.prop,
+            fallback: self.defaultValue(),
+        };
+        self.storage = new args.storage(storageModel);
+        self.values = ['brand', 'slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graphite', 'plum'];
+    }
+    defaultValue() { return 'brand'; }
+    defaultIsValid(value) { return this.values.includes(value); }
+}
+
+/**
  * Support a compact 150-pixel-high desktop window at the bottom of the screen. Normal browser tabs
  * may ignore resizing, moving or closing requests.
  */
@@ -2048,6 +2066,7 @@ const page = new Page({prop: 'page'});
 const ftp = new FTP({prop: 'ftp', storage: LocalStorageItem});
 const weight = new Weight({prop: 'weight', storage: LocalStorageItem});
 const theme = new Theme({prop: 'theme', storage: LocalStorageItem});
+const colorScheme = new ColorScheme({prop: 'colorScheme', storage: LocalStorageItem});
 const dockMode = new DockMode({prop: 'dockMode', storage: LocalStorageItem});
 const volume = new Volume({prop: 'volume', storage: LocalStorageItem});
 const measurement = new Measurement({prop: 'measurement', storage: LocalStorageItem});
@@ -2103,6 +2122,7 @@ let models = {
     dockMode,
     volume,
     theme,
+    colorScheme,
     measurement,
     dataTileSwitch,
 

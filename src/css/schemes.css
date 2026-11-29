@@ -1,0 +1,450 @@
+/*
+ * Color schemes for the platform interface. Loaded after cyberpunk.css, whose
+ * surface/text/status tokens this layer overrides. The default 'brand' scheme
+ * needs no rules: cyberpunk.css already carries those values. Every selector
+ * excludes the ride cockpit (data-route="player"), which keeps its fixed
+ * high-contrast light surfaces during workouts. The dark navy sidebar chrome
+ * stays constant; dark schemes may re-tint it, light schemes keep it.
+ */
+
+/*
+ * Dark schemes share flipped status-text colors so alerts, chips and event
+ * tints stay readable on dark tinted surfaces.
+ */
+body.platform-app[data-color-scheme="slate"]:not([data-route="player"]),
+body.platform-app[data-color-scheme="charcoal"]:not([data-route="player"]),
+body.platform-app[data-color-scheme="dusk"]:not([data-route="player"]),
+body.platform-app[data-color-scheme="volt"]:not([data-route="player"]),
+body.platform-app[data-color-scheme="graphite"]:not([data-route="player"]),
+body.platform-app[data-color-scheme="plum"]:not([data-route="player"]) {
+    color-scheme: dark;
+    --tmw-cyan-ink: #7fdcee;
+    --tmw-error-text: #f2a89e;
+    --tmw-warn-text: #e7c287;
+}
+
+/* The decorative mark watermark is drawn in navy ink and disappears on dark
+ * backgrounds; dark schemes swap in the white mark. */
+body.platform-app[data-color-scheme="slate"]:not([data-route="player"])::before,
+body.platform-app[data-color-scheme="charcoal"]:not([data-route="player"])::before,
+body.platform-app[data-color-scheme="dusk"]:not([data-route="player"])::before,
+body.platform-app[data-color-scheme="volt"]:not([data-route="player"])::before,
+body.platform-app[data-color-scheme="graphite"]:not([data-route="player"])::before,
+body.platform-app[data-color-scheme="plum"]:not([data-route="player"])::before {
+    background-image: url("../images/logo/too-many-watts-mark-white.png");
+    opacity: .05;
+}
+
+/* Slate night: the original proposal palette. Blue-slate darks, mint accent. */
+body.platform-app[data-color-scheme="slate"]:not([data-route="player"]) {
+    --platform-bg: #0e151d;
+    --platform-panel: #17212d;
+    --platform-surface: #121b26;
+    --platform-border: #2b3948;
+    --platform-text: #eef4fa;
+    --platform-muted: #a4b4c5;
+    --platform-accent: #65e4be;
+    --tmw-navy-soft: #eef4fa;
+    --tmw-blue: #65e4be;
+    --tmw-cyan: #9df0d8;
+    --tmw-slate: #a4b4c5;
+    --tmw-paper: #0e151d;
+    --tmw-white: #17212d;
+    --tmw-line: #2b3948;
+    --tmw-shadow: 0 18px 45px rgba(0, 0, 0, .45);
+    --tmw-strong: #eef4fa;
+    --tmw-card: #17212d;
+    --tmw-card-soft: #131d28;
+    --tmw-tint: #1b3238;
+    --tmw-tint-soft: #214246;
+    --tmw-tint-cyan: #12262e;
+    --tmw-tint-plum: #232030;
+    --tmw-tint-warn: #2b2415;
+    --tmw-tint-red: #2e1a19;
+    --tmw-info: #16283c;
+    --tmw-info-border: #2b4258;
+    --tmw-input-border: #35465a;
+    --tmw-hero-border: #2b3948;
+    --tmw-goal-border: #2b4550;
+    --tmw-hero: linear-gradient(135deg, #17212d 0%, #152631 65%, #122a33 100%);
+    --tmw-hero-today: linear-gradient(112deg, rgba(23, 33, 45, .98) 0%, rgba(19, 34, 44, .96) 58%, rgba(15, 40, 42, .88) 100%);
+    --tmw-goal: linear-gradient(135deg, #17212d, #14262c);
+    --tmw-goal-alt: linear-gradient(135deg, #17212d, #142b2e);
+    --tmw-card-top: linear-gradient(180deg, #17212d 0%, #141e29 100%);
+    --tmw-sidebar: #101923;
+    --tmw-nav-link: #a4b4c5;
+    --tmw-nav-active-bg: #1b3038;
+    --tmw-nav-bottom: #5c6d80;
+    --tmw-nav-line: #1e2c3b;
+    --tmw-nav-strong: #c7d3dc;
+    --background-color: #0e151d;
+    --background-color-2: #17212d;
+    --foreground-color: #eef4fa;
+    --foreground-color-inactive: #a4b4c5;
+    --border-color: rgba(255, 255, 255, .09);
+    --progress: rgba(101, 228, 190, .25);
+    --input-color: #eef4fa;
+    --toogle-inactive-color: #a4b4c5;
+    --toogle-active-color: #65e4be;
+}
+
+/* Soft charcoal: warm near-black, low contrast, desaturated sage accent. */
+body.platform-app[data-color-scheme="charcoal"]:not([data-route="player"]) {
+    --platform-bg: #1a1917;
+    --platform-panel: #211f1d;
+    --platform-surface: #1d1b19;
+    --platform-border: #37342f;
+    --platform-text: #e9e6e1;
+    --platform-muted: #a09a92;
+    --platform-accent: #a8c0a0;
+    --tmw-navy-soft: #e9e6e1;
+    --tmw-blue: #a8c0a0;
+    --tmw-cyan: #c3d6bb;
+    --tmw-slate: #a09a92;
+    --tmw-paper: #1a1917;
+    --tmw-white: #211f1d;
+    --tmw-line: #37342f;
+    --tmw-shadow: 0 18px 45px rgba(0, 0, 0, .4);
+    --tmw-strong: #e9e6e1;
+    --tmw-card: #211f1d;
+    --tmw-card-soft: #181715;
+    --tmw-tint: #262e23;
+    --tmw-tint-soft: #2f3a2b;
+    --tmw-tint-cyan: #1f2621;
+    --tmw-tint-plum: #271f27;
+    --tmw-tint-warn: #2d2515;
+    --tmw-tint-red: #2e1a19;
+    --tmw-info: #232922;
+    --tmw-info-border: #3a4438;
+    --tmw-input-border: #45403a;
+    --tmw-hero-border: #37342f;
+    --tmw-goal-border: #3d4539;
+    --tmw-hero: linear-gradient(135deg, #211f1d 0%, #221f1a 65%, #20241c 100%);
+    --tmw-hero-today: linear-gradient(112deg, rgba(33, 31, 29, .98) 0%, rgba(32, 28, 24, .96) 58%, rgba(28, 32, 24, .9) 100%);
+    --tmw-goal: linear-gradient(135deg, #211f1d, #23231c);
+    --tmw-goal-alt: linear-gradient(135deg, #211f1d, #242a20);
+    --tmw-card-top: linear-gradient(180deg, #211f1d 0%, #1d1b19 100%);
+    --tmw-sidebar: #1f1d1b;
+    --tmw-nav-link: #a09a92;
+    --tmw-nav-active-bg: #2c2c26;
+    --tmw-nav-bottom: #6d675f;
+    --tmw-nav-line: #2c2a27;
+    --tmw-nav-strong: #c9c3ba;
+    --background-color: #1a1917;
+    --background-color-2: #211f1d;
+    --foreground-color: #e9e6e1;
+    --foreground-color-inactive: #a09a92;
+    --border-color: rgba(255, 255, 255, .08);
+    --progress: rgba(168, 192, 160, .25);
+    --input-color: #e9e6e1;
+    --toogle-inactive-color: #a09a92;
+    --toogle-active-color: #a8c0a0;
+}
+
+/* Dusk blue: the brand family softened; powder-blue accent on lifted slate. */
+body.platform-app[data-color-scheme="dusk"]:not([data-route="player"]) {
+    --platform-bg: #1c2531;
+    --platform-panel: #232e3d;
+    --platform-surface: #1e2836;
+    --platform-border: #3b4a5e;
+    --platform-text: #e4ebf3;
+    --platform-muted: #9fadc0;
+    --platform-accent: #8fb3d9;
+    --tmw-navy-soft: #e4ebf3;
+    --tmw-blue: #8fb3d9;
+    --tmw-cyan: #aed0ea;
+    --tmw-slate: #9fadc0;
+    --tmw-paper: #1c2531;
+    --tmw-white: #232e3d;
+    --tmw-line: #3b4a5e;
+    --tmw-shadow: 0 18px 45px rgba(0, 0, 0, .4);
+    --tmw-strong: #e4ebf3;
+    --tmw-card: #232e3d;
+    --tmw-card-soft: #19212d;
+    --tmw-tint: #26364a;
+    --tmw-tint-soft: #2d4258;
+    --tmw-tint-cyan: #1e3140;
+    --tmw-tint-plum: #2a2540;
+    --tmw-tint-warn: #322a18;
+    --tmw-tint-red: #341d1c;
+    --tmw-info: #223349;
+    --tmw-info-border: #354b63;
+    --tmw-input-border: #46586e;
+    --tmw-hero-border: #3b4a5e;
+    --tmw-goal-border: #3d5064;
+    --tmw-hero: linear-gradient(135deg, #232e3d 0%, #223247 65%, #1f3b52 100%);
+    --tmw-hero-today: linear-gradient(112deg, rgba(35, 46, 61, .98) 0%, rgba(31, 42, 58, .96) 58%, rgba(26, 48, 66, .88) 100%);
+    --tmw-goal: linear-gradient(135deg, #232e3d, #20303f);
+    --tmw-goal-alt: linear-gradient(135deg, #232e3d, #213a4c);
+    --tmw-card-top: linear-gradient(180deg, #232e3d 0%, #1f2936 100%);
+    --tmw-sidebar: #17202b;
+    --tmw-nav-link: #9fadc0;
+    --tmw-nav-active-bg: #2b3c50;
+    --tmw-nav-bottom: #64748a;
+    --tmw-nav-line: #2a3745;
+    --tmw-nav-strong: #c4d1e0;
+    --background-color: #1c2531;
+    --background-color-2: #232e3d;
+    --foreground-color: #e4ebf3;
+    --foreground-color-inactive: #9fadc0;
+    --border-color: rgba(255, 255, 255, .09);
+    --progress: rgba(143, 179, 217, .25);
+    --input-color: #e4ebf3;
+    --toogle-inactive-color: #9fadc0;
+    --toogle-active-color: #8fb3d9;
+}
+
+/* Warm paper: cream surfaces, espresso ink, terracotta accent. */
+body.platform-app[data-color-scheme="paper"]:not([data-route="player"]) {
+    --platform-bg: #f6f1e7;
+    --platform-panel: #fdfaf4;
+    --platform-surface: #f1eadc;
+    --platform-border: #e2d8c6;
+    --platform-text: #33291f;
+    --platform-muted: #83766a;
+    --platform-accent: #c4704f;
+    --tmw-navy-soft: #33291f;
+    --tmw-blue: #c4704f;
+    --tmw-cyan: #d99a78;
+    --tmw-slate: #83766a;
+    --tmw-paper: #f6f1e7;
+    --tmw-white: #fdfaf4;
+    --tmw-line: #e2d8c6;
+    --tmw-shadow: 0 18px 45px rgba(51, 41, 31, .09);
+    --tmw-strong: #2e241a;
+    --tmw-card: #fdfaf4;
+    --tmw-card-soft: #f1eadc;
+    --tmw-tint: #f5e5da;
+    --tmw-tint-soft: #efd7c7;
+    --tmw-tint-cyan: #f0e9de;
+    --tmw-tint-plum: #f1ecf3;
+    --tmw-tint-warn: #f6ecd3;
+    --tmw-tint-red: #f7e5df;
+    --tmw-cyan-ink: #9c5b3f;
+    --tmw-info: #f2ecdf;
+    --tmw-info-border: #ddd0b8;
+    --tmw-input-border: #d5c8b2;
+    --tmw-hero-border: #ded2bd;
+    --tmw-goal-border: #dcccb4;
+    --tmw-hero: linear-gradient(135deg, #fdfaf4 0%, #f8f1e2 65%, #f5e8d8 100%);
+    --tmw-hero-today: linear-gradient(112deg, rgba(253, 250, 244, .98) 0%, rgba(250, 243, 230, .96) 58%, rgba(246, 233, 216, .88) 100%);
+    --tmw-goal: linear-gradient(135deg, #fdfaf4, #f6edda);
+    --tmw-goal-alt: linear-gradient(135deg, #fdfaf4, #f5e9d7);
+    --tmw-card-top: linear-gradient(180deg, #fdfaf4 0%, #f7f1e5 100%);
+    --background-color: #f6f1e7;
+    --background-color-2: #fdfaf4;
+    --foreground-color: #33291f;
+    --foreground-color-inactive: #83766a;
+    --border-color: rgba(51, 41, 31, .14);
+    --progress: rgba(196, 112, 79, .25);
+    --input-color: #33291f;
+    --toogle-inactive-color: #83766a;
+    --toogle-active-color: #c4704f;
+}
+
+/* Sage light: cool-neutral light surfaces with a muted moss accent. */
+body.platform-app[data-color-scheme="sage"]:not([data-route="player"]) {
+    --platform-bg: #eef1ec;
+    --platform-panel: #f9fbf8;
+    --platform-surface: #e7ece5;
+    --platform-border: #d5ddd2;
+    --platform-text: #25301f;
+    --platform-muted: #6f7d6d;
+    --platform-accent: #5f7d5c;
+    --tmw-navy-soft: #25301f;
+    --tmw-blue: #5f7d5c;
+    --tmw-cyan: #86a582;
+    --tmw-slate: #6f7d6d;
+    --tmw-paper: #eef1ec;
+    --tmw-white: #f9fbf8;
+    --tmw-line: #d5ddd2;
+    --tmw-shadow: 0 18px 45px rgba(37, 48, 31, .08);
+    --tmw-strong: #25301f;
+    --tmw-card: #f9fbf8;
+    --tmw-card-soft: #eaefe8;
+    --tmw-tint: #e4ecdf;
+    --tmw-tint-soft: #d6e3d0;
+    --tmw-tint-cyan: #e7efe8;
+    --tmw-tint-plum: #edeaf0;
+    --tmw-tint-warn: #f2ecd4;
+    --tmw-tint-red: #f2e4e0;
+    --tmw-cyan-ink: #43684a;
+    --tmw-info: #e7eee4;
+    --tmw-info-border: #ccd8c7;
+    --tmw-input-border: #c6d1c2;
+    --tmw-hero-border: #ccd5c8;
+    --tmw-goal-border: #c8d4c2;
+    --tmw-hero: linear-gradient(135deg, #f9fbf8 0%, #f2f6ef 65%, #ecf2e9 100%);
+    --tmw-hero-today: linear-gradient(112deg, rgba(249, 251, 248, .98) 0%, rgba(244, 248, 241, .96) 58%, rgba(238, 244, 234, .88) 100%);
+    --tmw-goal: linear-gradient(135deg, #f9fbf8, #eef3ea);
+    --tmw-goal-alt: linear-gradient(135deg, #f9fbf8, #ecf2e8);
+    --tmw-card-top: linear-gradient(180deg, #f9fbf8 0%, #f2f5ef 100%);
+    --background-color: #eef1ec;
+    --background-color-2: #f9fbf8;
+    --foreground-color: #25301f;
+    --foreground-color-inactive: #6f7d6d;
+    --border-color: rgba(37, 48, 31, .13);
+    --progress: rgba(95, 125, 92, .22);
+    --input-color: #25301f;
+    --toogle-inactive-color: #6f7d6d;
+    --toogle-active-color: #5f7d5c;
+}
+
+/* Volt: near-black with the brand orange at full intensity. */
+body.platform-app[data-color-scheme="volt"]:not([data-route="player"]) {
+    --platform-bg: #0b0b0d;
+    --platform-panel: #121214;
+    --platform-surface: #17171a;
+    --platform-border: #2a2a2e;
+    --platform-text: #f2f2f0;
+    --platform-muted: #9a9a96;
+    --platform-accent: #fc4c02;
+    --tmw-navy-soft: #f2f2f0;
+    --tmw-blue: #fc4c02;
+    --tmw-cyan: #ff8a50;
+    --tmw-slate: #9a9a96;
+    --tmw-paper: #0b0b0d;
+    --tmw-white: #121214;
+    --tmw-line: #2a2a2e;
+    --tmw-shadow: 0 18px 45px rgba(0, 0, 0, .5);
+    --tmw-strong: #f2f2f0;
+    --tmw-card: #121214;
+    --tmw-card-soft: #0f0f11;
+    --tmw-tint: #2a1a12;
+    --tmw-tint-soft: #3a221a;
+    --tmw-tint-cyan: #241a17;
+    --tmw-tint-plum: #231d20;
+    --tmw-tint-warn: #2b2114;
+    --tmw-tint-red: #2e1917;
+    --tmw-info: #25160f;
+    --tmw-info-border: #3c221a;
+    --tmw-input-border: #3a3a3e;
+    --tmw-hero-border: #2a2a2e;
+    --tmw-goal-border: #46281c;
+    --tmw-hero: linear-gradient(135deg, #121214 0%, #17130f 65%, #1d120b 100%);
+    --tmw-hero-today: linear-gradient(112deg, rgba(18, 18, 20, .98) 0%, rgba(20, 15, 13, .96) 58%, rgba(24, 14, 8, .9) 100%);
+    --tmw-goal: linear-gradient(135deg, #121214, #1a130e);
+    --tmw-goal-alt: linear-gradient(135deg, #121214, #1e130c);
+    --tmw-card-top: linear-gradient(180deg, #121214 0%, #101012 100%);
+    --tmw-sidebar: #101012;
+    --tmw-nav-link: #9a9a96;
+    --tmw-nav-active-bg: #2a1c14;
+    --tmw-nav-bottom: #63635f;
+    --tmw-nav-line: #202023;
+    --tmw-nav-strong: #c9c9c5;
+    --background-color: #0b0b0d;
+    --background-color-2: #121214;
+    --foreground-color: #f2f2f0;
+    --foreground-color-inactive: #9a9a96;
+    --border-color: rgba(255, 255, 255, .08);
+    --progress: rgba(252, 76, 2, .3);
+    --input-color: #f2f2f0;
+    --toogle-inactive-color: #9a9a96;
+    --toogle-active-color: #fc4c02;
+}
+
+/* Graphite mono: grayscale only; zone colors stay the only chroma on screen. */
+body.platform-app[data-color-scheme="graphite"]:not([data-route="player"]) {
+    --platform-bg: #141518;
+    --platform-panel: #1b1d21;
+    --platform-surface: #17191d;
+    --platform-border: #30333a;
+    --platform-text: #e8e9ec;
+    --platform-muted: #8f939b;
+    --platform-accent: #d6d9df;
+    --tmw-navy-soft: #e8e9ec;
+    --tmw-blue: #d6d9df;
+    --tmw-cyan: #c3c7cf;
+    --tmw-slate: #8f939b;
+    --tmw-paper: #141518;
+    --tmw-white: #1b1d21;
+    --tmw-line: #30333a;
+    --tmw-shadow: 0 18px 45px rgba(0, 0, 0, .45);
+    --tmw-strong: #e8e9ec;
+    --tmw-card: #1b1d21;
+    --tmw-card-soft: #15171a;
+    --tmw-tint: #23262b;
+    --tmw-tint-soft: #2c3037;
+    --tmw-tint-cyan: #1d2025;
+    --tmw-tint-plum: #222126;
+    --tmw-tint-warn: #272522;
+    --tmw-tint-red: #2a1f1e;
+    --tmw-info: #20232a;
+    --tmw-info-border: #32363e;
+    --tmw-input-border: #3c4048;
+    --tmw-hero-border: #30333a;
+    --tmw-goal-border: #363a41;
+    --tmw-hero: linear-gradient(135deg, #1b1d21 0%, #1d1f24 65%, #1f2126 100%);
+    --tmw-hero-today: linear-gradient(112deg, rgba(27, 29, 33, .98) 0%, rgba(25, 27, 31, .96) 58%, rgba(24, 25, 29, .9) 100%);
+    --tmw-goal: linear-gradient(135deg, #1b1d21, #1e2024);
+    --tmw-goal-alt: linear-gradient(135deg, #1b1d21, #202227);
+    --tmw-card-top: linear-gradient(180deg, #1b1d21 0%, #181a1e 100%);
+    --tmw-sidebar: #131417;
+    --tmw-nav-link: #8f939b;
+    --tmw-nav-active-bg: #26282e;
+    --tmw-nav-bottom: #5e6169;
+    --tmw-nav-line: #25272c;
+    --tmw-nav-strong: #c2c5cb;
+    --background-color: #141518;
+    --background-color-2: #1b1d21;
+    --foreground-color: #e8e9ec;
+    --foreground-color-inactive: #8f939b;
+    --border-color: rgba(255, 255, 255, .09);
+    --progress: rgba(214, 217, 223, .25);
+    --input-color: #e8e9ec;
+    --toogle-inactive-color: #8f939b;
+    --toogle-active-color: #d6d9df;
+}
+
+/* Deep plum: violet-tinted dark with a soft lavender accent. */
+body.platform-app[data-color-scheme="plum"]:not([data-route="player"]) {
+    --platform-bg: #17131f;
+    --platform-panel: #1e1929;
+    --platform-surface: #191524;
+    --platform-border: #3a3350;
+    --platform-text: #efeaf6;
+    --platform-muted: #a89cb8;
+    --platform-accent: #c0a6d9;
+    --tmw-navy-soft: #efeaf6;
+    --tmw-blue: #c0a6d9;
+    --tmw-cyan: #d4c2ea;
+    --tmw-slate: #a89cb8;
+    --tmw-paper: #17131f;
+    --tmw-white: #1e1929;
+    --tmw-line: #3a3350;
+    --tmw-shadow: 0 18px 45px rgba(0, 0, 0, .45);
+    --tmw-strong: #efeaf6;
+    --tmw-card: #1e1929;
+    --tmw-card-soft: #161220;
+    --tmw-tint: #2b233d;
+    --tmw-tint-soft: #372c4d;
+    --tmw-tint-cyan: #20223a;
+    --tmw-tint-plum: #2f2440;
+    --tmw-tint-warn: #2e2517;
+    --tmw-tint-red: #301b1e;
+    --tmw-info: #251e35;
+    --tmw-info-border: #3c3153;
+    --tmw-input-border: #463d5c;
+    --tmw-hero-border: #3a3350;
+    --tmw-goal-border: #453a5e;
+    --tmw-hero: linear-gradient(135deg, #1e1929 0%, #221a31 65%, #2a1e3b 100%);
+    --tmw-hero-today: linear-gradient(112deg, rgba(30, 25, 41, .98) 0%, rgba(27, 21, 38, .96) 58%, rgba(30, 22, 44, .9) 100%);
+    --tmw-goal: linear-gradient(135deg, #1e1929, #261d36);
+    --tmw-goal-alt: linear-gradient(135deg, #1e1929, #2a2040);
+    --tmw-card-top: linear-gradient(180deg, #1e1929 0%, #1a1624 100%);
+    --tmw-sidebar: #14101c;
+    --tmw-nav-link: #a89cb8;
+    --tmw-nav-active-bg: #2d2440;
+    --tmw-nav-bottom: #655a75;
+    --tmw-nav-line: #251d33;
+    --tmw-nav-strong: #ccc2da;
+    --background-color: #17131f;
+    --background-color-2: #1e1929;
+    --foreground-color: #efeaf6;
+    --foreground-color-inactive: #a89cb8;
+    --border-color: rgba(255, 255, 255, .09);
+    --progress: rgba(192, 166, 217, .25);
+    --input-color: #efeaf6;
+    --toogle-inactive-color: #a89cb8;
+    --toogle-active-color: #c0a6d9;
+}

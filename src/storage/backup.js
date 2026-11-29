@@ -9,7 +9,7 @@ import { CoachingService, validateCoachingState } from '../coaching/service.js';
 import { openCoachingStorage } from '../coaching/storage.js';
 import { microcycleAuditTrail } from '../coaching/microcycle-history.js';
 
-const SETTINGS = ['ftp', 'weight', 'theme', 'dockMode', 'measurement', 'volume', 'dataTileSwitch'];
+const SETTINGS = ['ftp', 'weight', 'theme', 'colorScheme', 'dockMode', 'measurement', 'volume', 'dataTileSwitch'];
 
 // Bounds keep a hand-edited or hostile backup from exhausting memory before validation finishes.
 const MAX_RECORDS = 10000;

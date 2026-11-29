@@ -239,12 +239,18 @@ needed when changing those behaviors.
 
 The styles load in order:
 [base.css](../src/css/base.css) for original components,
-[platform.css](../src/css/platform.css) for current layout and
-[cyberpunk.css](../src/css/cyberpunk.css) for the visual theme.
+[platform.css](../src/css/platform.css) for current layout,
+[cyberpunk.css](../src/css/cyberpunk.css) for the visual theme and
+[schemes.css](../src/css/schemes.css) for the selectable color schemes.
 Later rules can override earlier ones, but more-specific selectors can also
 win. The platform adds `body.mobile-app` at widths of 700 pixels or less.
 Mobile shared-button overrides need selectors such as
 `.mobile-app #platform .button`; a weaker rule can lose even when written later.
+The settings page stores a color scheme (`models.colorScheme`, localStorage key
+`colorScheme`, backed up with the other settings) and `ui.js` mirrors it as
+`data-color-scheme` on `<body>`; schemes.css maps each value to CSS variables.
+The ride cockpit (`data-route="player"`) is excluded and keeps its fixed
+high-contrast light surfaces in every scheme.
 
 Some configuration formats do not accept comments. Their purpose belongs here:
 

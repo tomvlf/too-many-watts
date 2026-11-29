@@ -28,7 +28,7 @@ jest.mock('../../src/index.js', () => {
 jest.mock('../../src/db.js', () => ({db: {
     ftp: 250, weight: 75, elapsed: 0, lapTime: 60, power1s: 180, powerTarget: 200,
     cadence: 90, heartRate: 140, mode: 'erg', watchStatus: 'stopped', workoutStatus: 'stopped',
-    intervalIndex: 0, stepIndex: 0, activity: [],
+    intervalIndex: 0, stepIndex: 0, activity: [], colorScheme: 'brand',
     workout: {id: 'ride', meta: {name: 'Session', duration: 120},
         intervals: [{duration: 60, steps: [{duration: 60, power: .8}]},
             {duration: 60, steps: [{duration: 60, power: 1.1}]}]},
@@ -375,6 +375,14 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
 
     await go('settings');
     await settle();
+    /** The Appearance group lists every scheme the CSS implements and dispatches its choice. */
+    const schemeSelect = root.querySelector('#color-scheme');
+    expect(schemeSelect).not.toBeNull();
+    expect(schemeSelect.options).toHaveLength(9);
+    expect(schemeSelect.value).toBe('brand');
+    schemeSelect.value = 'plum';
+    schemeSelect.dispatchEvent(new Event('change', {bubbles: true}));
+    expect(dispatch).toHaveBeenCalledWith('ui:color-scheme', 'plum');
     const profile = root.querySelector('#profile-form');
     profile.elements.ftp.value = '270';
     profile.elements.weight.value = '74';
