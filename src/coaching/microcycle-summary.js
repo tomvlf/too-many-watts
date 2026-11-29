@@ -56,13 +56,13 @@ export function todayRecommendation({data, state = data?.snapshots?.at(-1), now 
             snapshotDate: state.date, canTrainNow: sportOf(data.profile) === 'cycling'};
     }
     if(state.sufficiency !== 'supported' || readiness.status === 'monitor') {
-        return {day, status: 'review', session, title: 'Review today’s session first',
+        return {day, status: 'review', session, title: 'Check in before training',
             reason: `${readiness.reason} Evidence is limited; this is monitoring guidance, not training clearance.`,
             snapshotDate: state.date};
     }
     if(readiness.status === 'caution' && session.role !== 'recovery' && session.family !== 'recovery') {
-        return {day, status: 'review', session, title: 'Review today’s session first',
-            reason: `${readiness.reason} Review the next seven days before starting this session.`,
+        return {day, status: 'review', session, title: 'Check in before training',
+            reason: `${readiness.reason} Adapt the next seven days before starting this session.`,
             snapshotDate: state.date};
     }
     return {day, status: 'planned', session, title: session.title,

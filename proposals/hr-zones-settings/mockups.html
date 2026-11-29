@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proposal mockups: heart-rate zones in Settings &gt; Rider</title>
+<style>
+    /* Mockup-only styles. In the app these come from src/css/base.css (--zone-* vars,
+       .zone-one..seven) and the settings styles in base.css/cyberpunk.css. */
+    :root {
+        --zone-red: #FE340B; --zone-orange: #FF663A; --zone-yellow: #F8C73A;
+        --zone-green: #57C057; --zone-teal: #44A5AB; --zone-blue: #328AFF; --zone-gray: #636468;
+        --panel: #101d2b; --panel-edge: #22384e; --text: #e8f0f7; --muted: #9db1c3;
+        --accent: #00c8f8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; background: #0a141f; color: var(--text);
+        font: 14px/1.45 system-ui, sans-serif; }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    h2 { font-size: 15px; margin: 0 0 12px; }
+    .variant { margin: 0 0 28px; max-width: 880px; }
+    .variant > p { color: var(--muted); margin: 0 0 10px; max-width: 70ch; }
+    .panel { background: var(--panel); border: 1px solid var(--panel-edge);
+        border-radius: 12px; padding: 18px 20px; position: relative; }
+    .panel h2 { color: var(--text); }
+    .row-label { font-weight: 600; display: block; margin-bottom: 2px; }
+    .row-help { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+    .sport-block { margin: 0 0 14px; }
+    .sport-tag { font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+        color: var(--muted); display: block; margin-bottom: 4px; }
+    .zone-bar { display: flex; height: 44px; border-radius: 8px; overflow: hidden;
+        border: 1px solid rgba(255,255,255,.12); }
+    .zone-seg { position: relative; display: flex; align-items: center; justify-content: center;
+        color: #0a141f; font-weight: 700; font-size: 12px; min-width: 0; }
+    .zone-seg span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+    .z1 { background: var(--zone-gray); color: #fff; } .z2 { background: var(--zone-blue); }
+    .z3 { background: var(--zone-teal); } .z4 { background: var(--zone-green); }
+    .z5 { background: var(--zone-yellow); } .z6 { background: var(--zone-orange); }
+    .z7 { background: var(--zone-red); color: #fff; }
+    .zone-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px;
+        font-size: 12px; color: var(--muted); }
+    .zone-legend b { color: var(--text); font-weight: 600; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+    button { font: inherit; border-radius: 8px; border: 1px solid var(--panel-edge);
+        background: #1a2c3f; color: var(--text); padding: 7px 14px; cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #04222e; font-weight: 700; }
+    .actions { margin-top: 14px; display: flex; gap: 8px; }
+    /* Variant A: inline editable segments */
+    .zone-seg input { width: 4.2em; font: inherit; font-weight: 700; text-align: center;
+        border: 1px dashed rgba(0,0,0,.45); border-radius: 5px; background: rgba(255,255,255,.55);
+        color: #0a141f; padding: 2px 1px; }
+    .zone-seg.z1 input, .zone-seg.z7 input { color: #fff; border-color: rgba(255,255,255,.6);
+        background: rgba(0,0,0,.25); }
+    /* Mock dialog (in the app a real <dialog> shown with showModal(), cf. modal-error) */
+    .scrim { position: absolute; inset: 0; background: rgba(4,10,16,.72);
+        border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+    .dialog { background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 12px;
+        padding: 18px 20px; width: min(560px, 92%); box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+    .dialog h3 { margin: 0 0 4px; font-size: 15px; }
+    .dialog .row-help { margin-bottom: 14px; }
+    .zone-edit-row { display: grid; grid-template-columns: 14px 92px 1fr 64px; gap: 10px;
+        align-items: center; padding: 7px 0; border-top: 1px solid var(--panel-edge); }
+    .zone-edit-row label { color: var(--muted); font-size: 12.5px; }
+    .zone-edit-row input[type="number"] { width: 100%; font: inherit; padding: 6px 8px;
+        border-radius: 7px; border: 1px solid var(--panel-edge); background: #0b1622; color: var(--text); }
+    .zone-edit-row .unit { font-size: 12px; color: var(--muted); }
+    .preset-list { display: grid; gap: 8px; margin: 0 0 14px; }
+    .preset { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--panel-edge);
+        border-radius: 9px; padding: 9px 12px; }
+    .preset input { margin-top: 3px; }
+    .preset b { display: block; font-size: 13px; }
+    .preset small { color: var(--muted); }
+    .mini-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 6px; }
+    .mini-bar i { display: block; height: 100%; }
+    .field { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 13px; }
+    .field select { font: inherit; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--panel-edge);
+        background: #0b1622; color: var(--text); }
+</style>
+</head>
+<body>
+<h1>Heart-rate zones in Settings &gt; Rider — mockups</h1>
+<p style="color:var(--muted);max-width:75ch">
+    Zone model: 5 zones, boundaries in bpm, derived per sport from the athlete profile
+    (max HR 190 cycling / 195 running in this mock; LTHR-based variant uses threshold HR).
+    Both sports are shown because their zones differ. Colors reuse the app's
+    <code>--zone-*</code> palette, so every color scheme follows automatically.
+</p>
+
+<!-- ============ Variant A: inline editable ============ -->
+<section class="variant" data-shot="variant-a-inline">
+    <h2>Variant A — inline editable bar</h2>
+    <p>Each segment of the bar is directly editable: click turns the boundary into a number
+        input (bpm). Enter/blur saves. No popup. Trade-off: editing happens inside the visual
+        display itself.</p>
+    <div class="panel" style="min-height:430px">
+        <span class="row-label">Heart-rate zones</span>
+        <p class="row-help">Shown per sport because cycling and running differ. Click a boundary value to edit it (bpm).</p>
+        <div class="sport-block">
+            <span class="sport-tag">Cycling · reference max HR 190</span>
+            <div class="zone-bar">
+                <div class="zone-seg z1" style="width:19%"><input type="number" value="114" aria-label="Z1 upper boundary"></div>
+                <div class="zone-seg z2" style="width:17%"><input type="number" value="133" aria-label="Z2 upper boundary"></div>
+                <div class="zone-seg z3" style="width:17%"><input type="number" value="152" aria-label="Z3 upper boundary"></div>
+                <div class="zone-seg z4" style="width:17%"><input type="number" value="171" aria-label="Z4 upper boundary"></div>
+                <div class="zone-seg z5" style="width:30%"><span>Z5 · 171+</span></div>
+            </div>
+            <div class="zone-legend">
+                <span><i class="dot" style="background:var(--zone-gray)"></i><b>Z1</b> &lt;114</span>
+                <span><i class="dot" style="background:var(--zone-blue)"></i><b>Z2</b> 114–133</span>
+                <span><i class="dot" style="background:var(--zone-teal)"></i><b>Z3</b> 133–152</span>
+                <span><i class="dot" style="background:var(--zone-green)"></i><b>Z4</b> 152–171</span>
+                <span><i class="dot" style="background:var(--zone-yellow)"></i><b>Z5</b> 171+</span>
+            </div>
+        </div>
+        <div class="sport-block">
+            <span class="sport-tag">Running · reference max HR 195</span>
+            <div class="zone-bar">
+                <div class="zone-seg z1" style="width:18%"><input type="number" value="117" aria-label="Z1 upper boundary"></div>
+                <div class="zone-seg z2" style="width:17%"><input type="number" value="136" aria-label="Z2 upper boundary"></div>
+                <div class="zone-seg z3" style="width:18%"><input type="number" value="156" aria-label="Z3 upper boundary"></div>
+                <div class="zone-seg z4" style="width:17%"><input type="number" value="175" aria-label="Z4 upper boundary"></div>
+                <div class="zone-seg z5" style="width:30%"><span>Z5 · 175+</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ Variant B: read-only bar + popup with fields ============ -->
+<section class="variant" data-shot="variant-b-popup-fields">
+    <h2>Variant B — read-only bar + popup with per-zone fields (recommended)</h2>
+    <p>The bar itself is read-only; "Edit zones" opens a dialog (same <code>&lt;dialog&gt;</code> +
+        <code>showModal()</code> pattern as <code>modal-error</code>). One row per zone boundary,
+        plus the HR reference and a reset-to-default action.</p>
+    <div class="panel" style="min-height:520px">
+        <span class="row-label">Heart-rate zones</span>
+        <p class="row-help">Shown per sport because cycling and running differ. Boundaries in bpm from the athlete profile.</p>
+        <div class="sport-block">
+            <span class="sport-tag">Cycling · reference max HR 190</span>
+            <div class="zone-bar">
+                <div class="zone-seg z1" style="width:19%"><span>Z1</span></div>
+                <div class="zone-seg z2" style="width:17%"><span>Z2 · 114–133</span></div>
+                <div class="zone-seg z3" style="width:17%"><span>Z3 · 133–152</span></div>
+                <div class="zone-seg z4" style="width:17%"><span>Z4 · 152–171</span></div>
+                <div class="zone-seg z5" style="width:30%"><span>Z5 · 171+</span></div>
+            </div>
+        </div>
+        <div class="sport-block">
+            <span class="sport-tag">Running · reference max HR 195</span>
+            <div class="zone-bar">
+                <div class="zone-seg z1" style="width:18%"><span>Z1</span></div>
+                <div class="zone-seg z2" style="width:17%"><span>Z2 · 117–136</span></div>
+                <div class="zone-seg z3" style="width:18%"><span>Z3 · 136–156</span></div>
+                <div class="zone-seg z4" style="width:17%"><span>Z4 · 156–175</span></div>
+                <div class="zone-seg z5" style="width:30%"><span>Z5 · 175+</span></div>
+            </div>
+        </div>
+        <div class="actions"><button class="primary">Edit zones</button><button>Reset to default</button></div>
+        <div class="scrim">
+            <div class="dialog" role="dialog" aria-label="Edit heart-rate zones">
+                <h3>Edit heart-rate zones — Cycling</h3>
+                <p class="row-help">Zone boundaries in beats per minute. Zones must increase. Saved to the athlete profile.</p>
+                <div class="field">Reference
+                    <select aria-label="Heart-rate reference"><option>Maximum HR (190)</option><option>Threshold HR (LTHR)</option></select>
+                    <select aria-label="Sport"><option>Cycling</option><option>Running</option></select>
+                </div>
+                <div class="zone-edit-row"><i class="dot" style="background:var(--zone-gray)"></i><label>Z1 Recovery</label><span class="unit">below</span><span><input type="number" value="114" min="40" max="255"> bpm</span></div>
+                <div class="zone-edit-row"><i class="dot" style="background:var(--zone-blue)"></i><label>Z2 Endurance</label><span class="unit">below</span><span><input type="number" value="133" min="40" max="255"> bpm</span></div>
+                <div class="zone-edit-row"><i class="dot" style="background:var(--zone-teal)"></i><label>Z3 Tempo</label><span class="unit">below</span><span><input type="number" value="152" min="40" max="255"> bpm</span></div>
+                <div class="zone-edit-row"><i class="dot" style="background:var(--zone-green)"></i><label>Z4 Threshold</label><span class="unit">below</span><span><input type="number" value="171" min="40" max="255"> bpm</span></div>
+                <div class="zone-edit-row"><i class="dot" style="background:var(--zone-yellow)"></i><label>Z5 VO2</label><span class="unit">above</span><span>171+ bpm</span></div>
+                <div class="actions"><button class="primary">Save zones</button><button>Cancel</button><button>Reset to default</button></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ Variant C: popup with preset alternatives ============ -->
+<section class="variant" data-shot="variant-c-popup-presets">
+    <h2>Variant C — read-only bar + popup with preset alternatives</h2>
+    <p>Same read-only bar, but the dialog offers switchable zone models as alternatives; choosing
+        "Custom boundaries" reveals the same per-zone bpm fields as variant B.</p>
+    <div class="panel" style="min-height:520px">
+        <span class="row-label">Heart-rate zones</span>
+        <p class="row-help">Shown per sport because cycling and running differ.</p>
+        <div class="sport-block">
+            <span class="sport-tag">Cycling · reference max HR 190</span>
+            <div class="zone-bar">
+                <div class="zone-seg z1" style="width:19%"><span>Z1</span></div>
+                <div class="zone-seg z2" style="width:17%"><span>Z2 · 114–133</span></div>
+                <div class="zone-seg z3" style="width:17%"><span>Z3 · 133–152</span></div>
+                <div class="zone-seg z4" style="width:17%"><span>Z4 · 152–171</span></div>
+                <div class="zone-seg z5" style="width:30%"><span>Z5 · 171+</span></div>
+            </div>
+        </div>
+        <div class="actions"><button class="primary">Edit zones</button></div>
+        <div class="scrim">
+            <div class="dialog" role="dialog" aria-label="Choose heart-rate zone model">
+                <h3>Heart-rate zones — choose a model</h3>
+                <p class="row-help">Applies to cycling and running separately; both are shown in Settings when they differ.</p>
+                <div class="preset-list">
+                    <label class="preset"><input type="radio" name="model" checked>
+                        <span><b>Standard 5 zones (max HR)</b><small>60 / 70 / 80 / 90 % of max HR — current default. </small>
+                        <span class="mini-bar"><i class="z1" style="width:20%"></i><i class="z2" style="width:20%"></i><i class="z3" style="width:20%"></i><i class="z4" style="width:20%"></i><i class="z5" style="width:20%"></i></span></span></label>
+                    <label class="preset"><input type="radio" name="model">
+                        <span><b>Threshold-based (LTHR)</b><small>81 / 89 / 95 / 103 % of threshold HR — used when a threshold HR is set. </small>
+                        <span class="mini-bar"><i class="z1" style="width:22%"></i><i class="z2" style="width:18%"></i><i class="z3" style="width:16%"></i><i class="z4" style="width:14%"></i><i class="z5" style="width:30%"></i></span></span></label>
+                    <label class="preset"><input type="radio" name="model">
+                        <span><b>3 zones (easy / moderate / hard)</b><small>70 / 90 % of max HR — coarse polarized view. </small>
+                        <span class="mini-bar"><i class="z2" style="width:40%"></i><i class="z4" style="width:30%"></i><i class="z6" style="width:30%"></i></span></span></label>
+                    <label class="preset"><input type="radio" name="model">
+                        <span><b>Custom boundaries</b><small>Enter your own bpm boundary per zone (fields as in variant B).</small></span></label>
+                </div>
+                <div class="actions"><button class="primary">Apply</button><button>Cancel</button></div>
+            </div>
+        </div>
+    </div>
+</section>
+</body>
+</html>

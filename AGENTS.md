@@ -69,6 +69,16 @@ retired route alias in `src/platform/router.js`.
 4. Read the relevant guide only when domain or data-format rules are involved.
 5. Add or update the focused test, then run the smallest command before a broader suite.
 
+## Proposals and Investigations
+
+- When a request asks for proposals, alternatives, comparisons, or an investigation with
+  artifacts (mockups, screenshots, probe scripts, measurements), record them in
+  `proposals/<topic>/` following `proposals/README.md`: one folder per topic with a
+  `README.md` (context, problem, options, trade-offs, recommendation, status) and
+  re-runnable artifacts next to it.
+- Do not leave such artifacts only in `/tmp` or the session scratchpad; the copy under
+  `proposals/` is the record.
+
 ## Agent Ecosystem
 
 - `architect`: requirements, architecture, planning, and task decomposition

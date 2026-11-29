@@ -7,11 +7,11 @@ import { daysBetween, localDay } from './domain.js';
 import { recordMicrocycleEvent } from './microcycle-diagnostics.js';
 
 const REVIEW_TRIGGERS = Object.freeze({
-    caution: 'Recent recovery signals reached the Coach caution threshold.',
-    load: 'Recent training load or ramp exceeded the configured review threshold.',
-    availability: 'Coach availability or session limits changed.',
-    evidence: 'New training evidence is available since the last plan decision.',
-    weekly: 'A new seven-day review is due.',
+    caution: 'Your recent recovery signals hit the caution level.',
+    load: 'Your recent training load rose faster than the plan allows.',
+    availability: 'Your availability settings changed since the plan was made.',
+    evidence: 'New training data arrived since the plan was last adjusted.',
+    weekly: 'It has been 7 days since the week was last adjusted.',
 });
 
 // Two trigger checks used below: whether the athlete's availability settings changed since the plan

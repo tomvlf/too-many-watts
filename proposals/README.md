@@ -11,6 +11,9 @@ proposals/<topic>/
 
 Conventions:
 
+- This convention is anchored in the repository `AGENTS.md` (section "Proposals and
+  Investigations") and in the user-level `~/.vibe/AGENTS.md`, so it also applies to
+  future sessions.
 - Write the README in English, like the rest of the repo docs. No emoji.
 - Keep artifacts next to the README so a proposal is self-contained and reviewable
   without running anything; scripts should be re-runnable from the repo root.

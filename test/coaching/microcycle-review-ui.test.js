@@ -36,7 +36,7 @@ describe('Adaptive Microcycle Engine review UI', () => {
         expect(formatMicrocycleTimestamp('invalid')).toBe('Unknown time');
         expect(formatMicrocycleNumber(12.5, 1, 'en-US')).toBe('12.5');
         expect(formatMicrocycleMinutes(5400, 'en-US')).toBe('90 min');
-        expect(microcycleMessage('coachReview')).toBe('Coach review');
+        expect(microcycleMessage('coachReview')).toBe('Adapt your next 7 days');
         expect(microcycleMessage('missing-key')).toBe('');
     });
 
@@ -51,6 +51,28 @@ describe('Adaptive Microcycle Engine review UI', () => {
             const remove = panel.querySelectorAll('[data-microcycle-remove-row]')[1];
             panel.click({target: remove});
             expect(panel.querySelectorAll('[data-microcycle-row]').length).toBe(1);
+        } finally { panel.remove(); }
+    });
+
+    test('quick chips add a preset day row and open the constraints details', async () => {
+        const {panel} = await setup();
+        try {
+            const details = panel.querySelector('[data-microcycle-details]');
+            expect(details.open).toBe(false);
+            expect(panel.querySelectorAll('[data-microcycle-row]').length).toBe(1);
+            panel.click({target: panel.querySelector('[data-microcycle-chip=day-off]')});
+            let rows = panel.querySelectorAll('[data-microcycle-row]');
+            expect(rows.length).toBe(2);
+            expect(rows[1].querySelector('[name=availability]').value).toBe('unavailable');
+            expect(details.open).toBe(true);
+            expect(document.activeElement).toBe(rows[1].querySelector('[name=dayDate]'));
+            panel.click({target: panel.querySelector('[data-microcycle-chip=indoor]')});
+            rows = panel.querySelectorAll('[data-microcycle-row]');
+            expect(rows[2].querySelector('[name=environment]').value).toBe('indoor');
+            panel.click({target: panel.querySelector('[data-microcycle-chip=short]')});
+            rows = panel.querySelectorAll('[data-microcycle-row]');
+            expect(rows.length).toBe(4);
+            expect(document.activeElement).toBe(rows[3].querySelector('[name=maxMinutes]'));
         } finally { panel.remove(); }
     });
 
@@ -116,7 +138,7 @@ describe('Adaptive Microcycle Engine review UI', () => {
                 scheduledLoad: 15, status: 'scheduled',
             }]},
         });
-        expect(forecast).toContain('Seven-day plan comparison');
+        expect(forecast).toContain('Current vs adjusted');
 
         expect(microcycleHistoryView({revisions: []})).toBe('');
         expect(microcycleHistoryView({revisions: [{
@@ -128,9 +150,9 @@ describe('Adaptive Microcycle Engine review UI', () => {
                 changes: [{action: 'modified', previous: {duration: 3600}, current: {duration: 2700}}],
                 validationWarnings: [],
             }],
-        }]})).toContain('Adaptive review history');
+        }]})).toContain('Applied adjustments');
         expect(microcycleReviewView(null, {startDate: '2026-01-01', endDate: '2026-01-07'}))
-            .toContain('Temporary availability');
+            .toContain('A day that changed');
         expect(microcycleReviewView({
             reasoning: '<b>Review</b>',
             source: {revision: 2},
@@ -148,7 +170,7 @@ describe('Adaptive Microcycle Engine review UI', () => {
             expect(panel.querySelector('[data-today-recommendation]')).not.toBeNull();
             expect(panel.textContent).toContain('Evidence snapshot:');
             await panel.click({target: panel.querySelector('[data-coach=microcycle-review]')});
-            expect(panel.textContent).toContain('Proposed week update');
+            expect(panel.textContent).toContain('Your adjusted week');
             expect(JSON.stringify(service.data)).toBe(before);
             await panel.click({target: panel.querySelector('[data-coach=microcycle-dismiss]')});
             expect(JSON.stringify(service.data)).toBe(before);
@@ -164,7 +186,7 @@ describe('Adaptive Microcycle Engine review UI', () => {
             const revision = service.data.plan.revision;
             await panel.click({target: panel.querySelector('[data-coach=microcycle-accept]')});
             expect(service.data.plan.revision).toBe(revision + 1);
-            expect(panel.textContent).toContain('accepted and saved');
+            expect(panel.textContent).toContain('Week adjusted and saved');
         } finally { panel.remove(); }
     });
 

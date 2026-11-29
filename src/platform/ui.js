@@ -458,8 +458,8 @@ export async function launchPlatform(root) {
                         ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View training', 'button secondary')}`, snapshot);
         }
         if(daily.status === 'review') {
-            return todayCard('Review before training', escape(title), escape(reason),
-                link('coach', 'Review Coach proposal', 'button'), snapshot);
+            return todayCard('Check in before training', escape(title), escape(reason),
+                link('coach', 'Adapt your week', 'button'), snapshot);
         }
         if(daily.status === 'rest') {
             return todayCard('Recovery today', escape(title), escape(reason),

@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Too Many Watts — Architectuur &amp; dataflow</title>
+<style>
+  :root{
+    --bg:#0a0d13; --panel:#10151f; --panel2:#0d121b; --border:#1f2937; --text:#e6edf3; --dim:#8b98a9;
+    --extern:#9aa7b8; --in:#f8c73a; --bus:#ff663a; --domain:#328aff; --ui:#57c057; --storage:#44a5ab;
+    --command:#fe340b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif}
+  main{max-width:1460px;margin:0 auto;padding:20px 24px 60px}
+  header{padding:26px 24px 6px;max-width:1460px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:.2px}
+  h1 .watts{color:var(--in)}
+  .sub{color:var(--dim);max-width:900px;margin:0 0 14px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+  .chip{background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:3px 12px;font-size:12.5px;color:var(--dim)}
+  .chip b{color:var(--text);font-weight:600}
+  section{margin-top:26px}
+  h2{font-size:19px;margin:0 0 12px}
+  .map-wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+  @media (max-width:1150px){.map-wrap{grid-template-columns:1fr}}
+  .map-box{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:10px;overflow-x:auto}
+  svg{display:block;width:100%;height:auto;min-width:980px}
+  .band{fill:#ffffff;fill-opacity:.025;stroke:var(--border);stroke-opacity:.5}
+  .band-label{font-size:10px;letter-spacing:2px;fill:var(--dim);text-transform:uppercase}
+  .node{cursor:pointer;transition:opacity .18s}
+  .node rect{fill:#121826;stroke:var(--c);stroke-width:1.4;transition:fill .15s}
+  .node:hover rect{fill:#182234;stroke-width:2.2}
+  .node.active rect{fill:#1d2a40;stroke-width:2.4}
+  .node text{pointer-events:none}
+  .node .t{fill:var(--text);font-size:12.5px;font-weight:650}
+  .node .p{fill:var(--dim);font-size:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  svg.focus .node{opacity:.25}
+  svg.focus .node.active,svg.focus .node.peer{opacity:1}
+  .edge{transition:opacity .18s}
+  .edge .line{fill:none;stroke:var(--c);stroke-width:1.6}
+  .edge.persist .line{stroke-dasharray:6 5}
+  .edge.extern .line{stroke-dasharray:2 4;stroke-width:1.4}
+  .edge .el{fill:#9aa7b8;font-size:10px;paint-order:stroke;stroke:var(--bg);stroke-width:3px;opacity:.85}
+  svg.focus .edge{opacity:.07}
+  svg.focus .edge.lit{opacity:1}
+  svg.focus .edge .el{opacity:0}
+  svg.focus .edge.lit .el{opacity:1}
+  .pkt{fill:var(--c)}
+  #panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px 18px;position:sticky;top:16px}
+  #panel h3{margin:0 0 4px;font-size:16px}
+  #panel .ppath{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--in);margin-bottom:10px;word-break:break-all}
+  #panel p{margin:0 0 10px;color:#c6d0dc;font-size:13.5px}
+  #panel h4{margin:12px 0 6px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)}
+  #panel .ec{display:inline-block;background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:2px 8px;margin:0 6px 6px 0;font:11.5px ui-monospace,Menlo,Consolas,monospace;color:var(--bus)}
+  #panel .hint{font-size:12px;color:var(--dim);border-top:1px dashed var(--border);padding-top:10px;margin-top:6px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 22px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;font-size:12.5px;color:var(--dim)}
+  .legend .lg{display:flex;align-items:center;gap:8px}
+  .legend svg{display:block}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .flows{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:16px}
+  .flow{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px 18px}
+  .flow h3{margin:0 0 12px;font-size:15px;color:var(--in)}
+  ol.steps{list-style:none;margin:0;padding:0}
+  ol.steps li{position:relative;border-left:2px solid #243049;padding:3px 0 3px 16px;cursor:pointer}
+  ol.steps li::before{content:"";position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--domain);box-shadow:0 0 0 3px rgba(50,138,255,.15)}
+  ol.steps li .st{font-weight:600;font-size:13.5px}
+  ol.steps li .d{display:none;color:var(--dim);font-size:13px;margin-top:3px}
+  ol.steps li.open .d{display:block}
+  ol.steps li.open::before{background:var(--in);box-shadow:0 0 0 3px rgba(248,199,58,.18)}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  th{ text-align:left;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);padding:10px 12px;border-bottom:1px solid var(--border)}
+  td{padding:9px 12px;border-bottom:1px solid #161d2a;vertical-align:top;color:#c6d0dc}
+  tr:last-child td{border-bottom:none}
+  td.path{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--in);white-space:nowrap}
+  td .ld{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px}
+  footer{color:var(--dim);font-size:12.5px;margin-top:30px;max-width:1460px;padding:0 24px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Too Many Watts <span class="watts">— hoe de app in elkaar zit</span></h1>
+  <p class="sub">Visuele kaart van de lagen, modules en dataflow in <b>src/</b>. Browser-only: de app draait volledig in je browser, er zit geen server tussen. Klik op een blok in de kaart voor details; klik op een stap in de flows voor uitleg.</p>
+  <div class="chips">
+    <span class="chip"><b>0</b> app-servers</span>
+    <span class="chip"><b>1</b> eventbus (<code>xf</code>)</span>
+    <span class="chip"><b>7</b> BLE-verbindingssloten</span>
+    <span class="chip"><b>2</b> IndexedDB-databases</span>
+    <span class="chip"><b>9</b> hash-routes</span>
+    <span class="chip"><b>46</b> ingebouwde workouts</span>
+    <span class="chip"><b>1</b> optionele externe dienst (Intervals.icu)</span>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>Architectuurkaart</h2>
+    <div class="map-wrap">
+      <div class="map-box"><svg id="map" viewBox="0 0 1360 958" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg></div>
+      <aside id="panel"></aside>
+    </div>
+  </section>
+
+  <section>
+    <h2>Legenda</h2>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section>
+    <h2>Dataflows — zo beweegt data door de app</h2>
+    <div class="flows" id="flows"></div>
+  </section>
+
+  <section>
+    <h2>Module-overzicht</h2>
+    <table id="modules"><thead><tr><th>Laag</th><th>Module</th><th>Bestand(en)</th><th>Wat het doet</th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+<footer>Statische visualisatie, gegenereerd uit de broncode van deze repo (src/). Onderdeel van geen enkele build: Parcel bundelt alleen src/index.html.</footer>
+
+<script>
+"use strict";
+/* ---------- data ---------- */
+const LAYERS = {
+  extern:  {name:"Host & browser",   color:"#9aa7b8"},
+  in:      {name:"Invoer & hardware",color:"#f8c73a"},
+  bus:     {name:"Eventbus & state", color:"#ff663a"},
+  domain:  {name:"Domeinlogica",     color:"#328aff"},
+  ui:      {name:"UI & routes",      color:"#57c057"},
+  storage: {name:"Opslag",           color:"#44a5ab"},
+};
+const KINDS = {
+  data:    {name:"data (waarden)",        color:"#328aff", dash:null},
+  event:   {name:"event (xf.dispatch)",   color:"#ff663a", dash:null},
+  persist: {name:"lees/schrijf opslag",   color:"#44a5ab", dash:"6 5"},
+  extern:  {name:"externe API",           color:"#f8c73a", dash:"2 4"},
+  command: {name:"commando naar trainer", color:"#fe340b", dash:null},
+};
+
+const NODES = [
+ {id:"E1",layer:"extern",x:910,y:22,w:430,h:60,title:"Statische hosting — géén backend",path:"dist/ · Dockerfile · nginx.conf · Caddyfile",
+  desc:"Parcel bundelt src/ naar dist/. Nginx/Caddy/Docker leveren alleen bestanden over HTTPS: er is geen app-server, login of database. De CSP (alleen gehashte inline scripts + deze origin + intervals.icu) wordt bij de build gegenereerd.",
+  events:[]},
+ {id:"E2",layer:"extern",x:20,y:22,w:860,h:60,title:"Browser-API's",path:"Web Bluetooth · Web USB/Serial · IndexedDB · localStorage · Service Worker · Web Worker · Wake Lock · Web Audio",
+  desc:"De browser levert de API's waarmee de app met hardware, opslag en timing praat. Web Bluetooth vereist een beveiligde context (HTTPS of localhost); de app ondersteunt Chrome/Edge/Opera/Brave/Samsung Internet.",
+  events:[]},
+
+ {id:"A1",layer:"in",x:20,y:112,w:250,h:120,title:"Bluetooth: trainer & sensoren",path:"src/ble/ — ftms · fec · wcps · hrs · cscs · cps · moxy · obc",
+  desc:"Zeven verbindingslots (ReactiveConnectable) met pairing via de browser-prompt. Inkomende karakteristiek-bytes worden per protocol gedecodeerd en via xf.dispatch() het systeem in gestuurd. Trainer-commando's (ERG / weerstand / helling) gaan via het control point hierheen terug.",
+  events:["ble:*:connected / :disconnected","dispatch: power, heartRate, cadence, speed, smo2, thb…"]},
+ {id:"A2",layer:"in",x:20,y:252,w:250,h:80,title:"ANT+ via USB-stick",path:"src/ant/ — driver · fec · hr · web-usb · web-serial",
+  desc:"Alternatief voor Bluetooth: een ANT+ USB-adapter via Web USB (of Web Serial). Berichten worden net als bij BLE gedecodeerd naar dispatch-events.",
+  events:["ant:search:found","ant:controllable · ant:hrm"]},
+ {id:"A3",layer:"in",x:20,y:352,w:250,h:96,title:"Bestandsimport / -export",path:"src/file.js · src/workouts/zwo.js · src/fit/",
+  desc:"Leest .zwo (XML) en .fit (binair) in — workouts, courses, opnames — en downloadt .fit recordings, .zwo exports en de JSON-backup.",
+  events:["ui:workout:upload","ui:activity:upload:by:id"]},
+ {id:"A4",layer:"in",x:20,y:468,w:250,h:110,title:"Intervals.icu (optioneel)",path:"src/models/intervals.js · intervals-data.js · api.js",
+  desc:"De enige externe dienst. De API-key staat lokaal (localStorage = onthouden, sessionStorage = deze sessie) en requests gaan alléén naar https://intervals.icu. Haalt profiel (FTP/gewicht) en history op, uploadt FIT. Bij disconnect blijven geïmporteerde gegevens behouden.",
+  events:["intervals:profile"]},
+
+ {id:"B1",layer:"bus",x:310,y:112,w:220,h:120,title:"Eventbus  xf",path:"src/functions.js · src/state/events.js",
+  desc:"Centrale bus op window-CustomEvents: dispatch() kondigt een gebeurtenis aan, reg() reageert met toegang tot de live state, sub() luistert alleen mee. Alle eventnamen zijn centraal gedefinieerd in state/events.js.",
+  events:["app:start · app:ready · app:error","ui:* · db:<field> · watch:*","activity:* · coaching:changed"]},
+ {id:"B2",layer:"bus",x:310,y:272,w:220,h:170,title:"Live state  db",path:"src/db.js",
+  desc:"Het werkgeheugen van de open pagina — ondanks de naam géén database. reg-handlers muteren db; een top-level toewijzing stuurt automatisch een db:<field>-event naar de UI. Opslaan gebeurt expliciet via models/storage, nooit impliciet.",
+  events:["db:start","db:power · db:workouts · db:ftp …","watch:stopped → saveStoppedRide()"]},
+
+ {id:"C1",layer:"domain",x:570,y:112,w:300,h:120,title:"Ride-engine",path:"src/index.js · src/watch.js · src/activity/",
+  desc:"Watch houdt rit-tijd en workout-tijd gescheiden (vrij trappen verplaatst de interval-marker niet), zet workoutstappen om in targets en registreert start/stop/lap. Stop → opslaan of weggooien (ritten < 1 min).",
+  events:["ui:watchStart / ui:watchStop / ui:workoutStart","watch:stopped","activity:saving → save:success / save:fail"]},
+ {id:"C2",layer:"domain",x:570,y:252,w:300,h:64,title:"Timer (Web Worker)",path:"src/timer.js",
+  desc:"Een worker stuurt ~1× per seconde een 'tick' naar de pagina. Levert alleen timing — beslist niets over stappen of opslag, en is geen precisie-stopwatch.",
+  events:["tick (worker → watch)"]},
+ {id:"C3",layer:"domain",x:570,y:336,w:300,h:96,title:"Modellen (regels & waarden)",path:"src/models/models.js",
+  desc:"Readings, lap/avg-gemiddelden, targets, workoutselectie, activity en sessie-recovery. Elk model heeft backup()/restore() naar localStorage of IndexedDB. Ontbrekende sensorwaarden blijven '--', nooit een verzonnen 0.",
+  events:["power · heartRate · cadence","ftp · weight · workout · session"]},
+ {id:"C4",layer:"domain",x:570,y:452,w:300,h:88,title:"Workouts & ZWO",path:"src/workouts/workouts.js · zwo.js",
+  desc:"46 ingebouwde workouts (stabiele IDs builtin-<index>, dus aanvullen i.p.v. herschikken), .zwo XML parse/serialize, import/export en de editor. Power is een fractie van FTP: 0.8 = 80% van je FTP.",
+  events:["ui:workout:select","db:workouts"]},
+ {id:"C5",layer:"domain",x:570,y:556,w:300,h:104,title:"Coach (lokaal, regelgebaseerd)",path:"src/coaching/ — service · planner · adaptation · microcycle",
+  desc:"Geen chatbot en geen server: deterministische regels. Profiel + dated goal + beschikbaarheid → fasen en weekplan; schaalt targets op FTP; past het plan aan bij gemiste sessies of ziekte. Schattingen (fitness/fatigue/form, power-profielen) bewaren bron, confidence en redenen.",
+  events:["coaching:changed · coaching:error"]},
+ {id:"C6",layer:"domain",x:570,y:676,w:300,h:60,title:"FIT encode / decode",path:"src/fit/ — fitjs · crc · profiles · local-activity · local-course",
+  desc:"Vertaalt activiteit- en course-objecten van/naar FIT-bytes (header, definition- & data-records, CRC) voor download, import en backup.",
+  events:[]},
+ {id:"C7",layer:"domain",x:570,y:752,w:300,h:48,title:"Fysica & course",path:"src/physics.js · src/course.js",
+  desc:"Simuleert snelheid, afstand en hoogte uit power, helling en gewicht; en de positie langs een geïmporteerde .fit course.",
+  events:["course:position"]},
+
+ {id:"D1",layer:"ui",x:910,y:112,w:430,h:180,title:"Router & routes",path:"src/platform/router.js",
+  desc:"Hash-routes: #/dashboard (Overview) · #/calendar · #/coach · #/library · #/workout · #/player (Ride) · #/progress · #/settings · #/editor. Gepensioneerde routes: devices→settings, plan→coach, activities→calendar. Mobiel (<700px): bottom-bar met Today / Calendar / Ride / Coach.",
+  events:["ui:page-set"]},
+ {id:"D2",layer:"ui",x:910,y:312,w:430,h:104,title:"Scherm-renderer",path:"src/platform/ui.js",
+  desc:"Bouwt de huidige pagina met html`-templates; live ride-data updatet bestaande elementen per seconde in place. Alle DOM-sinks gaan via setHTML/insertHTML (Trusted Types) — provider- en usertekst kan geen script injecteren.",
+  events:["ui:page-set","ui:modal:error:open","ui:ftp-set · ui:color-scheme · …"]},
+ {id:"D3",layer:"ui",x:910,y:436,w:430,h:104,title:"Custom elements (views)",path:"src/views/ — training-calendar · coaching-panel · editor · graph · workout-list …",
+  desc:"Herbruikbare componenten als <training-calendar> en <coaching-panel>, elk met eigen event-afhandeling op de bus.",
+  events:[]},
+ {id:"D4",layer:"ui",x:910,y:560,w:430,h:84,title:"Ride-cockpit",path:"src/platform/ride.js · src/views/watch.js · data-views.js",
+  desc:"Target vs actual power groot in beeld, interval-afteller, cadence, hartslag en een marker die over het workout-profiel loopt. Deze pagina heeft een vaste high-contrast stijl, los van het gekozen thema.",
+  events:["ui:power-target-inc/dec","ui:mode-set · ui:lock-toggle"]},
+ {id:"D5",layer:"ui",x:910,y:660,w:430,h:64,title:"Thema's & layout",path:"src/css/ — base.css · platform.css · cyberpunk.css · schemes.css",
+  desc:"Volgorde base → platform → thema → kleurenschema; body.mobile-app schakelt onder 700px; het gekozen scheme staat als data-color-scheme op <body> en in localStorage.",
+  events:["ui:theme-switch · ui:color-scheme"]},
+ {id:"D6",layer:"ui",x:910,y:740,w:430,h:60,title:"PWA & offline",path:"src/platform/pwa.js · src/sw.js · manifest.webmanifest",
+  desc:"De service worker cachet de app-shell zodat de app offline heropent (best-effort, geen data-backup). De build genereert de CSP en het versie-label in de sidebar.",
+  events:[]},
+
+ {id:"S1",layer:"storage",x:20,y:832,w:250,h:100,title:"IndexedDB  store  (v3)",path:"src/storage/idb.js · migrations.js · uuid.js",
+  desc:"Stores: session (recovery-checkpoint van een onafgeronde rit), workouts, activity (recente FIT-records). Writes in transacties; de *Checked-varianten gooien bij fouten in plaats van leeg succes te melden.",
+  events:[]},
+ {id:"S2",layer:"storage",x:290,y:832,w:250,h:100,title:"IndexedDB  too-many-watts-coaching",path:"src/coaching/storage.js",
+  desc:"Eigen database voor het complete coach-record als één JSON: profiel, goal, activities, snapshots, plan, revisions. Een write checkt eerst of een andere tab het record intussen wijzigde.",
+  events:[]},
+ {id:"S3",layer:"storage",x:560,y:832,w:230,h:100,title:"localStorage",path:"src/storage/local-storage.js · account.js",
+  desc:"Kleine instellingen als tekst: ftp, weight, theme, colorScheme, measurement, volume, dataTileSwitch (+ intervals.icu key). Standalone scope = lege prefix; waarden zijn niet versleuteld.",
+  events:[]},
+ {id:"S4",layer:"storage",x:810,y:832,w:230,h:100,title:"Ride-outbox",path:"src/storage/ride-outbox.js · ride-sync.js",
+  desc:"Een opgeslagen rit met pendingSync=true wacht tot Coach.recordRide() slaagt; het stabiele ride-ID voorkomt dubbele history. 'Sync' hier betekent: tussen twee lokale databases, niet naar internet.",
+  events:["activity:save:success → outbox"]},
+ {id:"S5",layer:"storage",x:1060,y:832,w:282,h:100,title:"Backup & wissen",path:"src/storage/backup.js · erase.js · persist.js",
+  desc:"Settings → Local backup: één JSON met coaching, workouts, recente FIT (base64) en instellingen — expres zónder API-keys. Import valideert (versie, groottelimieten). wis-site-data = training data weg; navigator.storage.persist() is een verzoek, geen garantie.",
+  events:[]},
+];
+
+/* edges: from,to = node ids; fa/ta = anchor (right default); via = routing points; kind; label */
+const EDGES = [
+ {from:"E2",to:"A1",fa:"bottom",ta:"top",via:[[100,104]],kind:"extern",label:"Web Bluetooth"},
+ {from:"E2",to:"A2",fa:"bottom",ta:"top",via:[[210,104]],kind:"extern",label:"Web USB / Serial"},
+ {from:"E1",to:"D1",fa:"bottom",ta:"top",kind:"extern",label:"index.html → start.js → ui.js"},
+ {from:"A1",to:"B1",kind:"data",label:"decode → xf.dispatch('power', …)",packets:2},
+ {from:"A2",to:"B1",kind:"data",label:"ANT+ → dispatch"},
+ {from:"A3",to:"C4",kind:"data",label:".zwo → workout"},
+ {from:"A3",to:"C6",via:[[550,400],[550,706]],kind:"data",label:".fit course import"},
+ {from:"A4",to:"C5",kind:"extern",label:"profiel & history import"},
+ {from:"D2",to:"A4",fa:"left",ta:"bottom",via:[[892,364],[892,808],[145,808]],kind:"extern",label:"upload .fit (optioneel)",labelAt:[520,808]},
+ {from:"B1",to:"B2",fa:"bottom",ta:"top",kind:"event",label:"reg() handlers updaten db"},
+ {from:"B2",to:"D2",kind:"event",label:"db:<field> events → UI update",packets:2},
+ {from:"D2",to:"B1",fa:"left",ta:"right",fo:[0,-14],toff:[0,26],kind:"event",label:"ui:… events (kliks, formulieren)"},
+ {from:"C1",to:"B1",fa:"left",ta:"right",fo:[0,-24],toff:[0,-24],kind:"event",label:"watch:* · targets · lap"},
+ {from:"C2",to:"C1",fa:"top",ta:"bottom",kind:"data",label:"1s tick",packets:1},
+ {from:"C1",to:"A1",fa:"top",ta:"top",via:[[700,94],[160,94]],kind:"command",label:"ERG / weerstand / helling → control point (FTMS/WCPS)",packets:2,labelAt:[430,94]},
+ {from:"C3",to:"S1",fa:"left",ta:"top",via:[[554,384],[554,860],[145,860]],kind:"persist",label:"activity & sessie persist"},
+ {from:"C4",to:"S1",fa:"bottom",ta:"top",fo:[-40,0],kind:"persist",label:"workouts opslaan"},
+ {from:"C3",to:"S3",fa:"bottom",ta:"top",fo:[50,0],kind:"persist",label:"instellingen → localStorage"},
+ {from:"C5",to:"S2",fa:"bottom",ta:"top",kind:"persist",label:"coach-state (JSON) lezen/schrijven"},
+ {from:"C1",to:"S4",fa:"bottom",ta:"top",fo:[60,0],kind:"persist",label:"FIT-record + checkpoint in één transactie",packets:1,labelAt:[880,540]},
+ {from:"S4",to:"C5",fa:"top",ta:"right",kind:"persist",label:"outbox: pendingSync → coach.recordRide()",packets:1,labelAt:[930,720]},
+ {from:"D2",to:"S5",fa:"bottom",ta:"top",kind:"persist",label:"backup export / import"},
+ {from:"S5",to:"S1",fa:"left",ta:"right",kind:"persist",label:"leest alle lokale data (zonder API-keys)",labelAt:[660,882]},
+ {from:"C5",to:"D3",fa:"right",ta:"left",fo:[0,30],kind:"data",label:"plan & history → renderen"},
+ {from:"C4",to:"D2",fa:"right",ta:"left",fo:[0,-10],toff:[0,-20],kind:"data",label:"workouts → library"},
+];
+
+const FLOWS = [
+ {title:"1 · App opstarten (cold start)",steps:[
+  {t:"index.html → src/platform/start.js",d:"Zet de standalone storage-scope (geen login), stuurt #/account door naar #/settings en laadt dynamisch platform/ui.js."},
+  {t:"launchPlatform() mount de UI",d:"ui.js bouwt de shell en importeert daarna src/index.js — de ride-engine, die alle modules (devices, views, watch) hun listeners laat registreren."},
+  {t:"index.js dispatch 'app:start'",d:"De ride-engine kondigt de start aan op de eventbus; de db.js-handler start danach de restore-sequentie."},
+  {t:"db.js herstelt alle data",d:"localStorage-instellingen → IndexedDB 'store' v3 (session / workouts / activity) → workouts & activity laden → coaching init + ride-outbox drainen → sessie-recovery (een onafgeronde rit)."},
+  {t:"Intervals.icu (indien verbonden)",d:"Profiel (FTP/gewicht) wordt vóór het vrijgeven van de UI ververst; daarna loopt de history-import. Bij een foutverschijnt een melding en blijven de cached waarden."},
+  {t:"'app:ready' + PWA",d:"De UI wordt enabled en platform/pwa.js registreert sw.js, die de app-shell cachet voor offline gebruik."},
+ ]},
+ {title:"2 · Live data tijdens een rit",steps:[
+  {t:"Sensor stuurt bytes",d:"Een BLE-karakteristiek (FTMS indoor-bike-data, HRS, CSCS…) of een ANT+ bericht."},
+  {t:"Decode → xf.dispatch()",d:"src/ble/* (of src/ant/*) vertaalt de bytes naar waarden: dispatch('power', 245), dispatch('heartRate', 163), dispatch('cadence', 88)…"},
+  {t:"db.js reg-handler",d:"db.power = … plus lap/avg-modellen; een top-level wijziging stuurt automatisch een db:power event."},
+  {t:"UI update in place",d:"platform/ui.js past per seconde alleen de betroffen elementen aan — geen volledige her-render van de pagina."},
+  {t:"Timer tick → workoutstap",d:"timer.js (worker) → watch → hudige interval/stap → ui:power-target-set (bv. 0.8 × FTP = 200 W bij FTP 250)."},
+  {t:"Target → trainer",d:"db.powerTarget → FTMS/WCPS control point encode → BLE write → de trainer houdt het ERG-doel aan. Ride-tijd en workout-tijd blijven gescheiden."},
+ ]},
+ {title:"3 · Rit stoppen & opslaan",steps:[
+  {t:"watch:stopped (save of discard)",d:"Ritten korter dan 1 minuut worden na bevestiging weggeworpen (eerst de recovery-checkpoint wissen); anders opgeslagen."},
+  {t:"FIT-record aangemaakt",d:"Het activity-model maakt één FIT-bestand met één stabiel ride-ID."},
+  {t:"IndexedDB-transactie",d:"Schrijf het activity-record én wis de recovery-checkpoint in één transactie: beide lukken, of geen van beide."},
+  {t:"Opslagfout?",d:"Het record blijft in het page-geheugen voor retry of download (activity:save:fail). De pagina sluiten zou die vangnet verliezen."},
+  {t:"Outbox → Coach",d:"pendingSync=true → drainRideOutbox() → coachingService.recordRide() → pendingSync=false + coaching:changed."},
+  {t:"Coach-fout?",d:"De rit blijft gewoon opgeslagen; de hand-off blijft pending en wordt bij het herladen opnieuw geprobeerd. Een optionele upload naar Intervals.icu is dááráán pas een aparte stap."},
+ ]},
+ {title:"4 · Coach maakt & het plan actueel",steps:[
+  {t:"Profiel + doel",d:"FTP, gewicht, beschikbaarheid (minuten per dag), lange-ride-dag, max weekuren, ervaring, een dated goal en tijdzone."},
+  {t:"planner genereert fasen",d:"Baseline → base → build → event-specifiek → taper, met ingebouwde recovery-weken."},
+  {t:"Plan: weken met workouts",d:"Workouts gekozen uit de library op basis van load en readiness. Starten vanaf de calendar mag alleen voor vandaag, in een actief plan, met gelijk gebleven FTP."},
+  {t:"UI toont het plan",d:"Coach-pagina (weekplan + 'waarom deze workout?'), de calendar en de Overview met vandaag."},
+  {t:"Na elke rit: recordRide → adaptation",d:"History → schattingen (fitness/fatigue/form, power-profielen) → bij gemiste sessie/ziekte een plan-aanpassing; oude planen blijven bewaard in revisions."},
+ ]},
+ {title:"5 · Instellingen, backup & Intervals.icu",steps:[
+  {t:"Instelling wijzigen",d:"ui:ftp-set → models.ftp.backup() → localStorage; bij de volgende start restore() terug in db. FTP/gewicht zijn vergrendeld zolang Intervals.icu connected is."},
+  {t:"Backup export",d:"Settings → Local backup: één JSON met coaching, workouts, recente FIT-records (base64) en instellingen — expres zónder API-keys. De download is de enige kopie die 'site-data wissen' overleeft."},
+  {t:"Backup import / wissen",d:"Import valideert eerst (versie, groottelimieten, base64) en herstelt daarna; erase.js wist lokale data. navigator.storage.persist() vraagt de browser om data te bewaren — een verzoek, geen garantie."},
+  {t:"Intervals.icu koppelen",d:"API-key wordt lokaal bewaard (localStorage = onthouden, sessionStorage = alleen deze sessie). Requests gaan alléén naar intervals.icu: profiel ophalen, history importeren → normaliseren → coach; en FIT-activities uploaden."},
+ ]},
+];
+
+/* ---------- helpers ---------- */
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const node = id => NODES.find(n => n.id === id);
+const DIR = {right:[1,0],left:[-1,0],top:[0,-1],bottom:[0,1]};
+function anchor(n, side, off){
+  const pts = {right:[n.x+n.w, n.y+n.h/2], left:[n.x, n.y+n.h/2], top:[n.x+n.w/2, n.y], bottom:[n.x+n.w/2, n.y+n.h]};
+  const p = pts[side] || pts.right;
+  return [p[0] + (off ? off[0] : 0), p[1] + (off ? off[1] : 0)];
+}
+function bezier(p1, s1, p2, s2){
+  const d1 = DIR[s1] || [1,0], d2 = DIR[s2] || [-1,0];
+  const dist = Math.hypot(p2[0]-p1[0], p2[1]-p1[1]);
+  const k = Math.max(30, Math.min(70, dist * 0.4));
+  const c1 = [p1[0] + d1[0]*k, p1[1] + d1[1]*k];
+  const c2 = [p2[0] - d2[0]*k, p2[1] - d2[1]*k];
+  return {d:`M ${p1[0]} ${p1[1]} C ${c1[0]} ${c1[1]}, ${c2[0]} ${c2[1]}, ${p2[0]} ${p2[1]}`,
+          mid:[ (p1[0]+3*c1[0]+3*c2[0]+p2[0])/8, (p1[1]+3*c1[1]+3*c2[1]+p2[1])/8 ],
+          len: dist * 1.15};
+}
+function routed(pts){
+  let d = `M ${pts[0][0]} ${pts[0][1]}`;
+  let len = 0;
+  for(let i = 1; i < pts.length; i++){
+    const p = pts[i], a = pts[i-1];
+    if(i < pts.length - 1){
+      const b = pts[i+1];
+      const v1 = [p[0]-a[0], p[1]-a[1]], v2 = [b[0]-p[0], b[1]-p[1]];
+      const l1 = Math.hypot(v1[0],v1[1]), l2 = Math.hypot(v2[0],v2[1]);
+      const r = Math.min(10, l1/2, l2/2);
+      const u1 = [v1[0]/l1, v1[1]/l1], u2 = [v2[0]/l2, v2[1]/l2];
+      d += ` L ${p[0]-u1[0]*r} ${p[1]-u1[1]*r} Q ${p[0]} ${p[1]} ${p[0]+u2[0]*r} ${p[1]+u2[1]*r}`;
+      len += Math.hypot(p[0]-a[0], p[1]-a[1]);
+    } else {
+      d += ` L ${p[0]} ${p[1]}`;
+      len += Math.hypot(p[0]-a[0], p[1]-a[1]);
+    }
+  }
+  return {d, mid: pts[Math.floor(pts.length/2)], len};
+}
+
+/* ---------- render map ---------- */
+const svg = document.getElementById("map");
+const bands = [
+  {x:8,y:6,w:1344,h:86,label:"host & browser-api's",ly:18},
+  {x:8,y:100,w:274,h:700,layer:"in",ly:792},
+  {x:298,y:100,w:244,h:700,layer:"bus",ly:792},
+  {x:558,y:100,w:324,h:700,layer:"domain",ly:792},
+  {x:898,y:100,w:454,h:700,layer:"ui",ly:792},
+  {x:8,y:818,w:1344,h:132,layer:"storage",ly:944},
+];
+let out = "<defs>";
+for(const [k,v] of Object.entries(KINDS)){
+  out += `<marker id="arr-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="${v.color}"/></marker>`;
+}
+out += "</defs>";
+for(const b of bands){
+  const c = b.layer ? LAYERS[b.layer].color : "#9aa7b8";
+  out += `<rect class="band" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="12"/>`;
+  out += `<text class="band-label" x="${b.x+8}" y="${b.ly}" fill="${c}">${esc(b.label || LAYERS[b.layer].name)}</text>`;
+}
+const edgeMeta = [];
+EDGES.forEach((e, i) => {
+  const a = node(e.from), b = node(e.to);
+  const fa = e.fa || "right", ta = e.ta || "left";
+  const p1 = anchor(a, fa, e.fo), p2 = anchor(b, ta, e.toff);
+  const pts = e.via ? [p1, ...e.via, p2] : null;
+  const r = pts && pts.length > 2 ? routed(pts) : bezier(p1, fa, p2, ta);
+  const k = KINDS[e.kind];
+  edgeMeta.push({e, r});
+  const lp = e.labelAt || [r.mid[0], r.mid[1] - 6];
+  out += `<g class="edge ${e.kind}" data-i="${i}" style="--c:${k.color}">`;
+  out += `<path id="p${i}" class="line" d="${r.d}" ${k.dash ? `stroke-dasharray="${k.dash}"` : ""} marker-end="url(#arr-${e.kind})"/>`;
+  out += `<text class="el" x="${lp[0]}" y="${lp[1]}" text-anchor="middle">${esc(e.label)}</text>`;
+  const n = e.packets || 0;
+  for(let j = 0; j < n; j++){
+    const dur = Math.max(1.6, Math.min(4.5, r.len / 150)).toFixed(2);
+    out += `<circle class="pkt" r="3.4" style="--c:${k.color}"><animateMotion dur="${dur}s" begin="${(-j * parseFloat(dur) / n).toFixed(2)}s" repeatCount="indefinite"><mpath xlink:href="#p${i}" href="#p${i}"/></animateMotion></circle>`;
+  }
+  out += `</g>`;
+});
+for(const n of NODES){
+  const c = LAYERS[n.layer].color;
+  out += `<g class="node" data-id="${n.id}" style="--c:${c}" transform="translate(${n.x},${n.y})">`;
+  out += `<rect width="${n.w}" height="${n.h}" rx="10"/>`;
+  out += `<text class="t" x="12" y="24">${esc(n.title)}</text>`;
+  out += `<text class="p" x="12" y="42" textLength="${n.w - 24}" lengthAdjust="spacingAndGlyphs">${esc(n.path)}</text>`;
+  out += `</g>`;
+}
+svg.innerHTML = out;
+
+/* ---------- legend ---------- */
+let lg = "";
+for(const [k, v] of Object.entries(KINDS)){
+  lg += `<span class="lg"><svg width="46" height="8"><line x1="2" y1="4" x2="44" y2="4" stroke="${v.color}" stroke-width="1.6" ${v.dash ? `stroke-dasharray="${v.dash}"` : ""}/><path d="M 44 1 L 40 4 L 44 7 z" fill="${v.color}" transform="translate(2,0)"/></svg>${esc(v.name)}</span>`;
+}
+for(const [k, v] of Object.entries(LAYERS)){
+  lg += `<span class="lg"><span class="dot" style="background:${v.color}"></span>${esc(v.name)}</span>`;
+}
+lg += `<span class="lg">● = bewegend datapakketje (richting van de pijl)</span>`;
+document.getElementById("legend").innerHTML = lg;
+
+/* ---------- panel + click ---------- */
+const panel = document.getElementById("panel");
+function defaultPanel(){
+  panel.innerHTML = `<h3>Architectuur van Too Many Watts</h3>
+    <p class="ppath">src/ — 100% browser, 0 servers</p>
+    <p>Klik op een blok in de kaart om te zien <b>wat het doet</b>, <b>welk bestand</b> het is en <b>welke events</b> erlangs lopen. De gekleurde pijlen worden dan uitgelicht.</p>
+    <p>De bolletjes bewegen in de richting van de dataflow.</p>
+    <div class="hint">Bovenin: host &amp; browser-API's → hardware/extern. Midden: eventbus, live state, domeinlogica en UI. Onderin: wat er écht bewaard wordt in de browser.</div>`;
+}
+defaultPanel();
+svg.addEventListener("click", ev => {
+  const g = ev.target.closest(".node");
+  if(!g){ svg.classList.remove("focus"); document.querySelectorAll(".edge.lit").forEach(x => x.classList.remove("lit")); defaultPanel(); return; }
+  const id = g.dataset.id;
+  svg.classList.add("focus");
+  document.querySelectorAll(".node").forEach(n => n.classList.toggle("active", n.dataset.id === id));
+  const peers = new Set([id]);
+  document.querySelectorAll(".edge").forEach(el => {
+    const i = +el.dataset.i, e = EDGES[i];
+    const lit = e.from === id || e.to === id;
+    el.classList.toggle("lit", lit);
+    if(lit){ peers.add(e.from); peers.add(e.to); }
+  });
+  document.querySelectorAll(".node").forEach(n => n.classList.toggle("peer", peers.has(n.dataset.id)));
+  const n = node(id), L = LAYERS[n.layer];
+  panel.innerHTML = `<h3>${esc(n.title)}</h3>
+    <div class="ppath">${esc(n.path)}</div>
+    <p><span class="dot" style="background:${L.color}"></span> <b>${esc(L.name)}</b></p>
+    <p>${esc(n.desc)}</p>
+    ${n.events.length ? `<h4>Events</h4>${n.events.map(e => `<span class="ec">${esc(e)}</span>`).join("")}` : ""}
+    <div class="hint">Klik op de achtergrond om de highlight te wissen.</div>`;
+});
+
+/* ---------- flows ---------- */
+document.getElementById("flows").innerHTML = FLOWS.map((f, fi) => `
+  <div class="flow"><h3>${esc(f.title)}</h3><ol class="steps">
+    ${f.steps.map((s, si) => `<li data-f="${fi}" data-s="${si}"><span class="st">${si+1}. ${esc(s.t)}</span><div class="d">${esc(s.d)}</div></li>`).join("")}
+  </ol></div>`).join("");
+document.getElementById("flows").addEventListener("click", ev => {
+  const li = ev.target.closest("li");
+  if(li) li.classList.toggle("open");
+});
+
+/* ---------- modules table ---------- */
+document.querySelector("#modules tbody").innerHTML = NODES.map(n => {
+  const L = LAYERS[n.layer];
+  return `<tr><td><span class="ld" style="background:${L.color}"></span>${esc(L.name)}</td>
+    <td><b>${esc(n.title)}</b></td><td class="path">${esc(n.path)}</td><td>${esc(n.desc)}</td></tr>`;
+}).join("");
+</script>
+</body>
+</html>
