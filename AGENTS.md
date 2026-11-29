@@ -94,6 +94,9 @@ retired route alias in `src/platform/router.js`.
   `deb57eb`, folders restored from `78d3db8` as record). Do not restore or delete anything
   on your own initiative; when you find such deletions, document the rule and escalate to
   the user.
+- Register in-flight work in the "In-Flight Work Registry" table in `doc/repository-ai-audit.md`
+  (branch, routing-table area, summary) so parallel agents can see which branch owns which area
+  before starting overlapping work.
 - Agent-authored commits (only when the user explicitly asks for a commit) use a short
   conventional message `<type>: <summary>` (for example `feat: coach taper factor per week`
   or `fix: ...`), with an optional body and no co-author trailers unless the user asks.
