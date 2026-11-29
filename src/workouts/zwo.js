@@ -4,6 +4,51 @@
  * Durations are seconds, cycling powers are FTP fractions and cadence is rpm. Most factory
  * functions return the same read/write/conversion interface for a different tag. This player parser
  * is separate from the Coach's stricter template-eligibility checks.
+ *
+ * Section map (line numbers shift as the file changes; regenerate with: grep -nE "^(export )?(async )?(function|class|const) " src/workouts/zwo.js):
+ *   L60     function escapeXML - encode text so imports cannot inject XML
+ *   L67     function boundedNumber - decode a number clamped to a range
+ *   L78     function readAttribute - read one named XML attribute or undefined
+ *   L94     function writeAttribute - serialize one attribute through its encoder
+ *   L106    function Attribute - reusable attribute reader/writer factory
+ *   L143    function attributesToStep - copy selected attributes into a player step
+ *   L162    function Step - simple tag to lower-case step fields
+ *   L176    function OnStep - work half of a repeated interval
+ *   L190    function OffStep - recovery half of a repeated interval
+ *   L201    function isTextEventTag - detect text-event tag names
+ *   L209    function readTextEvents - read child text messages for the timeline
+ *   L229    function toMessage - step-relative offset for a display message
+ *   L243    function assignMessages - place messages into their timed steps
+ *   L296    function Element - common XML tag read/write interface
+ *   L453    function IntervalsT - repeated work/recovery pairs
+ *   L496    function Unknown - fallback interface for unrecognized tags
+ *   L512    function FreeRide - free riding with optional Sim/Track slopes
+ *   L576    function Warmup - gradual change split into small constant steps
+ *   L657    function Cooldown - legacy cool-down ramp conversion
+ *   L725    function Ramp - generic gradual change, reuses warmup logic
+ *   L739    function SteadyState - steady block incl. power/cadence ranges
+ *   L802    function TextEvent - workout instruction without training time
+ *   L823    function readContent - metadata text, undefined when missing
+ *   L839    function Head - workout metadata read/write (author, name, category)
+ *   L923    function Body - training tags inside the workout element
+ *   L1057   function encodeSim - slope/time list to CSV text
+ *   L1065   function decodeSim - CSV text to bounded slope list
+ *   L1079   const boundedDuration - Duration attribute clamp 0..86400
+ *   L1080   const boundedPower - Power attribute clamp 0..50
+ *   L1081   const boundedSlope - Slope attribute clamp -50..50
+ *   L1082   const boundedCadence - Cadence attribute clamp 0..300
+ *   L1083   const boundedDistance - Distance attribute clamp
+ *   L1084   const boundedRepeat - Repeat count clamp 0..1000
+ *   L1086   const Attrs - attribute reader/writer table
+ *   L1126   const Elements - XML tag to handler registry
+ *   L1145   const head - shared Head handler instance
+ *   L1146   const body - shared Body handler instance
+ *   L1149   function parseDocument - parse ZWO XML text into a document
+ *   L1159   function readToInterval - full parse to player metadata plus intervals
+ *   L1175   function read - parse to header/body element records
+ *   L1190   function fromInterval - player workout prepared for serialization
+ *   L1203   function write - combine header/body into ZWO XML text
+ *   L1210   const zwo - public read/write API object
  */
 
 import { equals, existance, exists,

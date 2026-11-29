@@ -21,3 +21,13 @@ Conventions:
   (e.g. `Status: proposed`, `Status: accepted`, `Status: rejected`) and link the
   implementing change when one lands.
 - Do not wire proposal code into `src/`; proposals stay inert until accepted.
+
+## Retired proposals
+
+Retired folders stay in `proposals/` with `Status: retired` in their README, so the record
+survives. Retired on 2026-11-29 (removal committed in `deb57eb`, folders restored from
+`78d3db8` as record):
+
+- `proposals/backgrounds/` — background art proposals
+- `proposals/hr-zones-settings/` — heart-rate zones in Settings
+- `proposals/mobile-menu/` — mobile navigation "More" menu alternatives

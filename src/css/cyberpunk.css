@@ -529,7 +529,29 @@ body.platform-app::before {
 .platform-app .hero {
     position: relative;
     overflow: hidden;
+    isolation: isolate;
     box-shadow: var(--tmw-shadow);
+}
+
+/*
+ * Subtle backdrop motif on the page panels themselves, from the same art as the page
+ * backdrop on body::before (src/images/backgrounds/). Each color scheme swaps the motif
+ * via mask-image in schemes.css; the tint follows the scheme tokens. Deliberately faint.
+ * Heroes keep their own ::before decoration, so they are excluded here.
+ */
+.platform-app .panel:not(.hero)::before {
+    content: "";
+    position: absolute;
+    top: -10px;
+    right: -14px;
+    width: clamp(140px, 32%, 230px);
+    height: clamp(105px, 24%, 170px);
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(135deg, var(--tmw-blue), var(--tmw-cyan));
+    opacity: var(--tmw-panel-art-opacity, .05);
+    -webkit-mask: url("../images/backgrounds/bg-ridge.png") no-repeat top right / contain;
+    mask: url("../images/backgrounds/bg-ridge.png") no-repeat top right / contain;
 }
 
 .panel::after,
@@ -1513,7 +1535,8 @@ body.platform-app[data-route="player"] {
     background: var(--tmw-paper);
 }
 
-body.platform-app[data-route="player"]::before { display: none; }
+body.platform-app[data-route="player"]::before,
+body.platform-app[data-route="player"] .panel::before { display: none; }
 body.platform-app[data-route="player"] .platform-header::after {
     background: linear-gradient(90deg, var(--tmw-blue), var(--tmw-cyan));
 }
@@ -2169,6 +2192,7 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
     body.platform-app { background: Canvas; }
     body.platform-app::before,
     .platform-header::after,
+    .panel::before,
     .panel::after,
     .workout-card::after { display: none; }
     .sidebar { border-right: 1px solid CanvasText; }

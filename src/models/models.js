@@ -4,6 +4,87 @@
  * session is a ride still in progress. Small measurement/settings subclasses share the Model hooks
  * below rather than implementing independent workflows. Live updates use xf messages, while saves
  * explicitly call browser storage.
+ *
+ * Section map (line numbers shift as the file changes; regenerate with: grep -nE "^(export )?(async )?(function|class|const) " src/models/models.js):
+ *   L115    function summarizePowerProfile - bucketed power averages for a compact preview chart
+ *   L134    class Model - base live-value model: defaults, validation, parsing, storage
+ *   L205    class Power - power reading in watts with expected range
+ *   L217    class HeartRate - heart rate reading in bpm
+ *   L233    class Cadence - cadence reading in rpm with whole-number range
+ *   L248    class Speed - speed config with km/h, m/s and mph conversions
+ *   L276    class SmO2 - muscle-oxygen percentage reading and display thresholds
+ *   L296    class THb - total-haemoglobin reading from the muscle-oxygen sensor
+ *   L311    class Sources - device source per measurement plus ride display preferences
+ *   L387    class Target - base rider-adjustable target with bounded inc/dec steps
+ *   L427    class Volume - beep volume 0-100 with mute at minimum
+ *   L451    class PowerTarget - requested trainer power in watts
+ *   L460    class ResistanceTarget - requested trainer resistance level
+ *   L473    class SlopeTarget - road-grade target in percent, negatives for descents
+ *   L490    class CadenceTarget - requested cadence in rpm
+ *   L503    class Mode - trainer mode limited to ERG, resistance, simulation
+ *   L516    class Page - legacy ride-engine page labels
+ *   L529    class FTP - threshold power in watts plus zone label helpers
+ *   L652    class Weight - body mass in kilograms
+ *   L675    class Theme - legacy dark/light preference
+ *   L700    class ColorScheme - platform color-scheme selection
+ *   L718    class DockMode - compact docked-window mode flag
+ *   L775    class Measurement - metric/imperial display preference
+ *   L800    class DataTileSwitch - selected alternative ride-data tile
+ *   L821    class Activity - finished rides: FIT files, summaries, Coach hand-off
+ *   L1006   class Workout - selected workout recipe or imported course
+ *   L1108   class Workouts - built-in and user-saved workout library
+ *   L1189   function yesterdayOrOlder - timestamp falls on an earlier calendar day
+ *   L1199   class Planned - cached dated workout plans from the provider
+ *   L1306   function Session - recoverable in-progress ride with samples and laps
+ *   L1567   class MetaProp - base for derived live measurements and their listeners
+ *   L1645   class PropAccumulator - incremental lap/ride average ignoring trailing zeros
+ *   L1716   class KcalAccumulator - energy accumulation from power, shown as kcal
+ *   L1723   const powerLap - lap average power accumulator
+ *   L1727   const powerAvg - whole-ride average power accumulator
+ *   L1731   const kcal - accumulated ride energy accumulator
+ *   L1736   const cadenceLap - lap average cadence accumulator
+ *   L1740   const cadenceAvg - whole-ride average cadence accumulator
+ *   L1745   const heartRateLap - lap average heart rate accumulator
+ *   L1749   const heartRateAvg - whole-ride average heart rate accumulator
+ *   L1760   class PropInterval - fixed-window average publisher for 1s/3s power
+ *   L1831   class PowerInZone - time counts and shares per FTP zone
+ *   L1903   class VirtualState - physics-based movement estimate from power
+ *   L2009   class SpeedState - movement model driven by trainer-reported speed
+ *   L2066   class VirtualGear - virtual gear-button reports, 1-254
+ *   L2115   class TSS - historical formula note, not a live calculator
+ *   L2127   const api - provider API client instance
+ *   L2129   const power - live power model instance
+ *   L2130   const cadence - live cadence model instance
+ *   L2131   const heartRate - live heart rate model instance
+ *   L2132   const speed - live speed model instance
+ *   L2133   const smo2 - live SmO2 model instance
+ *   L2134   const thb - live THb model instance
+ *   L2135   const sources - sources and preferences model instance
+ *   L2137   const virtualState - virtual movement state instance
+ *   L2138   const speedState - speed-based movement state instance
+ *   L2140   const powerTarget - power target model instance
+ *   L2141   const resistanceTarget - resistance target model instance
+ *   L2142   const slopeTarget - slope target model instance
+ *   L2143   const cadenceTarget - cadence target model instance
+ *   L2144   const mode - trainer mode model instance
+ *   L2145   const page - page model instance
+ *   L2147   const ftp - FTP model instance
+ *   L2148   const weight - weight model instance
+ *   L2149   const theme - theme model instance
+ *   L2150   const colorScheme - color scheme model instance
+ *   L2151   const dockMode - dock mode model instance
+ *   L2152   const volume - volume model instance
+ *   L2153   const measurement - measurement units model instance
+ *   L2154   const dataTileSwitch - data tile switch model instance
+ *   L2156   const virtualGear - virtual gear model instance
+ *   L2158   const power1s - 1-second power window average
+ *   L2159   const power3s - 3-second power window average
+ *   L2160   const powerInZone - power-in-zone tracker instance
+ *   L2162   const activity - activity model instance
+ *   L2163   const workout - workout model instance
+ *   L2164   const workouts - workout library model instance
+ *   L2165   const planned - planned workouts model instance
+ *   L2167   const session - live session instance
  */
 
 import { print,  xf, exists, existance, empty, equals, mavg, avg, max,

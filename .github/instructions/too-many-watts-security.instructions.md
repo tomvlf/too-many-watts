@@ -12,7 +12,7 @@ The app is browser-only. Protect browser state, IndexedDB, backups, local Interv
 ## Browser Security
 
 - Route provider/user data through `html`, `textOf`, `setHTML`, `insertHTML`, and `trustedScriptURL`.
-- Preserve the generated CSP and Trusted Types policy. Never add unsafe inline script allowances or arbitrary innerHTML sinks.
+- Preserve the generated CSP and Trusted Types policy. Never add unsafe inline script allowances or arbitrary innerHTML sinks. These bans are enforced by `npm run lint` (`no-restricted-syntax`, `no-eval`, `no-new-func`, `no-implied-eval`; only `src/html.js` is exempt) and by the source-level contract test `test/platform/html-sinks.test.js`.
 - Re-run `scripts/write-security-headers.mjs` after built HTML or import-map changes.
 - Never publish source maps; the build strips `.map` files and `sourceMappingURL` comments.
 - Keep no secrets in backup exports or bundled application code.

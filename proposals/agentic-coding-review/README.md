@@ -49,7 +49,12 @@ work as written.
 | F5 | Coverage passes globally but has per-file blind spots in files agents touch often: `data-views.js` 11% lines (692 coverable), `utils.js` 26%, `db.js` 40%, `models.js` 60%, `physics.js` 58%, `ble/service.js` 0%, `ble/characteristic.js` 0%. | `coverage/lcov.info` via probe |
 | F6 | Real-browser evidence is thin: exactly 1 Playwright spec (`test/e2e/app.spec.js`, 33 lines), while `doc/repository-ai-audit.md` itself lists missing real-browser journeys (ride start/save/discard, backup/restore, mobile resize, offline SW). | `test/e2e/`, audit doc |
 | F7 | Agent-facing docs overlap and can drift: `doc/agent-system.md`, `doc/agent-ecosystem.html` (a second, HTML rendering), and `doc/repository-ai-audit.md` all describe the agent ecosystem; the audit's counts (97 suites) already differ from the current 105 test files. | `doc/` |
-| F8 | Process hygiene: the working tree currently carries 42 unstaged deletions (including prior `proposals/backgrounds/` and `proposals/mobile-menu/` folders, which the `proposals/` convention says to keep) and 15 modified files; recent history has terse commit messages ("x"). Agents working on a dirty tree risk mixing unrelated changes. | `git status`, `git log` |
+| F8 | Process hygiene: the working tree carried unstaged deletions of prior `proposals/` folders (later committed as `deb57eb`), which the `proposals/` convention says to keep; recent history also has terse commit messages ("x"). Agents working on a dirty tree risk mixing unrelated changes. | `git status`, `git log` |
+
+Update 2026-11-29: the three deleted proposal folders (`backgrounds`, `hr-zones-settings`,
+`mobile-menu`) were formally retired — restored from `78d3db8` into the working tree with
+`Status: retired` in each README and listed under "Retired proposals" in
+`proposals/README.md`.
 
 ## Proposals
 
@@ -66,6 +71,16 @@ than `intervals.icu` via a custom rule or a contract test.
   (c) both. Trade-off: (a) is rigid but this repo wants rigidity at the security boundary.
 - Recommendation: (c), ESLint first. Effort: small. Risk: low; grep shows no current violations
   outside `src/html.js`.
+- Status: implemented (working tree, uncommitted). The contract test already existed as
+  `test/platform/html-sinks.test.js`; this change added the ESLint layer in `eslint.config.js`
+  (`no-restricted-syntax` for `innerHTML`/`outerHTML`/`insertAdjacentHTML`/`document.write`/
+  `DOMParser`/`parseFromString` in `src/**`, plus worker/`serviceWorker.register` requiring
+  `trustedScriptURL`; `no-eval`/`no-new-func`/`no-implied-eval` everywhere; `src/html.js` is the
+  only exempt file; tests/scripts keep `innerHTML` for jsdom mounting but not dynamic code).
+  Verified: `npm run lint` passes, deliberate violations in `src/` and `test/` fail with clear
+  messages, full Jest suite passes (1077 passed / 11 pre-existing skips), link check passes.
+  `.github/instructions/too-many-watts-security.instructions.md` now states the bans are
+  lint-enforced.
 
 ### P2 — Event-name contract test + complete the registry (from F1)
 
@@ -80,6 +95,14 @@ use `DB_EVENTS.field(field)` for `db:*` so that helper stops being dead code.
   (b) gives agents a guardrail today with minimal diff.
 - Recommendation: (b) now, (a) as background cleanup. Effort: small for the test, medium for
   migration. Risk: low — names are strings, so a missed rename fails loudly in the test.
+- Status: implemented (working tree, uncommitted). `src/state/events.js` now also exports
+  `DYNAMIC_EVENT_PATTERNS` (glob patterns for template-built names such as `db:*`, `ui:*`,
+  `*:connected`) and `UNMIGRATED_EVENTS` (the 147 legacy literals still used directly, a
+  documented allowlist that only shrinks). New `test/state/events.test.js` fails on any
+  unregistered event literal in `src/`, on dynamic templates outside the patterns, and on
+  allowlist entries no longer used; `DB_EVENTS.field('x')` call sites count as registered.
+  Verified: test passes; probes with an unregistered literal, an unregistered dynamic pattern,
+  and a stale allowlist entry each fail the expected test; AGENTS.md documents the rule.
 
 ### P3 — Machine-readable module map + `llms.txt` (from F3)
 
@@ -94,6 +117,10 @@ module map, so any llms.txt-aware agent gets the map without reading the whole r
   agent to know it exists); (c) both — generate on demand, commit a snapshot per release.
 - Recommendation: (c). Effort: small (script already written here). Risk: low; inert until
   wired into `package.json`.
+- Status: implemented (working tree, uncommitted). `scripts/module-map.mjs` (report to stdout,
+  `--update-doc` writes `doc/module-map.md`, exits 1 when a top-level `src/` module directory is
+  missing from the AGENTS.md routing table — currently 0 missing), `doc/module-map.md` generated,
+  root `llms.txt`, and `npm run map` / `npm run map:update` in `package.json`. Drift check passes.
 
 ### P4 — Coverage ratchet on changed files + fill the worst blind spots (from F5)
 
@@ -109,6 +136,14 @@ changes, where missing tests remove the safety net.
   (c) ratchet on changed files + targeted backlog. Trade-off: (c) focuses effort where
   agents actually change code without punishing legacy/generated files.
 - Recommendation: (c). Effort: medium. Risk: low; does not change app code.
+- Status: implemented (working tree, uncommitted), in the pragmatic per-file-floors form:
+  `scripts/check-coverage-ratchet.mjs` + `scripts/coverage-ratchet.json` enforce line-coverage
+  floors for 9 key modules after `npm run test:coverage`, wired into `npm run check` as
+  `check:ratchet`. Targeted tests landed: new `test/views/data-views.test.js` (41 tests) and
+  `test/platform/db-state.test.js` (10 tests), extended `test/utils.test.js` and
+  `test/physics.test.js`. Line coverage: data-views.js 11%→92%, utils.js 26%→98%, db.js 40%→57%,
+  models.js 60%→67%, physics.js 58%→66%; global lines ~78%. The CI diff-based variant (fail when
+  a changed file's coverage drops) remains future work; the floors ratchet only upward.
 
 ### P5 — Section maps in the five largest modules, splitting only where safe (from F4)
 
@@ -121,6 +156,12 @@ only after P4 gives it a coverage safety net.
 - Options: (a) refactor/split now (big diff, risk of breaking 17 importers);
   (b) section maps first, split later with tests in place. Recommendation: (b). Effort:
   small for maps, large for splits. Risk: (a) high, (b) low.
+- Status: implemented (working tree, uncommitted) as comment-only section maps appended to the
+  existing header comments of `src/models/models.js`, `src/platform/ui.js`,
+  `src/views/data-views.js`, `src/ant/message.js`, `src/workouts/zwo.js` — top-level declarations
+  with line numbers and a one-line responsibility each, plus the grep command to regenerate.
+  Verified comment-only via `git diff`, lint clean, nearest suites pass (341 tests), and
+  `test/state/events.test.js` still passes (no `xf.*('...')`-looking strings in the comments).
 
 ### P6 — Expand the Playwright gate for the critical journeys (from F6)
 
@@ -135,6 +176,11 @@ real-browser evidence instead of jsdom-only confidence.
   flaky). Recommendation: (b), matching the testing standards file. Effort: medium-high.
   Risk: medium (flakiness) — mitigate with `--runInBand`-style serial execution and stable
   selectors (`data-action`, route hashes).
+- Status: implemented (working tree, uncommitted). New `test/e2e/journeys.spec.js` adds 5
+  headless journeys (library filters + workout detail, settings profile/backup/color-scheme,
+  coach panel on a fresh profile, editor route, all-routes reload with zero page errors), using
+  only id/data-action/data-tab selectors. `npm run test:e2e`: 8 passed (3 existing + 5 new) in
+  ~11 s, verified twice for stability.
 
 ### P7 — Agent workflow hygiene: one branch per task, keep proposals, one canonical agent doc (from F7, F8)
 
@@ -148,6 +194,14 @@ real-browser evidence instead of jsdom-only confidence.
   (97 suites → 105 test files) so agents are not misled by stale numbers.
 
 - Effort: small. Risk: none (process only).
+- Status: implemented (working tree, uncommitted). AGENTS.md gained an "Agent Workflow Hygiene"
+  section (task branch per change; the unstaged `proposals/` deletions must be restored or
+  formally retired before agent work; conventional `<type>: <summary>` commit messages for
+  agent-authored commits only when asked; never commit/publish unless asked; documents
+  `npm run map`, `llms.txt`, `npm run check:ratchet`). `doc/repository-ai-audit.md` is now marked
+  canonical, links `doc/agent-system.md` (historical) and `doc/agent-ecosystem.html` (static
+  rendering), has refreshed counts (108 test files, 107 passing suites, 1169 tests), and records
+  P1/P2 as implemented.
 
 ## Suggested rollout order
 

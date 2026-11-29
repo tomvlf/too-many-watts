@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Too Many Watts — Heart-rate zone decision tree</title>
+  <style>
+    :root {
+      --ink: #09110f;
+      --panel: #101916;
+      --panel-2: #14221d;
+      --line: #315047;
+      --text: #eef5f1;
+      --muted: #9db2a9;
+      --mint: #78e1bd;
+      --cyan: #79c7df;
+      --yellow: #f3cc60;
+      --coral: #f38a72;
+      --violet: #b6a1df;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--text);
+      background:
+        linear-gradient(rgba(120, 225, 189, .025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(120, 225, 189, .025) 1px, transparent 1px),
+        var(--ink);
+      background-size: 32px 32px;
+      font-family: "Lato", "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+
+    main { max-width: 1060px; margin: 0 auto; padding: 40px 22px 80px; }
+
+    h1 { font-size: 30px; letter-spacing: -.02em; margin: 0 0 6px; }
+    h2 { font-size: 19px; margin: 56px 0 14px; color: var(--mint); letter-spacing: -.01em; }
+    .lede { color: var(--muted); max-width: 62ch; margin: 0 0 8px; }
+    .lede code, .node code, .branch code, td code, li code {
+      font-family: "SFMono-Regular", Consolas, monospace; font-size: .86em;
+      background: rgba(120, 225, 189, .09); padding: 1px 5px; border-radius: 5px; color: var(--mint);
+    }
+    a { color: var(--cyan); }
+
+    /* ---- decision tree ---- */
+    .scroll { overflow-x: auto; padding-bottom: 10px; }
+    @media (min-width: 761px) { .scroll > .step { min-width: 1280px; } }
+
+    .step { display: flex; flex-direction: column; align-items: center; }
+
+    .node {
+      max-width: 560px;
+      padding: 12px 18px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+      text-align: center;
+      font-size: 14.5px;
+    }
+    .node b { color: var(--text); }
+    .node .sub { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+
+    .node.start    { border-color: var(--mint);  background: var(--panel-2); font-weight: 700; }
+    .node.decision { border-color: var(--cyan);  border-radius: 999px; padding: 12px 26px; }
+    .node.process  { border-style: dashed; color: var(--muted); }
+    .node.process b { color: var(--text); }
+    .node.terminal { border-color: var(--mint);  background: rgba(120, 225, 189, .08); }
+    .node.manual   { border-color: var(--yellow); background: rgba(243, 204, 96, .08); }
+    .node.auto     { border-color: var(--violet); background: rgba(182, 161, 223, .08); }
+    .node.none     { border-color: var(--coral);  background: rgba(243, 138, 114, .08); }
+
+    .children {
+      display: flex;
+      gap: 28px;
+      width: 100%;
+      margin-top: 30px;
+      position: relative;
+    }
+    .children::before { /* horizontal bus */
+      content: ""; position: absolute; top: -15px; left: 25%; right: 25%;
+      border-top: 2px solid var(--line);
+    }
+    .children::after { /* stub from the parent node down to the bus */
+      content: ""; position: absolute; top: -30px; left: 50%; height: 15px;
+      border-left: 2px solid var(--line);
+    }
+
+    .branch { flex: 1 1 0; min-width: 0; position: relative; padding-top: 15px; }
+    .branch::before { /* stub from the bus into the branch */
+      content: ""; position: absolute; top: -15px; left: 50%; height: 15px;
+      border-left: 2px solid var(--line);
+    }
+    .tag {
+      position: absolute; top: -34px; left: 50%; transform: translateX(-50%);
+      font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+      padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line);
+      background: var(--ink); color: var(--muted); white-space: nowrap;
+    }
+    .tag.yes { color: var(--mint);  border-color: var(--mint); }
+    .tag.no  { color: var(--coral); border-color: var(--coral); }
+
+    .branch .step { align-items: stretch; }
+    .branch .node { max-width: none; }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 26px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 12.5px; }
+    .legend i {
+      display: inline-block; width: 11px; height: 11px; border-radius: 3px;
+      margin-right: 6px; border: 1px solid var(--line); vertical-align: -1px;
+    }
+
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 13.5px; }
+    th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; }
+    td { color: var(--text); }
+
+    .note {
+      margin-top: 18px; padding: 12px 16px; border-left: 3px solid var(--yellow);
+      background: rgba(243, 204, 96, .06); color: var(--muted); font-size: 13px; border-radius: 0 10px 10px 0;
+    }
+
+    @media (max-width: 760px) {
+      .children { flex-direction: column; gap: 34px; margin-top: 22px; padding-left: 18px; }
+      .children::before, .children::after, .branch::before { display: none; }
+      .children { border-left: 2px solid var(--line); }
+      .branch { padding-top: 0; }
+      .tag { top: -30px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Heart-rate zone calculation — decision tree</h1>
+  <p class="lede">
+    How Too Many Watts fills in the per-sport heart-rate zones (HRM zones), and when it does not.
+    This documents the implemented behavior of <code>src/coaching/hr-estimate.js</code>,
+    <code>heartRateZonesFor</code> / <code>zoneReferenceValue</code> in <code>src/coaching/domain.js</code>,
+    and <code>applyAutoHeartRateZones</code> in <code>src/coaching/service.js</code>
+    (see <a href="coaching.md">doc/coaching.md</a>). Everything runs locally in the browser;
+    missing data stays unavailable and is never treated as zero.
+  </p>
+
+  <ul class="legend">
+    <li><i style="border-color:var(--mint);background:var(--panel-2)"></i>start / terminal</li>
+    <li><i style="border-color:var(--cyan);border-radius:999px"></i>decision</li>
+    <li><i style="border-style:dashed"></i>processing step</li>
+    <li><i style="border-color:var(--violet)"></i>auto-calculated</li>
+    <li><i style="border-color:var(--yellow)"></i>rider-entered (manual)</li>
+    <li><i style="border-color:var(--coral)"></i>no zones / unavailable</li>
+  </ul>
+
+  <h2>1 · Resolving the zones of one sport</h2>
+  <div class="scroll"><div class="step">
+    <div class="node start">Resolve heart-rate zones for sport S (cycling or running)
+      <span class="sub">heartRateZonesFor(profile, S) — called by Settings and by intensity banding</span></div>
+    <div class="children">
+      <div class="branch"><span class="tag no">no profile</span>
+        <div class="step">
+          <div class="node none">No zones rendered
+            <span class="sub">Settings shows a pointer to set up the athlete profile in Coach first</span></div>
+        </div>
+      </div>
+      <div class="branch"><span class="tag yes">profile exists</span>
+        <div class="step">
+          <div class="node decision">Override stored? <code>profile.heartRateZones[S]</code></div>
+          <div class="children">
+            <div class="branch"><span class="tag yes">yes</span>
+              <div class="step">
+                <div class="node decision">Manual? <code>heartRateZonesAuto[S] === false</code></div>
+                <div class="children">
+                  <div class="branch"><span class="tag yes">manual</span>
+                    <div class="step">
+                      <div class="node manual">Use the stored zones exactly as entered
+                        <span class="sub">Auto-recalculation skips this sport — only turning auto back on overwrites them</span></div>
+                    </div>
+                  </div>
+                  <div class="branch"><span class="tag no">auto (default)</span>
+                    <div class="step">
+                      <div class="node process">Recalculate from history now (section 2), replacing the stored override
+                        <span class="sub">runs on profile setup, history import, recorded and deleted rides</span></div>
+                      <div class="children">
+                        <div class="branch"><span class="tag yes">estimate found</span>
+                          <div class="step">
+                            <div class="node auto">Use the auto-stored override
+                              <span class="sub">{reference, referenceValue bpm, cuts, estimate provenance}</span></div>
+                          </div>
+                        </div>
+                        <div class="branch"><span class="tag no">no usable HR data</span>
+                          <div class="step">
+                            <div class="node none">Override removed — fall through to the built-in default (below)</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="branch"><span class="tag no">no override</span>
+              <div class="step">
+                <div class="node process">Try auto-calculation once (section 2); if an estimate is found it is stored as the override</div>
+                <div class="children">
+                  <div class="branch"><span class="tag yes">estimate found</span>
+                    <div class="step">
+                      <div class="node auto">Use the auto-stored override</div>
+                    </div>
+                  </div>
+                  <div class="branch"><span class="tag no">nothing to estimate</span>
+                    <div class="step">
+                      <div class="node decision">Built-in default: profile declares <code>thresholdHeartRate</code>?</div>
+                      <div class="children">
+                        <div class="branch"><span class="tag yes">yes</span>
+                          <div class="step">
+                            <div class="node terminal">Default zones = 81 / 89 / 95 / 103% × thresholdHeartRate
+                              <span class="sub">reference: thresholdHeartRate</span></div>
+                          </div>
+                        </div>
+                        <div class="branch"><span class="tag no">no</span>
+                          <div class="step">
+                            <div class="node terminal">Default zones = 60 / 70 / 80 / 90% × maxHeartRate
+                              <span class="sub">percentages only when maxHeartRate is not set</span></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <h2>2 · Auto-calculation from recorded sessions — estimateHeartRateZones(activities, S)</h2>
+  <div class="scroll"><div class="step">
+    <div class="node start">Recalculate zones of sport S from history
+      <span class="sub">applyAutoHeartRateZones — triggered by configure, importActivities, recordRide, deleteRide, and by turning the auto toggle on</span></div>
+    <div class="children">
+      <div class="branch"><span class="tag">only sport S</span>
+        <div class="step">
+          <div class="node process">Keep only activities of sport S (cycling rides never set running zones)
+            <span class="sub">maxHR = highest observed HR (stream samples + maximumHeartRate), valid 90–255 bpm, else null · restHR = lowest sample, valid 25–120 bpm, else null</span></div>
+          <div class="children">
+            <div class="branch"><span class="tag yes">≥ 3 sessions with paired power + HR streams ≥ 1800 s</span>
+              <div class="step">
+                <div class="node process"><b>D-max per session</b>: 12 equal-count power bins → cubic least-squares fit of HR(power) → point of maximal perpendicular distance from the chord between the first and last bin (endpoint artifacts rejected)
+                  <span class="sub">Cheng et al. 1992, Med Sci Sports Exerc — D-max applied to the HR–power curve</span></div>
+                <div class="children">
+                  <div class="branch"><span class="tag yes">≥ 3 plausible candidates (60–98% of maxHR)</span>
+                    <div class="step">
+                      <div class="node auto">LTHR = median of candidates
+                        <span class="sub">method: dmax-hr-power</span></div>
+                    </div>
+                  </div>
+                  <div class="branch"><span class="tag no">too few</span>
+                    <div class="step">
+                      <div class="node process">Fall through to the field-window test below</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="branch"><span class="tag no">no paired power streams</span>
+              <div class="step">
+                <div class="node decision">≥ 3 sessions with an HR stream ≥ 1200 s?</div>
+                <div class="children">
+                  <div class="branch"><span class="tag yes">yes</span>
+                    <div class="step">
+                      <div class="node process"><b>Field test per session</b>: best (highest) 20-minute sliding-window average HR, kept when within 60–98% of maxHR
+                        <span class="sub">Friel field-test practice: average HR of a sustained all-out effort ≈ LTHR</span></div>
+                      <div class="children">
+                        <div class="branch"><span class="tag yes">≥ 3 plausible</span>
+                          <div class="step">
+                            <div class="node auto">LTHR = median of candidates
+                              <span class="sub">method: field-window</span></div>
+                          </div>
+                        </div>
+                        <div class="branch"><span class="tag no">no</span>
+                          <div class="step">
+                            <div class="node none">LTHR = null (unavailable, not zero)</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="branch"><span class="tag no">no</span>
+                    <div class="step">
+                      <div class="node none">LTHR = null (needs at least 3 HR sessions)</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="children">
+            <div class="branch"><span class="tag yes">LTHR estimated</span>
+              <div class="step">
+                <div class="node auto">Store override { reference: thresholdHeartRate, referenceValue: LTHR, cuts: 0.81 / 0.89 / 0.95 / 1.03 }
+                  <span class="sub">+ estimate provenance (method, sessionsUsed, maxHR, LTHR, confidence: low)</span></div>
+              </div>
+            </div>
+            <div class="branch"><span class="tag no">LTHR null — maxHR observed?</span>
+              <div class="step">
+                <div class="node decision">maxHR present?</div>
+                <div class="children">
+                  <div class="branch"><span class="tag yes">yes</span>
+                    <div class="step">
+                      <div class="node auto">Store override { reference: maxHeartRate, referenceValue: maxHR, cuts: 0.6 / 0.7 / 0.8 / 0.9 }</div>
+                    </div>
+                  </div>
+                  <div class="branch"><span class="tag no">no HR data at all</span>
+                    <div class="step">
+                      <div class="node none">Store nothing — built-in defaults keep applying</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <h2>3 · Turning boundaries into bpm</h2>
+  <div class="scroll"><div class="step">
+    <div class="node process">reference bpm = <code>override.referenceValue</code> if present, else
+      <code>profile.thresholdHeartRate</code> or <code>profile.maxHeartRate</code> per the reference
+      <span class="sub">zoneReferenceValue(profile, zones) — used by the Settings bars and by intensityDistribution banding</span></div>
+    <div class="children">
+      <div class="branch"><span class="tag">zone i</span>
+        <div class="step">
+          <div class="node terminal">Boundary i = cuts[i] × reference bpm
+            <span class="sub">e.g. Z2 upper = 0.89 × 169 = 150 bpm for an estimated LTHR of 169</span></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <h2>4 · Rider controls (Settings → Rider)</h2>
+  <div class="scroll"><div class="step">
+    <div class="node start">Heart-rate zones of sport S</div>
+    <div class="children">
+      <div class="branch"><span class="tag">edit dialog → Apply</span>
+        <div class="step">
+          <div class="node manual">Zones stored as entered (preset or custom bpm)
+            <span class="sub">setHeartRateZones(S, zones) sets heartRateZonesAuto[S] = false — auto stops for this sport</span></div>
+        </div>
+      </div>
+      <div class="branch"><span class="tag">“Auto-calculate from history” toggled ON</span>
+        <div class="step">
+          <div class="node auto">setHeartRateZonesAuto(S, true) — recalculates immediately from current history
+            <span class="sub">this is the only way manual zones get overwritten automatically</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="children">
+      <div class="branch"><span class="tag">toggle OFF</span>
+        <div class="step">
+          <div class="node manual">Zones stay fixed; later sessions do not recalculate them</div>
+        </div>
+      </div>
+      <div class="branch"><span class="tag">“Reset to automatic”</span>
+        <div class="step">
+          <div class="node auto">setHeartRateZones(S, null) — clears the override, re-enables auto, recalculates now</div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <h2>Evidence and limits</h2>
+  <table>
+    <tr><th>Step</th><th>Basis</th><th>Limit disclosed in the app</th></tr>
+    <tr>
+      <td>Max HR = highest observed value</td>
+      <td>Observed maximum across sessions of that sport</td>
+      <td>A lower bound of true HRmax; the Tanaka 2001 age formula (208 − 0.7 × age) is not used because the profile collects no age</td>
+    </tr>
+    <tr>
+      <td>LTHR via D-max on HR–power curve</td>
+      <td>Cheng et al. 1992, Med Sci Sports Exerc (D-max originally on the lactate curve, widely applied to HR–power)</td>
+      <td>Needs long paired streams (≥ 1800 s); endpoint artifacts rejected; candidates outside 60–98% of observed max are discarded</td>
+    </tr>
+    <tr>
+      <td>LTHR via best sustained-window average HR</td>
+      <td>Friel field-test practice: average HR of an all-out ~20–30 min effort approximates LTHR</td>
+      <td>Coaching practice, not a laboratory measurement; needs ≥ 3 HR sessions</td>
+    </tr>
+    <tr>
+      <td>Zone shapes 81/89/95/103% of LTHR, 60/70/80/90% of max HR</td>
+      <td>Built-in zone models (Coggan-style %LTHR; classic %HRmax)</td>
+      <td>Fixed percentages are not measured physiological thresholds (Burnley et al. 2022); estimates are labelled low-confidence</td>
+    </tr>
+  </table>
+
+  <p class="note">
+    Invariants: per-sport separation (cycling history never sets running zones), auto is the default and
+    manual entries are never recalculated until auto is explicitly re-enabled, at least
+    <code>hrEstimateMinSessions</code> (3) heart-rate sessions are required before a threshold is estimated,
+    and unavailable data stays null — it never becomes zero or an empty success.
+  </p>
+</main>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TMW menu mockups</title>
+<style>
+  :root {
+    --navy: #071827; --navy-soft: #0b1f33; --blue: #1265ff; --cyan: #00c8f8;
+    --slate: #53687a; --paper: #f4f7fa; --surface: #ffffff; --border: #d7e1e9;
+    --tab-bar-height: calc(59px + max(6px, env(safe-area-inset-bottom)));
+    font-family: Inter, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #0e1925; color: #eef4fa; }
+  .page { min-height: 100vh; padding: 20px 16px calc(var(--tab-bar-height) + 40px); }
+  .hero { background: #12283c; border: 1px solid #1e3448; border-radius: 16px; padding: 24px 18px; }
+  .hero h1 { font-size: 26px; letter-spacing: -.03em; }
+  .hero p { color: #8fa3b5; margin-top: 8px; font-size: 14px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .topbar .menu-dot { width: 40px; height: 40px; border-radius: 10px; background: #12283c; border: 1px solid #1e3448; color: #8fa3b5; display: grid; place-items: center; }
+
+  /* shared tab bar */
+  .tabbar { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 2px;
+    padding: 6px 4px max(6px, env(safe-area-inset-bottom)); background: var(--navy); border-top: 1px solid #1e3448; }
+  .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px;
+    border: 0; border-radius: 12px; background: transparent; color: #8fa3b5; font-size: 11px; font-weight: 600; text-decoration: none; }
+  .tab svg { width: 52px; height: 30px; padding: 3px 14px; border-radius: 15px; }
+  .tab.active { color: #fff; font-weight: 750; }
+  .tab.active svg { background: var(--blue); color: #fff; }
+
+  /* Variant A: 5 tabs, center Ride raised */
+  .tabbar--a { grid-template-columns: repeat(4, minmax(0,1fr)) 64px; }
+  .tab--ride { grid-column: 3; grid-row: 1; align-self: start; margin-top: -22px; width: 60px; height: 60px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--blue), var(--cyan)); color: #fff; box-shadow: 0 8px 20px rgba(18, 101, 255, .45); }
+  .tab--ride svg { width: 26px; height: 26px; padding: 0; background: none !important; }
+  .tab--ride span { position: absolute; left: -999px; } /* icon-only FAB, label via aria */
+
+  /* Variant B: bottom sheet */
+  .scrim { position: fixed; inset: 0; z-index: 30; background: rgba(4, 7, 11, .62); }
+  .sheet { position: fixed; inset: auto 0 0; z-index: 31; background: #101820; border: 1px solid #1e3448; border-bottom: 0;
+    border-radius: 16px 16px 0 0; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); max-height: 72vh; overflow-y: auto;
+    box-shadow: 0 -12px 30px rgba(0,0,0,.35); }
+  .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: #2f4452; margin: 2px auto 12px; }
+  .sheet h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--cyan); margin: 0 4px 10px; }
+  .sheet ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+  .sheet a { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 12px; border: 1px solid #2f4452;
+    border-radius: 12px; background: #142731; color: #eef4fa; font-size: 14px; font-weight: 600; text-decoration: none; }
+  .sheet a svg { color: var(--cyan); flex: none; }
+
+  /* Variant C: full-screen overlay menu */
+  .overlay { position: fixed; inset: 0; z-index: 40; background: var(--navy); padding: calc(18px + env(safe-area-inset-top)) 16px 24px;
+    display: flex; flex-direction: column; overflow-y: auto; }
+  .overlay header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+  .overlay header .logo { font-weight: 800; font-size: 15px; color: #fff; letter-spacing: .01em; }
+  .overlay header button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #1e3448; background: #0e2233; color: #eef4fa; font-size: 18px; }
+  .overlay h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #8fa3b5; margin: 18px 4px 10px; }
+  .overlay ul { list-style: none; padding: 0; display: grid; gap: 4px; }
+  .overlay a { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 12px; border-radius: 12px;
+    color: #eef4fa; font-size: 17px; font-weight: 650; text-decoration: none; }
+  .overlay a svg { color: var(--cyan); flex: none; }
+  .overlay a .chev { margin-left: auto; color: #53687a; }
+  .overlay a.active { background: #0e2233; color: var(--cyan); }
+  .overlay footer { margin-top: auto; padding-top: 24px; color: #53687a; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <div class="topbar"><div class="menu-dot" id="topdot" hidden>⋮</div></div>
+  <div class="hero"><h1>Ready to ride?</h1><p>Make today count. Start a focused ride in one click.</p></div>
+</div>
+
+<!-- tab bar: variant A (5 tabs w/ center ride) or B/C (4 tabs + more) -->
+<nav class="tabbar" id="tabbar" aria-label="Main navigation"></nav>
+
+<div id="extra"></div>
+
+<script>
+const I = {
+  dashboard: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  player: '<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16h5.5L9.5 9h6L18 16M6 16 9.5 9M11.5 16l4-7M9.5 9l-.4-1.5M7.6 7.5h3M15.5 9 15 6.5h2"/>',
+  coach: '<path d="M4 5h16v11h-9l-4 4v-4H4z"/><path d="M8 9h8M8 12.5h5"/>',
+  more: '<circle cx="5.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+  library: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r="1.6" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="4.5" cy="17.5" r="1.6" fill="currentColor" stroke="none"/>',
+  progress: '<path d="M6 19v-6M12 19V6M18 19v-9"/>',
+  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+};
+const icon = p => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const variant = new URLSearchParams(location.search).get('v') || 'a';
+const open = new URLSearchParams(location.search).get('open') === '1';
+
+const tabbar = document.getElementById('tabbar');
+const extra = document.getElementById('extra');
+
+if (variant === 'a') {
+  // 5 tabs, center Ride as raised FAB; Progress/Settings behind top-right "⋮" (profile menu)
+  tabbar.className = 'tabbar tabbar--a';
+  tabbar.innerHTML = `
+    <a class="tab active" href="#">${icon(I.dashboard)}<span>Today</span></a>
+    <a class="tab" href="#">${icon(I.calendar)}<span>Calendar</span></a>
+    <a class="tab tab--ride" href="#" aria-label="Ride">${icon(I.player)}<span>Ride</span></a>
+    <a class="tab" href="#">${icon(I.coach)}<span>Coach</span></a>
+    <a class="tab" href="#">${icon(I.library)}<span>Workouts</span></a>`;
+  document.getElementById('topdot').hidden = false;
+} else {
+  tabbar.innerHTML = `
+    <a class="tab active" href="#">${icon(I.dashboard)}<span>Today</span></a>
+    <a class="tab" href="#">${icon(I.calendar)}<span>Calendar</span></a>
+    <a class="tab" href="#">${icon(I.player)}<span>Ride</span></a>
+    <a class="tab" href="#">${icon(I.coach)}<span>Coach</span></a>
+    <button class="tab" style="font:inherit">${icon(I.more)}<span>More</span></button>`;
+}
+
+if (open && variant === 'b') {
+  extra.innerHTML = `
+    <div class="scrim"></div>
+    <div class="sheet" role="dialog" aria-label="More">
+      <div class="grab"></div>
+      <h2>More</h2>
+      <ul>
+        <li><a href="#">${icon(I.library)}<span>Workout library</span></a></li>
+        <li><a href="#">${icon(I.progress)}<span>Progress</span></a></li>
+        <li><a href="#">${icon(I.settings)}<span>Settings</span></a></li>
+      </ul>
+    </div>`;
+}
+if (open && variant === 'c') {
+  extra.innerHTML = `
+    <div class="overlay" role="dialog" aria-label="Menu">
+      <header><span class="logo">Too Many Watts</span><button aria-label="Close">✕</button></header>
+      <h2>Pages</h2>
+      <ul>
+        <li><a href="#">${icon(I.dashboard)}<span>Overview</span><span class="chev">›</span></a></li>
+        <li><a href="#">${icon(I.calendar)}<span>Calendar</span><span class="chev">›</span></a></li>
+        <li><a href="#">${icon(I.player)}<span>Ride</span><span class="chev">›</span></a></li>
+        <li><a href="#">${icon(I.coach)}<span>Coach</span><span class="chev">›</span></a></li>
+        <li><a class="active" href="#">${icon(I.library)}<span>Workout library</span><span class="chev">›</span></a></li>
+        <li><a href="#">${icon(I.progress)}<span>Progress</span><span class="chev">›</span></a></li>
+        <li><a href="#">${icon(I.settings)}<span>Settings</span><span class="chev">›</span></a></li>
+      </ul>
+      <footer>v1.0.0 · Train with intention.</footer>
+    </div>`;
+}
+document.title = 'variant ' + variant + (open ? ' open' : '');
+</script>
+</body>
+</html>

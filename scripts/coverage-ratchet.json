@@ -1,0 +1,14 @@
+{
+    "comment": "Per-file line-coverage floors (whole percent) for key modules, checked by scripts/check-coverage-ratchet.mjs against coverage/lcov.info after npm run test:coverage. Floors only ratchet upward: raise a floor when coverage improves, never lower it.",
+    "floors": {
+        "src/views/data-views.js": 91,
+        "src/utils.js": 98,
+        "src/db.js": 56,
+        "src/models/models.js": 66,
+        "src/physics.js": 65,
+        "src/functions.js": 66,
+        "src/html.js": 92,
+        "src/platform/ui.js": 78,
+        "src/coaching/service.js": 95
+    }
+}

@@ -5,6 +5,44 @@
  * Each format's encode takes named settings and returns a DataView of bytes.
  * decode reads those bytes and reports checksum validity; it does not throw just
  * because the checksum is wrong. These helpers prepare data, not radio connections.
+ *
+ * Section map (line numbers shift as the file changes; regenerate with: grep -nE "^(export )?(async )?(function|class|const) " src/ant/message.js):
+ *   L56     function Message - shared packet framing: lengths, IDs, checksum check
+ *   L115    function AssignChannel - reserve a channel with mode, network, flags
+ *   L202    function UnassignChannel - release channel configuration
+ *   L247    function SetChannelId - address a sensor by number/type/transmission
+ *   L307    function SetChannelPeriod - message interval in 1/32768-second ticks
+ *   L360    function SetChannelFrequency - frequency offset in MHz above 2400
+ *   L413    function SetNetworkKey - eight-byte network key for a slot
+ *   L473    function ResetSystem - adapter reset command
+ *   L510    function OpenChannel - start radio on a configured channel
+ *   L555    function CloseChannel - stop one channel
+ *   L600    function RequestMessage - request information by message ID
+ *   L664    function OpenRxScanMode - receive scanning on channel zero
+ *   L729    function Sleep - low-power sleep command
+ *   L766    function SearchTimeout - high-priority search duration in 2.5s units
+ *   L816    function LowPrioritySearchTimeout - background search duration in 2.5s units
+ *   L867    function EnableExtRxMessages - include extended receive details
+ *   L915    function LibConfig - choose extra receive detail flags
+ *   L967    function Data - sensor page wrapper for broadcast/acknowledged
+ *   L1094   function BroadcastData - unconfirmed measurement packets
+ *   L1099   function AcknowledgedData - confirmed-delivery packets
+ *   L1104   function BurstTransferData - reserved burst format, throws until implemented
+ *   L1121   function AdvancedBurstData - reserved advanced burst, throws until implemented
+ *   L1135   function ChannelEvent - adapter event notices sharing ID 0x40
+ *   L1243   function ChannelResponse - command reply with message ID and status
+ *   L1304   function ChannelStatus - channel-state report
+ *   L1376   function ChannelId - channel-ID reply layout
+ *   L1385   function Capabilities - adapter capacity and feature bit flags
+ *   L1586   function SerialNumber - adapter serial number as four bytes
+ *   L1631   function deviceTypeToString - readable sensor category for pairing lists
+ *   L1640   function isExtended - packet carries extended trailing data
+ *   L1644   function isBroadcast - packet is broadcast type
+ *   L1648   function isAcknowledged - packet is acknowledged type
+ *   L1652   function isEvent - packet is a channel event
+ *   L1656   function isResponse - packet is a command response
+ *   L1660   const message - registry of all message format handlers
+ *   L1707   const utils - exported helper functions
  */
 
 import { equals, exists, existance, isUndefined,

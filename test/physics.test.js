@@ -322,6 +322,90 @@ describe('Model', () => {
     });
 });
 
+describe('Model advanced paths', () => {
+    const model = Model({
+        use: {
+            spokeDrag: true,
+            bearingLoss: true,
+            wheelInertia: true,
+            dynamicCrr: true,
+        }});
+
+    test('powerToMaxSpeed rises with power and falls with headwind or gradient', () => {
+        const flat = model.powerToMaxSpeed({power: 200, slope: 0, windSpeed: 0});
+        expect(model.powerToMaxSpeed({power: 300, slope: 0, windSpeed: 0})).toBeGreaterThan(flat);
+        expect(model.powerToMaxSpeed({power: 200, slope: 0, windSpeed: 5})).toBeLessThan(flat);
+        expect(model.powerToMaxSpeed({power: 200, slope: 0.08, windSpeed: 0})).toBeLessThan(flat);
+        expect(flat).toBeGreaterThan(0);
+
+        // A model with default options also produces a positive steady speed.
+        expect(Model().powerToMaxSpeed({power: 200})).toBeGreaterThan(0);
+    });
+
+    test('virtualSpeedCF converges to the steady-speed prediction', () => {
+        let state = {speed: 0, acceleration: 0};
+        for(let t = 0; t < 70; t++) {
+            state = model.virtualSpeedCF({power: 200, slope: 0, dt: 1, ...state});
+        }
+        const reached = state.speed * 3.6;
+        const predicted = model.powerToMaxSpeed({power: 200, slope: 0, acceleration: state.acceleration}) * 3.6;
+        expect(Math.abs(reached - predicted)).toBeLessThan(0.015);
+        expect(state.distance).toBeGreaterThan(0);
+    });
+
+    test('virtualSpeedCF coasts to a full stop from speed', () => {
+        let state = {speed: 10, acceleration: 0, distance: 0, altitude: 100, ascent: 0};
+        let t = 0;
+        while(state.speed > 0 && t < 2000) {
+            state = model.virtualSpeedCF({power: 0, slope: 0, dt: 0.25, ...state});
+            t++;
+        }
+        expect(state.speed).toBe(0);
+        expect(t).toBeLessThan(2000);
+    });
+
+    test('virtualSpeedCF tracks ascent only on climbs and never reports negative altitude', () => {
+        const climb = model.virtualSpeedCF({power: 200, slope: 0.05, dt: 1, speed: 10, distance: 0, altitude: 100, ascent: 10});
+        expect(climb.altitude).toBeGreaterThan(100);
+        expect(climb.ascent).toBeGreaterThan(10);
+
+        const descent = model.virtualSpeedCF({power: 0, slope: -0.10, dt: 1, speed: 12, distance: 0, altitude: 0.5, ascent: 20});
+        expect(descent.altitude).toBe(0);
+        expect(descent.ascent).toBe(20);
+    });
+
+    test('virtualSpeed keeps a stopped rider at zero and clamps altitude at zero on descents', () => {
+        const stopped = model.virtualSpeed({power: 0, slope: 0, dt: 1, speed: 0, distance: 0, altitude: 0});
+        expect(stopped.speed).toBe(0);
+        expect(stopped.acceleration).toBe(0);
+
+        const descent = model.virtualSpeed({power: 0, slope: -0.10, dt: 1, speed: 5, distance: 0, altitude: 0.2});
+        expect(descent.speed).toBeGreaterThan(0);
+        expect(descent.altitude).toBe(0);
+    });
+
+    test('virtualSpeed accelerates when power exceeds the steady-state need', () => {
+        const state = model.virtualSpeed({power: 300, slope: 0, dt: 1, speed: 5, distance: 0, altitude: 0});
+        expect(state.speed).toBeGreaterThan(5);
+        expect(state.acceleration).toBeGreaterThan(0);
+        expect(state.distance).toBeCloseTo(state.speed * 1, 5);
+    });
+
+    test('trainerSpeed advances distance, altitude and ascent from measured speed', () => {
+        const uphill = model.trainerSpeed({slope: 0.02, dt: 1, speedPrev: 8, speed: 10, distance: 100, altitude: 50, ascent: 10});
+        expect(uphill.acceleration).toBe(2);
+        expect(uphill.distance).toBe(110);
+        expect(uphill.altitude).toBeCloseTo(50.2, 3);
+        expect(uphill.ascent).toBeCloseTo(10.2, 3);
+
+        const descent = model.trainerSpeed({slope: -0.05, dt: 1, speedPrev: 10, speed: 10, distance: 0, altitude: 0.1, ascent: 7});
+        expect(descent.acceleration).toBe(0);
+        expect(descent.distance).toBe(10);
+        expect(descent.altitude).toBe(0);
+        expect(descent.ascent).toBe(7);
+    });
+});
+
 // describe('', () => {
 //     test('', () => {
 //         expect().toBe();

@@ -6,16 +6,41 @@ This audit covered AI instructions, agents, skills, documentation, source module
 
 No source knowledge was replaced with framework-generic guidance. Repository-specific browser, Coach, storage, protocol, security, and release behavior remains authoritative.
 
+## Canonical Docs
+
+This file is the canonical agent-ecosystem and audit record. [agent-system.md](agent-system.md) is
+the historical migration record and [agent-ecosystem.html](agent-ecosystem.html) is a static HTML
+rendering of it; do not duplicate their content here. The machine-readable entry points for
+agents are the root `llms.txt`, [AGENTS.md](../AGENTS.md), and the generated
+[module-map.md](module-map.md) (refresh with `npm run map:update`).
+
+## Implemented Since This Audit
+
+- Security sinks are lint-enforced, not only documented: `eslint.config.js` bans
+  `innerHTML`/`outerHTML`/`insertAdjacentHTML`/`document.write`/`DOMParser`/`parseFromString`
+  (`no-restricted-syntax`) plus `eval`/`new Function` (`no-eval`/`no-new-func`/`no-implied-eval`),
+  with only `src/html.js` exempt; `test/platform/html-sinks.test.js` guards the same boundary at
+  source level.
+- Event names have a registry with a contract test: `src/state/events.js` groups known names and
+  exports `DYNAMIC_EVENT_PATTERNS` plus the shrink-only `UNMIGRATED_EVENTS` allowlist;
+  `test/state/events.test.js` fails on unregistered `xf` event literals in `src/`.
+- Per-file coverage ratchet: `npm run check:ratchet` (`scripts/check-coverage-ratchet.mjs`)
+  enforces floors from `scripts/coverage-ratchet.json` after `npm run test:coverage`, wired into
+  `npm run check`.
+
+See [proposals/agentic-coding-review](../proposals/agentic-coding-review/README.md) for the
+review that proposed these.
+
 ## Current Inventory
 
 - 5 specialized agents
 - 8 repository skills
 - 2 shared standards plus testing, DevOps, and product standards
-- 97 Jest test files
-- 996 active tests across 96 passing suites
+- 108 Jest test files
+- 1169 active tests across 107 passing suites
 - 1 skipped suite and 11 skipped tests
 - No snapshots
-- 1 Playwright Chromium test file
+- 2 Playwright Chromium test files (8 tests)
 - 1 hardened publish workflow
 - 1 Dependabot configuration
 - 1 Gitleaks configuration

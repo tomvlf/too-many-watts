@@ -27,6 +27,7 @@ body.platform-app[data-color-scheme="plum"]:not([data-route="player"]) {
     --tmw-cyan-ink: #7fdcee;
     --tmw-error-text: #f2a89e;
     --tmw-warn-text: #e7c287;
+    --tmw-panel-art-opacity: .1;
 }
 
 /*
@@ -67,6 +68,28 @@ body.platform-app[data-color-scheme="graphite"]:not([data-route="player"])::befo
 body.platform-app[data-color-scheme="plum"]:not([data-route="player"])::before {
     -webkit-mask: url("../images/backgrounds/bg-profile.png") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
     mask: url("../images/backgrounds/bg-profile.png") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+}
+
+/*
+ * Panel-level motif (see .panel:not(.hero)::before in cyberpunk.css): same per-scheme
+ * mapping as the page backdrop, only the mask-image is swapped; position/size/tint
+ * come from the base rule. brand and paper keep the default ridge.
+ */
+body.platform-app[data-color-scheme="slate"]:not([data-route="player"]) .panel:not(.hero)::before,
+body.platform-app[data-color-scheme="dusk"]:not([data-route="player"]) .panel:not(.hero)::before,
+body.platform-app[data-color-scheme="plum"]:not([data-route="player"]) .panel:not(.hero)::before {
+    -webkit-mask-image: url("../images/backgrounds/bg-profile.png");
+    mask-image: url("../images/backgrounds/bg-profile.png");
+}
+body.platform-app[data-color-scheme="charcoal"]:not([data-route="player"]) .panel:not(.hero)::before,
+body.platform-app[data-color-scheme="volt"]:not([data-route="player"]) .panel:not(.hero)::before {
+    -webkit-mask-image: url("../images/backgrounds/bg-streaks.png");
+    mask-image: url("../images/backgrounds/bg-streaks.png");
+}
+body.platform-app[data-color-scheme="sage"]:not([data-route="player"]) .panel:not(.hero)::before,
+body.platform-app[data-color-scheme="graphite"]:not([data-route="player"]) .panel:not(.hero)::before {
+    -webkit-mask-image: url("../images/backgrounds/bg-topo.png");
+    mask-image: url("../images/backgrounds/bg-topo.png");
 }
 
 /* Slate night: the original proposal palette. Blue-slate darks, mint accent. */
@@ -278,6 +301,7 @@ body.platform-app[data-color-scheme="paper"]:not([data-route="player"]) {
     --toogle-inactive-color: #83766a;
     --toogle-active-color: #c4704f;
     --tmw-bg-art-opacity: .48;
+    --tmw-panel-art-opacity: .06;
 }
 
 /* Sage light: cool-neutral light surfaces with a muted moss accent. */
@@ -327,6 +351,7 @@ body.platform-app[data-color-scheme="sage"]:not([data-route="player"]) {
     --toogle-inactive-color: #6f7d6d;
     --toogle-active-color: #5f7d5c;
     --tmw-bg-art-opacity: .45;
+    --tmw-panel-art-opacity: .06;
 }
 
 /* Volt: near-black with the brand orange at full intensity. */

@@ -71,7 +71,27 @@ test.each(['brand', 'slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graph
 
 test('ride cockpit and forced-colors mode hide the backdrop layer', () => {
     const cyberpunk = css('css/cyberpunk.css');
-    expect(cyberpunk).toMatch(/body\.platform-app\[data-route="player"\]::before\s*{\s*display:\s*none/);
+    expect(cyberpunk).toMatch(/body\.platform-app\[data-route="player"\]::before[^{]*{\s*display:\s*none/);
     const forcedColors = cyberpunk.match(/@media \(forced-colors: active\) {[^@]*}/g);
     expect(forcedColors.some(block => block.includes('body.platform-app::before'))).toBe(true);
+});
+
+test('page panels carry a subtle per-scheme backdrop motif, never the logo mark', () => {
+    const cyberpunk = css('css/cyberpunk.css');
+    const schemes = css('css/schemes.css');
+    const panel = cyberpunk.match(/\.platform-app \.panel:not\(\.hero\)::before\s*{[^}]*}/);
+    expect(panel).toBeTruthy();
+    expect(panel[0]).toMatch(/images\/backgrounds\/bg-[a-z-]+\.png/);
+    expect(panel[0]).not.toMatch(/images\/logo/);
+    expect(panel[0]).toMatch(/--tmw-panel-art-opacity/);
+    // cockpit and forced-colors hide the panel motif as well
+    expect(cyberpunk).toMatch(/data-route="player"\][^{]*\.panel::before\s*{\s*display:\s*none/);
+    const forcedColors = cyberpunk.match(/@media \(forced-colors: active\) {[^@]*}/g);
+    expect(forcedColors.some(block => block.includes('.panel::before'))).toBe(true);
+    // scheme groups swap the panel motif, same mapping as the page backdrop
+    for(const [scheme, file] of [['slate', 'bg-profile'], ['volt', 'bg-streaks'], ['sage', 'bg-topo']]) {
+        const rule = schemes.match(new RegExp(`data-color-scheme="${scheme}"\\][^{]*\\.panel:not\\(\\.hero\\)::before[^{]*{[^}]*}`));
+        expect(rule).toBeTruthy();
+        expect(rule[0]).toContain(`images/backgrounds/${file}.png`);
+    }
 });

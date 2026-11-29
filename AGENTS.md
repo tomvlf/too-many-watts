@@ -53,6 +53,11 @@ retired route alias in `src/platform/router.js`.
   dispatches the matching renderer.
 - A button or custom element: search `xf.dispatch(...)`, `xf.sub(...)`, `xf.reg(...)`, or
   the matching `data-action` name. Existing event names are API-like boundaries.
+- New event names must be registered in `src/state/events.js` before use (add them to an event
+  group; use `DB_EVENTS.field(name)` for new `db:<field>` subscriptions). The contract test
+  `test/state/events.test.js` fails on unregistered literals in `src/` and on dynamic templates
+  outside `DYNAMIC_EVENT_PATTERNS`; legacy literals still await migration in
+  `UNMIGRATED_EVENTS`, which only shrinks.
 - Live page state: `src/db.js` owns `db`; nested mutations do not emit top-level `db:<field>`
   updates.
 - Saved browser data: `src/storage/` and `src/coaching/storage.js`; `src/db.js` is not
@@ -78,6 +83,31 @@ retired route alias in `src/platform/router.js`.
   re-runnable artifacts next to it.
 - Do not leave such artifacts only in `/tmp` or the session scratchpad; the copy under
   `proposals/` is the record.
+
+## Agent Workflow Hygiene
+
+- Work on a dedicated task branch per change, not on a dirty master. If a `proposals/`
+  folder is missing, restore it or formally retire it (mark `Status: retired` in its
+  `README.md`) before agent work, because `proposals/` is the record per
+  `proposals/README.md`; `proposals/backgrounds/`, `proposals/hr-zones-settings/` and
+  `proposals/mobile-menu/` were formally retired on 2026-11-29 (removal committed in
+  `deb57eb`, folders restored from `78d3db8` as record). Do not restore or delete anything
+  on your own initiative; when you find such deletions, document the rule and escalate to
+  the user.
+- Agent-authored commits (only when the user explicitly asks for a commit) use a short
+  conventional message `<type>: <summary>` (for example `feat: coach taper factor per week`
+  or `fix: ...`), with an optional body and no co-author trailers unless the user asks.
+- Never commit, push, open a PR, or publish unless the user explicitly requests it.
+- Repository tooling for navigation and verification:
+  - `npm run map` runs `scripts/module-map.mjs` and prints the `src/` module map.
+    `node scripts/module-map.mjs --update-doc` refreshes `doc/module-map.md` after adding or
+    removing `src/` modules. The script also exits 1 when a top-level `src/` directory is
+    missing from the "Fast Repository Routing" table above.
+  - The root `llms.txt` is the agent entry point; it points to this file, the `doc/` guides,
+    and the module map.
+  - `npm run check:ratchet` runs `scripts/check-coverage-ratchet.mjs`, which enforces the
+    per-file coverage floors from `scripts/coverage-ratchet.json` after `npm run test:coverage`;
+    it is wired into `npm run check`.
 
 ## Agent Ecosystem
 

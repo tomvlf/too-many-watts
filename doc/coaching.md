@@ -535,7 +535,9 @@ field-test practice), needing at least 3 heart-rate sessions. Zones then anchor
 to that estimated LTHR (81/89/95/103%) or, without a threshold estimate, to the
 observed maximum HR (60/70/80/90%). With too little history no override is
 stored and the built-in defaults apply; estimates are labelled low-confidence
-observations, never clinical thresholds.
+observations, never clinical thresholds. See
+[hr-zones-decision-tree.html](hr-zones-decision-tree.html) for the full decision
+tree of this calculation.
 
 Goals have `id`, `name`, `type`, `date`, priority A/B/C, active state and optional
 `distanceKm`, `elevationM`, `expectedDurationMinutes`, `terrain`, `targetPower`,

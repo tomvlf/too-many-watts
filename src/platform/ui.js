@@ -4,6 +4,15 @@
  * update in place to avoid rebuilding controls each second. Mobile layout is selected at 700 pixels
  * or less and can change without restarting a ride. Markup is built with `html`, so user/provider
  * text is inserted as text, and every DOM sink goes through `setHTML`/`insertHTML`.
+ *
+ * Section map (line numbers shift as the file changes; regenerate with: grep -nE "^(export )?(async )?(function|class|const) " src/platform/ui.js):
+ *   L41     const icon - svg shell wrapping line-icon path data
+ *   L43     const dot - small filled circle used inside icons
+ *   L44     const icons - line-icon set for navigation, settings and cards
+ *   L54     const devices - friendly labels for controllable devices
+ *   L59     const stepSignature - power/cadence/slope key used to compare steps
+ *   L66     function workoutBlocks - flat steps collapsed into ramp/repeat display blocks
+ *   L132    export async function launchPlatform - platform shell, navigation and route bootstrap entry point
  */
 
 import { xf } from '../functions.js';
