@@ -37,7 +37,7 @@ function decodeActivity(record) {
  */
 async function openDatabase() {
     return new Promise((resolve, reject) => {
-        const request = window.indexedDB.open(accountDatabase(), 3);
+        const request = window.indexedDB.open(accountDatabase(), 4);
         request.onsuccess = () => {
             const database = request.result;
             if(!['workouts', 'activity'].every(name => database.objectStoreNames.contains(name))) {

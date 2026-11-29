@@ -29,6 +29,7 @@ import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, 
     activityStreaks, weeklyLoadChart } from './format.js';
 import { html, raw, setHTML, insertHTML } from '../html.js';
 import { renderActivityStreamData, loadLabels } from './activities.js';
+import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
 import { ridePowerZone, rideTimeline, ridePosition, rideProfile } from './ride.js';
 import { mountVersions, versionMarkup } from './version.js';
@@ -1681,6 +1682,58 @@ export async function launchPlatform(root) {
                     activityButton.textContent = 'Route & data';
                 }
             });
+            return;
+        }
+        const similarButton = event.target.closest('[data-load-similar]');
+        if(similarButton) {
+            const activityId = similarButton.dataset.loadSimilar;
+            // The panel's container is a table row in the history list or a calendar entry card.
+            const panel = similarButton.closest('tr, li')?.querySelector('.activity-similar-panel');
+            if(!panel || !activityId) return;
+            if(!panel.hidden) {
+                panel.hidden = true;
+                similarButton.setAttribute('aria-expanded', 'false');
+                return;
+            }
+            void run(async () => {
+                similarButton.disabled = true;
+                similarButton.textContent = 'Loading...';
+                try {
+                    const activity = [...(coachingData()?.activities || []), ...(db.activity || [])]
+                        .find(item => String(item.id) === String(activityId));
+                    const result = await loadSimilarEfforts(activity);
+                    if(!panel.isConnected) return;
+                    setHTML(panel, renderSimilarEfforts(activity, result));
+                    panel.hidden = false;
+                    similarButton.setAttribute('aria-expanded', 'true');
+                } finally {
+                    similarButton.disabled = false;
+                    similarButton.textContent = 'Similar efforts';
+                }
+            });
+            return;
+        }
+        const similarSort = event.target.closest('[data-similar-sort]');
+        if(similarSort) {
+            const section = similarSort.closest('.similar-efforts');
+            if(!section) return;
+            section.dataset.sort = similarSort.dataset.similarSort;
+            for(const button of section.querySelectorAll('[data-similar-sort]')) {
+                button.setAttribute('aria-pressed', String(button === similarSort));
+            }
+            return;
+        }
+        const gotoActivity = event.target.closest('[data-goto-activity]');
+        if(gotoActivity) {
+            // Inside the calendar the element's own [data-date] handling navigates to the day;
+            // in the history list, scroll to and open the matched activity's row instead.
+            const target = [...document.querySelectorAll('[data-load-similar]')]
+                .find(el => el.dataset.loadSimilar === gotoActivity.dataset.gotoActivity);
+            const row = target?.closest('tr, li');
+            if(row) {
+                row.scrollIntoView({block: 'center'});
+                target.click();
+            }
             return;
         }
         if(event.target.closest('[data-download-activity-csv]')) {

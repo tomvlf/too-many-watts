@@ -9,6 +9,8 @@ import { isoDate } from '../utils.js';
 import { addDays, date } from '../coaching/domain.js';
 import { normalizeActivity } from '../coaching/normalizer.js';
 import { intervalsActivity, compactProfile } from './intervals-data.js';
+import { encodeActivityData, decodeActivityData, getActivityData, putActivityData } from '../storage/activity-data.js';
+import { signatureFor } from '../activity/route-signature.js';
 
 const API = 'https://intervals.icu/api/v1';
 const KEY = 'too-many-watts-intervals-v1';
@@ -90,6 +92,93 @@ async function request(path, {query, body, method = 'GET', connection = saved()}
     }
     try { return await response.json(); }
     catch { throw new Error('Intervals.icu returned an unreadable response. Please retry.'); }
+}
+
+/**
+ * Treat provider 400/404 responses as an unavailable optional resource, while propagating
+ * authentication, rate-limit and network failures.
+ */
+const optionalRequest = async (path, options = {}) => {
+    try { return await request(path, options); }
+    catch(error) {
+        if([400, 404].includes(error.status)) return null;
+        throw error;
+    }
+};
+
+/** Validate and pick the sensor streams out of a streams.json response; nulls stay null. */
+function parseStreams(received) {
+    if(!Array.isArray(received)) throw new Error('Intervals.icu returned invalid activity streams.');
+    const streams = {};
+    for(const type of ['watts', 'heartrate', 'cadence', 'time']) {
+        const values = received.find(stream => stream.type === type)?.data;
+        if(values == null) continue;
+        if(!Array.isArray(values) || values.length > 200000 || values.some(value => value != null && !Number.isFinite(value))) {
+            throw new Error('Intervals.icu returned invalid activity stream data.');
+        }
+        streams[type] = values;
+    }
+    return streams;
+}
+
+/** Validate a /map response into a null-free latlng list; null when absent, 'invalid' when unusable. */
+function parseMap(map) {
+    if(!map) return null;
+    const points = map.latlngs;
+    if(!Array.isArray(points) || points.length > 200000 || points.some(point => point !== null &&
+        (!Array.isArray(point) || point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1]) ||
+            Math.abs(point[0]) > 90 || Math.abs(point[1]) > 180))) {
+        return 'invalid';
+    }
+    return points.filter(point => point !== null);
+}
+
+/**
+ * Fetch the full sensor streams and optional GPS route of one activity. Requested stream types
+ * are limited to what the activity advertises in stream_types. Returns {streams, latlngs} with
+ * latlngs null when there is no usable route.
+ */
+async function fetchFullActivityData(providerId, {types = [], wantMap = false, connection} = {}) {
+    const id = encodeURIComponent(providerId);
+    const [received, map] = await Promise.all([
+        types.length ? optionalRequest(`/activity/${id}/streams.json`, {connection, query: {types: types.join(',')}}) : null,
+        wantMap ? optionalRequest(`/activity/${id}/map`, {connection}) : null,
+    ]);
+    const streams = received ? parseStreams(received) : {};
+    const latlngs = parseMap(map);
+    return {streams, latlngs: latlngs === 'invalid' ? null : latlngs, routeError: latlngs === 'invalid'
+        ? 'The route contains invalid locations. Activity measurements are still available.' : undefined};
+}
+
+// Full-data fetches run a few at a time so a large import does not hit the provider rate limit.
+const FULL_SYNC_CONCURRENCY = 4;
+
+/**
+ * Download and locally store the full data of one activity during sync, including the GPS route
+ * and its route signature for "Similar efforts". Storage failures only warn: the summary import
+ * must complete regardless. Rate limits propagate so the batch can resume later.
+ */
+async function syncFullActivityData(item, activity, connection) {
+    const providerId = String(item.id);
+    const streamTypes = Array.isArray(item.stream_types) ? item.stream_types : [];
+    const types = ['time', 'watts', 'heartrate', 'cadence'].filter(type => streamTypes.includes(type));
+    const wantMap = streamTypes.includes('latlng');
+    if(!types.length && !wantMap) return null;
+    const {streams, latlngs} = await fetchFullActivityData(providerId, {types, wantMap, connection});
+    try {
+        await putActivityData(encodeActivityData({
+            id: activity.id,
+            externalId: providerId,
+            analyzed: activity.details?.analyzed ?? null,
+            start: typeof activity.start === 'string' ? activity.start : null,
+            streams,
+            route: latlngs ? {latlngs} : undefined,
+            signature: latlngs ? signatureFor(latlngs) : undefined,
+        }));
+    } catch(error) {
+        console.warn('Could not store full activity data for activity', providerId, error.message);
+    }
+    return {streams, latlngs};
 }
 
 /**
@@ -286,6 +375,7 @@ async function sync(service, onProgress = () => {}) {
             });
             if(!Array.isArray(received)) throw new Error('Intervals.icu returned an unexpected activity list.');
             const raw = [];
+            const pendingFull = [];
             for(const item of received) {
                 let activity;
                 try {
@@ -298,32 +388,45 @@ async function sync(service, onProgress = () => {}) {
                         `${item?.start_date || 'undated'} ${item?.name || item?.id || 'activity'}`].slice(-50);
                     continue;
                 }
+                const streamTypes = Array.isArray(item.stream_types) ? item.stream_types : [];
+                const hasSensorData = streamTypes.some(type => ['time', 'watts', 'heartrate', 'cadence', 'latlng'].includes(type));
+                const storedFull = hasSensorData ? await getActivityData(activity.id) : null;
                 const previous = service.data.activities.find(entry => entry.id === activity.id);
                 if(previous && previous.details?.analyzed === activity.details.analyzed &&
                     (previous.powerProfile || previous.heartRateProfile)) {
                     activity.powerProfile = previous.powerProfile ?? undefined;
                     activity.heartRateProfile = previous.heartRateProfile ?? undefined;
                     activity.maximumPower = previous.original?.maximumPower;
-                } else if(Array.isArray(item.stream_types) && item.stream_types.some(type => ['watts', 'heartrate'].includes(type))) {
-                    let streams;
-                    try {
-                        streams = await request(`/activity/${encodeURIComponent(String(item.id))}/streams.json`, {
-                            connection, query: {types: 'watts,heartrate'},
-                        });
-                    } catch(error) {
-                        if(![400, 404].includes(error.status)) throw error;
-                        console.warn('Intervals.icu has no accessible streams for this activity:', item.id);
-                        raw.push(activity);
-                        continue;
-                    }
-                    if(!Array.isArray(streams)) throw new Error('Intervals.icu returned invalid activity streams.');
-                    const watts = streams.find(stream => stream.type === 'watts')?.data;
-                    activity.powerProfile = compactProfile(watts) ?? undefined;
-                    activity.heartRateProfile = compactProfile(streams.find(stream => stream.type === 'heartrate')?.data) ?? undefined;
-                    if(Array.isArray(watts)) activity.maximumPower = watts.reduce((max, value) =>
+                } else if(storedFull && (storedFull.analyzed ?? null) === (activity.details?.analyzed ?? null) &&
+                    (storedFull.streams?.watts || storedFull.streams?.heartrate || !hasSensorData)) {
+                    // Full data was synced before and the provider has not re-analyzed: reuse it.
+                    const decoded = decodeActivityData(storedFull);
+                    activity.powerProfile = compactProfile(decoded?.streams?.watts) ?? undefined;
+                    activity.heartRateProfile = compactProfile(decoded?.streams?.heartrate) ?? undefined;
+                    if(Array.isArray(decoded?.streams?.watts)) activity.maximumPower = decoded.streams.watts.reduce((max, value) =>
                         Number.isFinite(value) && value <= 3000 ? Math.max(max, value) : max, 0) || undefined;
+                } else if(hasSensorData) {
+                    pendingFull.push({item, activity});
                 }
                 raw.push(activity);
+            }
+            // Download full streams + GPS route (and store the route signature) a few at a time.
+            for(let i = 0; i < pendingFull.length; i += FULL_SYNC_CONCURRENCY) {
+                await Promise.all(pendingFull.slice(i, i + FULL_SYNC_CONCURRENCY).map(async ({item, activity}) => {
+                    try {
+                        const full = await syncFullActivityData(item, activity, connection);
+                        if(!full) return;
+                        activity.powerProfile ??= compactProfile(full.streams.watts) ?? undefined;
+                        activity.heartRateProfile ??= compactProfile(full.streams.heartrate) ?? undefined;
+                        if(Array.isArray(full.streams.watts)) activity.maximumPower = full.streams.watts.reduce((max, value) =>
+                            Number.isFinite(value) && value <= 3000 ? Math.max(max, value) : max, 0) || undefined;
+                    } catch(error) {
+                        if(error.status === 429) throw error;
+                        console.warn('Intervals.icu has no accessible full data for this activity:', item?.id, error.message);
+                        connection.skipped = [...(connection.skipped || []),
+                            `${item?.start_date || 'undated'} ${item?.name || item?.id || 'activity'} (full data)`].slice(-50);
+                    }
+                }));
             }
             checkConnection();
             await service.importActivities(raw);
@@ -346,48 +449,38 @@ async function sync(service, onProgress = () => {}) {
 }
 
 /**
- * Fetch detailed measurements and an optional route on demand. Validate their shapes and bounds; an
- * invalid route can be omitted with an explanation while valid measurements remain usable.
+ * Fetch detailed measurements and an optional route on demand, reading the locally synced full
+ * data first and only hitting the provider when nothing is stored. Validate shapes and bounds; an
+ * invalid route can be omitted with an explanation while valid measurements remain usable. A fresh
+ * network result is persisted (with its route signature) so later lookups stay offline.
  */
 async function activityData(activityId) {
     if(typeof activityId !== 'string' || !/^[\w-]{1,100}$/.test(activityId)) throw new Error('Invalid Intervals.icu activity ID.');
-    /**
-     * Treat provider 400/404 responses as an unavailable optional resource, while propagating
-     * authentication, rate-limit and network failures.
-     */
-    const optional = async path => {
-        try { return await request(path); }
-        catch(error) {
-            if([400, 404].includes(error.status)) return null;
-            throw error;
+    const stored = await getActivityData(`intervals:${activityId}`) ?? await getActivityData(activityId);
+    if(stored) {
+        const decoded = decodeActivityData(stored);
+        if(decoded && (Object.keys(decoded.streams).length || decoded.map)) {
+            return {streams: decoded.streams, map: decoded.map};
         }
-    };
-    const [received, map] = await Promise.all([
-        request(`/activity/${encodeURIComponent(activityId)}/streams.json`, {query: {types: 'watts,heartrate,cadence,time'}})
-            .catch(error => {
-                if([400, 404].includes(error.status)) return [];
-                throw error;
-            }),
-        optional(`/activity/${encodeURIComponent(activityId)}/map`),
-    ]);
-    if(!Array.isArray(received)) throw new Error('Intervals.icu returned invalid activity streams.');
-    const streams = {};
-    for(const type of ['watts', 'heartrate', 'cadence', 'time']) {
-        const values = received.find(stream => stream.type === type)?.data;
-        if(values == null) continue;
-        if(!Array.isArray(values) || values.length > 200000 || values.some(value => value != null && !Number.isFinite(value))) {
-            throw new Error('Intervals.icu returned invalid activity stream data.');
-        }
-        streams[type] = values;
     }
-    if(!map) return {streams, map: null};
-    const points = map.latlngs;
-    if(!Array.isArray(points) || points.length > 200000 || points.some(point => point !== null &&
-        (!Array.isArray(point) || point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1]) ||
-            Math.abs(point[0]) > 90 || Math.abs(point[1]) > 180))) {
-        return {streams, map: null, routeError: 'The route contains invalid locations. Activity measurements are still available.'};
+    const {streams, latlngs, routeError} = await fetchFullActivityData(activityId,
+        {types: ['watts', 'heartrate', 'cadence', 'time'], wantMap: true});
+    const result = {streams, map: latlngs ? {latlngs} : null};
+    if(routeError) result.routeError = routeError;
+    try {
+        await putActivityData(encodeActivityData({
+            id: `intervals:${activityId}`,
+            externalId: activityId,
+            analyzed: null,
+            start: null,
+            streams,
+            route: latlngs ? {latlngs} : undefined,
+            signature: latlngs ? signatureFor(latlngs) : undefined,
+        }));
+    } catch(error) {
+        console.warn('Could not store full activity data for activity', activityId, error.message);
     }
-    return {streams, map: {latlngs: points.filter(point => point !== null)}};
+    return result;
 }
 
 export default Object.freeze({connect, disconnect, status, sync, athlete, activityData,

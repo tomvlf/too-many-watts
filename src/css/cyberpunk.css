@@ -2840,3 +2840,9 @@ body.mobile-app[data-route="settings"] #platform .settings-group .mobile-details
     body[data-route="settings"] #platform .settings-chips { margin-inline: -14px; padding-inline: 14px; }
     body[data-route="settings"] #platform .settings-foot > button { flex: 1 1 auto; }
 }
+
+/* Similar efforts (proposals/similar-activities): theme colors for the matched-routes overlay. */
+#platform .similar-efforts { background: var(--tmw-card); }
+#platform .similar-efforts--routes svg { background: var(--tmw-card-soft); }
+#platform .similar-efforts--routes path { stroke: var(--tmw-blue); }
+#platform .similar-efforts--routes path.is-current { stroke: var(--tmw-yellow, #f6dd3d); }

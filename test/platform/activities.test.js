@@ -233,6 +233,8 @@ test('offers on-demand route and renders full-resolution stream previews', () =>
     row.innerHTML = `<tbody>${historyActivityRow(activity, null, true)}</tbody>`;
     expect(row.querySelector('[data-load-activity]').dataset.loadActivity).toBe('i123');
     expect(row.querySelector('.activity-stream-panel').hidden).toBe(true);
+    expect(row.querySelector('[data-load-similar="intervals:i123"]').getAttribute('aria-expanded')).toBe('false');
+    expect(row.querySelector('.activity-similar-panel').hidden).toBe(true);
 
     const root = document.createElement('div');
     root.innerHTML = renderActivityStreamData({

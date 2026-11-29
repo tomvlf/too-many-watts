@@ -183,3 +183,93 @@ test('a connection change in another tab cannot be undone by an in-flight sync',
     expect(localStorage.getItem(KEY)).toBeNull();
     expect(service.importActivities).not.toHaveBeenCalled();
 });
+
+/**
+ * Full-activity sync against fake-indexeddb: streams and the GPS route are downloaded during
+ * sync, stored packed with a route signature, reused without re-fetching when the provider has
+ * not re-analyzed, and read back by activityData() without any network call.
+ */
+describe('full activity data sync and local read-through', () => {
+    beforeAll(async () => {
+        const fakeIdb = (await import('fake-indexeddb')).default;
+        const { serialize, deserialize } = await import('node:v8');
+        window.indexedDB = fakeIdb;
+        if(!globalThis.structuredClone) globalThis.structuredClone = value => deserialize(serialize(value));
+        const { idb } = await import('../../src/storage/idb.js');
+        await idb.start('store', 4, ['session', 'workouts', 'activity']);
+    });
+
+    const today = () => new Date().toISOString().slice(0, 10);
+    const memoryService = () => {
+        const values = new Map();
+        return new CoachingService({getItem: key => values.get(key), setItem: (key, value) => values.set(key, value)});
+    };
+
+    test('sync downloads streams and GPS route, stores them packed with a route signature, and reuses them', async () => {
+        const { getActivityData, decodeActivityData } = await import('../../src/storage/activity-data.js');
+        seed(new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10));
+        const item = {id: 'ride-9', name: 'Ride', start_date: `${today()}T09:00:00Z`, type: 'Ride',
+            moving_time: 600, stream_types: ['time', 'watts', 'latlng']};
+        fetch.mockResolvedValueOnce(response([item]));
+        fetch.mockResolvedValueOnce(response([{type: 'time', data: [0, 1, 2]}, {type: 'watts', data: [100, 200, 300]}]));
+        fetch.mockResolvedValueOnce(response({latlngs: [[52.37, 4.89], [52.38, 4.90], null]}));
+        const service = memoryService();
+        await intervals.sync(service);
+        const record = await getActivityData('intervals:ride-9');
+        expect(record.externalId).toBe('ride-9');
+        expect(record.route.count).toBe(2);
+        expect(record.signature.cellCount).toBeGreaterThanOrEqual(1);
+        expect(record.signature.waypoints.length).toBeGreaterThan(0);
+        const decoded = decodeActivityData(record);
+        expect(decoded.streams.watts).toEqual([100, 200, 300]);
+        expect(decoded.map.latlngs[1][0]).toBeCloseTo(52.38, 6);
+        expect(service.data.activities[0].powerProfile).toEqual([100, 200, 300]);
+
+        // A fresh service with an unchanged analyzed flag reuses the stored full data: one list
+        // request only, no streams/map fetch.
+        fetch.mockClear();
+        fetch.mockResolvedValueOnce(response([item]));
+        await intervals.sync(memoryService());
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(new URL(fetch.mock.calls[0][0]).pathname).toBe('/api/v1/athlete/123/activities');
+    });
+
+    test('a 404 map during sync stores streams without a route or signature', async () => {
+        const { getActivityData, decodeActivityData } = await import('../../src/storage/activity-data.js');
+        seed(new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10));
+        fetch.mockResolvedValueOnce(response([{
+            id: 'ride-10', name: 'Ride', start_date: `${today()}T09:00:00Z`, type: 'Ride',
+            moving_time: 600, stream_types: ['watts', 'latlng'],
+        }]));
+        fetch.mockResolvedValueOnce(response([{type: 'watts', data: [50, 60]}]));
+        fetch.mockResolvedValueOnce(response({}, 404));
+        await intervals.sync(memoryService());
+        const record = await getActivityData('intervals:ride-10');
+        expect(record).toBeTruthy();
+        expect(record.route).toBeUndefined();
+        expect(record.signature).toBeUndefined();
+        expect(decodeActivityData(record).streams.watts).toEqual([50, 60]);
+        expect(decodeActivityData(record).map).toBeNull();
+    });
+
+    test('activityData reads synced data locally and only fetches-and-stores on a miss', async () => {
+        const { getActivityData } = await import('../../src/storage/activity-data.js');
+        seed();
+        fetch.mockClear();
+        const local = await intervals.activityData('ride-9');
+        expect(fetch).not.toHaveBeenCalled();
+        expect(local.streams.watts).toEqual([100, 200, 300]);
+        expect(local.map.latlngs).toHaveLength(2);
+
+        fetch.mockResolvedValueOnce(response([{type: 'watts', data: [5, 6]}]))
+            .mockResolvedValueOnce(response(null));
+        const fetched = await intervals.activityData('unknown-1');
+        expect(fetched).toEqual({streams: {watts: [5, 6]}, map: null});
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(await getActivityData('intervals:unknown-1')).toBeTruthy();
+        fetch.mockClear();
+        const again = await intervals.activityData('unknown-1');
+        expect(fetch).not.toHaveBeenCalled();
+        expect(again.streams.watts).toEqual([5, 6]);
+    });
+});

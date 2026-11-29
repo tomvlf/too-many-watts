@@ -242,6 +242,7 @@ export function historyActivityRow(activity, local, connected) {
         ${local ? html`<button class="secondary" data-download="${activity.id}">FIT</button>` : ''}
         ${local && connected ? html`<button class="secondary" data-upload-ride="${activity.id}">Send to Intervals.icu</button>` : ''}
         ${connected && intervalsId ? html`<button class="secondary" data-load-activity="${intervalsId}" aria-expanded="false">Route &amp; data</button>` : ''}
+        ${connected && intervalsId ? html`<button class="secondary" data-load-similar="${activity.id}" aria-expanded="false">Similar efforts</button>` : ''}
         ${activity.source === 'too-many-watts' ? html`<button class="secondary" data-delete-ride="${activity.id}">Delete</button>` : ''}
     </div>` : '--';
     return html`<tr>
@@ -249,7 +250,8 @@ export function historyActivityRow(activity, local, connected) {
             <strong>${activity.name || 'Activity'}</strong></span>
             <small>${activity.day} · ${activityTypeLabel(activity.activityType, activity.sport || 'cycling')}</small>
             ${profileMarkup(activity, local)}${renderActivityDetails(activity)}
-            ${connected && intervalsId ? html`<div class="activity-stream-panel" hidden></div>` : ''}</td>
+            ${connected && intervalsId ? html`<div class="activity-stream-panel" hidden></div>` : ''}
+            ${connected && intervalsId ? html`<div class="activity-similar-panel" hidden></div>` : ''}</td>
         <td data-label="Duration">${time(activity.duration)}</td>
         <td data-label="Distance">${measurement(activity.distance == null ? null : activity.distance / 1000, 'km', 1)}</td>
         <td data-label="Avg power">${measurement(activity.averagePower, 'W')}</td>
@@ -290,6 +292,48 @@ function renderStreamChart(label, unit, values, className) {
 }
 
 /**
+ * Project one or more latlng routes into a shared SVG viewBox with an equirectangular
+ * approximation around their common center. Returns one screen-point list per route, so several
+ * routes (for example "Similar efforts") can be overlaid on the same sketch.
+ */
+export function projectRoutes(routes, width = 320, height = 140) {
+    const all = routes.flat();
+    const latitudes = all.map(point => point[0]);
+    const longitudes = all.map(point => point[1]);
+    const midLat = (Math.min(...latitudes) + Math.max(...latitudes)) / 2;
+    const midLon = (Math.min(...longitudes) + Math.max(...longitudes)) / 2;
+    const cosLat = Math.cos(midLat * Math.PI / 180);
+    const projected = all.map(([lat, lon]) => [(lon - midLon) * cosLat, midLat - lat]);
+    const minX = Math.min(...projected.map(point => point[0]));
+    const maxX = Math.max(...projected.map(point => point[0]));
+    const minY = Math.min(...projected.map(point => point[1]));
+    const maxY = Math.max(...projected.map(point => point[1]));
+    const scale = Math.min((width - 36) / Math.max(maxX - minX, 0.00001),
+        (height - 16) / Math.max(maxY - minY, 0.00001));
+    let offset = 0;
+    return routes.map(points => {
+        const screenPoints = projected.slice(offset, offset + points.length).map(([x, y]) =>
+            [width / 2 + (x - (minX + maxX) / 2) * scale, height / 2 + (y - (minY + maxY) / 2) * scale]);
+        offset += points.length;
+        return screenPoints;
+    });
+}
+
+/** Turn screen points into an SVG path string. */
+export function routePath(screenPoints) {
+    return screenPoints.map(([x, y], index) =>
+        `${index ? 'L' : 'M'} ${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+}
+
+/** Downsample a route to at most maxPoints, always keeping the last point. */
+export function sampleRoute(points, maxPoints = 1000) {
+    const stride = Math.max(1, Math.ceil(points.length / maxPoints));
+    const sampled = points.filter((_, index) => index % stride === 0);
+    if(sampled.at(-1) !== points.at(-1)) sampled.push(points.at(-1));
+    return sampled;
+}
+
+/**
  * Draw a simplified, locally projected route outline with start/finish markers. It uses supplied
  * GPS coordinates, not a map-tile service or live location tracking.
  */
@@ -298,24 +342,9 @@ function renderActivityRoute(map) {
     if(!Array.isArray(points) || points.length < 2) {
         return html`<p class="activity-route-empty">No route is available for this activity.</p>`;
     }
-    const stride = Math.max(1, Math.ceil(points.length / 1000));
-    const sampled = points.filter((_, index) => index % stride === 0);
-    if(sampled.at(-1) !== points.at(-1)) sampled.push(points.at(-1));
-    const latitudes = sampled.map(point => point[0]);
-    const longitudes = sampled.map(point => point[1]);
-    const midLat = (Math.min(...latitudes) + Math.max(...latitudes)) / 2;
-    const midLon = (Math.min(...longitudes) + Math.max(...longitudes)) / 2;
-    const cosLat = Math.cos(midLat * Math.PI / 180);
-    const projected = sampled.map(([lat, lon]) => [(lon - midLon) * cosLat, midLat - lat]);
-    const minX = Math.min(...projected.map(point => point[0]));
-    const maxX = Math.max(...projected.map(point => point[0]));
-    const minY = Math.min(...projected.map(point => point[1]));
-    const maxY = Math.max(...projected.map(point => point[1]));
-    const scale = Math.min(284 / Math.max(maxX - minX, 0.00001), 124 / Math.max(maxY - minY, 0.00001));
-    const screenPoints = projected.map(([x, y]) =>
-        [160 + (x - (minX + maxX) / 2) * scale, 70 + (y - (minY + maxY) / 2) * scale]);
-    const path = screenPoints.map(([x, y], index) =>
-        `${index ? 'L' : 'M'} ${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+    const sampled = sampleRoute(points);
+    const [screenPoints] = projectRoutes([sampled]);
+    const path = routePath(screenPoints);
     return html`<figure class="activity-route">
         <figcaption>Activity route <span>${points.length.toLocaleString()} GPS points</span></figcaption>
         <svg viewBox="0 0 320 140" role="img" aria-label="Map of the recorded activity route">
