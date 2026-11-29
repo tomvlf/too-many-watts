@@ -40,55 +40,56 @@ describe('Adaptive Microcycle Engine review UI', () => {
         expect(microcycleMessage('missing-key')).toBe('');
     });
 
-    test('supports repeatable day rules and removes extra rows', async () => {
+    test('lists planned sessions and offers per-session options', async () => {
         const {panel} = await setup();
         try {
-            const form = panel.querySelector('[data-microcycle-disruptions]');
-            expect(form).not.toBeNull();
-            const add = panel.querySelector('[data-microcycle-add-row]');
-            panel.click({target: add});
-            expect(panel.querySelectorAll('[data-microcycle-row]').length).toBe(2);
-            const remove = panel.querySelectorAll('[data-microcycle-remove-row]')[1];
-            panel.click({target: remove});
-            expect(panel.querySelectorAll('[data-microcycle-row]').length).toBe(1);
+            const sessions = panel.querySelectorAll('[data-microcycle-session]');
+            expect(sessions.length).toBeGreaterThanOrEqual(2);
+            expect(panel.querySelector('[data-microcycle-options]')).toBeNull();
+            panel.click({target: sessions[0]});
+            const options = panel.querySelector('[data-microcycle-options]');
+            expect(options).not.toBeNull();
+            expect([...options.querySelectorAll('[data-microcycle-option]')].length).toBe(6);
+            expect(document.activeElement).toBe(options.querySelector('[data-microcycle-options-title]'));
+            panel.click({target: options.querySelector('[data-microcycle-option=skip]')});
+            expect(panel.querySelector('.microcycle-session-badge')?.textContent).toContain('Skipped');
+            panel.click({target: panel.querySelector('[data-microcycle-back]')});
+            expect(panel.querySelector('[data-microcycle-options]')).toBeNull();
+            expect(panel.querySelector('.microcycle-session-badge')?.textContent).toContain('Skipped');
         } finally { panel.remove(); }
     });
 
-    test('quick chips add a preset day row and open the constraints details', async () => {
+    test('per-session time limit and note apply to the pending day', async () => {
         const {panel} = await setup();
         try {
-            const details = panel.querySelector('[data-microcycle-details]');
-            expect(details.open).toBe(false);
-            expect(panel.querySelectorAll('[data-microcycle-row]').length).toBe(1);
-            panel.click({target: panel.querySelector('[data-microcycle-chip=day-off]')});
-            let rows = panel.querySelectorAll('[data-microcycle-row]');
-            expect(rows.length).toBe(2);
-            expect(rows[1].querySelector('[name=availability]').value).toBe('unavailable');
-            expect(details.open).toBe(true);
-            expect(document.activeElement).toBe(rows[1].querySelector('[name=dayDate]'));
-            panel.click({target: panel.querySelector('[data-microcycle-chip=indoor]')});
-            rows = panel.querySelectorAll('[data-microcycle-row]');
-            expect(rows[2].querySelector('[name=environment]').value).toBe('indoor');
-            panel.click({target: panel.querySelector('[data-microcycle-chip=short]')});
-            rows = panel.querySelectorAll('[data-microcycle-row]');
-            expect(rows.length).toBe(4);
-            expect(document.activeElement).toBe(rows[3].querySelector('[name=maxMinutes]'));
+            panel.click({target: panel.querySelector('[data-microcycle-session]')});
+            const options = panel.querySelector('[data-microcycle-options]');
+            options.querySelector('[name=maxMinutes]').value = '45';
+            options.querySelector('[name=dayNote]').value = 'late meeting';
+            await panel.click({target: options.querySelector('[data-microcycle-option=apply]')});
+            const badge = panel.querySelector('.microcycle-session-badge');
+            expect(badge?.textContent).toContain('Max 45 min');
+            expect(badge?.textContent).toContain('Note');
+            panel.click({target: panel.querySelector('[data-microcycle-option=clear]')});
+            expect(panel.querySelector('.microcycle-session-badge')).toBeNull();
         } finally { panel.remove(); }
     });
 
-    test('keeps repeatable review controls usable in a 320-pixel mobile viewport', async () => {
+    test('keeps the session picker usable in a 320-pixel mobile viewport', async () => {
         window.innerWidth = 320;
         document.body.classList.add('mobile-app');
         const {panel} = await setup();
         try {
-            const form = panel.querySelector('[data-microcycle-disruptions]');
-            expect(form).not.toBeNull();
-            const row = panel.querySelector('[data-microcycle-row]');
-            expect(row.querySelectorAll('input, select, button').length).toBeGreaterThanOrEqual(5);
-            expect([...row.querySelectorAll('input, select')].every(field =>
+            const sessions = panel.querySelectorAll('[data-microcycle-session]');
+            expect(sessions.length).toBeGreaterThanOrEqual(2);
+            expect([...sessions].every(button => button.textContent.trim().length > 0)).toBe(true);
+            panel.click({target: sessions[0]});
+            const options = panel.querySelector('[data-microcycle-options]');
+            expect(options).not.toBeNull();
+            expect([...options.querySelectorAll('button')].length).toBeGreaterThanOrEqual(5);
+            expect([...options.querySelectorAll('input')].every(field =>
                 field.getAttribute('aria-label') || field.closest('label'))).toBe(true);
-            expect(panel.querySelector('[data-microcycle-accept]') || panel.querySelector('[data-coach=microcycle-review]'))
-                .not.toBeNull();
+            expect(panel.querySelector('[data-coach=microcycle-review]')).not.toBeNull();
         } finally {
             document.body.classList.remove('mobile-app');
             window.innerWidth = 1024;
@@ -96,17 +97,16 @@ describe('Adaptive Microcycle Engine review UI', () => {
         }
     });
 
-    test('links AME validation errors to the relevant field', async () => {
+    test('links option validation errors to the max minutes field', async () => {
         const {panel} = await setup();
         try {
-            await panel.click({target: panel.querySelector('[data-microcycle-add-row]')});
-            const rows = [...panel.querySelectorAll('[data-microcycle-row]')];
-            rows[0].querySelector('[name=dayDate]').value = '2026-01-02';
-            rows[1].querySelector('[name=dayDate]').value = '2026-01-02';
-            await panel.click({target: panel.querySelector('[data-coach=microcycle-review]')});
+            panel.click({target: panel.querySelector('[data-microcycle-session]')});
+            const options = panel.querySelector('[data-microcycle-options]');
+            options.querySelector('[name=maxMinutes]').value = '5000';
+            await panel.click({target: options.querySelector('[data-microcycle-option=apply]')});
             expect(panel.querySelector('[data-microcycle-form-error]').hidden).toBe(false);
-            expect(panel.querySelector('[name=dayDate][aria-invalid="true"]')).not.toBeNull();
-            expect(document.activeElement).toBe(panel.querySelector('[name=dayDate][aria-invalid="true"]'));
+            expect(panel.querySelector('[name=maxMinutes][aria-invalid="true"]')).not.toBeNull();
+            expect(document.activeElement).toBe(panel.querySelector('[name=maxMinutes][aria-invalid="true"]'));
         } finally { panel.remove(); }
     });
 
@@ -151,8 +151,23 @@ describe('Adaptive Microcycle Engine review UI', () => {
                 validationWarnings: [],
             }],
         }]})).toContain('Applied adjustments');
-        expect(microcycleReviewView(null, {startDate: '2026-01-01', endDate: '2026-01-07'}))
-            .toContain('A day that changed');
+        const pickerPlan = {workouts: [
+            {id: 'w1', date: '2026-01-03', family: 'endurance', duration: 3600, expectedRpe: 4, status: 'scheduled'},
+            {id: 'w2', date: '2026-01-05', family: 'tempo', duration: 2700, expectedRpe: 7, status: 'scheduled'},
+            {id: 'w3', date: '2026-01-06', family: 'rest', duration: 1800, expectedRpe: 2, status: 'completed'},
+        ]};
+        const pickerUi = {pending: {unavailableDates: ['2026-01-03'], maxMinutesByDate: {}, environmentByDate: {}, notesByDate: {}, note: ''},
+            selectedId: null, today: '2026-01-01'};
+        const picker = microcycleReviewView(null, pickerPlan, pickerUi);
+        expect(picker).toContain('Adjust my next 7 days');
+        expect(picker).toContain('data-microcycle-session="w1"');
+        expect(picker).toContain('data-microcycle-session="w2"');
+        expect(picker).not.toContain('data-microcycle-session="w3"');
+        expect(picker).toContain('Skipped');
+        const withOptions = microcycleReviewView(null, pickerPlan, {...pickerUi, selectedId: 'w2'});
+        expect(withOptions).toContain('data-microcycle-options');
+        expect(withOptions).toContain('Options for');
+        expect(withOptions).toContain('Skip this session');
         expect(microcycleReviewView({
             reasoning: '<b>Review</b>',
             source: {revision: 2},
@@ -180,8 +195,8 @@ describe('Adaptive Microcycle Engine review UI', () => {
     test('accept saves a reviewed candidate', async () => {
         const {service, panel} = await setup();
         try {
-            panel.querySelector('[data-microcycle-row] [name=dayDate]').value = '2026-01-03';
-            panel.querySelector('[data-microcycle-row] [name=availability]').value = 'unavailable';
+            panel.click({target: panel.querySelector('[data-microcycle-session]')});
+            await panel.click({target: panel.querySelector('[data-microcycle-option=skip]')});
             await panel.click({target: panel.querySelector('[data-coach=microcycle-review]')});
             const revision = service.data.plan.revision;
             await panel.click({target: panel.querySelector('[data-coach=microcycle-accept]')});

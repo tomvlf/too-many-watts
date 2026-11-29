@@ -7,7 +7,7 @@
  */
 
 import { DEFAULTS, VERSION, SPORTS, addDays, daysBetween, sum, mean, metric, positive, round, sportOf,
-    heartRateZonesFor, validateProfile, validateCoachingConfig } from './domain.js';
+    heartRateZonesFor, zoneReferenceValue, validateProfile, validateCoachingConfig } from './domain.js';
 
 export const POWER_DURATIONS = [5, 15, 30, 60, 180, 300, 720, 1200, 1800, 2400, 3600];
 
@@ -121,8 +121,7 @@ export function intensityDistribution(activities, profile, config = DEFAULTS) {
             const zones = heartRateZonesFor(profile, sport, config);
             const threeCuts = zones.reference === 'thresholdHeartRate'
                 ? config.heartRateThreeZoneThresholdsLthr : config.heartRateThreeZoneThresholds;
-            bySport[sport] = distribution('heartRate',
-                zones.reference === 'thresholdHeartRate' ? profile.thresholdHeartRate : profile.maxHeartRate,
+            bySport[sport] = distribution('heartRate', zoneReferenceValue(profile, zones),
                 zones.cuts, threeCuts, zones.reference, items);
         }
         heartRate = bySport[sportOf(profile)] || distribution('heartRate',

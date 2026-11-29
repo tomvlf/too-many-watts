@@ -417,8 +417,6 @@ coaching-panel [hidden] { display: none !important; }
 .coach-attention li { margin: 4px 0; color: #e8c9c4; font-size: 13px; line-height: 1.5; }
 .coach-hero-eyebrow { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; color: var(--platform-muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .coach-hero-date { margin: 0; color: var(--platform-muted); font-size: 13px; }
-.coach-next-meta { margin: 4px 0 10px; color: var(--platform-muted); font-size: 13px; }
-.coach-next-desc { margin: 0 0 14px; }
 .coach-rationale { font-size: 15px; line-height: 1.65; }
 .coach-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
 .coach-facts > div { padding: 12px 14px; border: 1px solid var(--platform-border); border-radius: 10px; background: var(--tmw-card-soft); }
@@ -433,13 +431,15 @@ coaching-panel [hidden] { display: none !important; }
 .coach-stats span { color: var(--platform-muted); font-size: 12px; }
 .coach-progress { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: #0e1925; overflow: hidden; }
 .coach-progress i { display: block; height: 100%; background: var(--platform-accent); }
+.coach-hero-today { grid-column: 1 / -1; margin-top: 12px; }
+.coach-hero-today-label { color: var(--platform-accent); font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: .08em; }
+.coach-hero-today-item { margin-top: 2px; font-size: 16px; font-weight: 600; }
+.coach-hero-today-item span { font-weight: 400; color: var(--platform-muted); font-size: 13px; }
 .coach-phase { grid-column: 1 / -1; color: var(--platform-muted); font-size: 13px; }
 .coach-badge { display: inline-block; margin-right: 6px; padding: 2px 10px; border-radius: 99px; background: #213831; color: var(--platform-accent); font-weight: 700; }
 .coach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .coach-grid > .coach-card { margin-bottom: 20px; }
 #platform .coach-card p { margin: 6px 0 12px; }
-.coach-next-date { color: var(--platform-accent); font-weight: 700; text-transform: uppercase; font-size: 12px; letter-spacing: .08em; }
-#platform .coach-next-title { margin: 0; font-size: 22px; font-weight: 700; }
 .coach-upcoming { list-style: none; padding: 0 !important; margin: 0 0 12px; }
 .coach-upcoming li { display: grid; grid-template-columns: 90px 1fr auto; gap: 10px; padding: 8px 0; border-top: 1px solid var(--platform-border); }
 .coach-upcoming li:first-child { border-top: 0; }
@@ -451,10 +451,13 @@ coaching-panel [hidden] { display: none !important; }
 .coach-ftp--row input { flex: 0 1 160px; margin: 0; }
 .coach-ftp--row button { flex: none; }
 .coach-ftp p { margin: 8px 0 0; }
-#microcycle-day-rules, [data-microcycle-day-rules] { display: grid; gap: 12px; }
-.microcycle-disruption-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; border: 1px solid var(--platform-border); padding: 12px; min-width: 0; }
-.microcycle-disruption-row label { min-width: 0; }
-.microcycle-disruption-row input, .microcycle-disruption-row select, .microcycle-disruption-row button { width: 100%; max-width: 100%; }
+.microcycle-sessions { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
+.microcycle-session { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; width: 100%; min-height: 44px; text-align: left; }
+.microcycle-session-date, .microcycle-session-meta { color: var(--platform-muted); font-size: 13px; }
+.microcycle-session-badge { margin-left: auto; color: var(--platform-accent); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.microcycle-options { border: 1px solid var(--platform-border); border-radius: 10px; padding: 14px 16px; margin: 0 0 14px; }
+.microcycle-options h4 { margin: 0 0 6px; }
+.microcycle-options label { display: grid; gap: 6px; margin: 0 0 10px; }
 .microcycle-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .microcycle-chips button { min-height: 44px; }
 #legacy-slot coaching-panel details[data-microcycle-details] { margin: 0 0 14px; }
@@ -770,16 +773,8 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(66px + env(safe-area-i
 .mobile-app #legacy-slot .coach-days { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .mobile-app #legacy-slot .coach-day { padding: 8px; }
 .mobile-app #legacy-slot .coach-fields label { margin: 8px 0; }
-.mobile-app #legacy-slot [data-microcycle-day-rules],
-.mobile-app #legacy-slot .microcycle-disruption-row { width: 100%; min-width: 0; }
-.mobile-app #legacy-slot .microcycle-disruption-row {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 10px;
-}
-.mobile-app #legacy-slot .microcycle-disruption-row label,
-.mobile-app #legacy-slot .microcycle-disruption-row input,
-.mobile-app #legacy-slot .microcycle-disruption-row select,
-.mobile-app #legacy-slot .microcycle-disruption-row button { min-width: 0; width: 100%; max-width: 100%; }
+.mobile-app #legacy-slot .microcycle-session { width: 100%; }
+.mobile-app #legacy-slot .microcycle-options { padding: 12px; }
 .mobile-app #legacy-slot .coach-upcoming li { grid-template-columns: minmax(72px, 0.8fr) minmax(0, 1.8fr); }
 .mobile-app #legacy-slot .coach-actions { grid-template-columns: minmax(0, 1fr); }
 .mobile-app #legacy-slot .coach-actions button { width: 100%; margin-left: 0 !important; }

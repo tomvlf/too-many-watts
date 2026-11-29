@@ -15,7 +15,7 @@ import { initializeCoaching } from '../../src/coaching/service.js';
 import { addDays, localDay } from '../../src/coaching/domain.js';
 import { progressWorkout, exportZwo, toAppWorkout } from '../../src/coaching/workouts.js';
 import { zwo } from '../../src/workouts/zwo.js';
-import { profile } from './fixtures.js';
+import { profile, goal, history } from './fixtures.js';
 import { xf } from '../../src/functions.js';
 import { db } from '../../src/db.js';
 
@@ -97,6 +97,46 @@ test('coaching forms create a persistent plan that appears and adapts in the exi
     } finally {
         panel.remove();
         calendar.remove();
+    }
+});
+
+/**
+ * The plan dashboard leads with the goal item (including today's session under the progress line),
+ * drops the standalone next-session card and puts "Plan at a glance" directly underneath the goal.
+ */
+test('coach page leads with the goal and today, then the plan at a glance', async () => {
+    const service = await initializeCoaching(new IDBFactory());
+    const panel = new CoachingPanel();
+    document.body.append(panel);
+    const ftp = db.ftp;
+    db.ftp = profile.ftp;
+    try {
+        service.data.plan = null;
+        service.data.profile = null;
+        service.data.activities = [];
+        const start = localDay(new Date().toISOString(), profile.timeZone);
+        await service.configure({...profile}, {...goal, date: addDays(start, 60)});
+        await service.importActivities(history(profile, 28).map(a => ({
+            id: a.id, duration: a.duration, source: 'test', start: a.start,
+            normalizedPower: a.normalizedPower, averageHeartRate: a.averageHeartRate, rpe: a.rpe,
+        })));
+        await service.generate(start);
+        panel.render();
+        const children = [...panel.children];
+        expect(children[0].classList.contains('coach-hero')).toBe(true);
+        expect(children[0].textContent).toContain(goal.name);
+        const todayBlock = children[0].querySelector('.coach-hero-today');
+        expect(todayBlock).not.toBeNull();
+        expect(todayBlock.textContent).toContain('Today');
+        const todayWorkout = service.data.plan.workouts.find(w => w.date === start);
+        if(todayWorkout) expect(todayBlock.textContent).toContain(todayWorkout.title);
+        expect(panel.querySelector('.coach-card--next')).toBeNull();
+        expect(panel.textContent).not.toContain('Next session');
+        expect(children[1].textContent).toContain('Plan at a glance');
+        expect(panel.textContent.indexOf('Plan at a glance')).toBeLessThan(panel.textContent.indexOf('Week by week'));
+    } finally {
+        db.ftp = ftp;
+        panel.remove();
     }
 });
 

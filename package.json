@@ -5,6 +5,9 @@
     "engines": {
         "node": ">=22.18.0"
     },
+    "browserslist": [
+        "defaults"
+    ],
     "source": [
         "src/index.html",
         "src/privacy.html",

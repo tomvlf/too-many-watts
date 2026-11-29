@@ -131,8 +131,7 @@ class CoachingPanel extends HTMLElement {
         const sport = sportForGoalType(type);
         for(const el of this.querySelectorAll('[data-coach-form=setup] [data-sport]')) el.hidden = el.dataset.sport !== sport;
     }
-    // Return the plan dashboard: progress, next sessions, warnings, and adjustment tools.
-    // Adult confirmation affects which next-session prompt is offered.
+    // Return the plan dashboard: goal with today's session, warnings, schedule and adjustment tools.
     planView(data, plan) {
         const profile = data.profile, state = data.snapshots.at(-1), goal = plan.goalDefinition || data.goal || {};
         const today = localDay(new Date().toISOString(), profile.timeZone);
@@ -140,7 +139,7 @@ class CoachingPanel extends HTMLElement {
         // Runs are done outdoors and never started in the indoor player, so FTP changes do not matter.
         const ftpChanged = !running && profile.ftp !== (db.ftp || null);
         const workouts = [...plan.workouts].sort((a, b) => a.date.localeCompare(b.date));
-        const upcoming = workouts.filter(w => w.status === 'scheduled' && w.date >= today);
+        const todaySession = workouts.find(w => w.date === today);
         const overdue = workouts.filter(w => w.status === 'scheduled' && w.date < today).length;
         const done = workouts.filter(w => ['completed', 'substituted'].includes(w.status)).length;
         const phase = plan.phases.find(p => p.startDate <= today && today <= p.endDate) || plan.phases[0];
@@ -149,7 +148,6 @@ class CoachingPanel extends HTMLElement {
         const daysLeft = Math.max(0, Math.round((Date.parse(goal.date || plan.endDate) - Date.parse(today)) / 86400000));
         const progress = workouts.length ? Math.round(done / workouts.length * 100) : 0;
         const adultConfirmed = profile.adultAthleteConfirmed === true;
-        const next = !adultConfirmed ? null : upcoming[0];
         // Collect actionable attention items into one list instead of a row of alert boxes.
         const attention = [];
         if(ftpChanged) attention.push(`Your profile FTP has changed (plan: ${escape(profile.ftp ?? 'none')} W, profile: ${escape(db.ftp ?? 'none')} W). Archive and regenerate this plan before starting its workouts.`);
@@ -172,6 +170,13 @@ class CoachingPanel extends HTMLElement {
                 </div>
                 <div class="coach-progress" role="progressbar" aria-label="Plan progress" aria-valuemin="0"
                     aria-valuemax="100" aria-valuenow="${progress}"><i style="width: ${progress}%"></i></div>
+                <div class="coach-hero-today">
+                    <p class="coach-hero-today-label">Today</p>
+                    ${todaySession
+                        ? `<p class="coach-hero-today-item"><a href="#/workout/${encodeURIComponent(todaySession.id)}">${escape(todaySession.title)}</a>
+                            <span>${minutes(todaySession.duration)} · Effort ${escape(todaySession.expectedRpe)}/10 (${escape(RPE[todaySession.expectedRpe] || '')})</span></p>`
+                        : '<p class="coach-hero-today-item muted">No session planned for today.</p>'}
+                </div>
             </header>
             ${attention.length ? `<div class="coach-attention" role="alert">
                 <div class="coach-attention--head"><span class="coach-attention--icon" aria-hidden="true">${attentionIcon}</span>
@@ -182,19 +187,6 @@ class CoachingPanel extends HTMLElement {
                 <p><strong>${overdue} past session${overdue === 1 ? '' : 's'} not yet resolved.</strong>
                     ${running ? 'Runs and activities' : 'Rides'} you recorded are matched automatically. Review the rest so the coach can adapt; missed training is never made up.</p>
                 <button type="button" data-coach="review">Review missed sessions</button></div>` : ''}
-            <section class="coach-card coach-card--next">
-                <h3>Next session</h3>
-                ${next ? `
-                    <p class="coach-next-date">${next.date === today ? 'Today' : escape(dayLabel(next.date, {weekday: 'long', day: 'numeric', month: 'long'}))}</p>
-                    <p class="coach-next-title">${escape(next.title)}</p>
-                    <p class="coach-next-meta">${minutes(next.duration)} · Effort ${escape(next.expectedRpe)}/10 (${escape(RPE[next.expectedRpe] || '')})</p>
-                    <p class="coach-next-desc">${escape(String(next.description ?? "").replace(/^./, c => c.toUpperCase()))}</p>
-                    ${next.date === today && !running
-                        ? `<a class="button" href="#/workout/${encodeURIComponent(next.id)}">Prepare to ride</a>`
-                        : '<a class="button" href="#/calendar">Open calendar</a>'} `
-                    : !adultConfirmed ? '<p class="muted">No session is offered until the adult-confirmation requirement is met.</p>'
-                        : '<p class="muted">No more sessions are planned. Archive this plan and set a new goal to continue.</p>'}
-            </section>
             ${renderPlanSchedule(plan, today)}
             ${this.feedbackForm(data)}
             <section class="coach-card">
@@ -459,6 +451,10 @@ class CoachingPanel extends HTMLElement {
             }
         }
         if(Object.keys(dayPreferences).length) profile.dayPreferences = dayPreferences;
+        // Zone overrides (manual or auto-calculated) live on the saved profile, not in this form.
+        const saved = service.data.profile;
+        if(saved?.heartRateZones) profile.heartRateZones = JSON.parse(JSON.stringify(saved.heartRateZones));
+        if(saved?.heartRateZonesAuto) profile.heartRateZonesAuto = {...saved.heartRateZonesAuto};
         for(const [name] of HEART_RATE) if(optional(values.get(name)) != null) profile[name] = optional(values.get(name));
         for(const [name] of EQUIPMENT) if(values.get(name)) profile[name] = values.get(name) === 'yes';
         return profile;

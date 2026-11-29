@@ -29,6 +29,46 @@ body.platform-app[data-color-scheme="plum"]:not([data-route="player"]) {
     --tmw-warn-text: #e7c287;
 }
 
+/*
+ * Per-scheme backdrop: each color scheme links the page backdrop layer
+ * (body.platform-app::before, see cyberpunk.css) to one of the sport motifs in
+ * src/images/backgrounds/. The mask tint follows the scheme tokens above, so no
+ * per-scheme artwork is needed. These rules target ::before because mask does not
+ * inherit; --tmw-bg-art-opacity in the token blocks above does inherit.
+ */
+body.platform-app[data-color-scheme="slate"]:not([data-route="player"])::before {
+    -webkit-mask: url("../images/backgrounds/bg-profile.png") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+    mask: url("../images/backgrounds/bg-profile.png") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+}
+body.platform-app[data-color-scheme="charcoal"]:not([data-route="player"])::before {
+    -webkit-mask: url("../images/backgrounds/bg-streaks.png") no-repeat top right / clamp(320px, 62vw, 900px) auto;
+    mask: url("../images/backgrounds/bg-streaks.png") no-repeat top right / clamp(320px, 62vw, 900px) auto;
+}
+body.platform-app[data-color-scheme="dusk"]:not([data-route="player"])::before {
+    -webkit-mask: url("../images/backgrounds/bg-profile.png") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+    mask: url("../images/backgrounds/bg-profile.png") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+}
+body.platform-app[data-color-scheme="paper"]:not([data-route="player"])::before {
+    -webkit-mask: url("../images/backgrounds/bg-ridge.png") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
+    mask: url("../images/backgrounds/bg-ridge.png") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
+}
+body.platform-app[data-color-scheme="sage"]:not([data-route="player"])::before {
+    -webkit-mask: url("../images/backgrounds/bg-topo.png") no-repeat top right / clamp(280px, 46vw, 640px) auto;
+    mask: url("../images/backgrounds/bg-topo.png") no-repeat top right / clamp(280px, 46vw, 640px) auto;
+}
+body.platform-app[data-color-scheme="volt"]:not([data-route="player"])::before {
+    -webkit-mask: url("../images/backgrounds/bg-streaks.png") no-repeat top right / clamp(320px, 62vw, 900px) auto;
+    mask: url("../images/backgrounds/bg-streaks.png") no-repeat top right / clamp(320px, 62vw, 900px) auto;
+}
+body.platform-app[data-color-scheme="graphite"]:not([data-route="player"])::before {
+    -webkit-mask: url("../images/backgrounds/bg-topo.png") no-repeat top right / clamp(280px, 46vw, 640px) auto;
+    mask: url("../images/backgrounds/bg-topo.png") no-repeat top right / clamp(280px, 46vw, 640px) auto;
+}
+body.platform-app[data-color-scheme="plum"]:not([data-route="player"])::before {
+    -webkit-mask: url("../images/backgrounds/bg-profile.png") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+    mask: url("../images/backgrounds/bg-profile.png") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
+}
+
 /* Slate night: the original proposal palette. Blue-slate darks, mint accent. */
 body.platform-app[data-color-scheme="slate"]:not([data-route="player"]) {
     --platform-bg: #0e151d;
@@ -80,8 +120,6 @@ body.platform-app[data-color-scheme="slate"]:not([data-route="player"]) {
     --input-color: #eef4fa;
     --toogle-inactive-color: #a4b4c5;
     --toogle-active-color: #65e4be;
-    -webkit-mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
-    mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
     --tmw-bg-art-opacity: .85;
 }
 
@@ -136,8 +174,6 @@ body.platform-app[data-color-scheme="charcoal"]:not([data-route="player"]) {
     --input-color: #e9e6e1;
     --toogle-inactive-color: #a09a92;
     --toogle-active-color: #a8c0a0;
-    -webkit-mask: url("../images/backgrounds/bg-streaks.svg") no-repeat top right / clamp(320px, 62vw, 900px) auto;
-    mask: url("../images/backgrounds/bg-streaks.svg") no-repeat top right / clamp(320px, 62vw, 900px) auto;
     --tmw-bg-art-opacity: .85;
 }
 
@@ -192,8 +228,6 @@ body.platform-app[data-color-scheme="dusk"]:not([data-route="player"]) {
     --input-color: #e4ebf3;
     --toogle-inactive-color: #9fadc0;
     --toogle-active-color: #8fb3d9;
-    -webkit-mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
-    mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
     --tmw-bg-art-opacity: .85;
 }
 
@@ -243,8 +277,6 @@ body.platform-app[data-color-scheme="paper"]:not([data-route="player"]) {
     --input-color: #33291f;
     --toogle-inactive-color: #83766a;
     --toogle-active-color: #c4704f;
-    -webkit-mask: url("../images/backgrounds/bg-ridge.svg") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
-    mask: url("../images/backgrounds/bg-ridge.svg") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
     --tmw-bg-art-opacity: .48;
 }
 
@@ -294,8 +326,6 @@ body.platform-app[data-color-scheme="sage"]:not([data-route="player"]) {
     --input-color: #25301f;
     --toogle-inactive-color: #6f7d6d;
     --toogle-active-color: #5f7d5c;
-    -webkit-mask: url("../images/backgrounds/bg-topo.svg") no-repeat top right / clamp(280px, 46vw, 640px) auto;
-    mask: url("../images/backgrounds/bg-topo.svg") no-repeat top right / clamp(280px, 46vw, 640px) auto;
     --tmw-bg-art-opacity: .45;
 }
 
@@ -350,8 +380,6 @@ body.platform-app[data-color-scheme="volt"]:not([data-route="player"]) {
     --input-color: #f2f2f0;
     --toogle-inactive-color: #9a9a96;
     --toogle-active-color: #fc4c02;
-    -webkit-mask: url("../images/backgrounds/bg-streaks.svg") no-repeat top right / clamp(320px, 62vw, 900px) auto;
-    mask: url("../images/backgrounds/bg-streaks.svg") no-repeat top right / clamp(320px, 62vw, 900px) auto;
     --tmw-bg-art-opacity: .85;
 }
 
@@ -406,8 +434,6 @@ body.platform-app[data-color-scheme="graphite"]:not([data-route="player"]) {
     --input-color: #e8e9ec;
     --toogle-inactive-color: #8f939b;
     --toogle-active-color: #d6d9df;
-    -webkit-mask: url("../images/backgrounds/bg-topo.svg") no-repeat top right / clamp(280px, 46vw, 640px) auto;
-    mask: url("../images/backgrounds/bg-topo.svg") no-repeat top right / clamp(280px, 46vw, 640px) auto;
     --tmw-bg-art-opacity: .85;
 }
 
@@ -462,7 +488,5 @@ body.platform-app[data-color-scheme="plum"]:not([data-route="player"]) {
     --input-color: #efeaf6;
     --toogle-inactive-color: #a89cb8;
     --toogle-active-color: #c0a6d9;
-    -webkit-mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
-    mask: url("../images/backgrounds/bg-profile.svg") no-repeat center bottom / 100% clamp(260px, 72vh, 720px);
     --tmw-bg-art-opacity: .85;
 }

@@ -34,7 +34,7 @@ test('page backdrop is a proposal motif from images/backgrounds, never the logo 
     const cyberpunk = css('css/cyberpunk.css');
     const backdrop = cyberpunk.match(/body\.platform-app::before\s*{[^}]*}/);
     expect(backdrop).toBeTruthy();
-    expect(backdrop[0]).toMatch(/images\/backgrounds\/bg-[a-z]+\.svg/);
+    expect(backdrop[0]).toMatch(/images\/backgrounds\/bg-[a-z-]+\.png/);
     expect(backdrop[0]).not.toMatch(/images\/logo/);
     // The logo watermark must not be used as a page or hero background anywhere.
     for(const sheet of ['css/base.css', 'css/platform.css', 'css/cyberpunk.css', 'css/schemes.css']) {
@@ -54,16 +54,19 @@ test.each(['brand', 'slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graph
         // brand is the default carried by the ::before rule in cyberpunk.css
         block = cyberpunk.match(/body\.platform-app::before\s*{[^}]*}/)[0];
     } else {
-        // pick the scheme's own block, not the shared dark-scheme selector group
-        const blocks = [...schemes.matchAll(new RegExp(`data-color-scheme="${scheme}"\\]:not\\(\\[data-route="player"\\]\\)\\s*{[^}]*}`, 'g'))]
+        // pick the scheme's own blocks (token block + ::before backdrop rule),
+        // not the shared dark-scheme selector group
+        const blocks = [...schemes.matchAll(new RegExp(`data-color-scheme="${scheme}"\\]:not\\(\\[data-route="player"\\]\\)(?:::before)?\\s*{[^}]*}`, 'g'))]
             .map(match => match[0]);
         block = blocks.find(candidate => candidate.includes('images/backgrounds/'));
         expect(block).toBeTruthy();
+        expect(blocks.some(candidate => candidate.includes('--tmw-bg-art-opacity'))).toBe(true);
     }
-    const image = block.match(/images\/backgrounds\/(bg-[a-z-]+\.svg)/);
+    const image = block.match(/images\/backgrounds\/(bg-[a-z-]+\.png)/);
     expect(image).toBeTruthy();
     expect(existsSync(resolve(source, 'images/backgrounds', image[1]))).toBe(true);
-    expect(block).toMatch(/--tmw-bg-art-opacity/);
+    // the editable SVG master sits beside each PNG export (logo-folder pattern)
+    expect(existsSync(resolve(source, 'images/backgrounds', image[1].replace(/\.png$/, '.svg')))).toBe(true);
 });
 
 test('ride cockpit and forced-colors mode hide the backdrop layer', () => {

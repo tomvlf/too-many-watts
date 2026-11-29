@@ -125,7 +125,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
 
     await go('plan');
     expect(document.body.dataset.route).toBe('coach');
-    expect(root.textContent).toContain('on-device Coach');
+    expect(root.querySelector('#platform-content').textContent.trim()).toBe('');
     await go('activities');
     expect(document.body.dataset.route).toBe('calendar');
     expect(root.textContent).toContain('Your activities will appear here');
@@ -135,7 +135,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(document.querySelector('.wrapper').hidden).toBe(false);
     expect(calendar.loadPlannedMonth).toHaveBeenCalled();
     await go('coach');
-    expect(root.textContent).toContain('on-device Coach');
+    expect(root.querySelector('#platform-content').textContent.trim()).toBe('');
     await go('devices');
     expect(document.body.dataset.route).toBe('settings');
     expect(root.textContent).toContain('Pair the trainer and sensors that power your ride');

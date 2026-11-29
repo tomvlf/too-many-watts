@@ -519,6 +519,24 @@ experience, time zone, typical/maximum weekly hours, `availableDays`,
 equipment booleans, and optional maximum/threshold/resting heart rate.
 Profiles and goal inputs are frozen into decision snapshots/plan history.
 
+Heart-rate zones exist per sport (`heartRateZones.cycling` / `.running`, each a
+`reference` plus fraction `cuts`, optionally carrying its own absolute
+`referenceValue` in bpm and an `estimate` provenance record). Unless the rider
+overrode them, zones are **auto-calculated from the recorded sessions of that
+sport** (`heartRateZonesAuto` defaults to on for both sports; saving manual
+zones sets it to `false` for that sport, and only turning it back on recalculates
+and overwrites them). The estimate in `src/coaching/hr-estimate.js` uses, per
+sport: the highest observed HR as maximum (a lower bound of true HRmax; the
+Tanaka 2001 age formula is not used because age is not collected), the lowest
+observed sample as a resting-HR proxy, and a threshold heart rate from the
+D-max point of binned HR-power curves of long paired sessions (Cheng et al.
+1992), or failing that the median best sustained-window average HR (Friel
+field-test practice), needing at least 3 heart-rate sessions. Zones then anchor
+to that estimated LTHR (81/89/95/103%) or, without a threshold estimate, to the
+observed maximum HR (60/70/80/90%). With too little history no override is
+stored and the built-in defaults apply; estimates are labelled low-confidence
+observations, never clinical thresholds.
+
 Goals have `id`, `name`, `type`, `date`, priority A/B/C, active state and optional
 `distanceKm`, `elevationM`, `expectedDurationMinutes`, `terrain`, `targetPower`,
 `targetFTP`, `targetWKg`, `finishTimeMinutes` and `completionObjective`.
@@ -624,7 +642,7 @@ caution.
 | CP plausibility gate | 50-600 W CP and 1-50 kJ W-prime |
 | Run spike cap (`runSessionSpikeLimit`) | No planned run more than 10% above the longest run of the previous 30 days, measured in **distance** when distances are known (estimated from steps at threshold pace, or recorded kilometres for history) and in duration otherwise; the window is exact, over dated history entries |
 | Grade-adjusted pace (`runGradeAdjustment`) | Running pace load multiplies speed by `1 + gradient x 3` (Minetti 2002 linear approximation, floored at 0); average speed stays measured |
-| Heart-rate zones (`heartRateZonesLthr`) | When the profile declares a threshold heart rate, HR zones anchor to it (81/89/95/103%, three-zone cuts 85%/100%); otherwise to maximum HR (60/70/80/90%, cuts 70%/90%). The used basis is reported as `referenceBasis` |
+| Heart-rate zones (`heartRateZonesLthr`) | Per sport: an override (manual or auto-estimated, optionally with its own `referenceValue` bpm) when present; otherwise the profile threshold heart rate when declared (81/89/95/103%, three-zone cuts 85%/100%), else maximum HR (60/70/80/90%, cuts 70%/90%). The used basis is reported as `referenceBasis`; auto-estimated zones recalculate from history on profile setup, imports, recorded and deleted rides unless the rider set that sport manually (`heartRateZonesAuto`) |
 | Heart-rate load (`heartRateTrimp*`) | Banister TRIMP: minutes x HR-reserve x 0.64 x e^(1.92 x HR-reserve) (male coefficients); preferred over session RPE as the snapshot load scale |
 
 Recovery re-entry may return to a previously scheduled envelope, not jump beyond
@@ -676,7 +694,7 @@ Defaults remain engineering heuristics.
 | Quality-session limits | Daniels' coaching framework uses threshold/interval/repetition work and volume-based dose limits; this implementation substitutes time for mileage | Coaching convention, not independently trial-validated percentages | Aggregate weekly family caps of 10% / 8% / 5%; rechecked after adaptation |
 | Race prediction / threshold pace | Riegel's endurance model; [Vickers & Vertosick 2016](https://pubmed.ncbi.nlm.nih.gov/27570626/) find optimistic marathon estimates in recreational runners | Approximate one-hour race pace is not a measured lactate threshold or critical speed | Exponent 1.06, direct pace input or race estimate, and a heuristic preparation warning |
 | Strength training | [Balsalobre-Fernández 2016](https://pubmed.ncbi.nlm.nih.gov/26694507/); [Blagrove 2018](https://pubmed.ncbi.nlm.nih.gov/29249083/); [Rønnestad & Mujika 2014](https://pubmed.ncbi.nlm.nih.gov/23914932/) | Evidence supports running-economy benefits; individual dose, experience and recovery still matter | Optional progressive-strength advice, not scheduled sessions |
-| Power/HR/pace zones | [Burnley et al. 2022](https://pubmed.ncbi.nlm.nih.gov/35135998/) discuss problems with classifying intensity and claims of polarized superiority | Fixed percentages are not measured physiological thresholds; FTP, critical power and lactate/ventilatory thresholds are not interchangeable | Keep zone estimates labelled; when a threshold heart rate is declared, HR zones anchor to it (LTHR fractions) instead of maximum HR, with the basis reported; suggest individual calibration |
+| Power/HR/pace zones | [Burnley et al. 2022](https://pubmed.ncbi.nlm.nih.gov/35135998/) discuss problems with classifying intensity and claims of polarized superiority | Fixed percentages are not measured physiological thresholds; FTP, critical power and lactate/ventilatory thresholds are not interchangeable | Keep zone estimates labelled; when a threshold heart rate is declared, HR zones anchor to it (LTHR fractions) instead of maximum HR, with the basis reported; per-sport zones can be auto-estimated from history (D-max on HR-power curves, Cheng et al. 1992; sustained-window field test per Friel) and stay labelled low-confidence; suggest individual calibration |
 | Hard sessions in base for time-crunched athletes | Coaching practice for athletes with limited weekly time (e.g. Daniels' framework for experienced runners); no trial validates an exact dose | Expert practice, not trial evidence; beginners and weak-history profiles are excluded | At most 1 hard session per base week when typical weekly time is at or under 240 minutes and readiness and data quality permit hard sessions at all |
 
 ## Estimation limitations

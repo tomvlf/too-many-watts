@@ -6,8 +6,9 @@
  */
 
 import { VERSION, DEFAULTS, SPORTS, localDay, sportOf, goalRegistry, validateProfile,
-    validateGoal, validateCoachingConfig, date } from './domain.js';
+    validateGoal, validateCoachingConfig, date, positive, heartRateZonesAutoFor } from './domain.js';
 import { normalizeActivity } from './normalizer.js';
+import { estimateHeartRateZones } from './hr-estimate.js';
 import { estimateState } from './state.js';
 import { generatePlan } from './planner.js';
 import { matchWorkout, adaptPlan, intervalsVerified } from './adaptation.js';
@@ -102,6 +103,43 @@ export class CoachingService {
         }
     }
     /**
+     * Recalculate the heart-rate zones of every sport whose auto-calculation is still enabled
+     * (the default) from the current history, storing the estimate as the sport's zone override.
+     * Sports the rider set manually (auto flag false) are never touched here; turning auto back
+     * on is the only way their zones get overwritten. When the history no longer supports an
+     * estimate, the auto-managed override is removed so the built-in defaults apply again.
+     *
+     * @param {object} next - Coaching state being mutated; must have a profile.
+     */
+    applyAutoHeartRateZones(next) {
+        const profile = next.profile;
+        if(!profile) return;
+        const overrides = {...(profile.heartRateZones || {})};
+        const auto = {...(profile.heartRateZonesAuto || {})};
+        for(const sport of SPORTS) {
+            if(!heartRateZonesAutoFor(profile, sport)) continue;
+            const estimate = estimateHeartRateZones(next.activities || [], sport, this.rules);
+            if(estimate) {
+                overrides[sport] = {reference: estimate.reference, cuts: [...estimate.cuts],
+                    referenceValue: estimate.referenceValue, estimate: estimate.estimate};
+                auto[sport] = true;
+            } else {
+                // No estimate: remove the auto-managed override and keep the default (auto on)
+                // implicit rather than persisting a redundant flag.
+                delete overrides[sport];
+                delete auto[sport];
+            }
+        }
+        const nextOverrides = JSON.stringify(overrides), nextAuto = JSON.stringify(auto);
+        if(JSON.stringify(profile.heartRateZones || {}) === nextOverrides &&
+           JSON.stringify(profile.heartRateZonesAuto || {}) === nextAuto) return;
+        if(Object.keys(overrides).length) profile.heartRateZones = overrides;
+        else delete profile.heartRateZones;
+        if(Object.keys(auto).length) profile.heartRateZonesAuto = auto;
+        else delete profile.heartRateZonesAuto;
+        validateProfile(profile);
+    }
+    /**
      * Saves the rider profile and dated goal and blocks invalid or mismatched athlete data.
      *
      * @param {object} profile - Athlete profile including FTP, availability, and limits.
@@ -117,29 +155,69 @@ export class CoachingService {
             ...activity.original, providerIds: activity.providerIds,
             rpe: activity.rpe, feedback: activity.feedback,
         }, profile));
-        return this.commit({...this.data, activities, profile: JSON.parse(JSON.stringify(profile)),
-            goal: JSON.parse(JSON.stringify(goal))});
+        const next = {...this.data, activities, profile: JSON.parse(JSON.stringify(profile)),
+            goal: JSON.parse(JSON.stringify(goal))};
+        this.applyAutoHeartRateZones(next);
+        return this.commit(next);
     }
     /**
      * Save or clear the heart-rate zones of one sport on the athlete profile. Unlike configure(),
      * this does not require archiving an active plan: zones only change how history is banded and
-     * displayed, never the generated plan itself. Pass null to remove the sport override.
+     * displayed, never the generated plan itself. Saving zones is a manual entry: automatic
+     * recalculation for that sport stops until the rider turns it back on. Pass null to reset the
+     * sport to automatic calculation, which recalculates from the current history immediately.
      *
      * @param {string} sport - 'cycling' or 'running'.
-     * @param {{reference: string, cuts: number[]}|null} zones - Zone reference and fraction cuts.
+     * @param {{reference: string, cuts: number[], referenceValue?: number}|null} zones - Zone
+     *   reference, fraction cuts and optional absolute reference in bpm, or null to reset.
      * @returns {Promise<object>} Updated coaching state with the zone override applied.
      */
     async setHeartRateZones(sport, zones) {
         if(!this.data.profile) throw new Error('Set up the athlete profile in Coach first.');
         if(!SPORTS.includes(sport)) throw new Error('Invalid coaching sport.');
-        const profile = JSON.parse(JSON.stringify(this.data.profile));
+        const next = {...this.data, profile: JSON.parse(JSON.stringify(this.data.profile))};
+        const profile = next.profile;
         const overrides = {...(profile.heartRateZones || {})};
-        if(zones == null) delete overrides[sport];
-        else overrides[sport] = {reference: zones.reference, cuts: [...zones.cuts]};
+        const auto = {...(profile.heartRateZonesAuto || {})};
+        if(zones == null) {
+            delete overrides[sport];
+            // Reset means "automatic again": drop any manual flag so the default applies.
+            delete auto[sport];
+        } else {
+            overrides[sport] = {reference: zones.reference, cuts: [...zones.cuts],
+                ...(positive(zones.referenceValue) ? {referenceValue: zones.referenceValue} : {})};
+            // A rider-entered zone set is never overwritten by automatic recalculation.
+            auto[sport] = false;
+        }
         if(Object.keys(overrides).length) profile.heartRateZones = overrides;
         else delete profile.heartRateZones;
+        if(Object.keys(auto).length) profile.heartRateZonesAuto = auto;
+        else delete profile.heartRateZonesAuto;
+        if(zones == null) this.applyAutoHeartRateZones(next);
         validateProfile(profile);
-        return this.commit({...this.data, profile});
+        return this.commit(next);
+    }
+    /**
+     * Turn automatic heart-rate zone calculation for one sport on or off. Turning it on
+     * recalculates the zones from the current history right away, which may overwrite zones the
+     * rider entered manually; turning it off keeps the current zones fixed.
+     *
+     * @param {string} sport - 'cycling' or 'running'.
+     * @param {boolean} enabled - Whether zones of this sport are auto-calculated from history.
+     * @returns {Promise<object>} Updated coaching state.
+     */
+    async setHeartRateZonesAuto(sport, enabled) {
+        if(!this.data.profile) throw new Error('Set up the athlete profile in Coach first.');
+        if(!SPORTS.includes(sport)) throw new Error('Invalid coaching sport.');
+        if(typeof enabled !== 'boolean') throw new Error('Automatic zone calculation must be on or off.');
+        const next = {...this.data, profile: JSON.parse(JSON.stringify(this.data.profile))};
+        const auto = {...(next.profile.heartRateZonesAuto || {})};
+        auto[sport] = enabled;
+        if(Object.keys(auto).length) next.profile.heartRateZonesAuto = auto;
+        else delete next.profile.heartRateZonesAuto;
+        if(enabled) this.applyAutoHeartRateZones(next);
+        else validateProfile(next.profile);
+        return this.commit(next);
     }
     /**
      * Build a read-only preview for a simple goal/profile change. It does not archive or alter
@@ -382,6 +460,7 @@ export class CoachingService {
                 }
             }
         }
+        this.applyAutoHeartRateZones(next);
         return this.commit(next);
     }
     /**
@@ -420,6 +499,7 @@ export class CoachingService {
                 const next = JSON.parse(JSON.stringify(this.data));
                 next.activities[next.activities.findIndex(a => a.id === existing.id)] =
                     normalizeActivity({...raw, providerIds: existing.providerIds}, this.data.profile || undefined);
+                this.applyAutoHeartRateZones(next);
                 await this.commit(next);
             }
             return this.data.plan;
@@ -433,6 +513,7 @@ export class CoachingService {
             const asOf = localDay(this.clock(), next.profile.timeZone);
             if(asOf >= next.plan.startDate && asOf <= next.plan.endDate) this.applyActivity(next, activity, asOf, explicitId);
         }
+        this.applyAutoHeartRateZones(next);
         await this.commit(next);
         return next.plan;
     }
@@ -446,6 +527,7 @@ export class CoachingService {
         if(activity.source !== 'too-many-watts') throw new Error('Only Too Many Watts recordings can be deleted here.');
         const next = JSON.parse(JSON.stringify(this.data));
         next.activities = next.activities.filter(item => item.id !== id);
+        this.applyAutoHeartRateZones(next);
         return this.commit(next);
     }
     /**

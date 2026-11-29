@@ -26,9 +26,11 @@ jest.mock('../../src/models/intervals.js', () => ({__esModule: true, default: {
     connect: jest.fn(), sync: jest.fn(), syncProfile: jest.fn(),
 }}));
 const mockSetHeartRateZones = jest.fn().mockResolvedValue({});
+const mockSetHeartRateZonesAuto = jest.fn().mockResolvedValue({});
 jest.mock('../../src/coaching/service.js', () => ({
     coachingData: jest.fn(),
-    coachingService: jest.fn(() => ({data: {}, revision: 1, setHeartRateZones: mockSetHeartRateZones})),
+    coachingService: jest.fn(() => ({data: {}, revision: 1, setHeartRateZones: mockSetHeartRateZones,
+        setHeartRateZonesAuto: mockSetHeartRateZonesAuto})),
 }));
 jest.mock('../../src/storage/idb.js', () => ({idb: {getChecked: jest.fn(), removeChecked: jest.fn()}}));
 jest.mock('../../src/models/models.js', () => ({models: {
@@ -160,6 +162,50 @@ test('custom boundaries are entered in bpm and converted to fractions of the ref
     expect(mockSetHeartRateZones).not.toHaveBeenCalled();
     expect(root.querySelector('#platform-message').getAttribute('role')).toBe('alert');
     expect(root.querySelector('#platform-message').textContent).toMatch(/increase/);
+});
+
+test('auto-calculated zones show an auto badge, the estimate summary and the auto toggle', async () => {
+    mockSetHeartRateZonesAuto.mockClear();
+    dispatch.mockClear();
+    const autoProfile = hrProfile({
+        heartRateZonesAuto: {cycling: true, running: false},
+        heartRateZones: {
+            cycling: {reference: 'thresholdHeartRate', referenceValue: 169,
+                cuts: [0.81, 0.89, 0.95, 1.03],
+                estimate: {source: 'estimated', method: 'field-window', sessionsUsed: 5,
+                    maxHeartRate: 193, thresholdHeartRate: 169}},
+            running: {reference: 'maxHeartRate', cuts: [0.62, 0.72, 0.82, 0.92]},
+        },
+    });
+    const root = await boot(autoProfile);
+    // Both sports differ, so both blocks render; cycling is auto with its estimate, running manual.
+    const blocks = root.querySelectorAll('.hr-zones--sport-block');
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0].querySelector('.hr-zones--mode').textContent).toBe('auto');
+    expect(blocks[0].querySelector('.hr-zones--mode').classList.contains('hr-zones--mode-auto')).toBe(true);
+    const estimates = root.querySelectorAll('.hr-zones--estimate');
+    expect(estimates).toHaveLength(1);
+    expect(estimates[0].textContent).toMatch(/Estimated from 5 sessions.*threshold 169 bpm, max 193 bpm/);
+    expect(blocks[1].querySelector('.hr-zones--mode').textContent).toBe('manual');
+    // The estimated per-sport reference (169 bpm) is used for the bar legend, not 190.
+    expect(blocks[0].querySelector('.hr-zones--sport').textContent).toContain('169 bpm');
+    const toggles = root.querySelectorAll('[data-action="hr-zones-auto"]');
+    expect(toggles).toHaveLength(2);
+    expect(toggles[0].checked).toBe(true);
+    expect(toggles[1].checked).toBe(false);
+    // Turning auto off for cycling asks the service and re-renders from the stored profile.
+    toggles[0].checked = false;
+    toggles[0].dispatchEvent(new Event('change', {bubbles: true}));
+    await settle();
+    expect(mockSetHeartRateZonesAuto).toHaveBeenCalledWith('cycling', false);
+    expect(dispatch).toHaveBeenCalledWith('coaching:changed');
+    // Turning it back on recalculates from history.
+    mockSetHeartRateZonesAuto.mockClear();
+    const on = root.querySelector('[data-action="hr-zones-auto"][data-sport="running"]');
+    on.checked = true;
+    on.dispatchEvent(new Event('change', {bubbles: true}));
+    await settle();
+    expect(mockSetHeartRateZonesAuto).toHaveBeenCalledWith('running', true);
 });
 
 test('reset to default clears the sport override; without a profile only a Coach pointer shows', async () => {

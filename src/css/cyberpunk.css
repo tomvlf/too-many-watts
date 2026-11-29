@@ -91,8 +91,8 @@ body.platform-app::before {
     pointer-events: none;
     background: linear-gradient(135deg, var(--tmw-blue), var(--tmw-cyan));
     opacity: var(--tmw-bg-art-opacity, .5);
-    -webkit-mask: url("../images/backgrounds/bg-ridge.svg") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
-    mask: url("../images/backgrounds/bg-ridge.svg") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
+    -webkit-mask: url("../images/backgrounds/bg-ridge.png") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
+    mask: url("../images/backgrounds/bg-ridge.png") no-repeat bottom center / 100% clamp(240px, 54vh, 560px);
 }
 
 #platform {
@@ -703,6 +703,8 @@ body.platform-app::before {
 .coach-hero-eyebrow { color: #91a8b8; }
 .coach-hero-eyebrow .coach-badge { margin: 0; }
 .coach-hero-date { color: #aabccc; }
+.coach-hero-today-label { color: var(--tmw-blue); }
+.coach-hero-today-item span { color: #aabccc; }
 .coach-facts > div { border-color: var(--platform-border); background: var(--tmw-card-soft); }
 .coach-facts span { color: var(--platform-muted); }
 .coach-facts strong { color: var(--tmw-strong); }
@@ -1190,23 +1192,6 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     letter-spacing: -.02em;
 }
 
-#legacy-slot .coach-card--next {
-    border-top: 3px solid var(--tmw-blue);
-    background: var(--tmw-card-top);
-}
-
-#legacy-slot .coach-card--next .coach-next-date {
-    color: var(--tmw-blue);
-    font-size: 11px;
-    letter-spacing: .1em;
-}
-
-#platform .coach-card--next .coach-next-title {
-    font-size: clamp(22px, 2.6vw, 30px);
-    line-height: 1.15;
-    letter-spacing: -.035em;
-}
-
 #legacy-slot .coach-upcoming li {
     padding: 12px 0;
 }
@@ -1246,7 +1231,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
 .coach-progress,
 .plan-week,
 .plan-next,
-.microcycle-disruption-row {
+.microcycle-options {
     border-color: var(--platform-border);
     background: var(--tmw-card-soft);
 }
@@ -2602,6 +2587,23 @@ body[data-route="settings"] #platform .hr-zone-dot {
 }
 
 body[data-route="settings"] #platform .hr-zones--actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 0; }
+
+body[data-route="settings"] #platform .hr-zones--mode {
+    padding: 1px 7px;
+    border: 1px solid var(--platform-border);
+    border-radius: 999px;
+    color: var(--platform-muted);
+    font-size: 10px;
+    letter-spacing: .06em;
+}
+
+body[data-route="settings"] #platform .hr-zones--mode-auto { border-color: var(--tmw-blue); color: var(--tmw-blue); }
+
+body[data-route="settings"] #platform .hr-zones--estimate { margin: 4px 0 0; color: var(--platform-muted); font-size: 12px; }
+
+body[data-route="settings"] #platform .hr-zones--auto { gap: 7px; font-size: 12.5px; font-weight: 600; }
+
+body[data-route="settings"] #platform .hr-zones--auto input { width: 18px; height: 18px; }
 
 /* Heart-rate zone edit dialog (variant C: preset alternatives + custom boundaries). */
 body[data-route="settings"] #platform .hr-zones-dialog {
