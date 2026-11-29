@@ -1,9 +1,9 @@
 ---
 applyTo: "**/{test/**/*.js,*.spec.js,*.test.js,playwright.config.js,jest.config.js}"
-description: Athlima test strategy and assertion standards
+description: Too Many Watts test strategy and assertion standards
 ---
 
-# Athlima Testing Standards
+# Too Many Watts Testing Standards
 
 ## Test Layers
 

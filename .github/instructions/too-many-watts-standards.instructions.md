@@ -1,9 +1,9 @@
 ---
 applyTo: "**/*.{js,css,html,mjs,yml,yaml,md}"
-description: Athlima repository architecture and development standards
+description: Too Many Watts repository architecture and development standards
 ---
 
-# Athlima Standards
+# Too Many Watts Standards
 
 This file centralizes repository-specific conventions. Prefer it over generic framework guidance.
 

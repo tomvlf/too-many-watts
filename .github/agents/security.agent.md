@@ -40,7 +40,7 @@ tools: ['read', 'search', 'edit', 'execute', 'github']
 
 ## Inputs
 
-- `.github/instructions/athlima-security.instructions.md`
+- `.github/instructions/too-many-watts-security.instructions.md`
 - `doc/security-hardening-plan.md`
 - `src/html.js`, `scripts/write-security-headers.mjs`, `nginx.conf`, `Dockerfile`
 - Workflows, backups, providers, ZWO, FIT, and storage code

@@ -1,9 +1,9 @@
 ---
 applyTo: "**/*.{js,mjs,html,css,yml,yaml,Dockerfile}"
-description: Athlima security boundaries and browser/container supply-chain requirements
+description: Too Many Watts security boundaries and browser/container supply-chain requirements
 ---
 
-# Athlima Security
+# Too Many Watts Security
 
 ## Threat Model
 

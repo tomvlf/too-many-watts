@@ -10,7 +10,7 @@
 ## Phase B: Consolidate Workflows
 
 1. Use reusable SKILL.md files for feature, bug, test, review, security, migration, E2E, and Docker/release work.
-2. Ignore framework-generic instructions that conflict with browser-only Athlima behavior.
+2. Ignore framework-generic instructions that conflict with browser-only Too Many Watts behavior.
 3. Add new skills only when a workflow recurs and cannot be represented by a standards pointer.
 
 ## Phase C: Enforce Quality

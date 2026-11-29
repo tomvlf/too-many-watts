@@ -1,11 +1,11 @@
 ---
 name: test-generation
-description: Generate meaningful Jest or Playwright coverage for Athlima business logic, browser journeys, storage, imports, and release behavior.
+description: Generate meaningful Jest or Playwright coverage for Too Many Watts business logic, browser journeys, storage, imports, and release behavior.
 ---
 
 # Test Generation
 
-Use `.github/instructions/athlima-testing.instructions.md`.
+Use `.github/instructions/too-many-watts-testing.instructions.md`.
 
 1. Prefer the nearest Jest test or Playwright only for a real critical browser journey.
 2. Assert observable outcomes and failure semantics.

@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report reproducible Athlima behavior
+about: Report reproducible Too Many Watts behavior
 title: "[Bug]: "
 labels: bug
 ---

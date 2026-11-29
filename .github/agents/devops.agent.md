@@ -42,7 +42,7 @@ tools: ['read', 'search', 'edit', 'execute', 'github']
 - `.github/dependabot.yml`
 - `Dockerfile`, `.dockerignore`, Compose/Caddy/Nginx files
 - `README.md`, `doc/backend.md`, `scripts/write-security-headers.mjs`
-- `.github/instructions/athlima-security.instructions.md`
+- `.github/instructions/too-many-watts-security.instructions.md`
 
 ## Outputs
 

@@ -29,7 +29,7 @@ tools: ['read', 'search', 'execute']
 
 - Must not declare skipped tests, mocked-only hardware, or static analysis as proof of runtime behavior.
 - Must not approve changes that weaken security or erase loss/recovery semantics.
-- Must not treat generic framework guidance as policy over Athlima standards.
+- Must not treat generic framework guidance as policy over Too Many Watts standards.
 - Must not commit or merge unless explicitly requested.
 
 ## Escalation

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Athlima critical browser journeys', () => {
+test.describe('Too Many Watts critical browser journeys', () => {
     test('loads the dashboard and switches routes', async ({page}) => {
         await page.goto('/');
         await expect(page).toHaveTitle(/Too Many Watts/);

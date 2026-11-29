@@ -1,9 +1,9 @@
 ---
 applyTo: "**/{Dockerfile,.dockerignore,compose*.yaml,Caddyfile,nginx.conf,.github/workflows/*.yml,.github/workflows/*.yaml,.github/dependabot.yml,scripts/*.mjs}"
-description: Athlima container, hosting, CI/CD, and release standards
+description: Too Many Watts container, hosting, CI/CD, and release standards
 ---
 
-# Athlima DevOps Standards
+# Too Many Watts DevOps Standards
 
 ## CI Gates
 

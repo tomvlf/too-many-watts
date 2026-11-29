@@ -1,6 +1,6 @@
 ---
 name: bug-fixing
-description: Reproduce and fix Athlima defects with a smallest-reliable test, preserving browser state, storage, and domain invariants.
+description: Reproduce and fix Too Many Watts defects with a smallest-reliable test, preserving browser state, storage, and domain invariants.
 ---
 
 # Bug Fixing

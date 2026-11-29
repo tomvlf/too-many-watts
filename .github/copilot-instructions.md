@@ -4,11 +4,11 @@ Read [AGENTS.md](../AGENTS.md) before changing the repository.
 
 Load these shared files as needed:
 
-- [Athlima Standards](./instructions/athlima-standards.instructions.md)
-- [Athlima Security](./instructions/athlima-security.instructions.md)
-- [Athlima Testing](./instructions/athlima-testing.instructions.md)
-- [Athlima DevOps](./instructions/athlima-devops.instructions.md)
-- [Athlima Product](./instructions/athlima-product.instructions.md)
+- [Too Many Watts Standards](./instructions/too-many-watts-standards.instructions.md)
+- [Too Many Watts Security](./instructions/too-many-watts-security.instructions.md)
+- [Too Many Watts Testing](./instructions/too-many-watts-testing.instructions.md)
+- [Too Many Watts DevOps](./instructions/too-many-watts-devops.instructions.md)
+- [Too Many Watts Product](./instructions/too-many-watts-product.instructions.md)
 
 Load the repository role matching the task:
 

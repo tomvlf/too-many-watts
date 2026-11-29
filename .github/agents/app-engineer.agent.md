@@ -1,5 +1,5 @@
 ---
-description: Implement and debug the Athlima browser application, Coach, storage, device, FIT, and workout flows
+description: Implement and debug the Too Many Watts browser application, Coach, storage, device, FIT, and workout flows
 name: Application Engineer
 tools: ['read', 'search', 'edit', 'execute']
 ---

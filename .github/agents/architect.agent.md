@@ -1,5 +1,5 @@
 ---
-description: Architecture, requirements, planning, and repository task decomposition for the Athlima browser application
+description: Architecture, requirements, planning, and repository task decomposition for the Too Many Watts browser application
 name: Architect
 tools: ['read', 'search', 'edit', 'execute']
 ---

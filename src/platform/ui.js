@@ -311,7 +311,7 @@ export async function launchPlatform(root) {
         return html`
             <p class="settings-lede">Pair the trainer and sensors that power your ride. Connections use Bluetooth from this browser; nothing is sent to a server.</p>
             ${!navigator.bluetooth ? html`<p class="settings-callout" role="alert"><strong>Web Bluetooth is unavailable.</strong>
-                Use Chrome or Edge on a supported device and open Athlima over HTTPS or localhost. ANT+ requires Web Serial or WebUSB.</p>` : ''}
+                Use Chrome or Edge on a supported device and open Too Many Watts over HTTPS or localhost. ANT+ requires Web Serial or WebUSB.</p>` : ''}
             <div class="settings-facts">
                 <div><span>Connected</span><strong>${connected} of ${Object.keys(devices).length}</strong></div>
                 <div><span>Bluetooth</span><strong>${navigator.bluetooth ? 'Available' : 'Unavailable'}</strong></div>

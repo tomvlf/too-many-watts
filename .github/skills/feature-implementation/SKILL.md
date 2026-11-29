@@ -1,6 +1,6 @@
 ---
 name: feature-implementation
-description: Implement an Athlima browser feature through the existing module boundaries, event bus, storage, Coach, UI, test, and documentation conventions.
+description: Implement an Too Many Watts browser feature through the existing module boundaries, event bus, storage, Coach, UI, test, and documentation conventions.
 ---
 
 # Feature Implementation

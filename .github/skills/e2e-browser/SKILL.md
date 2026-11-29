@@ -1,6 +1,6 @@
 ---
 name: e2e-browser
-description: Verify critical Athlima browser journeys and responsive behavior with Playwright.
+description: Verify critical Too Many Watts browser journeys and responsive behavior with Playwright.
 ---
 
 # E2E Browser

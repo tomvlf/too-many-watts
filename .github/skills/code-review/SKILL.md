@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review Athlima changes for correctness, tests, security, accessibility, performance, documentation, and merge readiness.
+description: Review Too Many Watts changes for correctness, tests, security, accessibility, performance, documentation, and merge readiness.
 ---
 
 # Code Review

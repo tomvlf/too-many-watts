@@ -65,10 +65,10 @@ Jest/jsdom/Node tests, fixtures, skipped-test interpretation, browser smoke test
 
 ## Contradictions
 
-- Generic task instructions require per-subtask approval and automatic staging/committing. Athlima instructions do not establish that rule and the consolidated system requires explicit authorization for commits/publishing.
+- Generic task instructions require per-subtask approval and automatic staging/committing. Too Many Watts instructions do not establish that rule and the consolidated system requires explicit authorization for commits/publishing.
 - Generic HTML/CSS guidance bans magenta and hot accent colors, while the repository explicitly uses cyberpunk magenta/cyan/yellow and brand guidelines. Repository guidance takes precedence.
 - Generic frameworks include SQL/backend/Vue/TypeScript patterns that do not apply to this browser-only ES-module application.
-- Generic task instructions treat `/tasks` and a Junior Developer audience as defaults. Athlima has no such convention.
+- Generic task instructions treat `/tasks` and a Junior Developer audience as defaults. Too Many Watts has no such convention.
 - Generic security instructions contain broad server/SQL/JWT examples not grounded in the browser-only architecture.
 
 ## Missing Guidance
@@ -86,7 +86,7 @@ Jest/jsdom/Node tests, fixtures, skipped-test interpretation, browser smoke test
 AGENTS.md
 CLAUDE.md
 .clinerules
-.cursor/rules/athlima.mdc
+.cursor/rules/too-many-watts.mdc
 .github/
   agents/
     architect.agent.md
@@ -95,8 +95,8 @@ CLAUDE.md
     devops.agent.md
     reviewer.agent.md
   instructions/
-    athlima-standards.instructions.md
-    athlima-security.instructions.md
+    too-many-watts-standards.instructions.md
+    too-many-watts-security.instructions.md
   copilot-instructions.md
 doc/
   agent-system.md

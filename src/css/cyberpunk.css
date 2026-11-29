@@ -715,7 +715,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     align-items: end;
     gap: 32px;
     overflow: hidden;
-    min-height: 230px;
+    min-height: 210px;
     padding: clamp(28px, 4vw, 44px);
     border: 0;
     border-radius: 22px;
@@ -822,7 +822,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
 
 #legacy-slot coaching-panel .coach-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2px 18px;
+    gap: 4px 24px;
 }
 
 #legacy-slot coaching-panel .coach-fields label,
@@ -988,7 +988,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
 }
 
 #legacy-slot coaching-panel details {
-    margin: 16px 0 0;
+    margin: 18px 0 0;
     border-top: 1px solid #dce5ed;
 }
 
@@ -997,7 +997,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     min-height: 44px;
     padding: 14px 30px 4px 0;
     color: var(--tmw-navy);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 720;
     list-style: none;
 }
@@ -1157,6 +1157,14 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     border-radius: 18px;
 }
 
+#legacy-slot coaching-panel .coach-card > h3 {
+    margin: 0 0 16px;
+    color: var(--tmw-navy);
+    font-size: 17px;
+    font-weight: 760;
+    letter-spacing: -.02em;
+}
+
 #legacy-slot .coach-card--next {
     border-top: 3px solid var(--tmw-blue);
     background: linear-gradient(180deg, #fff 0%, #f7fbff 100%);
@@ -1179,18 +1187,19 @@ body[data-route="coach"] #legacy-slot coaching-panel {
 }
 
 #legacy-slot .coach-actions {
-    gap: 18px 24px;
+    gap: 14px 24px;
 }
 
 #legacy-slot .coach-actions > div {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    gap: 8px;
 }
 
 #legacy-slot .coach-actions p {
     max-width: 42ch;
-    margin: 10px 0 0;
+    margin: 0;
 }
 
 #legacy-slot .coach-disclaimer {

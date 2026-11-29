@@ -308,8 +308,7 @@ class CoachingPanel extends HTMLElement {
         return `<div class="coach-ftp" data-coach-ftp>
             <label for="coach-ftp-value">FTP (watts)</label>
             <div class="coach-ftp--row">
-                <input id="coach-ftp-value" name="ftp" type="number" min="1" max="1500" step="5"
-                    value="${escape(value)}" placeholder="e.g. 250" ${locked ? 'disabled' : ''}>
+                <input id="coach-ftp-value" name="ftp" type="number" value="${escape(value)}" placeholder="e.g. 250" ${locked ? 'disabled' : ''}>
                 <button type="button" data-coach="ftp" ${locked ? 'disabled' : ''}>${value ? 'Update FTP' : 'Set FTP'}</button>
             </div>
             <p class="muted">${locked

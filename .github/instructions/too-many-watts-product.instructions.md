@@ -1,9 +1,9 @@
 ---
 applyTo: "**/{src/**/*.js,test/**/*.js,doc/**/*.md,README.md,brand-guidelines.md}"
-description: Athlima product, domain, accessibility, and brand standards
+description: Too Many Watts product, domain, accessibility, and brand standards
 ---
 
-# Athlima Product Standards
+# Too Many Watts Product Standards
 
 ## Product Boundaries
 

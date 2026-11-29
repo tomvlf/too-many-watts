@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Propose Athlima work with clear acceptance criteria
+about: Propose Too Many Watts work with clear acceptance criteria
 title: "[Feature]: "
 labels: enhancement
 ---

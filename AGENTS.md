@@ -4,15 +4,15 @@ Read this file first, then load only the shared or agent-specific instructions n
 
 ## Repository Reality
 
-Too Many Watts / Athlima is a browser-only indoor training application. It is Parcel-bundled ES-module JavaScript, with no TypeScript or application backend. Training logic, Coach plans, rides, IndexedDB data, and settings execute in the browser. Intervals.icu is an optional direct browser integration.
+Too Many Watts is a browser-only indoor training application. It is Parcel-bundled ES-module JavaScript, with no TypeScript or application backend. Training logic, Coach plans, rides, IndexedDB data, and settings execute in the browser. Intervals.icu is an optional direct browser integration.
 
 ## Required Reading
 
-- For project conventions: `.github/instructions/athlima-standards.instructions.md`
-- For security-sensitive work: `.github/instructions/athlima-security.instructions.md`
-- For testing: `.github/instructions/athlima-testing.instructions.md`
-- For Docker, CI/CD, and releases: `.github/instructions/athlima-devops.instructions.md`
-- For product/domain and brand behavior: `.github/instructions/athlima-product.instructions.md`
+- For project conventions: `.github/instructions/too-many-watts-standards.instructions.md`
+- For security-sensitive work: `.github/instructions/too-many-watts-security.instructions.md`
+- For testing: `.github/instructions/too-many-watts-testing.instructions.md`
+- For Docker, CI/CD, and releases: `.github/instructions/too-many-watts-devops.instructions.md`
+- For product/domain and brand behavior: `.github/instructions/too-many-watts-product.instructions.md`
 - For the task's architecture or domain: `README.md`, `doc/code-guide.md`, `doc/coaching.md`, `doc/backend.md`, or `doc/intervals-guide.md`
 - For the selected role: `.github/agents/<agent>.agent.md`
 
@@ -82,14 +82,14 @@ domain rule. Use these route and behavior boundaries before searching broadly.
 - Test by name: `npm test -- --runInBand test/platform/ride.test.js -t "test name"`
 - Full tests: `npm test -- --runInBand`
 - Production build: `npm run build`
-- Container build: `podman build -t athlima:local .` or `docker build -t athlima:local .`
+- Container build: `podman build -t too-many-watts:local .` or `docker build -t too-many-watts:local .`
 
 ## Execution Rules
 
 - Preserve browser-only and local-data behavior. Do not introduce an account server or server-side Coach.
 - Follow the smallest relevant test first, then the build or runtime check that covers changed behavior.
 - Do not silently convert unavailable sensor/provider/history data into zero or an empty success.
-- Preserve unit, ID, storage, Trusted Types, mobile-layout, and backup invariants in `.github/instructions/athlima-standards.instructions.md`.
+- Preserve unit, ID, storage, Trusted Types, mobile-layout, and backup invariants in `.github/instructions/too-many-watts-standards.instructions.md`.
 - Do not commit, push, open a PR, alter GitHub Settings, or publish an image unless the user explicitly requests that operation.
 - Stop and escalate when requirements are ambiguous, data formats or storage schemas may change incompatibly, security boundaries are unclear, or repository settings are required.
 

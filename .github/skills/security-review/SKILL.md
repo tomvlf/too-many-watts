@@ -1,11 +1,11 @@
 ---
 name: security-review
-description: Review Athlima source, dependencies, secrets, browser sinks, imports, container configuration, and GitHub Actions for security risk.
+description: Review Too Many Watts source, dependencies, secrets, browser sinks, imports, container configuration, and GitHub Actions for security risk.
 ---
 
 # Security Review
 
-Use `.github/instructions/athlima-security.instructions.md`.
+Use `.github/instructions/too-many-watts-security.instructions.md`.
 
 1. Trace untrusted ZWO, FIT, backup, provider, URL, and browser input to its sink.
 2. Check CSP, Trusted Types, secrets, storage, transaction, and recovery behavior.
