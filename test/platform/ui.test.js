@@ -118,7 +118,8 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(activate).toHaveBeenCalledTimes(1);
 
     await go('plan');
-    expect(root.textContent).toContain('Create your training plan');
+    expect(document.body.dataset.route).toBe('coach');
+    expect(root.textContent).toContain('on-device Coach');
     await go('activities');
     expect(root.textContent).toContain('Your activities will appear here');
     await go('progress');

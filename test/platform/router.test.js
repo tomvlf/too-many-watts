@@ -30,3 +30,9 @@ test('sends the retired devices route to settings', () => {
     expect(parsePlatformRoute('#/devices')).toEqual({route: 'settings', selectedId: ''});
     expect(routes.devices).toBeUndefined();
 });
+
+test('sends the retired training plan route to the Coach page', () => {
+    expect(parsePlatformRoute('#/plan')).toEqual({route: 'coach', selectedId: ''});
+    expect(routes.plan).toBeUndefined();
+    expect(moreRoutes).not.toContain('plan');
+});

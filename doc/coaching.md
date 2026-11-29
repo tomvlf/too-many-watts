@@ -116,13 +116,13 @@ that the athlete is an adult (18 or older); it does not collect a date of birth.
    not an automatic rejection: 90 days is a heuristic and not a validated
    physiological expiry date.
 
-Once a plan is active, Coach shows the goal countdown, current phase, next
-session and upcoming sessions, plus post-ride feedback, plan adjustments and a
-**Why this plan?** explanation. The **Training plan** page shows the whole plan:
-progress towards the goal and the next session, a colour-coded phase timeline
-with a plain-language legend, and the plan week by week (this week open, the next
-four weeks listed, earlier and later weeks folded away). Recent plan changes and
-the technical planning rationale are kept in collapsed sections.
+Once a plan is active, the **Coach** page shows the whole plan in one place:
+the goal countdown, current phase, week and completion progress, the next
+session, post-ride feedback and plan adjustments, a colour-coded phase timeline
+with a plain-language legend, and the plan week by week (this week open, the
+next four weeks listed, earlier and later weeks folded away). A
+**Why this plan?** section keeps recent plan changes and the technical planning
+rationale in collapsed sections.
 
 Sessions come from the built-in workout library where possible. For each day,
 the Coach decides the session family, available duration and earned progression
@@ -877,7 +877,7 @@ prediction. See [reading and running tests](code-guide.md#reading-and-running-te
 for the terminology.
 
 ```sh
-npm test -- --runInBand test/coaching test/views/training-calendar.test.js test/platform/plan-view.test.js
+npm test -- --runInBand test/coaching test/views/training-calendar.test.js test/views/plan-schedule.test.js
 npm test -- --runInBand   # full suite, including IndexedDB, service-worker and backup tests
 npm run build
 ```

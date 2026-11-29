@@ -60,6 +60,9 @@ test('coaching forms create a persistent plan that appears and adapts in the exi
         await panel.submit({target: generate, preventDefault() {}, submitter: {value: 'generate'}});
         expect(panel.querySelector('[role=alert]')).toBeNull();
         expect(service.data.plan.revision).toBe(1);
+        expect(panel.textContent).toContain('Plan at a glance');
+        expect(panel.textContent).toContain('Week by week');
+        expect(panel.textContent).toContain('This week');
         const sessions = service.data.plan.workouts;
         service.data.plan.workouts = [];
         panel.render();
@@ -94,6 +97,21 @@ test('coaching forms create a persistent plan that appears and adapts in the exi
     } finally {
         panel.remove();
         calendar.remove();
+    }
+});
+
+test('an archived plan returns the Coach page to the setup form and keeps its history note', async () => {
+    const service = await initializeCoaching(new IDBFactory());
+    const panel = new CoachingPanel();
+    document.body.append(panel);
+    try {
+        service.data.plan = {status: 'archived'};
+        panel.render();
+        expect(panel.textContent).toContain('Set up your next plan');
+        expect(panel.textContent).toContain('Its history is kept');
+        expect(panel.textContent).not.toContain('Week by week');
+    } finally {
+        panel.remove();
     }
 });
 

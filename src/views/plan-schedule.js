@@ -1,14 +1,11 @@
 /*
- * plan-view.js: renders the Training plan page.
- *
- * The plan is shown as answers to three rider questions: where am I in the plan, what do I ride
- * this week, and what comes next. Technical planner output (rationales, revisions) stays available
- * in collapsed sections instead of leading the page. Plan text is interpolated as text.
+ * plan-schedule.js: renders a Coach plan's schedule: the phase timeline and the plan week by
+ * week. The Coach page embeds it so goal, guidance and the full schedule live on one page.
+ * Sessions are shown with their day, effort and outcome; plan text is interpolated as text.
  */
 
 import { FAMILIES } from '../coaching/workouts.js';
 import { RUN_TITLES } from '../coaching/running.js';
-import { mobileDetails } from './format.js';
 import { html } from '../html.js';
 
 const PHASES = {
@@ -30,13 +27,6 @@ const STATUS = {
     scheduled: ['Planned', 'planned'], completed: ['Done', 'done'], substituted: ['Done (other ride)', 'done'],
     missed: ['Missed', 'missed'], failed: ['Not completed', 'missed'],
 };
-const GOAL_TYPES = {
-    general_fitness: 'General fitness', ftp_improvement: 'Raise FTP', gran_fondo: 'Gran fondo', climbing: 'Climbing',
-    time_trial: 'Time trial', road_race: 'Road race', criterium: 'Criterium', sprint: 'Sprinting',
-    long_distance_completion: 'Long-distance ride',
-    general_running: 'General running fitness', first_5k: 'First 5 km', run_5k: '5 km race', run_10k: '10 km race',
-    half_marathon: 'Half marathon', marathon: 'Marathon', ultra_trail: 'Ultra / trail',
-};
 // Run plans reuse the cycling layout; only the words change.
 const WORDS = {
     cycling: {session: 'ride', sessions: 'rides', act: 'Ride', prepare: 'Prepare to ride', other: 'other ride', families: FAMILY_LABELS},
@@ -48,8 +38,8 @@ const WORDS = {
  */
 const wordsFor = plan => WORDS[plan?.sport === 'running' || plan?.workouts?.[0]?.sport === 'running' ? 'running' : 'cycling'];
 
-// Small helpers that turn plan data into the words and marks the page shows: names, date ranges,
-// day counts and status chips.
+// Small helpers that turn plan data into the words and marks the schedule shows: names, date
+// ranges, day counts and status chips.
 const phaseName = type => PHASES[type]?.[0] || String(type ?? '').replaceAll('_', ' ');
 /**
  * Format a calendar-only date in UTC so the displayed day does not shift with the browser's time
@@ -69,6 +59,8 @@ const sessionName = (workout, words = WORDS.cycling) => workout.libraryName || w
 const sessionKind = (workout, words = WORDS.cycling) => workout.libraryName && words.families[workout.family]
     ? `${words.families[workout.family]} · ` : '';
 const badge = (text, kind = '') => html`<span class="plan-chip ${kind}">${text}</span>`;
+/** Keep an unknown provider/planner phase type inside a valid class token. */
+const workoutPhase = type => String(type ?? '').replace(/[^a-z0-9_-]/gi, '');
 
 /**
  * Describe a session's day, effort and outcome. An unresolved past date is shown as not yet logged
@@ -114,9 +106,6 @@ function weekBlock(week, index, workouts, day, open, words) {
     </details>`;
 }
 
-/** Keep an unknown provider/planner phase type inside a valid class token. */
-const workoutPhase = type => String(type ?? '').replace(/[^a-z0-9_-]/gi, '');
-
 /**
  * Draw phase lengths proportionally across the plan, position today's marker and include a text
  * legend so colours are not the only explanation.
@@ -135,21 +124,28 @@ function timeline(plan, day) {
             <span>${PHASES[type]?.[1] || ''}</span></li>`)}</ul>`;
 }
 
+// Same compact expandable section the platform pages use. Rebuilt here instead of importing from
+// the platform layer, which owns page composition; the id keeps the platform's remembered
+// mobile open/closed state working.
+const compactSection = (id, title, body) => html`<details class="mobile-details" data-mobile-details="${id}" open>
+    <summary>${title}</summary><div class="mobile-details-body">${body}</div></details>`;
+
 /**
- * Renders the Training plan page for the current Coach data.
+ * Renders a Coach plan's schedule for embedding in the Coach page.
  *
- * @param {object|null} data - Coaching data with `plan` and `goal`.
+ * @param {object|null} plan - The active plan with `workouts`, `weeks`, `phases` and dates.
  * @param {string} day - The rider's local ISO day.
- * @returns {string} HTML markup for the page content.
+ * @returns {object} HTML fragment for the schedule sections, empty without a plan.
  */
-export function renderPlan(data, day) {
-    const plan = data?.plan;
-    if(!plan) {
-        return html`<section class="panel plan-empty"><h2>No training plan yet</h2>
-            <p>The Coach builds a plan around your goal, the days you can ride and your recent training.
-            It takes about two minutes to set up.</p><a class="button" href="#/coach">Create your training plan</a></section>`;
-    }
+export function renderPlanSchedule(plan, day) {
+    if(!plan) return html``;
+    const words = wordsFor(plan);
     const workouts = [...plan.workouts].sort((a, b) => a.date.localeCompare(b.date));
+    if(!workouts.length) {
+        return html`<section class="panel plan-weeks"><h2>Week by week</h2>
+            <p class="muted">No sessions fit within your current availability and training-load limits.
+            Review your available days and hours in the setup form, then archive and regenerate the plan.</p></section>`;
+    }
     const weeks = plan.weeks?.length ? plan.weeks : [{id: 'all', startDate: plan.startDate, endDate: plan.endDate}];
     /**
      * Find sessions for a week by ID, retaining older records whose missing/stale week IDs can
@@ -158,62 +154,17 @@ export function renderPlan(data, day) {
     const inWeek = week => workouts.filter(w => week.id === 'all' || w.weekId === week.id
         || (!weeks.some(x => x.id === w.weekId) && w.date >= week.startDate && w.date <= week.endDate));
     const currentIndex = weeks.findIndex(w => w.startDate <= day && w.endDate >= day);
-    const phase = plan.phases.find(p => p.startDate <= day && p.endDate >= day);
-    const due = workouts.filter(w => w.date <= day);
-    const done = due.filter(isDone).length;
-    const next = workouts.find(w => w.status === 'scheduled' && w.date >= day);
-    const toGo = daysBetween(day, plan.endDate);
-    const elapsed = Math.min(100, Math.max(0, daysBetween(plan.startDate, day) / Math.max(1, daysBetween(plan.startDate, plan.endDate)) * 100));
-    const archived = plan.status === 'archived';
-    const goal = data.goal || {};
-    const stat = (value, label) => html`<div><strong>${value}</strong><span>${label}</span></div>`;
-    const words = wordsFor(plan);
 
     const past = currentIndex < 0 ? weeks.filter(w => w.endDate < day) : weeks.slice(0, currentIndex);
     const upcoming = currentIndex < 0 ? weeks.filter(w => w.startDate > day) : weeks.slice(currentIndex + 1);
     const block = (week, open = false) => weekBlock(week, weeks.indexOf(week), inWeek(week), day, open, words);
 
-    return html`${archived ? html`<div class="coach-notice">This plan has been archived. <a href="#/coach">Create a new plan in Coach</a>.</div>` : ''}
-        <section class="panel plan-overview">
-            <div class="plan-overview-head">
-                <div><p class="eyebrow">${GOAL_TYPES[goal.type] || 'Your goal'}${goal.priority ? ` · Priority ${goal.priority}` : ''}</p>
-                    <h2>${goal.name || 'Your plan'}</h2>
-                    <p class="muted">${dateLabel(plan.startDate, {day: 'numeric', month: 'long', year: 'numeric'})} → ${dateLabel(plan.endDate, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})}</p></div>
-                <a class="button secondary" href="#/coach">Adjust in Coach</a>
-            </div>
-            <div class="coach-stats plan-stats">
-                ${stat(currentIndex >= 0 ? html`${currentIndex + 1}<small>/${weeks.length}</small>` : '--', 'Week')}
-                ${stat(Math.max(0, toGo), toGo === 1 ? 'Day to go' : 'Days to go')}
-                ${stat(due.length ? html`${done}<small>/${due.length}</small>` : '--', 'Sessions done so far')}
-            </div>
-            <div class="coach-progress" role="progressbar" aria-label="Time through plan" aria-valuemin="0" aria-valuemax="100"
-                aria-valuenow="${Math.round(elapsed)}"><i style="width:${elapsed.toFixed(1)}%"></i></div>
-            ${phase ? html`<p class="plan-phase-now">Now: ${badge(phaseName(phase.type), `phase-${workoutPhase(phase.type)}`)} ${PHASES[phase.type]?.[1] || ''}
-                <span class="muted">Until ${dateLabel(phase.endDate)}.</span></p>` : ''}
-            ${next && !archived ? html`<div class="plan-next"><div><span class="eyebrow">${next.date === day ? 'Today' : 'Next session'}</span>
-                <strong>${sessionName(next, words)} · ${hours(next.duration)}</strong>
-                <span class="muted">${dateLabel(next.date, {weekday: 'long', day: 'numeric', month: 'long'})}</span></div>
-                <a class="button" href="#/workout/${encodeURIComponent(next.id)}">${next.date === day ? words.prepare : 'View session'}</a></div>` : ''}
-        </section>
-        <section class="panel">${mobileDetails('plan-timeline', 'Plan at a glance', html`<h2 class="desktop-section-title">Plan at a glance</h2>${timeline(plan, day)}`)}</section>
-        ${workouts.length ? html`<section class="panel plan-weeks"><h2>Week by week</h2>
+    return html`<section class="panel">${compactSection('plan-timeline', 'Plan at a glance',
+        html`<h2 class="desktop-section-title">Plan at a glance</h2>${timeline(plan, day)}`)}</section>
+        <section class="panel plan-weeks"><h2>Week by week</h2>
             ${currentIndex >= 0 ? block(weeks[currentIndex], true) : ''}
             ${upcoming.length ? html`<h3>Coming up</h3>${upcoming.slice(0, 4).map((w, i) => block(w, currentIndex < 0 && i === 0))}` : ''}
             ${upcoming.length > 4 ? html`<details class="plan-past"><summary>Later weeks (${upcoming.length - 4})</summary>${upcoming.slice(4).map(w => block(w))}</details>` : ''}
             ${past.length ? html`<details class="plan-past"><summary>Earlier weeks (${past.length})</summary>${past.map(w => block(w))}</details>` : ''}
-        </section>` : html`<section class="panel"><h2>No sessions scheduled</h2>
-            <p>No ${words.sessions} fit within your current availability and training-load limits. Check your available days and hours in Coach,
-            then create a new plan.</p><a class="button secondary" href="#/coach">Review Coach</a></section>`}
-        <section class="panel plan-more">
-            <details><summary>Recent changes to your plan (${plan.adaptations.length})</summary>
-                ${plan.adaptations.length ? html`<ul class="plan-changes">${plan.adaptations.slice(-10).reverse().map(a => html`<li>
-                    <span class="muted">${new Date(a.timestamp).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'})}</span>
-                    ${a.reasoning}</li>`)}</ul>`
-                    : html`<p class="muted">The Coach adjusts your plan after recorded ${words.sessions}, feedback or missed sessions. Changes will be listed here.</p>`}
-            </details>
-            <details><summary>How this plan was built</summary><p>${plan.rationale}</p>
-                ${phase?.rationale ? html`<p><strong>Current phase:</strong> ${phase.rationale}</p>` : ''}
-                ${currentIndex >= 0 && weeks[currentIndex].rationale ? html`<p><strong>This week:</strong> ${weeks[currentIndex].rationale}</p>` : ''}
-            </details>
         </section>`;
 }

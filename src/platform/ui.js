@@ -18,7 +18,6 @@ import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, 
 import { html, raw, setHTML, insertHTML } from '../html.js';
 import { activityLists, historyActivityRow, localActivityRow, renderActivityOverview, renderActivityStreamData } from './activities.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
-import { renderPlan } from './plan-view.js';
 import { ridePowerZone, rideTimeline, ridePosition, rideProfile } from './ride.js';
 import { mountVersions, versionMarkup } from './version.js';
 import { requestPersistentStorage, storageStatus } from '../storage/persist.js';
@@ -37,7 +36,6 @@ const icons = {
     player: icon('<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16h5.5L9.5 9h6L18 16M6 16 9.5 9M11.5 16l4-7M9.5 9l-.4-1.5M7.6 7.5h3M15.5 9 15 6.5h2"/>'),
     coach: icon('<path d="M4 5h16v11h-9l-4 4v-4H4z"/><path d="M8 9h8M8 12.5h5"/>'),
     more: icon(`${dot(5.5, 12)}${dot(12, 12)}${dot(18.5, 12)}`),
-    plan: icon('<path d="M5 21V4"/><path d="M5 4.5h11.5l-2.2 3.75 2.2 3.75H5"/>'),
     library: icon(`<path d="M9 6.5h11M9 12h11M9 17.5h11"/>${dot(4.5, 6.5)}${dot(4.5, 12)}${dot(4.5, 17.5)}`),
     activities: icon('<path d="M3 12h4l2.5-6 5 12 2.5-6H21"/>'),
     progress: icon('<path d="M6 19v-6M12 19V6M18 19v-9"/>'),
@@ -648,9 +646,6 @@ export async function launchPlatform(root) {
             </div>
         </article>`;
     }
-    function plan(data) {
-        return renderPlan(data, today(data));
-    }
     /**
      * Show normalized history alongside pending/device-only FIT recordings without duplicating the
      * same ride. File actions reflect which local/provider data is available.
@@ -1047,8 +1042,7 @@ export async function launchPlatform(root) {
         legacy.hidden = !['calendar', 'coach', 'editor'].includes(route);
         setHTML(content, route === 'player' ? player() : route === 'dashboard' ? dashboard(data) : route === 'library' ? renderLibrary(db.workouts, libraryFilters,
             {page: libraryPage, pageSize: mobile ? 6 : Infinity})
-            : route === 'workout' ? details(data) : route === 'plan' ? plan(data)
-                : route === 'activities' ? activities(data) : route === 'progress' ? progress(data)
+            : route === 'workout' ? details(data) : route === 'activities' ? activities(data) : route === 'progress' ? progress(data)
                     : route === 'settings' ? settings()
                         : route === 'coach' ? html`<p class="muted">Your on-device Coach plans around your goal, schedule and ride history.</p>` : html``);
         updateRideBanner();
@@ -1733,7 +1727,7 @@ export async function launchPlatform(root) {
                 if(version !== stateVersion) return;
                 try { state = estimateState(data.activities, data.profile, today(data)); }
                 catch(error) { report(`Training load could not be calculated: ${error.message}`, true); }
-                if(['dashboard', 'progress', 'plan', 'activities'].includes(route)) render();
+                if(['dashboard', 'progress', 'activities'].includes(route)) render();
             }, error => {
                 if(version === stateVersion) report(`Training load could not be calculated: ${error.message}`, true);
             });

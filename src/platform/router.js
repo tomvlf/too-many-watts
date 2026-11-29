@@ -5,7 +5,6 @@
 export const routes = Object.freeze({
     dashboard: ['Overview', 'Your training, in focus'],
     calendar: ['Training calendar', 'Make room for progress'],
-    plan: ['Training plan', 'A purposeful path to your goal'],
     coach: ['Coach', 'Guidance grounded in your training'],
     library: ['Workout library', 'Find your next session'],
     workout: ['Workout details', 'Know the work ahead'],
@@ -23,12 +22,13 @@ export const mobileTabs = Object.freeze([
 ]);
 
 export const moreRoutes = Object.freeze([
-    'plan', 'library', 'activities', 'progress', 'settings',
+    'library', 'activities', 'progress', 'settings',
 ]);
 
 /** Retired routes that now live inside another page. */
 export const routeAliases = Object.freeze({
     devices: 'settings',
+    plan: 'coach',
 });
 
 export const openOnMobile = new Set(['Up next', 'workout-notes', 'calendar-month']);

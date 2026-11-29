@@ -69,9 +69,12 @@ and reopens from its cache when you are offline.
 Each card carries the category, duration, interval count, cadence prescription and a power
 profile drawn from the session's own targets.
 
-### Training plan — the whole block at a glance
+### Coach — goals, the whole plan and adjustments
 
-![Training plan page with the goal, week count, days to go, today's session and a phase timeline from Baseline to Taper](doc/images/screenshots/plan.webp)
+![Coach page with the plan schedule, today's session review, the training goal card and the coming sessions](doc/images/screenshots/coach.webp)
+
+The Coach page holds the goal, the full plan week by week with a phase timeline, today's
+session, feedback and plan adjustments.
 
 ### Calendar — the next session is always visible
 
@@ -80,10 +83,6 @@ profile drawn from the session's own targets.
 ### Activities — the work you actually did
 
 ![Activities page with weekly and monthly totals, fitness/fatigue/form, and recorded rides with power profiles](doc/images/screenshots/activities.webp)
-
-### Coach — goals, feedback and adjustments
-
-![Coach page with today's session review, the training goal card and the coming sessions](doc/images/screenshots/coach.webp)
 
 ### Settings — profile, integrations and backups
 
@@ -109,7 +108,7 @@ The Coach is a local rules engine, so you can always ask what it is thinking:
 - **Plan from your real week.** Availability in minutes per day, a long-ride day, typical
   and maximum weekly hours, experience, and a dated goal.
 - **Phases to race day.** Baseline, base, build, event-specific and taper, with recovery
-  weeks built in. The plan page shows where you are and what comes next.
+  weeks built in. The Coach page shows where you are and what comes next.
 - **Sessions chosen for the moment.** Recovery is preferred when readiness signals or recent
   load call for it; quality work only when history supports it. **Train Now** picks an
   ad-hoc session without changing the plan.

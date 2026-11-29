@@ -1,6 +1,7 @@
 /*
  * The coaching setup form and plan dashboard: collect availability and goals,
- * show upcoming sessions, record session feedback, and offer history backup.
+ * show the whole plan (goal, schedule week by week, phase timeline), record
+ * session feedback, and offer history backup.
  * Form submissions call the coaching service, which owns saved data and plan rules.
  *
  * connectedCallback listens when <coaching-panel> joins the page;
@@ -16,6 +17,7 @@ import { coachingService, coachingData } from '../coaching/service.js';
 import { GOALS, RUN_GOALS, DEFAULTS, localDay, addDays, sportOf, sportForGoalType } from '../coaching/domain.js';
 import { parsePace, thresholdPaceFromRace, formatPace } from '../coaching/running.js';
 import { fileHandler } from '../file.js';
+import { renderPlanSchedule } from './plan-schedule.js';
 import { html, raw, setHTML } from '../html.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
@@ -143,6 +145,7 @@ class CoachingPanel extends HTMLElement {
         const done = workouts.filter(w => ['completed', 'substituted'].includes(w.status)).length;
         const phase = plan.phases.find(p => p.startDate <= today && today <= p.endDate) || plan.phases[0];
         const week = plan.weeks.filter(w => w.startDate <= today).at(-1) || plan.weeks[0];
+        const weekIndex = plan.weeks.findIndex(w => w.startDate <= today && today <= w.endDate);
         const daysLeft = Math.max(0, Math.round((Date.parse(goal.date || plan.endDate) - Date.parse(today)) / 86400000));
         const progress = workouts.length ? Math.round(done / workouts.length * 100) : 0;
         const adultConfirmed = profile.adultAthleteConfirmed === true;
@@ -162,6 +165,7 @@ class CoachingPanel extends HTMLElement {
                         {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}))}</p>
                 </div>
                 <div class="coach-stats">
+                    <div><span>Week</span><strong>${weekIndex >= 0 ? weekIndex + 1 : '--'}<small>${weekIndex >= 0 ? ` / ${plan.weeks.length}` : ''}</small></strong></div>
                     <div><span>Goal in</span><strong>${daysLeft}<small> days</small></strong></div>
                     <div><span>Completed</span><strong>${done}<small> / ${workouts.length}</small></strong></div>
                     <div><span>This week</span><strong>${week ? Math.round(week.scheduledMinutes) : 0}<small> min</small></strong></div>
@@ -178,29 +182,20 @@ class CoachingPanel extends HTMLElement {
                 <p><strong>${overdue} past session${overdue === 1 ? '' : 's'} not yet resolved.</strong>
                     ${running ? 'Runs and activities' : 'Rides'} you recorded are matched automatically. Review the rest so the coach can adapt; missed training is never made up.</p>
                 <button type="button" data-coach="review">Review missed sessions</button></div>` : ''}
-            <div class="coach-grid">
-                <section class="coach-card coach-card--next">
-                    <h3>Next session</h3>
-                    ${next ? `
-                        <p class="coach-next-date">${next.date === today ? 'Today' : escape(dayLabel(next.date, {weekday: 'long', day: 'numeric', month: 'long'}))}</p>
-                        <p class="coach-next-title">${escape(next.title)}</p>
-                        <p class="coach-next-meta">${minutes(next.duration)} · Effort ${escape(next.expectedRpe)}/10 (${escape(RPE[next.expectedRpe] || '')})</p>
-                        <p class="coach-next-desc">${escape(String(next.description ?? "").replace(/^./, c => c.toUpperCase()))}</p>
-                        ${next.date === today && !running
-                            ? `<a class="button" href="#/workout/${encodeURIComponent(next.id)}">Prepare to ride</a>`
-                            : '<a class="button" href="#/calendar">Open calendar</a>'} `
-                        : !adultConfirmed ? '<p class="muted">No session is offered until the adult-confirmation requirement is met.</p>'
-                            : '<p class="muted">No more sessions are planned. Archive this plan and set a new goal to continue.</p>'}
-                </section>
-                <section class="coach-card coach-card--upcoming">
-                    <h3>Coming up</h3>
-                    ${upcoming.length > 1 ? `<ol class="coach-upcoming">${upcoming.slice(1, 7).map(w => `
-                        <li><span>${escape(dayLabel(w.date))}</span><strong>${escape(w.title)}</strong>
-                            <span class="muted">Effort ${escape(w.expectedRpe)}/10</span></li>`).join('')}</ol>
-                        <a href="#/calendar">See full calendar</a>`
-                        : '<p class="muted">Nothing else scheduled.</p>'}
-                </section>
-            </div>
+            <section class="coach-card coach-card--next">
+                <h3>Next session</h3>
+                ${next ? `
+                    <p class="coach-next-date">${next.date === today ? 'Today' : escape(dayLabel(next.date, {weekday: 'long', day: 'numeric', month: 'long'}))}</p>
+                    <p class="coach-next-title">${escape(next.title)}</p>
+                    <p class="coach-next-meta">${minutes(next.duration)} · Effort ${escape(next.expectedRpe)}/10 (${escape(RPE[next.expectedRpe] || '')})</p>
+                    <p class="coach-next-desc">${escape(String(next.description ?? "").replace(/^./, c => c.toUpperCase()))}</p>
+                    ${next.date === today && !running
+                        ? `<a class="button" href="#/workout/${encodeURIComponent(next.id)}">Prepare to ride</a>`
+                        : '<a class="button" href="#/calendar">Open calendar</a>'} `
+                    : !adultConfirmed ? '<p class="muted">No session is offered until the adult-confirmation requirement is met.</p>'
+                        : '<p class="muted">No more sessions are planned. Archive this plan and set a new goal to continue.</p>'}
+            </section>
+            ${renderPlanSchedule(plan, today)}
             ${this.feedbackForm(data)}
             <section class="coach-card">
                 <h3>Adjust your plan</h3>
