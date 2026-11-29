@@ -151,10 +151,14 @@ test('home dashboard renders the stats-first layout and keeps unavailable data e
     expect(root.querySelector('.overview-activities .planned-row')).toBeNull();
 
     // Plan without a Coach profile: goal bars render, but the load bar stays "unavailable", not 0%.
+    // Without a profile the app falls back to the system timezone for "today", so build this
+    // plan's week from today({}) — using the profile-timezone weekStart would be date-dependent.
+    const bareDay = today({});
+    const bareWeekStart = addDays(bareDay, -((weekday(bareDay) + 6) % 7));
     coachingData.mockReturnValue({
         profile: null, goal: null,
         plan: {status: 'active', rationale: 'r', adaptations: [],
-            weeks: [{id: 'week-1', startDate: weekStart, endDate: addDays(weekStart, 6), targetMinutes: 600, targetLoad: 900}],
+            weeks: [{id: 'week-1', startDate: bareWeekStart, endDate: addDays(bareWeekStart, 6), targetMinutes: 600, targetLoad: 900}],
             workouts: []},
         activities: [], snapshots: [],
     });
