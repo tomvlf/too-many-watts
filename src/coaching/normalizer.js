@@ -5,7 +5,7 @@
  * treated as normalized power, a separate effort-weighted estimate.
  */
 
-import { VERSION, positive, mean, metric, localDay, date } from './domain.js';
+import { VERSION, DEFAULTS, positive, mean, metric, localDay, date } from './domain.js';
 import { powerAccumulator } from './power.js';
 import { sports } from './activity-types.js';
 
@@ -83,7 +83,9 @@ export function normalizeActivity(raw, profile = {timeZone: 'UTC'}) {
     if(!ftp && (sport === 'cycling' || power != null)) warnings.push('FTP unavailable; power load unavailable.');
     const tss = intensity == null ? null : raw.duration / 3600 * intensity ** 2 * 100;
     const distance = optional(raw.distance, 'distance', warnings);
-    // Running load: average speed relative to threshold speed; no grade adjustment is available.
+    const elevation = optional(raw.elevation, 'elevation', warnings);
+    // Running load: average speed relative to threshold speed, grade-adjusted with the Minetti 2002
+    // (PMID 12183501) linear gradient approximation. Average speed stays the measured value.
     const thresholdPace = sport === 'running'
         ? optional(raw.thresholdPace ?? profile.thresholdPace ?? null, 'threshold pace', warnings, 120, 900) : null;
     let speed = sport === 'running' && distance > 0 ? distance / raw.duration : null;
@@ -93,12 +95,21 @@ export function normalizeActivity(raw, profile = {timeZone: 'UTC'}) {
     }
     if(sport === 'running' && speed != null && !thresholdPace) warnings.push('Threshold pace unavailable; pace load unavailable.');
     const paceIntensity = speed != null && thresholdPace ? speed / (1000 / thresholdPace) : null;
-    const paceLoad = paceIntensity == null ? null : raw.duration / 3600 * paceIntensity ** 2 * 100;
+    // Grade-adjusted intensity: ascent per metre run times the configured cost factor, floored at 0
+    // because the linear approximation would go negative on very steep descents.
+    const gradeFactor = speed != null && positive(distance)
+        ? Math.max(0, 1 + (elevation ?? 0) / distance * DEFAULTS.runGradeAdjustment) : null;
+    const gradeAdjustedIntensity = gradeFactor != null && thresholdPace
+        ? speed * gradeFactor / (1000 / thresholdPace) : null;
+    const paceLoad = gradeAdjustedIntensity == null ? null : raw.duration / 3600 * gradeAdjustedIntensity ** 2 * 100;
     const hrReserve = hr && profile.maxHeartRate > profile.restingHeartRate &&
         positive(profile.restingHeartRate) ? (hr - profile.restingHeartRate) /
             (profile.maxHeartRate - profile.restingHeartRate) : null;
+    // Banister TRIMP with the male coefficients from DEFAULTS; unlike a squared reserve this keeps
+    // rising with intensity, but it stays a labelled estimate rather than a clinical measurement.
     const hrLoad = hrReserve != null && hrReserve >= 0 && hrReserve <= 1
-        ? raw.duration / 60 * hrReserve ** 2 : null;
+        ? raw.duration / 60 * hrReserve * DEFAULTS.heartRateTrimpCoefficient *
+            Math.exp(DEFAULTS.heartRateTrimpExponent * hrReserve) : null;
     const feedback = {};
     for(const key of ['legFreshness', 'sleepQuality', 'muscleSoreness', 'stress']) {
         feedback[key] = optional(raw.feedback?.[key], key, warnings, 1, 5);
@@ -109,9 +120,12 @@ export function normalizeActivity(raw, profile = {timeZone: 'UTC'}) {
     const loadMetrics = {
         power: metric(tss, 'medium', 'Duration hours x (normalized power / FTP)^2 x 100.',
             {duration: raw.duration, normalizedPower: power, ftp}),
-        pace: metric(paceLoad, 'low', 'Duration hours x (average speed / threshold speed)^2 x 100; rTSS-like, not grade-adjusted.',
-            {duration: raw.duration, distance, thresholdPace}),
-        heartRate: metric(hrLoad, 'low', 'HR-reserve squared minutes; not TSS or clinical TRIMP.',
+        pace: metric(paceLoad, 'low',
+            'Duration hours x (grade-adjusted speed / threshold speed)^2 x 100; Minetti 2002 linear gradient approximation, rTSS-like and not validated.',
+            {duration: raw.duration, distance, elevation, thresholdPace,
+                runGradeAdjustment: DEFAULTS.runGradeAdjustment}),
+        heartRate: metric(hrLoad, 'low',
+            'Banister TRIMP: minutes x HR-reserve x 0.64 x e^(1.92 x HR-reserve) (male coefficients); a labelled estimate, not clinical TRIMP.',
             {duration: raw.duration, averageHeartRate: hr,
                 restingHeartRate: profile.restingHeartRate ?? null, maxHeartRate: profile.maxHeartRate ?? null}),
         sessionRpe: metric(rpe == null ? null : raw.duration / 60 * rpe, 'medium',
@@ -145,7 +159,7 @@ export function normalizeActivity(raw, profile = {timeZone: 'UTC'}) {
         duration: raw.duration, movingTime: optional(raw.movingTime, 'moving time', warnings),
         elapsedTime: optional(raw.elapsedTime, 'elapsed time', warnings),
         distance,
-        elevation: optional(raw.elevation, 'elevation', warnings),
+        elevation,
         averagePower: avgPower, normalizedPower: power,
         averagePowerCalculation: {source: averagePowerSource, version: VERSION},
         averageHeartRateCalculation: {source: averageHeartRateSource, version: VERSION},

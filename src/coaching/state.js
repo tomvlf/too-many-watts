@@ -79,16 +79,19 @@ export function powerDuration(activities, weight) {
 }
 
 /**
- * Count observed seconds in power and heart-rate zones separately. A zone is an intensity band
- * relative to FTP or maximum heart rate; the result reports missing evidence when no usable samples
- * exist.
+ * Count observed seconds in power and heart-rate zones separately. Power zones anchor to FTP and
+ * heart-rate zones to the declared threshold heart rate when available (LTHR fractions), otherwise
+ * to maximum heart rate; the result reports which reference was used and marks missing evidence.
  */
 export function intensityDistribution(activities, profile, config = DEFAULTS) {
+    const lthr = positive(profile.thresholdHeartRate);
+    const hrZones = lthr ? config.heartRateZonesLthr : config.heartRateZones;
+    const hrCuts = lthr ? config.heartRateThreeZoneThresholdsLthr : config.heartRateThreeZoneThresholds;
     /**
      * Place each valid sample into both detailed intensity bands and easy/moderate/hard bands,
      * without estimating time for unrecorded samples.
      */
-    function distribution(key, reference, thresholds, threeCuts) {
+    function distribution(key, reference, thresholds, threeCuts, basis) {
         const zones = Array(thresholds.length + 1).fill(0);
         const three = [0, 0, 0];
         for(const a of activities) {
@@ -101,11 +104,13 @@ export function intensityDistribution(activities, profile, config = DEFAULTS) {
             }
         }
         return {seconds: zones, threeZoneSeconds: three, reference: reference ?? null,
+            referenceBasis: reference != null ? basis : null,
             thresholds, version: VERSION, confidence: sum(zones) ? 'medium' : 'unavailable'};
     }
     return {
-        power: distribution('power', profile.ftp, config.powerZones, config.powerThreeZoneThresholds),
-        heartRate: distribution('heartRate', profile.maxHeartRate, config.heartRateZones, config.heartRateThreeZoneThresholds),
+        power: distribution('power', profile.ftp, config.powerZones, config.powerThreeZoneThresholds, 'ftp'),
+        heartRate: distribution('heartRate', lthr ? profile.thresholdHeartRate : profile.maxHeartRate,
+            hrZones, hrCuts, lthr ? 'thresholdHeartRate' : 'maxHeartRate'),
     };
 }
 
@@ -156,7 +161,9 @@ export function estimateState(activities, profile, asOf, options = {}, outcomes 
     const otherSport = allHistory.filter(a => a.sport !== sport);
     const recent = history.filter(a => a.day > addDays(asOf, -config.mediumDays));
     // One scale for the entire snapshot, never add TSS to RPE or HR units.
-    const loadSource = [sport === 'running' ? 'pace' : 'power', 'sessionRpe', 'heartRate']
+    // Heart rate is preferred over session RPE: it measures the session instead of recalling it,
+    // and its TRIMP estimate (Foster 1998) is available whenever HR summaries are complete.
+    const loadSource = [sport === 'running' ? 'pace' : 'power', 'heartRate', 'sessionRpe']
         .find(key => recent.length && recent.every(a => a.loadMetrics[key]?.value != null)) ?? 'duration';
     /**
      * Read a ride on the one scale selected for this snapshot. A missing value on that scale stays
@@ -181,6 +188,9 @@ export function estimateState(activities, profile, asOf, options = {}, outcomes 
     const average = mean(loads);
     const deviation = Math.sqrt(mean(loads.map(l => (l - average) ** 2)));
     const monotony = deviation > 0 ? average / deviation : null;
+    // A perfectly uniform positive week is mathematically maximal monotony (Foster 1998); the metric
+    // stays undefined because no standard deviation exists, but the readiness signal still fires.
+    const uniformWeek = deviation === 0 && average > 0;
     const recentOutcomes = outcomes.filter(o => o.date <= asOf && o.date > addDays(asOf, -config.mediumDays));
     const completed = recentOutcomes.filter(o => ['completed', 'substituted'].includes(o.status));
     const feedback = allHistory.filter(a => a.day > addDays(asOf, -config.readinessWindowDays));
@@ -205,6 +215,7 @@ export function estimateState(activities, profile, asOf, options = {}, outcomes 
             a.feedback.muscleSoreness >= config.readinessHighSoreness),
         highStress: feedback.some(a => a.feedback.stress != null &&
             a.feedback.stress >= config.readinessHighStress),
+        highMonotony: (monotony != null && monotony >= config.readinessMonotonyThreshold) || uniformWeek,
     };
     const concerns = [
         signals.highRpe ? 'High recent perceived exertion.' : null,
@@ -212,6 +223,7 @@ export function estimateState(activities, profile, asOf, options = {}, outcomes 
         signals.lowLegFreshness ? 'Low reported leg freshness.' : null,
         signals.highSoreness ? 'High reported soreness.' : null,
         signals.highStress ? 'High reported stress.' : null,
+        signals.highMonotony ? 'High weekly monotony (very similar daily loads): monitoring signal, not a diagnosis.' : null,
     ].filter(Boolean);
     const extremeSoreness = feedback.some(a => a.feedback.muscleSoreness != null &&
         a.feedback.muscleSoreness >= config.readinessExtremeSoreness);
@@ -225,6 +237,7 @@ export function estimateState(activities, profile, asOf, options = {}, outcomes 
         highSoreness: extremeSoreness ? Math.max(config.readinessSorenessScore, config.readinessExtremeScore)
             : config.readinessSorenessScore,
         highStress: config.readinessStressScore,
+        highMonotony: config.readinessMonotonyScore,
     };
     if(extremeSoreness) concerns.push('Extreme soreness reported: if this is pain rather than ordinary training soreness, report pain to pause training and seek a qualified assessment.');
     const readinessScore = sum(Object.entries(signals).map(([key, present]) =>
@@ -248,6 +261,8 @@ export function estimateState(activities, profile, asOf, options = {}, outcomes 
         !best || activity.duration > best.duration ? activity : best, null);
     const activityLoads = history.map(activity => ({id: activity.id, day: activity.day, start: activity.start,
         durationMinutes: activity.duration / 60,
+        // Metres are retained on activities; the planner uses kilometres for distance-based references.
+        distanceKm: positive(activity.distance) ? activity.distance / 1000 : null,
         load: sport === 'running' ? activity.loadMetrics.pace?.value : activity.loadMetrics.power?.value,
         plannedEquivalentLoad: (sport === 'running' ? activity.loadMetrics.pace?.value :
             activity.loadMetrics.power?.value) ?? (activity.duration / 60 *
@@ -281,7 +296,8 @@ export function estimateState(activities, profile, asOf, options = {}, outcomes 
             'formBalance', 'rollingLoad', 'rampRate'].map(key => [key, history.length ? confidence : 'unavailable'])),
         loadExplanation: 'Modelled load indicators, not direct biological measurements; zero-initialized over the historical window.',
         monotony: metric(monotony, confidence, deviation > 0 ? 'Mean daily load / population standard deviation.'
-            : 'Undefined: no variation in observed daily loads.'),
+            : uniformWeek ? 'Undefined metric: perfectly uniform week, treated as maximal monotony for the readiness signal.'
+                : 'Undefined: no variation in observed daily loads.'),
         strain: metric(monotony == null ? null : sum(loads) * monotony, confidence, 'Weekly load x monotony.'),
         intensityDistribution: intensityDistribution(recent, profile, config),
         durability: estimateDurability(recent, config),

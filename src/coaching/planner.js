@@ -5,7 +5,7 @@
  * promises of improvement or injury prevention; calculations do not save data or contact a service.
  */
 
-import { VERSION, addDays, daysBetween, weekday, sum, round, sportOf, goalRegistry,
+import { VERSION, addDays, daysBetween, weekday, sum, round, positive, sportOf, goalRegistry,
     validateProfile, validateGoal, validateCoachingConfig } from './domain.js';
 import { modelGoalDemand, analyzeGaps } from './demands.js';
 import { progressWorkout, FAMILIES, familySpec, stepLoad } from './workouts.js';
@@ -29,18 +29,61 @@ export function taperDays(goal, total, config) {
 }
 
 /**
+ * Estimated run distance of a planned workout in kilometres: threshold-speed step fractions times
+ * duration over the athlete's threshold pace. Unavailable without a threshold pace; the caller
+ * then falls back to duration.
+ *
+ * @returns {number|null} Distance in kilometres, or null when it cannot be derived.
+ */
+export function distanceKmOfWorkout(workout, thresholdPace) {
+    if(!positive(thresholdPace) || !workout?.steps?.length) return null;
+    const km = sum(workout.steps.map(s => s.duration * s.power)) / thresholdPace;
+    return km > 0 ? km : null;
+}
+
+/**
  * Duration proxy for Frandsen et al. (2025)'s distance-based reference; not an injury prediction.
  * Adaptation passes `counted` to ignore missed sessions, a stricter reference than validation.
+ * `history` carries dated pre-plan entries ({date, minutes}); when present it supersedes the single
+ * `initial` value, so the reference window is exact instead of anchored to one summary date.
  *
  * @returns {number} Reference duration in minutes.
  */
-function sessionReference(day, workouts, initial, initialDate, referenceDays, fallback, counted = () => true) {
-    const planned = workouts.filter(w => w.date < day && counted(w) && daysBetween(w.date, day) <= referenceDays)
+function sessionReference(day, workouts, initial, initialDate, referenceDays, fallback, counted = () => true,
+    history = []) {
+    const dated = (history || []).filter(entry => entry.date <= day &&
+        daysBetween(entry.date, day) <= referenceDays).map(entry => entry.minutes);
+    const planned = workouts.filter(w => w.date < day && counted(w) &&
+        daysBetween(w.date, day) <= referenceDays)
         .map(w => ['completed', 'substituted'].includes(w.status)
             ? w.completionDurationMinutes ?? w.duration / 60
             : (w.original?.duration ?? w.duration) / 60);
-    const history = initialDate && initialDate <= day && daysBetween(initialDate, day) <= referenceDays ? [initial] : [];
-    return Math.max(0, ...planned, ...history) || fallback;
+    const values = [...planned, ...dated];
+    if(!dated.length && initialDate && initialDate <= day && daysBetween(initialDate, day) <= referenceDays) {
+        values.push(initial);
+    }
+    return Math.max(0, ...values) || fallback;
+}
+
+/**
+ * Longest run in kilometres for the exact dated window ending on `day` (Frandsen et al. 2025 measured
+ * distance). Planned workouts contribute their estimated distance; `history` entries carry recorded
+ * kilometres. Returns null when no distances are available, so the caller can fall back to duration.
+ *
+ * @returns {number|null} Reference distance in kilometres.
+ */
+export function distanceReferenceKm(day, workouts, history, config,
+    counted = w => !['missed', 'failed'].includes(w.status), thresholdPace = null) {
+    if(!positive(thresholdPace)) return null;
+    const values = [
+        ...(history || []).filter(entry => entry.date <= day &&
+            daysBetween(entry.date, day) <= config.runLongestSessionReferenceDays)
+            .map(entry => entry.km).filter(positive),
+        ...workouts.filter(w => w.date < day && counted(w) &&
+            daysBetween(w.date, day) <= config.runLongestSessionReferenceDays)
+            .map(w => distanceKmOfWorkout(w, thresholdPace)).filter(km => km != null),
+    ];
+    return values.length ? Math.max(0, ...values) : null;
 }
 
 /**
@@ -48,16 +91,17 @@ function sessionReference(day, workouts, initial, initialDate, referenceDays, fa
  * earlier workouts count, so completed exposure and future projections are not confused.
  */
 export function longestReference(day, workouts, initial, startDate, config,
-    counted = w => !['missed', 'failed'].includes(w.status), initialDate = startDate) {
+    counted = w => !['missed', 'failed'].includes(w.status), initialDate = startDate, history = []) {
     return sessionReference(day, workouts, initial, initialDate, config.runLongestSessionReferenceDays,
-        config.runInitialLongestSessionMinutes, counted);
+        config.runInitialLongestSessionMinutes, counted, history);
 }
 
 /**
  * Pre-plan longest-session reference. Cycling plans generated before the session cap stored none;
- * their first generated week was already bounded by the pre-plan envelope, so it stands in for that history.
+ * their first generated week was already bounded by the pre-plan envelope, so it stands in for that
+ * history. Running plans also carry dated history entries with distances for the exact window.
  *
- * @returns {{minutes: number, date: string}} Reference minutes and the date they apply from.
+ * @returns {{minutes: number, date: string, history: Array<{date: string, minutes: number, km: number|null}>}} Reference minutes, the date they apply from and dated pre-plan entries.
  */
 export function initialSessionReference(plan, config, running) {
     const stored = plan.initialLimits.longestSessionMinutes;
@@ -66,7 +110,8 @@ export function initialSessionReference(plan, config, running) {
         ? plan.workouts.filter(w => w.weekId === plan.weeks[0]?.id).map(w => (w.original?.duration ?? w.duration) / 60)
         : [];
     return {minutes: stored ?? Math.max(fallback, ...firstWeek),
-        date: plan.initialLimits.longestSessionDate ?? plan.startDate};
+        date: plan.initialLimits.longestSessionDate ?? plan.startDate,
+        history: running ? plan.initialLimits.history ?? [] : []};
 }
 
 /**
@@ -150,10 +195,32 @@ export function periodise(startDate, goal, state, gaps) {
         else days.push({id: `phase-${days.length + 1}`, type, startDate: day, endDate: day,
             primaryCapabilities: focus, secondaryCapabilities: gaps.priorities.slice(2).map(p => p.capability),
             targetVolumeRange: [0, 0], targetLoadRange: [0, 0],
-            targetIntensityDistribution: {easy: 0.8, moderate: 0.15, hard: 0.05},
+            targetIntensityDistribution: targetDistribution(fraction, type, config),
             rationale: explainPhase(type, focus, state.sport)});
     }
     return days;
+}
+
+/**
+ * Planned share of easy, moderate and hard work for a point in the plan (Filipas 2022, PMID
+ * 34792817): the base shares ease slightly toward the peak shares as the goal approaches, and
+ * recovery and taper weeks keep the base shares so a deload stays easy.
+ *
+ * @param {number} fraction - Progress through the plan, 0 at the start and 1 at the event.
+ * @param {string} phaseType - Current phase type.
+ * @param {object} config - Validated coaching configuration.
+ * @returns {{easy: number, moderate: number, hard: number}} Target intensity shares.
+ */
+export function targetDistribution(fraction, phaseType, config) {
+    const clamped = Math.min(1, Math.max(0, fraction));
+    const [baseEasy, baseModerate, baseHard] = config.baseIntensityDistribution;
+    const [peakEasy, peakModerate, peakHard] = config.peakIntensityDistribution;
+    if(['recovery', 'taper'].includes(phaseType)) {
+        return {easy: baseEasy, moderate: baseModerate, hard: baseHard};
+    }
+    const mix = (base, peak) => base + (peak - base) * clamped;
+    return {easy: mix(baseEasy, peakEasy), moderate: mix(baseModerate, peakModerate),
+        hard: mix(baseHard, peakHard)};
 }
 
 /**
@@ -193,6 +260,17 @@ export function weeklyTargets(startDate, goal, state, profile, phases) {
         previousLoad = Math.min(previousLoad, baseline, state.weeklyLoad);
     }
     const weeks = [];
+    // Taper weeks shrink progressively (Bosquet 2007): the exponential factor deepens each successive
+    // taper week from the base factor toward the full reduction on the final week.
+    const taperWeekOffsets = [];
+    for(let offset = 0; offset < daysBetween(startDate, goal.date); offset += 7) {
+        const start = addDays(startDate, offset);
+        const end = addDays(start, Math.min(6, daysBetween(start, goal.date) - 1));
+        const days = Array.from({length: daysBetween(start, end) + 1}, (_, i) => addDays(start, i));
+        if(days.filter(d => daysBetween(d, goal.date) <= taperLength).length * 2 >= days.length) {
+            taperWeekOffsets.push(offset);
+        }
+    }
     for(let offset = 0; offset < daysBetween(startDate, goal.date); offset += 7) {
         const start = addDays(startDate, offset);
         const end = addDays(start, Math.min(6, daysBetween(start, goal.date) - 1));
@@ -203,7 +281,10 @@ export function weeklyTargets(startDate, goal, state, profile, phases) {
         // A week tapers when most of its days are inside the taper, so the taper is not stretched by a week.
         const taper = days.filter(d => daysBetween(d, goal.date) <= taperLength).length * 2 >= days.length;
         const recovery = phase.type === 'recovery';
-        const factor = taper ? config.taperFactor : recovery ? config.recoveryFactor : weeks.length ? 1 + ramp : 1;
+        const taperIndex = taper ? taperWeekOffsets.indexOf(offset) : -1;
+        const factor = taper
+            ? config.taperFactor ** ((taperIndex + 1) / taperWeekOffsets.length)
+            : recovery ? config.recoveryFactor : weeks.length ? 1 + ramp : 1;
         // A planned deload can return to the last four weeks' envelope, not exceed it abruptly.
         const referenceMinutes = Math.max(previous, ...weeks.slice(-4).map(w => w.targetMinutes));
         const referenceLoad = Math.max(previousLoad, ...weeks.slice(-4).map(w => w.targetLoad));
@@ -212,8 +293,9 @@ export function weeklyTargets(startDate, goal, state, profile, phases) {
             referenceLoad * factor));
         const week = {id: `week-${weeks.length + 1}`, startDate: start, endDate: end,
             phaseId: phase.id, phaseType: taper ? 'taper' : phase.type,
-            targetMinutes, targetLoad, rampLimit: ramp, focus: phase.primaryCapabilities,
-            targetIntensityDistribution: {easy: 0.8, moderate: 0.15, hard: 0.05},
+            targetMinutes, targetLoad, taperFactor: factor, rampLimit: ramp, focus: phase.primaryCapabilities,
+            targetIntensityDistribution: targetDistribution(offset / daysBetween(startDate, goal.date),
+                taper ? 'taper' : phase.type, config),
             scheduledMinutes: 0, scheduledLoad: 0, rationale: ''};
         week.rationale = explainWeek(week, state);
         weeks.push(week);
@@ -271,6 +353,11 @@ export function scheduleWorkouts(weeks, phases, profile, state, gaps, planId) {
         ? Math.max(config.minimumSessionMinutes, state.longestRecentSessionMinutes)
         : running ? config.runInitialLongestSessionMinutes : config.cyclingInitialSessionMinutes;
     const initialLongestDate = state.longestRecentSessionDate || startDate;
+    // Dated pre-plan recordings with distances, so the running spike cap window is exact. Minutes
+    // are floored at the minimum useful session so tiny recordings cannot schedule zero sessions.
+    const initialHistory = (state.activityLoads || []).map(a => ({date: a.day,
+        minutes: Math.max(config.minimumSessionMinutes, a.durationMinutes), km: a.distanceKm}));
+    const runThresholdPace = profile.thresholdPace;
     /**
      * Limit one planned session using history and earlier weeks, not another planned session in the
      * same week. Scheduled future weeks are projections, not proof of completed training.
@@ -280,7 +367,8 @@ export function scheduleWorkouts(weeks, phases, profile, state, gaps, planId) {
             !['missed', 'failed'].includes(w.status));
         return running
             ? Math.floor(config.runSessionSpikeLimit * longestReference(day, completedWeeks, initialLongest,
-                startDate, config, w => !['missed', 'failed'].includes(w.status), initialLongestDate))
+                startDate, config, w => !['missed', 'failed'].includes(w.status), initialLongestDate,
+                initialHistory))
             : Math.floor(config.cyclingSessionSpikeLimit * sessionReference(day, completedWeeks, initialLongest,
                 initialLongestDate, config.cyclingSessionReferenceDays, config.cyclingInitialSessionMinutes));
     };
@@ -295,7 +383,7 @@ export function scheduleWorkouts(weeks, phases, profile, state, gaps, planId) {
         if(taperDays) {
             const reference = scheduledHistory.filter(w => !['recovery', 'taper'].includes(w.phaseType)).at(-1) ??
                 scheduledHistory.at(-1);
-            const taperFactor = (weekDays.length - taperDays + taperDays * config.taperFactor) / 7;
+            const taperFactor = (weekDays.length - taperDays + taperDays * (week.taperFactor ?? config.taperFactor)) / 7;
             if(reference) {
                 week.targetMinutes = Math.min(week.targetMinutes, Math.floor(reference.minutes * taperFactor));
                 week.targetLoad = Math.min(week.targetLoad, round(reference.load * taperFactor));
@@ -350,12 +438,19 @@ export function scheduleWorkouts(weeks, phases, profile, state, gaps, planId) {
             // Taper: keep frequency and a short touch of intensity while volume falls (Bosquet et al. 2007).
             const taperQuality = phase.type === 'taper' && planDays >= config.taperQualityMinimumPlanDays &&
                 daysBetween(day, eventDate) >= config.taperQualityMinimumDaysBeforeEvent && hardCount < 1;
-            const canHard = (['build', 'specific', 'peak'].includes(phase.type) || taperQuality) &&
+            // Modest hard session in base for time-crunched athletes (coaching practice): never for
+            // beginners, only within the configured weekly-time cap and at most the configured count.
+            const baseQuality = phase.type === 'base' && profile.experience !== 'beginner' &&
+                profile.typicalWeeklyHours * 60 <= config.baseQualityMaxWeeklyMinutes &&
+                hardCount < config.baseQualityHardSessionsPerWeek;
+            // Frandsen 2025 caution: no long run on the day directly after a hard session.
+            const afterHard = lastHard != null && daysBetween(lastHard, day) <= 1;
+            const canHard = (['build', 'specific', 'peak'].includes(phase.type) || taperQuality || baseQuality) &&
                 hardCount < maxHard && minutes >= config.minimumHardSessionMinutes && !runWalk &&
                 (lastHard == null || daysBetween(lastHard, day) >= config.minimumHardSeparationDays) && !long;
             const focus = phase.type === 'taper' ? candidates[0]?.capability ?? 'threshold' : nextFocus();
             const family = phase.type === 'recovery' || state.readiness.status === 'caution' ? 'recovery'
-                : canHard ? focus : long && phase.type !== 'taper' ? 'durability' : 'endurance';
+                : canHard ? focus : long && phase.type !== 'taper' && !afterHard ? 'durability' : 'endurance';
             const successful = state.successfulSessionsByFamily?.[family] || 0;
             const level = Math.min(config.progressionMaximumLevel,
                 1 + Math.floor(successful / config.progressionSuccessfulSessionsPerLevel));
@@ -366,6 +461,23 @@ export function scheduleWorkouts(weeks, phases, profile, state, gaps, planId) {
                 ...(running ? {runFormat: {runWalk, strides}, weeklyMinutes} : {})};
             const options = {history: workouts, rules: config, allowTechnique: true, library: !running};
             let workout = prescribeWorkout(slot, options);
+            // Distance-based spike cap (Frandsen et al. 2025 measured distance): shorten the session
+            // so its estimated distance stays within the limit of the longest prior-week run. When
+            // no distances are available, the duration cap above remains the guardrail.
+            if(running) {
+                const refKm = distanceReferenceKm(day, workouts.filter(w => w.weekId !== week.id),
+                    initialHistory, config, undefined, runThresholdPace);
+                const km = distanceKmOfWorkout(workout, runThresholdPace);
+                if(refKm != null && km != null && km > config.runSessionSpikeLimit * refKm) {
+                    const cappedMinutes = Math.floor(config.runSessionSpikeLimit * refKm /
+                        (km / (workout.duration / 60)));
+                    if(cappedMinutes >= config.minimumSessionMinutes) {
+                        workout = prescribeWorkout({...slot, minutes: cappedMinutes}, options);
+                    } else {
+                        continue;
+                    }
+                }
+            }
             // First use a lighter version of the same session, then reduce intensity, then duration;
             // never force the target into an unavailable day.
             if(weekLoad + workout.targetLoad > loadBudget && workout.libraryWorkoutId) {
@@ -490,13 +602,32 @@ export function validatePlan(plan, profile, rules = plan.coachingConfig, asOf = 
     hard.sort((a, b) => a.date.localeCompare(b.date));
     if(hard.some((w, i) => i && daysBetween(hard[i - 1].date, w.date) < config.minimumHardSeparationDays)) errors.push('Hard workouts need an easy/rest day between.');
     const running = sportOf(profile) === 'running';
-    const {minutes: initial, date: initialDate} = initialSessionReference(plan, config, running);
+    const {minutes: initial, date: initialDate, history: datedHistory} = initialSessionReference(plan, config, running);
+    if(running && profile.experience !== 'beginner') {
+        // Frandsen 2025 caution: a long run must not follow a hard session on the previous day.
+        const hardDates = new Set(hard.map(w => w.date));
+        if(plan.workouts.some(w => w.family === 'durability' && hardDates.has(addDays(w.date, -1)))) {
+            errors.push('A long run is scheduled directly after a hard session; keep an easy day between them.');
+        }
+    }
     const kept = plan.workouts.filter(w => !['missed', 'failed'].includes(w.status));
     const checked = kept.filter(w => w.status === 'scheduled' && (!asOf || w.date >= asOf));
     const priorWeeks = w => kept.filter(prior => prior.weekId !== w.weekId);
     if(running) {
-        if(checked.some(w => w.duration / 60 > config.runSessionSpikeLimit *
-            longestReference(w.date, priorWeeks(w), initial, plan.startDate, config, undefined, initialDate) + 0.01)) {
+        // Distance-based when the run's distance is derivable (Frandsen 2025 measured distance);
+        // duration stays the fallback when no distances are available.
+        const runExceeds = w => {
+            const km = distanceKmOfWorkout(w, profile.thresholdPace);
+            if(km != null) {
+                const refKm = distanceReferenceKm(w.date, priorWeeks(w), datedHistory, config,
+                    undefined, profile.thresholdPace);
+                if(refKm != null) return km > config.runSessionSpikeLimit * refKm + 0.01;
+            }
+            return w.duration / 60 > config.runSessionSpikeLimit *
+                longestReference(w.date, priorWeeks(w), initial, plan.startDate, config, undefined,
+                    initialDate, datedHistory) + 0.01;
+        };
+        if(checked.some(runExceeds)) {
             errors.push('A run exceeds the longest run of the previous 30 days by more than the spike limit.');
         }
     } else if(checked.some(w => w.duration / 60 > config.cyclingSessionSpikeLimit * sessionReference(w.date,
@@ -611,7 +742,12 @@ export function generatePlan({profile, goal, state, startDate, generatedAt, regi
             longestSessionMinutes: state.longestRecentSessionMinutes > 0
                 ? Math.max(config.minimumSessionMinutes, state.longestRecentSessionMinutes) : sport === 'running'
                     ? config.runInitialLongestSessionMinutes : config.cyclingInitialSessionMinutes,
-            longestSessionDate: state.longestRecentSessionDate || startDate},
+            longestSessionDate: state.longestRecentSessionDate || startDate,
+            // Dated pre-plan recordings for the exact running spike-cap window; empty without history.
+            // Minutes keep the minimum-session floor so tiny recordings cannot schedule zero sessions.
+            ...(sport === 'running' ? {history: (state.activityLoads || []).map(a =>
+                ({date: a.day, minutes: Math.max(config.minimumSessionMinutes, a.durationMinutes),
+                    km: a.distanceKm}))} : {})},
     };
     plan.validationWarnings = validatePlan(plan, profile, config);
     const datedMetrics = sport === 'running'

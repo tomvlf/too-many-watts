@@ -27,7 +27,7 @@ describe('activity normalization', () => {
         expect(a.intensityFactor).toBe(0.8);
         expect(a.loadMetrics.power.value).toBeCloseTo(64);
         expect(a.loadMetrics.sessionRpe.value).toBe(360);
-        expect(a.loadMetrics.heartRate.value).toBeCloseTo(15);
+        expect(a.loadMetrics.heartRate.value).toBeCloseTo(60 * 0.5 * 0.64 * Math.exp(1.92 * 0.5));
         expect(a.loadMetrics.power.inputs.ftp).toBe(250);
         expect(a.original.normalizedPower).toBe(200);
         expect(a.dataLevel).toBe('B');
@@ -176,6 +176,50 @@ describe('versioned rider-state estimation', () => {
         expect(estimateState([], profile, start).readiness.status).toBe('unknown');
         expect(estimateState([ride({feedback: {muscleSoreness: 4}})], profile, start)
             .readiness.status).toBe('monitor');
+    });
+    test('a uniform week raises high monotony as a monitoring-only readiness signal (Foster 1998)', () => {
+        const flat = i => normalizeActivity({id: `flat-${i}`, start: `${addDays(start, i - 7)}T09:00:00Z`,
+            duration: 3600, normalizedPower: 200, averageHeartRate: 120, rpe: 4}, profile);
+        const uniform = estimateState(Array.from({length: 7}, (_, i) => flat(i)), profile, start);
+        expect(uniform.readiness.signals.highMonotony).toBe(true);
+        expect(uniform.readiness.status).toBe('monitor');
+        expect(uniform.readiness.concerns.join(' ')).toMatch(/monitoring signal, not a diagnosis/);
+        const minutes = [45, 15, 75, 20, 95, 25, 55];
+        const varied = estimateState(minutes.map((m, i) => normalizeActivity({
+            id: `varied-${i}`, start: `${addDays(start, i - 7)}T09:00:00Z`, duration: m * 60,
+            normalizedPower: 200, rpe: 4}, profile)), profile, start);
+        expect(varied.readiness.signals.highMonotony).toBe(false);
+        expect(varied.readiness.status).toBe('unknown');
+        expect(() => estimateState([], profile, start, {readinessMonotonyThreshold: 0})).toThrow(/configuration/);
+        expect(() => estimateState([], profile, start, {readinessMonotonyScore: 11})).toThrow(/configuration/);
+    });
+    test('running pace load is grade-adjusted (Minetti 2002) while average speed stays measured', () => {
+        const runner = {...profile, sport: 'running', ftp: null, thresholdPace: 300, powerMeter: false};
+        const run = elevation => normalizeActivity({id: 'run', sport: 'running', start: `${start}T07:00:00Z`,
+            duration: 3600, distance: 10000, elevation, rpe: 5}, runner);
+        const flat = run(null), hilly = run(500);
+        expect(hilly.averageSpeed).toBe(flat.averageSpeed);
+        expect(hilly.loadMetrics.pace.value).toBeCloseTo(flat.loadMetrics.pace.value * 1.15 ** 2, 5);
+        expect(hilly.loadMetrics.pace.inputs.elevation).toBe(500);
+        expect(hilly.loadMetrics.pace.inputs.runGradeAdjustment).toBe(3);
+        expect(() => estimateState([], profile, start, {runGradeAdjustment: 21})).toThrow(/configuration/);
+    });
+    test('heart-rate zones anchor to the threshold heart rate when it is declared', () => {
+        const lthrProfile = {...profile, thresholdHeartRate: 168};
+        const a = ride({duration: 4, streams: {heartRate: [130, 150, 165, 175]}});
+        const zones = intensityDistribution([a], lthrProfile);
+        expect(zones.heartRate.reference).toBe(168);
+        expect(zones.heartRate.referenceBasis).toBe('thresholdHeartRate');
+        expect(zones.heartRate.thresholds).toEqual([0.81, 0.89, 0.95, 1.03]);
+        expect(zones.heartRate.seconds).toEqual([1, 0, 1, 1, 1]);
+        expect(zones.heartRate.threeZoneSeconds).toEqual([1, 2, 1]);
+        expect(intensityDistribution([a], profile).heartRate.referenceBasis).toBe('maxHeartRate');
+    });
+    test('heart-rate load uses Banister TRIMP and heart rate precedes session RPE as load source', () => {
+        const a = ride({averageHeartRate: 120, rpe: 5});
+        expect(a.loadMetrics.heartRate.value).toBeCloseTo(60 * 0.5 * 0.64 * Math.exp(1.92 * 0.5));
+        expect(a.loadMetrics.heartRate.inputs).toMatchObject({restingHeartRate: 50, maxHeartRate: 190});
+        expect(estimateState([a], profile, start).loadSource).toBe('heartRate');
     });
     test('extreme soreness or leg fatigue alone reaches caution; extreme soreness points to pain reporting', () => {
         for(const feedback of [{muscleSoreness: 5}, {legFreshness: 1}]) {

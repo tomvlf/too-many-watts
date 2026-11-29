@@ -6,7 +6,7 @@
  */
 
 import { GOALS, addDays, sum, daysBetween } from '../../src/coaching/domain.js';
-import { generatePlan, validatePlan } from '../../src/coaching/planner.js';
+import { generatePlan, validatePlan, periodise, weeklyTargets, targetDistribution } from '../../src/coaching/planner.js';
 import { modelGoalDemand, analyzeGaps } from '../../src/coaching/demands.js';
 import { progressWorkout, exportZwo, toAppWorkout, FAMILIES, stepLoad } from '../../src/coaching/workouts.js';
 import { adaptPlan, matchWorkout } from '../../src/coaching/adaptation.js';
@@ -221,6 +221,64 @@ describe('goal-specific deterministic planning', () => {
                 }
             }
         }
+    });
+});
+
+describe('progressive taper, intensity distribution and base quality', () => {
+    test('taper weeks deepen progressively (Bosquet 2007)', () => {
+        const phases = periodise(start, goal, state(), analyzeGaps(state(), modelGoalDemand(goal), goal));
+        const taperWeeks = weeklyTargets(start, goal, state(), profile, phases)
+            .filter(w => w.phaseType === 'taper');
+        expect(taperWeeks.length).toBeGreaterThan(1);
+        const n = taperWeeks.length;
+        taperWeeks.forEach((w, i) => expect(w.taperFactor).toBeCloseTo(0.55 ** ((i + 1) / n), 6));
+        for(let i = 1; i < taperWeeks.length; i++) {
+            expect(taperWeeks[i].taperFactor).toBeLessThan(taperWeeks[i - 1].taperFactor);
+        }
+    });
+
+    test('target intensity distribution progresses from base to peak (Filipas 2022)', () => {
+        const config = state().config;
+        expect(targetDistribution(0, 'base', config)).toEqual({easy: 0.8, moderate: 0.15, hard: 0.05});
+        expect(targetDistribution(1, 'base', config)).toEqual({easy: 0.86, moderate: 0.06, hard: 0.08});
+        // Recovery and taper weeks keep the base shares.
+        expect(targetDistribution(1, 'recovery', config)).toEqual({easy: 0.8, moderate: 0.15, hard: 0.05});
+        const phases = periodise(start, goal, state(), analyzeGaps(state(), modelGoalDemand(goal), goal));
+        const weeks = weeklyTargets(start, goal, state(), profile, phases);
+        const training = weeks.filter(w => !['recovery', 'taper'].includes(w.phaseType));
+        expect(training[0].targetIntensityDistribution.easy).toBeCloseTo(0.8, 5);
+        // generatePlan overwrites targets with actuals, so the progression is checked on weeklyTargets
+        // directly: the last training week sits near the peak shares.
+        const last = training.at(-1);
+        expect(last.targetIntensityDistribution.easy).toBeGreaterThan(0.84);
+        expect(last.targetIntensityDistribution.hard).toBeGreaterThan(training[0].targetIntensityDistribution.hard);
+        const recovery = weeks.find(w => w.phaseType === 'recovery');
+        expect(recovery.targetIntensityDistribution).toEqual({easy: 0.8, moderate: 0.15, hard: 0.05});
+    });
+
+    test('time-crunched advanced athletes keep at most one modest hard session per base week', () => {
+        const crunched = {...profile, typicalWeeklyHours: 4, maxWeeklyHours: 5,
+            maxSessionMinutes: {0: 60, 2: 60, 4: 60, 6: 120}};
+        const longGoal = {...goal, date: addDays(start, 182)};
+        const p = plan({profile: crunched, state: state(crunched), goal: longGoal});
+        const baseDates = new Set(p.phases.filter(ph => ph.type === 'base')
+            .flatMap(ph => Array.from({length: daysBetween(ph.startDate, ph.endDate) + 1},
+                (_, i) => addDays(ph.startDate, i))));
+        expect(baseDates.size).toBeGreaterThan(7);
+        const hardOnBaseDays = p.workouts.filter(w => baseDates.has(w.date) && FAMILIES[w.family].hard);
+        expect(hardOnBaseDays.length).toBeGreaterThan(0);
+        // At most one per week: the base-quality allowance is a weekly cap.
+        const perWeek = {};
+        for(const w of hardOnBaseDays) perWeek[w.weekId] = (perWeek[w.weekId] ?? 0) + 1;
+        expect(Object.values(perWeek).every(n => n <= 1)).toBe(true);
+        expect(() => validatePlan(p, crunched)).not.toThrow();
+        // Roomier athletes and beginners keep easy-only base days.
+        const roomy = plan({goal: longGoal});
+        expect(roomy.workouts.filter(w => baseDates.has(w.date) && FAMILIES[w.family].hard)).toHaveLength(0);
+        const beginner = {...crunched, experience: 'beginner'};
+        const beginnerPlan = plan({profile: beginner, state: state(beginner), goal: longGoal});
+        expect(beginnerPlan.workouts.filter(w => baseDates.has(w.date) && FAMILIES[w.family].hard))
+            .toHaveLength(0);
     });
 });
 

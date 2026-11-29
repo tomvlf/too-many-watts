@@ -30,6 +30,9 @@ export const DEFAULTS = Object.freeze({
     readinessLowLegFreshness: 2, readinessHighSoreness: 4, readinessHighStress: 4,
     readinessCautionScore: 3, readinessRpeScore: 3, readinessLegFreshnessScore: 2,
     readinessSorenessScore: 2, readinessStressScore: 1, readinessSleepScore: 1,
+    // Foster 1998 (PMID 9662690): monotony (mean/std of daily load) as a monitoring readiness signal.
+    // Score 2 sits below the caution threshold 3, so monotony alone never reduces training.
+    readinessMonotonyThreshold: 2, readinessMonotonyScore: 2,
     // The most extreme ratings (soreness 5/5, leg freshness 1/5) reach caution on their own.
     readinessExtremeSoreness: 5, readinessExtremeLegFreshness: 1, readinessExtremeScore: 3,
     readinessConservativeFactor: 0.7, outcomeReductionFactor: 0.85, adaptationWindowDays: 7,
@@ -49,8 +52,19 @@ export const DEFAULTS = Object.freeze({
     cpMinimumPower: 50, cpMaximumPower: 600, wPrimeMinimum: 1000, wPrimeMaximum: 50000,
     maxPlanDays: 366, powerZones: Object.freeze([0.55, 0.75, 0.9, 1.05, 1.2, 1.5]),
     heartRateZones: Object.freeze([0.6, 0.7, 0.8, 0.9]),
+    // LTHR-anchored alternative zones: fractions of threshold heart rate, used when the profile
+    // declares one. 0.81-1.03 spans below-threshold steady work to just over threshold.
+    heartRateZonesLthr: Object.freeze([0.81, 0.89, 0.95, 1.03]),
     powerThreeZoneThresholds: Object.freeze([0.75, 1.05]),
     heartRateThreeZoneThresholds: Object.freeze([0.7, 0.9]),
+    heartRateThreeZoneThresholdsLthr: Object.freeze([0.85, 1]),
+    // Banister TRIMP male coefficients (Morton, Fitz-Clarke & Banister 1990; Foster 1998):
+    // load = minutes x HR-reserve x 0.64 x e^(1.92 x HR-reserve).
+    heartRateTrimpCoefficient: 0.64, heartRateTrimpExponent: 1.92,
+    // Progressive intensity distribution (Filipas 2022, PMID 34792817): base-phase shares that
+    // shift toward slightly less easy and more hard work toward the peak of the plan.
+    baseIntensityDistribution: Object.freeze([0.8, 0.15, 0.05]),
+    peakIntensityDistribution: Object.freeze([0.86, 0.06, 0.08]),
     // Running: intensities are fractions of threshold speed (Friel pace zones re-expressed as speed).
     runPaceZones: Object.freeze([0.78, 0.88, 0.94, 1.01, 1.03, 1.11]),
     runInitialLoadPower: 0.8, runWeeklyPlanningLoadPower: 0.85, runLongRunShare: 0.3,
@@ -76,6 +90,12 @@ export const DEFAULTS = Object.freeze({
     runLongEventDurationThreshold: 180, runLongEventDistanceThreshold: 30,
     runClimbingElevationThreshold: 1000, riegelExponent: 1.06,
     runThresholdPaceMinimum: 120, runThresholdPaceMaximum: 900,
+    // Minetti et al. 2002 (PMID 12183501) gradient approximation: running on a grade multiplies the
+    // cost roughly linearly near level ground; grade-adjusted speed = speed x (1 + gradient x 3).
+    runGradeAdjustment: 3,
+    // Modest hard-session allowance in base for time-crunched athletes (coaching practice, not trial
+    // evidence): only when weekly time is at or under the cap and never for beginners.
+    baseQualityMaxWeeklyMinutes: 240, baseQualityHardSessionsPerWeek: 1,
 });
 /**
  * Each goal gives relative importance to endurance, threshold, aerobic ability, sprint and
@@ -144,6 +164,7 @@ export function validateCoachingConfig(overrides = {}) {
         'taperDaysPriorityA', 'taperDaysPriorityB', 'taperDaysPriorityC',
         'taperQualityMinimumPlanDays', 'taperQualityMinimumDaysBeforeEvent', 'hardFocusCandidates',
         'runLongestSessionReferenceDays', 'runBeginnerMaximumDays', 'runWalkStageWeeks',
+        'baseQualityHardSessionsPerWeek', 'baseQualityMaxWeeklyMinutes',
         'cyclingSessionReferenceDays', 'returnToTrainingDays', 'returnToTrainingShortGapDays',
         'returnToTrainingMaximumDays', 'sufficiencyMinimumSessions', 'sufficiencyMinimumWeeks',
         'maxPlanDays',
@@ -167,6 +188,9 @@ export function validateCoachingConfig(overrides = {}) {
         'returnToTrainingHardMinimumShare', 'sufficiencyIntensityEvidenceShare',
         'intervalEvidenceTargetShare', 'intervalEvidenceTimeShare'];
     const stages = values => increasingThresholds(values) && values.every(value => value < 1);
+    // Three intensity shares, each in 0..1, summing to 1 (within floating-point tolerance).
+    const distribution = values => Array.isArray(values) && values.length === 3 &&
+        values.every(value => bounded(value, 0, 1)) && Math.abs(sum(values) - 1) < 1e-9;
     if(shares.some(key => !bounded(config[key], 0, 1)) ||
        !positive(config.initialMinutes) || !positive(config.minimumSessionMinutes) ||
        !positive(config.minimumHardSessionMinutes) ||
@@ -181,6 +205,12 @@ export function validateCoachingConfig(overrides = {}) {
        !bounded(config.readinessSorenessScore, 0, 10) ||
        !bounded(config.readinessStressScore, 0, 10) ||
        !bounded(config.readinessSleepScore, 0, 10) ||
+       !bounded(config.readinessMonotonyThreshold, 1, 10) ||
+       !bounded(config.readinessMonotonyScore, 0, 10) ||
+       !bounded(config.runGradeAdjustment, 0, 20) ||
+       !positive(config.heartRateTrimpCoefficient) || !bounded(config.heartRateTrimpCoefficient, 0, 2) ||
+       !positive(config.heartRateTrimpExponent) || !bounded(config.heartRateTrimpExponent, 0, 4) ||
+       !distribution(config.baseIntensityDistribution) || !distribution(config.peakIntensityDistribution) ||
        config.readinessCautionScore <= config.readinessSleepScore ||
        !Number.isInteger(config.libraryMinimumEfforts) || !bounded(config.libraryMinimumEfforts, 1, 20) ||
        !positive(config.libraryMinimumEasyStepSeconds) ||
@@ -207,6 +237,8 @@ export function validateCoachingConfig(overrides = {}) {
        !increasingThresholds(config.powerZones) || !increasingThresholds(config.heartRateZones) ||
        !increasingThresholds(config.powerThreeZoneThresholds) ||
        !increasingThresholds(config.heartRateThreeZoneThresholds) ||
+       !increasingThresholds(config.heartRateZonesLthr) ||
+       !increasingThresholds(config.heartRateThreeZoneThresholdsLthr) ||
        !increasingThresholds(config.runPaceZones) || config.runBeginnerMaximumDays > 7 ||
        !bounded(config.runSessionSpikeLimit, 1, 2) || !positive(config.runInitialLongestSessionMinutes) ||
        !positive(config.runWalkThresholdMinutes) || !bounded(config.riegelExponent, 1, 1.2) ||

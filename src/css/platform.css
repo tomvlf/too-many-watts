@@ -428,7 +428,7 @@ coaching-panel [hidden] { display: none !important; }
 .coach-list li { margin: 4px 0; line-height: 1.5; }
 .coach-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; background: linear-gradient(135deg, #213e3b, #172834 70%); }
 #platform .coach-hero p { margin: 0; }
-.coach-stats { display: flex; gap: 28px; text-align: center; }
+.coach-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; text-align: center; }
 .coach-stats strong { display: block; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .coach-stats span { color: var(--platform-muted); font-size: 12px; }
 .coach-progress { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: #0e1925; overflow: hidden; }

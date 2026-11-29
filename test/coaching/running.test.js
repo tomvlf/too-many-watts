@@ -5,7 +5,8 @@
  */
 
 import { RUN_GOALS, addDays, sum, round } from '../../src/coaching/domain.js';
-import { generatePlan, validatePlan, qualityReferenceMinutes } from '../../src/coaching/planner.js';
+import { generatePlan, validatePlan, qualityReferenceMinutes, distanceReferenceKm,
+    distanceKmOfWorkout } from '../../src/coaching/planner.js';
 import { adaptPlan, matchWorkout } from '../../src/coaching/adaptation.js';
 import { normalizeActivity } from '../../src/coaching/normalizer.js';
 import { estimateState } from '../../src/coaching/state.js';
@@ -32,10 +33,12 @@ const runHistory = (p = runner) => Array.from({length: 84}, (_, i) => i).filter(
 const runGoal = {id: 'run-goal', name: 'Spring 10 km', type: 'run_10k', date: '2026-04-01', priority: 'A', active: true, distanceKm: 10};
 /**
  * Generate a repeatable running plan from a chosen fictional runner, goal and history using the
- * real state estimator.
+ * real state estimator. `options` pins coaching rules through the state estimator, so invalid
+ * thresholds surface as configuration errors.
  */
-const runPlan = ({p = runner, goal = runGoal, history = runHistory(p)} = {}) =>
-    generatePlan({profile: p, goal, state: estimateState(history, p, start), startDate: start, generatedAt: timestamp});
+const runPlan = ({p = runner, goal = runGoal, history = runHistory(p), options = {}} = {}) =>
+    generatePlan({profile: p, goal, state: estimateState(history, p, start, options), startDate: start,
+        generatedAt: timestamp});
 const weekRuns = (plan, week) => plan.workouts.filter(w => w.weekId === week.id);
 
 describe('running plans', () => {
@@ -223,6 +226,58 @@ describe('running plans', () => {
             .map(s => s.duration));
         expect(week.targetIntensityDistribution.easy).toBeCloseTo(easySeconds / (week.scheduledMinutes * 60));
         expect(week.targetIntensityDistribution.easy).toBeGreaterThan(0.75);
+    });
+
+    test('the race-readiness share is pinned: 0.5 warns, 0.1 does not, 1.0 reports 100%', () => {
+        const slow = {...novice, thresholdPace: 400};
+        const marathon = {id: 'm', name: 'Marathon', type: 'marathon', date: '2026-04-01',
+            priority: 'A', active: true, distanceKm: 42.195};
+        const warnings = options => runPlan({p: slow, goal: marathon, history: [], options}).validationWarnings.join(' ');
+        expect(warnings({})).toMatch(/below 50% of the expected race time/);
+        expect(warnings({runRaceReadinessShare: 0.5})).toMatch(/below 50%/);
+        expect(warnings({runRaceReadinessShare: 0.1})).not.toMatch(/Longest planned run/);
+        expect(warnings({runRaceReadinessShare: 1})).toMatch(/below 100%/);
+    });
+
+    test.each([{runRaceReadinessShare: 1.2}, {runRaceReadinessShare: -0.1}])(
+        'rejects an out-of-range race-readiness share %o as configuration', options => {
+            expect(() => runPlan({history: [], options})).toThrow(/configuration/);
+        });
+
+    test('the spike cap compares distances and its 30-day window is exact', () => {
+        const s = estimateState(runHistory(), runner, start);
+        const config = s.config;
+        // Directly: an entry 31 days before the reference day is outside the window, 30 days is inside.
+        const entries = [{date: '2026-02-12', minutes: 90, km: 25}, {date: '2026-02-13', minutes: 90, km: 20}];
+        expect(distanceReferenceKm('2026-03-15', [], entries, config, undefined, runner.thresholdPace)).toBe(20);
+        expect(distanceReferenceKm('2026-03-14', [], entries, config, undefined, runner.thresholdPace)).toBe(25);
+        // End to end: every planned run's estimated distance stays within the limit of its reference,
+        // and plans carry the dated pre-plan history the window needs.
+        const p = runPlan();
+        expect(p.initialLimits.history.length).toBeGreaterThan(0);
+        for(const w of p.workouts) {
+            const km = distanceKmOfWorkout(w, runner.thresholdPace);
+            expect(km).not.toBeNull();
+            const refKm = distanceReferenceKm(w.date, p.workouts.filter(o => o.weekId !== w.weekId),
+                p.initialLimits.history, config, undefined, runner.thresholdPace);
+            if(refKm != null) expect(km).toBeLessThanOrEqual(config.runSessionSpikeLimit * refKm + 0.01);
+        }
+        // Distance, not duration, binds: a faster threshold pace multiplies every planned run's
+        // kilometres while recorded history distances stay fixed, so the same plan is rejected.
+        expect(() => validatePlan(p, runner, p.coachingConfig)).not.toThrow();
+        expect(() => validatePlan(p, {...runner, thresholdPace: 120}, p.coachingConfig)).toThrow(/spike limit/);
+    });
+
+    test('no long run directly follows a hard session, and validatePlan rejects one', () => {
+        const p = runPlan();
+        const hardDates = new Set(p.workouts.filter(w => FAMILIES[w.family].hard).map(w => w.date));
+        expect(p.workouts.filter(w => w.family === 'durability' && hardDates.has(addDays(w.date, -1))))
+            .toHaveLength(0);
+        const edited = JSON.parse(JSON.stringify(p));
+        const hard = edited.workouts.find(w => FAMILIES[w.family].hard);
+        edited.workouts.find(w => w.family === 'durability').date = addDays(hard.date, 1);
+        expect(() => validatePlan(edited, runner, edited.coachingConfig))
+            .toThrow(/directly after a hard session/);
     });
 });
 

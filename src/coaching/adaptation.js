@@ -5,10 +5,12 @@
  * retain the original prescription so they need not permanently shrink later weeks.
  */
 
-import { VERSION, DEFAULTS, SPORTS, sum, round, addDays, daysBetween, sportOf, validateCoachingConfig } from './domain.js';
+import { VERSION, DEFAULTS, SPORTS, sum, round, addDays, daysBetween, sportOf, positive,
+    validateCoachingConfig } from './domain.js';
 import { progressWorkout, FAMILIES, familySpec } from './workouts.js';
 import { prescribeWorkout } from './library.js';
-import { validatePlan, rampReference, longestReference, qualityReferenceMinutes, initialSessionReference } from './planner.js';
+import { validatePlan, rampReference, longestReference, distanceReferenceKm, distanceKmOfWorkout,
+    qualityReferenceMinutes, initialSessionReference } from './planner.js';
 import { explainAdaptation } from './explanations.js';
 import { runQualityExcess, RUN_WALK_STAGES } from './running.js';
 
@@ -131,7 +133,26 @@ export function matchWorkout(activity, workouts, explicitId = null, rules = DEFA
  * weekly share of demanding time stays bounded. Both rules only shorten or ease sessions.
  */
 function enforceRunSafety(next, profile, config, date, changes) {
-    const {minutes: initial, date: initialDate} = initialSessionReference(next, config, true);
+    const {minutes: initial, date: initialDate, history: datedHistory} = initialSessionReference(next, config, true);
+    // Distance-based cap (Frandsen et al. 2025 measured distance) when the run's distance is
+    // derivable; duration stays the fallback otherwise. Both only shorten or ease sessions.
+    const runCapMinutes = workout => {
+        const counted = w => !['missed', 'failed'].includes(w.status) &&
+            !(w.status === 'scheduled' && w.date < date);
+        const others = next.workouts.filter(w => w.weekId !== workout.weekId);
+        const km = distanceKmOfWorkout(workout, profile.thresholdPace);
+        if(km != null) {
+            const refKm = distanceReferenceKm(workout.date, others, datedHistory, config, counted,
+                profile.thresholdPace);
+            if(refKm != null) {
+                const kmPerMinute = km / (workout.duration / 60);
+                return positive(kmPerMinute)
+                    ? Math.floor(config.runSessionSpikeLimit * refKm / kmPerMinute) : 0;
+            }
+        }
+        return Math.floor(config.runSessionSpikeLimit * longestReference(workout.date,
+            others, initial, next.startDate, config, counted, initialDate, datedHistory));
+    };
     /**
      * Replace only the chosen running prescription and record before/after details, retaining the
      * original so the change remains explainable.
@@ -154,10 +175,7 @@ function enforceRunSafety(next, profile, config, date, changes) {
         .sort((a, b) => a.date.localeCompare(b.date));
     for(const workout of future()) {
         // Unresolved sessions before the adaptation date are not evidence of tolerated exposure.
-        const cap = Math.floor(config.runSessionSpikeLimit * longestReference(workout.date,
-            next.workouts.filter(w => w.weekId !== workout.weekId), initial,
-            next.startDate, config, w => !['missed', 'failed'].includes(w.status) &&
-                !(w.status === 'scheduled' && w.date < date), initialDate));
+        const cap = runCapMinutes(workout);
         if(workout.duration / 60 <= cap) continue;
         if(cap < config.minimumSessionMinutes) {
             next.workouts = next.workouts.filter(w => w.id !== workout.id);
@@ -267,9 +285,20 @@ export function adaptPlan({plan, profile, state, trigger, date, timestamp, worko
      */
     const sessionLimit = workout => {
         const referenceDays = running ? config.runLongestSessionReferenceDays : config.cyclingSessionReferenceDays;
-        const {minutes: initial, date: initialDate} = initialSessionReference(next, config, running);
+        const {minutes: initial, date: initialDate, history: datedHistory} = initialSessionReference(next, config, running);
         const previous = next.workouts.filter(w => w.date < workout.date && w.weekId !== workout.weekId &&
             !['missed', 'failed'].includes(w.status) && !(w.status === 'scheduled' && w.date < date));
+        // Distance-based cap when the session's distance is derivable: limit its distance, then
+        // convert back to minutes at the session's own pace. Duration remains the fallback.
+        if(running) {
+            const km = distanceKmOfWorkout(workout, profile.thresholdPace);
+            const refKm = km != null ? distanceReferenceKm(workout.date, previous, datedHistory, config,
+                w => !['missed', 'failed'].includes(w.status) && !(w.status === 'scheduled' && w.date < date),
+                profile.thresholdPace) : null;
+            if(km != null && refKm != null) {
+                return Math.floor(config.runSessionSpikeLimit * refKm * (workout.duration / 60) / km);
+            }
+        }
         const recent = previous.filter(w => daysBetween(w.date, workout.date) <= referenceDays)
             .map(w => ['completed', 'substituted'].includes(w.status)
                 ? w.completionDurationMinutes ?? w.duration / 60

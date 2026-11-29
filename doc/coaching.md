@@ -263,9 +263,12 @@ their evidence are summarised in [Scientific review](#scientific-review).
 (the speed you could hold for about an hour), so the shared step format and
 validators still apply. Easy runs are at 80%, threshold repetitions 98%,
 VO2max intervals 107% and short repetitions and strides 115% of threshold
-speed. A recorded run's load is `hours x (average speed / threshold speed)^2 x
-100`, a low-confidence, rTSS-like proxy using average rather than grade-adjusted
-pace. Planned load reuses the interval-weighted power-load calculation on
+speed. A recorded run's load is `hours x (grade-adjusted speed / threshold
+speed)^2 x 100`: a low-confidence, rTSS-like proxy in which speed is multiplied
+by `1 + gradient x 3` (the linear Minetti et al. 2002 gradient approximation,
+floored at zero on very steep descents). Average speed stays the measured
+value; hilly runs therefore score more load than the same distance on the flat.
+Planned load reuses the interval-weighted power-load calculation on
 threshold-speed fractions. These are engineering estimates, not validated rTSS;
 planned and recorded interval loads can differ even with exact execution.
 Equal running and cycling scores do not imply equal physiological or injury
@@ -293,11 +296,16 @@ effort (RPE) and recorded runs have no pace load.
   never advances the stages; the planned format returns once completed runs
   catch up. These stages, this ceiling and the frequency cap are coaching
   heuristics, not a trial-validated beginner or injury-rehabilitation programme.
-- *Single-run spike cap.* No planned run may be more than 10% longer than the
-  duration reference for the previous 30 days. This is a **duration-based
-  heuristic** inspired by Frandsen et al. 2025, whose observational study measured
-  **distance**, not duration. It does not establish a safe threshold or prove
-  injury prevention. Dated completed sessions use their actual duration;
+- *Single-run spike cap.* No planned run may be more than 10% above the longest
+  run of the previous 30 days, measured in **distance** when distances are
+  known (Frandsen et al. 2025 measured distance): planned runs' distances are
+  estimated from their threshold-speed steps, and dated recorded runs
+  contribute their kilometres, making the 30-day window exact. When no
+  distances are available the cap falls back to duration, and a duration-based
+  cap always also bounds the scheduled session length. This is a heuristic
+  inspired by Frandsen et al. 2025, whose observational study does not
+  establish a safe threshold or prove injury prevention. Dated completed sessions
+  use their actual duration and distance;
   missed, failed and overdue unresolved sessions do not count as exposure. A
   future scheduled week is used as a planning projection for later weeks, not
   evidence that the athlete completed that dose. The cap is checked in
@@ -328,7 +336,11 @@ effort (RPE) and recorded runs have no pace load.
   specific and peak phases) of 20 s at the end of one easy run per week. Strides
   are never added to hard sessions or the long run.
 - *Long run.* About 30% of the weekly time goes to the long run on the chosen
-  day, bounded by the spike cap.
+  day, bounded by the spike cap. For intermediate and advanced runners the long
+  run is never scheduled on the day directly after a hard session (an easy run
+  replaces it that day); `validatePlan` rejects a plan that places one there.
+  This spacing follows the Frandsen et al. 2025 caution about clustered
+  exposure; it is a heuristic, not a validated injury-prevention rule.
 - *Strength.* The plan rationale recommends considering progressive strength
   work for running economy, with a conservative introduction and qualified
   guidance for unfamiliar heavy or plyometric exercises. It adds fatigue;
@@ -337,8 +349,11 @@ effort (RPE) and recorded runs have no pace load.
   expected race time (declared duration, target finish time, or a Riegel
   prediction from threshold pace and the race distance), the plan flags
   potentially insufficient endurance preparation. This 50% share is a coaching
-  heuristic, not trial evidence or a readiness assessment. No warning does not
-  certify that the runner is prepared.
+  heuristic, not trial evidence or a readiness assessment; it is pinned by
+  tests (0.5 warns, lower shares do not, the share is bounded to 0-1 and
+  validated) and its limitations are documented in
+  [Scientific review](#scientific-review). No warning does not certify that the
+  runner is prepared.
 
 **Day to day.** Runs are not played on the trainer: there is no **Start** button
 for runs, and the player rejects them. The calendar and session page show a
@@ -528,15 +543,23 @@ Recorded timestamps with gaps do not become contiguous streams.
 * IF = normalized power / FTP used for that ride.
 * Power TSS = elapsed duration hours x IF squared x 100.
 * Session-RPE load = elapsed duration minutes x RPE (0-10).
-* HR load = elapsed minutes x HR-reserve fraction squared, using supplied
-  average, resting and maximum HR. This is a labelled HR proxy, **not** TSS or
-  clinical TRIMP. Invalid or missing HR-reserve inputs yield unavailable load.
+* HR load = Banister TRIMP: elapsed minutes x HR-reserve fraction x 0.64 x
+  e^(1.92 x HR-reserve) (male coefficients), using supplied average, resting and
+  maximum HR. This is a labelled estimate, **not** a clinical measurement.
+  Invalid or missing HR-reserve inputs yield unavailable load.
 * Work uses supplied kJ, otherwise integrated available power or an explicitly
   labelled average-power/duration estimate.
 
+Running pace load is grade-adjusted: speed is multiplied by
+`1 + gradient x runGradeAdjustment` (Minetti et al. 2002's linear approximation
+near level ground, floored at zero on steep descents) before the rTSS-like
+squaring. Average speed stays the measured value.
+
 The load model chooses **one scale for a snapshot**, never a sum of power TSS,
-HR load and RPE load. It prefers complete power load, then complete RPE load,
-then complete HR load, otherwise duration minutes. Missing older values on the
+HR load and RPE load. It prefers complete power load (or pace load for running),
+then complete heart-rate load, then complete session-RPE load, otherwise
+duration minutes; heart rate measures the session rather than recalling it.
+Missing older values on the
 selected scale are flagged. Load values from snapshots with different scales
 are not directly comparable. Planned power-load points are normalized-power TSS forecasts from ideal
 execution of the interval steps, not measured load, and are labelled separately.
@@ -574,6 +597,7 @@ caution.
 | Recent subjective concerns | Configured 3-day window |
 | Sleep-quality signal | One point toward the default three-point caution threshold; never an isolated verdict |
 | Other subjective signals | High RPE adds 3 points; low leg freshness and high soreness add 2 each; high stress adds 1. Soreness 5/5 or leg freshness 1/5 scores 3 alone (caution); extreme soreness also prompts a pain report |
+| Monotony signal (`readinessMonotony*`) | Weekly monotony (mean daily load / its standard deviation, Foster 1998) at or above 2 adds 2 points; a perfectly uniform week counts as maximal monotony. Score 2 sits below the caution threshold 3, so monotony alone is a monitoring signal, never a volume reduction |
 | Supported-data threshold | At least 8 medium-window sessions in the coached sport, spread over at least 3 different weeks, at least half with power/pace intensity, heart rate or RPE (no particular sensor required); medium confidence additionally needs data level A or B for every session |
 | Return to training (`returnToTraining*`) | After >=14 days without the coached sport: 50% / 75% of the planned weekly dose for breaks up to 28 days, otherwise 33% / 50% / 75%, over as many days as the break (max 63); no hard sessions below 75% |
 | Interval evidence (`intervalEvidence*`) | Interval summary, or a 3 s smoothed power stream >=90% of the lowest hard target for >=85% of planned hard time |
@@ -584,7 +608,9 @@ caution.
 | Insufficient (low-confidence) history | Never starts below the no-history 90 minutes; a single short test ride cannot shrink the plan |
 | Initial power-load envelope | Also bounded by observed recent and medium-window average power load, when on a power scale and the data level is sufficient |
 | Recovery | Every fourth training week, 70% of the preceding envelope; skipped when it would fall directly before the taper |
-| Taper | 55% of the envelope; 14 / 7 / 3 days before an A / B / C goal, at most 25% of the plan; keeps one short quality session per taper week when the plan lasts at least 21 days and the session is at least 3 days before the event |
+| Taper | Progressive: each taper week's factor is `0.55^((i+1)/n)` for week i of n taper weeks (Bosquet 2007's progressive reduction), deepening from a mild first week to 55% of the envelope in the final week; 14 / 7 / 3 days before an A / B / C goal, at most 25% of the plan; keeps one short quality session per taper week when the plan lasts at least 21 days and the session is at least 3 days before the event |
+| Intensity distribution (`baseIntensityDistribution` / `peakIntensityDistribution`) | Target shares progress from 80/15/05 in base toward 86/06/08 (easy/moderate/hard) as the event approaches (Filipas 2022); recovery and taper weeks keep the base shares. Generated plans overwrite the targets with the scheduled distribution |
+| Base quality for time-crunched athletes (`baseQuality*`) | At most 1 hard session per base week (instead of none) for non-beginners whose typical weekly time is at or under 240 minutes; coaching practice, not trial evidence |
 | Hard sessions | At most 2/week (1 for beginners), none with weak data or recovery concerns; the focus rotates between the goal's two highest-priority capabilities |
 | Hard-session separation | At least one easy/rest day |
 | Demanding interval time | Library template <=18% of its slot; full plan <=20% of weekly time |
@@ -596,6 +622,10 @@ caution.
 | Workout progression | One level per 3 successful sessions in that family, only within unused load budget |
 | CP fit | At least 3 explicit maximal efforts, 120-1200 s, >=3:1 span, R-squared >=0.95 |
 | CP plausibility gate | 50-600 W CP and 1-50 kJ W-prime |
+| Run spike cap (`runSessionSpikeLimit`) | No planned run more than 10% above the longest run of the previous 30 days, measured in **distance** when distances are known (estimated from steps at threshold pace, or recorded kilometres for history) and in duration otherwise; the window is exact, over dated history entries |
+| Grade-adjusted pace (`runGradeAdjustment`) | Running pace load multiplies speed by `1 + gradient x 3` (Minetti 2002 linear approximation, floored at 0); average speed stays measured |
+| Heart-rate zones (`heartRateZonesLthr`) | When the profile declares a threshold heart rate, HR zones anchor to it (81/89/95/103%, three-zone cuts 85%/100%); otherwise to maximum HR (60/70/80/90%, cuts 70%/90%). The used basis is reported as `referenceBasis` |
+| Heart-rate load (`heartRateTrimp*`) | Banister TRIMP: minutes x HR-reserve x 0.64 x e^(1.92 x HR-reserve) (male coefficients); preferred over session RPE as the snapshot load scale |
 
 Recovery re-entry may return to a previously scheduled envelope, not jump beyond
 the four-week envelope plus its growth ceiling. Recovery is not allowed to
@@ -630,47 +660,33 @@ Defaults remain engineering heuristics.
 | Method | Evidence | Verdict | Change |
 |---|---|---|---|
 | Phases and mostly easy volume | [Seiler 2010](https://pubmed.ncbi.nlm.nih.gov/20861519/); [Stöggl & Sperlich 2014](https://pubmed.ncbi.nlm.nih.gov/24550842/); [Rosenblat 2019](https://pubmed.ncbi.nlm.nih.gov/29863593/); [Casado 2022](https://pubmed.ncbi.nlm.nih.gov/35418513/); [Filipas 2022](https://pubmed.ncbi.nlm.nih.gov/34792817/): support for substantial easy training; pyramidal and polarized approaches can both work | Broadly aligned; exact phase lengths and distribution are not established | Retained |
+| Intensity distribution | [Filipas 2022](https://pubmed.ncbi.nlm.nih.gov/34792817/): well-trained male runners progressing from pyramidal toward slightly more hard work over a season | Single-cohort support, not a universal optimum | Progressive target shares from 80/15/05 (base) toward 86/06/08 (peak); recovery and taper keep base shares |
 | Hard sessions capped and separated; hard-time share <=20% | [Seiler 2010](https://pubmed.ncbi.nlm.nih.gov/20861519/); [Burnley et al. 2022](https://pubmed.ncbi.nlm.nih.gov/35135998/) challenge universal polarized superiority | Reasonable guardrails, not proof of an optimal dose. Time-in-zone, session counts and threshold definitions are not interchangeable | Retained; do not label the engine a validated "80/20" programme |
 | One fixed hard focus per goal | [Rønnestad 2014](https://pubmed.ncbi.nlm.nih.gov/22646668/), [another cycling trial](https://pubmed.ncbi.nlm.nih.gov/23134196/) and [Mølmen 2019](https://pubmed.ncbi.nlm.nih.gov/31802956/) examine block training; [Milanović 2015](https://pubmed.ncbi.nlm.nih.gov/26243014/) finds VO2max improvements with both continuous training and HIIT | Broader stimuli are reasonable; these studies do not validate this rotation algorithm or make HIIT necessary for every athlete | Rotate between the goal's two highest-priority hard capabilities |
-| Taper: 55% volume, formerly 7 / 4 / 2 days with recovery only | [Bosquet 2007](https://pubmed.ncbi.nlm.nih.gov/17762369/): 27-study meta-analysis favours about 2 weeks, progressive 41-60% volume reduction, intensity/frequency maintained; [Mujika & Padilla 2003](https://pubmed.ncbi.nlm.nih.gov/12840640/); [Spilsbury 2015](https://pubmed.ncbi.nlm.nih.gov/25189116/); [Smyth & Lawlor 2021](https://pubmed.ncbi.nlm.nih.gov/34651125/) | Volume broadly aligned; taper length and loss of intensity needed attention | 14 / 7 / 3 days for A / B / C goals, capped at 25% of plan length; allow one quality session per taper week when readiness, history and availability permit. B/C lengths remain heuristics |
+| Taper: progressive volume reduction | [Bosquet 2007](https://pubmed.ncbi.nlm.nih.gov/17762369/): 27-study meta-analysis favours about 2 weeks, progressive 41-60% volume reduction, intensity/frequency maintained; [Mujika & Padilla 2003](https://pubmed.ncbi.nlm.nih.gov/12840640/); [Spilsbury 2015](https://pubmed.ncbi.nlm.nih.gov/25189116/); [Smyth & Lawlor 2021](https://pubmed.ncbi.nlm.nih.gov/34651125/) | Volume broadly aligned; progressive reduction slightly outperformed step tapers | 14 / 7 / 3 days for A / B / C goals, capped at 25% of plan length; taper weeks deepen progressively (`0.55^((i+1)/n)`); allow one quality session per taper week when readiness, history and availability permit. B/C lengths remain heuristics |
 | Recovery week every fourth week | [Sandbakk et al. 2025](https://pubmed.ncbi.nlm.nih.gov/40278987/) describe world-class coaches' practice, not a trial establishing a universal deload interval | Coaching heuristic | Avoid stacking a routine deload immediately before taper; this is not a claim that stacked reductions necessarily cause detraining |
-| CTL/ATL-like exponential averages and session RPE | [Morton, Fitz-Clarke & Banister 1990](https://pubmed.ncbi.nlm.nih.gov/2246166/); [Foster 1998](https://pubmed.ncbi.nlm.nih.gov/9662690/), [2001](https://pubmed.ncbi.nlm.nih.gov/11708692/) | Consistent with load modelling; fixed 42/7-day constants do not measure biological fitness/fatigue or predict individual injury | Retained as labelled indicators, not calibrated performance predictions |
+| CTL/ATL-like exponential averages and session RPE | [Morton, Fitz-Clarke & Banister 1990](https://pubmed.ncbi.nlm.nih.gov/2246166/); [Foster 1998](https://pubmed.ncbi.nlm.nih.gov/9662690/), [2001](https://pubmed.ncbi.nlm.nih.gov/11708692/) | Consistent with load modelling; fixed 42/7-day constants do not measure biological fitness/fatigue or predict individual injury | Retained as labelled indicators, not calibrated performance predictions. Heart-rate load now uses Banister TRIMP (minutes x HR-reserve x 0.64 x e^(1.92 x HR-reserve), male coefficients) and is preferred over session RPE when complete |
+| Monotony/strain as a readiness signal | [Foster 1998](https://pubmed.ncbi.nlm.nih.gov/9662690/): monotony (mean daily load / its standard deviation) associated with illness and staleness in small athlete cohorts | Monitoring principle supported by small observational studies; this threshold is unvalidated | Weekly monotony at or above 2 adds 2 readiness points: a monitoring signal below the caution threshold, never an independent volume reduction |
 | Weekly ramp 5% (2.5% with weak data) | [Impellizzeri 2020](https://pubmed.ncbi.nlm.nih.gov/32502973/) critiques causal ACWR claims; [Buist 2008](https://pubmed.ncbi.nlm.nih.gov/17940147/) found no injury reduction from a graded programme based on the weekly 10% rule | Conservative heuristic, not a proven safe threshold | Running retains minutes ramp and target load, without a second scheduled-load ramp |
 | Readiness from subjective feedback | [Saw 2016](https://pubmed.ncbi.nlm.nih.gov/26423706/): subjective measures often respond more consistently to training load than common objective markers | Monitoring principle supported; this scoring algorithm is unvalidated | Retained; no isolated sleep verdict or diagnosis |
-| Running injury risk | [Nielsen 2014](https://pubmed.ncbi.nlm.nih.gov/25155475/); [Damsted 2018](https://pubmed.ncbi.nlm.nih.gov/30534459/); [Frandsen 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110/): 5,205-runner cohort; single-session **distance** spikes >10-30%, >30-100% and >100% associated with HRRs 1.64, 1.52 and 2.28; no week-to-week distance-ratio association | Observational association, not proof of causation or a safe limit; duration is an unvalidated proxy | Duration-based spike guardrail in planning, validation and adaptation, with limitations disclosed |
+| Running injury risk | [Nielsen 2014](https://pubmed.ncbi.nlm.nih.gov/25155475/); [Damsted 2018](https://pubmed.ncbi.nlm.nih.gov/30534459/); [Frandsen 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110/): 5,205-runner cohort; single-session **distance** spikes >10-30%, >30-100% and >100% associated with HRRs 1.64, 1.52 and 2.28; no week-to-week distance-ratio association | Observational association, not proof of causation or a safe limit | Distance-based spike guardrail (duration fallback when distances are missing) with an exact dated 30-day window, plus no long run on the day after a hard session, in planning, validation and adaptation, with limitations disclosed |
+| Grade-adjusted pace load | [Minetti et al. 2002](https://pubmed.ncbi.nlm.nih.gov/12183501/): measured energy cost of running across gradients; near level ground the cost rises roughly linearly with grade | Measured metabolic cost, not a load model; the linear factor is a simplification and downhill cost asymmetry is ignored | Recorded pace load uses `speed x (1 + gradient x 3)`; average speed stays measured |
+| Race-readiness heuristic (longest run >= 50% of expected race time) | [Fokkema 2020](https://pubmed.ncbi.nlm.nih.gov/32421886/); [Knopp 2024](https://pubmed.ncbi.nlm.nih.gov/38695978/); [Muniz-Pumares 2025](https://pubmed.ncbi.nlm.nih.gov/39616560/): training errors, preparation volume and time-to-finish prediction studies in recreational runners | Preparing below half the expected race duration is associated with poor outcomes in observational work; no threshold predicts individual readiness | `runRaceReadinessShare: 0.5` retained as a conservative floor, pinned by tests (bounds validated 0-1, warning text covered); no warning does not certify readiness |
 | Run-walk and novice progression | [Hottenrott 2016](https://pubmed.ncbi.nlm.nih.gov/25467199/): 42 non-elite marathon runners, similar finish times and less reported muscle pain/fatigue with run-walk, but no reduced cardiovascular load; [Videbæk 2015](https://pubmed.ncbi.nlm.nih.gov/25951917/) examines injury incidence | Does not establish reduced muscle damage/injury or validate these novice stages | Heuristic staged run-walk and a four-day beginner cap |
 | Quality-session limits | Daniels' coaching framework uses threshold/interval/repetition work and volume-based dose limits; this implementation substitutes time for mileage | Coaching convention, not independently trial-validated percentages | Aggregate weekly family caps of 10% / 8% / 5%; rechecked after adaptation |
 | Race prediction / threshold pace | Riegel's endurance model; [Vickers & Vertosick 2016](https://pubmed.ncbi.nlm.nih.gov/27570626/) find optimistic marathon estimates in recreational runners | Approximate one-hour race pace is not a measured lactate threshold or critical speed | Exponent 1.06, direct pace input or race estimate, and a heuristic preparation warning |
 | Strength training | [Balsalobre-Fernández 2016](https://pubmed.ncbi.nlm.nih.gov/26694507/); [Blagrove 2018](https://pubmed.ncbi.nlm.nih.gov/29249083/); [Rønnestad & Mujika 2014](https://pubmed.ncbi.nlm.nih.gov/23914932/) | Evidence supports running-economy benefits; individual dose, experience and recovery still matter | Optional progressive-strength advice, not scheduled sessions |
-| Power/HR/pace zones | [Burnley et al. 2022](https://pubmed.ncbi.nlm.nih.gov/35135998/) discuss problems with classifying intensity and claims of polarized superiority | Fixed percentages are not measured physiological thresholds; FTP, critical power and lactate/ventilatory thresholds are not interchangeable | Keep zone estimates labelled; suggest individual calibration |
-
-### Suggested further adaptations (not implemented)
-
-These are lower-confidence changes or need more data or user interface work:
-
-- **Intensity in base for time-crunched athletes.** Evaluate an optional modest
-  quality session for experienced, recovered athletes with limited weekly time,
-  rather than assuming an easy-only base is always optimal. Do not apply it
-  automatically to beginners or weak-history profiles.
-- **Threshold-based heart-rate zones.** Use lactate threshold heart rate (LTHR)
-  instead of percentages of maximum heart rate, and use heart rate as the load
-  source (Banister TRIMP) when power and pace are missing.
-- **Monotony and strain** (Foster 1998) as an extra readiness signal.
-- **Data level for power-only or pace-only users.** These users can now receive
-  hard sessions once their history is sufficient, but cannot reach data level
-  A/B without heart rate and RPE, which keeps the weekly ramp at the low-data rate.
-- **Progressive intensity distribution.** Evaluate pyramidal-to-polarized
-  progression rather than treating the fixed `targetIntensityDistribution` as
-  optimal. Filipas supports this in well-trained male runners, not all athletes.
-- **Progressive taper.** A progressive (non-linear) taper performed slightly
-  better than a step taper in Bosquet 2007.
-- **Running-specific improvements.** Use distance (not duration) for the spike
-  cap, grade-adjusted pace for load, and dated longest-run history so the
-  30-day window is exact. Avoid long runs directly after interval days for
-  intermediate runners.
-- **Validate the race-readiness heuristic** against real training outcomes.
+| Power/HR/pace zones | [Burnley et al. 2022](https://pubmed.ncbi.nlm.nih.gov/35135998/) discuss problems with classifying intensity and claims of polarized superiority | Fixed percentages are not measured physiological thresholds; FTP, critical power and lactate/ventilatory thresholds are not interchangeable | Keep zone estimates labelled; when a threshold heart rate is declared, HR zones anchor to it (LTHR fractions) instead of maximum HR, with the basis reported; suggest individual calibration |
+| Hard sessions in base for time-crunched athletes | Coaching practice for athletes with limited weekly time (e.g. Daniels' framework for experienced runners); no trial validates an exact dose | Expert practice, not trial evidence; beginners and weak-history profiles are excluded | At most 1 hard session per base week when typical weekly time is at or under 240 minutes and readiness and data quality permit hard sessions at all |
 
 ## Estimation limitations
+
+Monotony, strain, TRIMP and all other load indicators are derived from the
+activities the rider supplies. Riders who record only power or only pace can
+receive hard sessions once their history is sufficient, but cannot reach data
+level A/B without heart rate and RPE, which keeps the weekly ramp at the
+low-data rate; their monotony and strain signals are computed from whatever
+load scale the snapshot uses.
 
 The load model initializes at zero over the supplied history. Missing imported
 rides cannot be distinguished from rest, and CTL-like, ATL-like and form-balance
@@ -693,8 +709,11 @@ validated assessment protocol.
 
 Power and HR zone seconds remain separate, with reference, thresholds and
 version. Default power thresholds are 55/75/90/105/120/150% FTP; default HR
-thresholds are 60/70/80/90% declared maximum HR. Three-zone summaries use
-75/105% FTP and 70/90% maximum HR respectively. These are labelled heuristics,
+thresholds are 60/70/80/90% declared maximum HR, or 81/89/95/103% of the
+declared threshold heart rate when the athlete provides one (the used basis is
+reported as `referenceBasis`). Three-zone summaries use
+75/105% FTP and 70/90% maximum HR (85%/100% of threshold heart rate on the LTHR
+basis). These are labelled heuristics,
 not measured lactate/ventilatory thresholds. Summary-only rides cannot supply
 time-in-zone distributions.
 
@@ -889,13 +908,18 @@ availability/date matrices, initial and progressive load bounds, periodisation
 and recovery re-entry, structured player/ZWO compatibility, matching,
 future-only adaptation, immutable revision history, duplicate events, failed
 persistence, IndexedDB restoration/conflicts, and the calendar form workflow.
-`test/coaching/running.test.js` covers every running goal, the spike cap,
-run-walk and its completion-based stage ceiling, strides, the race-readiness
-warning, pace load, Riegel estimates, run ZWO export, run-only matching, overdue
+`test/coaching/running.test.js` covers every running goal, the spike cap
+(distance-based with an exact dated 30-day window, duration fallback), the
+long-run spacing after hard sessions, the pinned race-readiness share,
+run-walk and its completion-based stage ceiling, strides, the pinned
+race-readiness warning, grade-adjusted pace load, Riegel estimates, run ZWO
+export, run-only matching, overdue
 sessions not counting as exposure, quality caps after a missed rest of week, and
 a completed long run staying valid when an earlier run is marked missed.
 Planning and metrics tests cover staged return to training, sensor-independent
-data sufficiency, extreme soreness/leg-fatigue caution, preserved generation
+data sufficiency, extreme soreness/leg-fatigue caution, monotony and
+LTHR/TRIMP estimates, the progressive taper and intensity distribution,
+base-quality sessions for time-crunched athletes, preserved generation
 warnings, stream-based interval evidence, completed rides staying valid when
 earlier rides are marked missed, overdue sessions using the weekly budget and
 legacy cycling plans without a stored longest-session reference.
@@ -935,10 +959,13 @@ plausibility; they are **not** physiological validation of the thresholds.
   sessions; true threshold/VO2 blocks would need a weekly hard-time budget.
 * Planned recovery weeks contain recovery-family sessions only; taper weeks
   keep one short quality session when the plan is long enough.
-* Running load uses average pace, not grade-adjusted pace, so hills, trails,
-  stops and interval structure can distort the score; planned running load uses
-  a different interval-weighted proxy. Neither is a validated injury measure.
-  The spike cap uses duration rather than distance; the
+* Running pace load grade-adjusts speed with a linear Minetti 2002 gradient
+  factor, which simplifies the measured cost curve and ignores downhill
+  asymmetry; planned running load uses a different interval-weighted proxy.
+  Neither is a validated injury measure. The spike cap uses distance when
+  distances are known (estimated from planned steps at threshold pace) and
+  falls back to duration; recorded runs without distance contribute only
+  minutes to the fallback reference. The
   ZWO `pace="2"` mapping (10 km pace) only approximates threshold pace; and
   Riegel predictions are optimistic for the marathon.
 * Beginner running plans grow slowly (about 2 minutes per week from 90

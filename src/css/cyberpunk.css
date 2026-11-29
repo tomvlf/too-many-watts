@@ -1089,6 +1089,12 @@ body[data-route="coach"] #legacy-slot coaching-panel {
 
 #legacy-slot .coach-hero::before { border-color: rgba(0, 200, 248, .08); }
 
+/* platform.css's 900px .coach-hero rule loses to this file's #legacy-slot specificity;
+   without this override .coach-stats runs off-screen between 701-900px. */
+@media (max-width: 900px) {
+    #legacy-slot .coach-hero { grid-template-columns: minmax(0, 1fr); }
+}
+
 #platform .coach-hero h2 {
     max-width: 650px;
     color: #fff;
