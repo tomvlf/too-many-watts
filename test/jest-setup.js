@@ -1,7 +1,8 @@
 /**
  * Shared preparation that Jest runs before the test files. Supply missing text-encoding and
  * structured-copy features in the simulated browser, using Node's implementations. These
- * compatibility helpers affect tests only, not the app shipped to riders.
+ * compatibility helpers affect tests only, not the app shipped to riders. The test timezone is
+ * pinned to UTC in jest-global-setup.js, before Jest spawns its workers.
  */
 
 // Jest's pretend browser window does not include Node's text encoder.

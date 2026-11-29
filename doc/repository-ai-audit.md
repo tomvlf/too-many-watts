@@ -169,6 +169,7 @@ dirty master.
 | `feat/similar-efforts` | Activities and Intervals.icu integration | Similar-efforts route matching, see [proposals/similar-activities](../proposals/similar-activities/README.md) | open |
 | `fix/pin-babel-7` | Docker/CI, dependencies | Pin @babel/* devDeps to ^7 (Babel 8 broke Parcel and the Jest gate); dependabot ignores @babel majors | merged |
 | `fix/dashboard-home-test-tz` | Overview / Today dashboard | Make dashboard-home test timezone-independent (profile-less scenario must use today({})) | open |
+| `fix/tz-stable-ci` | Docker/CI, testing | Pin test TZ to UTC unless set, add date-boundary Jest legs to the quality job, add today() boundary contract test | open |
 
 ## Architecture Implementation Status
 

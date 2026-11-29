@@ -4,8 +4,24 @@
  * data, not live sensor or map requests.
  */
 
-import { escape, time, number, trainingSummary, profileGraph, activityStreaks, weeklyLoadChart } from '../../src/platform/format.js';
+import { escape, time, number, today, trainingSummary, profileGraph, activityStreaks, weeklyLoadChart } from '../../src/platform/format.js';
 import { addDays } from '../../src/coaching/domain.js';
+
+test('today resolves the local day per profile timezone and falls back to the system timezone at a date boundary', () => {
+    // 23:30 UTC: already the next day in Europe/Paris and UTC+14, still the same day in New York.
+    jest.useFakeTimers({now: new Date('2026-11-29T23:30:00Z')});
+    try {
+        expect(today({profile: {timeZone: 'Europe/Paris'}})).toBe('2026-11-30');
+        expect(today({profile: {timeZone: 'Pacific/Kiritimati'}})).toBe('2026-11-30');
+        expect(today({profile: {timeZone: 'America/New_York'}})).toBe('2026-11-29');
+        // Without a profile the system timezone decides; whatever zone this process runs in.
+        const systemZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        expect(today({})).toBe(today({profile: {timeZone: systemZone}}));
+        expect(today({profile: null})).toBe(today({profile: {timeZone: systemZone}}));
+    } finally {
+        jest.useRealTimers();
+    }
+});
 
 test('escapes user-supplied content and formats missing values explicitly', () => {
     expect(escape('<img src=x onerror="x">&')).toBe('&lt;img src=x onerror=&quot;x&quot;&gt;&amp;');

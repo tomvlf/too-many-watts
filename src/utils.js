@@ -107,7 +107,11 @@ function isoDate(date = new Date(), local = true) {
  * browser's date handling.
  */
 function isoDateToWeekDay(isoDateString = isoDate()) {
-    let date = new Date(isoDateString);
+    // Date-only strings parse as UTC midnight; read them as a local calendar day so the
+    // label does not shift a day behind in timezones west of UTC.
+    let date = /^\d{4}-\d{2}-\d{2}$/.test(isoDateString)
+        ? new Date(`${isoDateString}T00:00:00`)
+        : new Date(isoDateString);
     let day = date.getDate();
     let weekDay = date.toLocaleString('en-US', {weekday: 'short'});
     return { day, weekDay };

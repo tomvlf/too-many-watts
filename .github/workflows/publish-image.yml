@@ -89,6 +89,12 @@ jobs:
         run: npm run lint
       - name: Run Jest coverage gate
         run: npm run test:coverage
+      - name: Run Jest under date-boundary timezones
+        run: |
+          for tz in Pacific/Kiritimati America/New_York; do
+            echo "TZ=$tz"
+            TZ="$tz" npx jest --silent
+          done
       - name: Check per-file coverage ratchet
         run: npm run check:ratchet
       - name: Build Parcel assets

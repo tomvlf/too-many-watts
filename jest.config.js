@@ -8,6 +8,7 @@
 export default {
     testEnvironment: 'jsdom',
     testPathIgnorePatterns: ['/node_modules/', '<rootDir>/server/', '<rootDir>/test/e2e/'],
+    globalSetup: '<rootDir>/test/jest-global-setup.js',
     setupFiles: ['<rootDir>/test/jest-setup.js'],
     coverageThreshold: {
         global: {
