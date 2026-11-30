@@ -62,8 +62,12 @@ describe('isValidTileLayerUrl', () => {
 });
 
 describe('attributionForTileUrl', () => {
-    test('names the provider, with the OSM wording for openstreetmap hosts', () => {
+    test('names the provider, with the OSM wording only for exact openstreetmap hosts', () => {
         expect(attributionForTileUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png')).toBe('© OpenStreetMap contributors');
+        expect(attributionForTileUrl('https://openstreetmap.org/{z}')).toBe('© OpenStreetMap contributors');
+        // A suffix match must not fire on look-alike hosts (CodeQL: incomplete URL substring sanitization).
+        expect(attributionForTileUrl('https://evilopenstreetmap.org/{z}')).toBe('Map tiles: evilopenstreetmap.org');
+        expect(attributionForTileUrl('https://openstreetmap.org.evil.example/{z}')).toBe('Map tiles: openstreetmap.org.evil.example');
         expect(attributionForTileUrl('https://tiles.example.org/{z}')).toBe('Map tiles: tiles.example.org');
         expect(attributionForTileUrl('nonsense')).toBe('');
     });

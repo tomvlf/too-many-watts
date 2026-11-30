@@ -409,3 +409,114 @@ describe('persistent coaching loop', () => {
             .rejects.toThrow(/Feedback requires an activity/);
     });
 });
+
+describe('guard rails and replan fallbacks', () => {
+    test('rejects corrupt coaching history entries explicitly', () => {
+        const storage = memoryStorage();
+        storage.setItem('too-many-watts-coaching-v1', JSON.stringify({
+            version: VERSION, profile: null, goal: null, activities: [42], snapshots: [],
+            revisions: [], plan: null,
+        }));
+        expect(() => new CoachingService(storage)).toThrow(/Invalid coaching history/);
+    });
+
+    test('rejects an incomplete quick-goal preview', async () => {
+        const {service} = await setup();
+        await expect(service.acceptQuickGoal({source: {planId: null, revision: 0, goalId: 'goal'}}))
+            .rejects.toThrow('complete quick-goal preview');
+    });
+
+    test('rejects a tampered quick-goal candidate', async () => {
+        const {service} = await setup();
+        const preview = service.previewQuickGoal({profile,
+            goal: {...goal, date: addDays(start, 182), name: 'Tampered goal'}});
+        preview.candidate.revision += 100;
+        await expect(service.acceptQuickGoal(preview)).rejects.toThrow('preview changed');
+        expect(service.data.plan.revision).toBe(preview.source.revision);
+    });
+
+    test('feedback in a resolve requires an existing activity', async () => {
+        const {service, setDate} = await setup();
+        const workout = service.data.plan.workouts[0];
+        setDate(workout.date);
+        await expect(service.resolve({workoutId: workout.id, trigger: 'completed', feedback: {rpe: 5}}))
+            .rejects.toThrow('Feedback requires an activity.');
+    });
+
+    test('stores only the minimal microcycle review status and rejects invalid input', async () => {
+        const {service} = await setup();
+        await expect(service.setMicrocycleReviewStatus(null, 'seen'))
+            .rejects.toThrow('valid microcycle review trigger');
+        await expect(service.setMicrocycleReviewStatus({fingerprint: 'fp'}, 'bogus'))
+            .rejects.toThrow('valid microcycle review trigger');
+        await service.setMicrocycleReviewStatus({fingerprint: 'fp'}, 'seen');
+        expect(service.data.microcycleReviews).toEqual([expect.objectContaining({
+            fingerprint: 'fp', status: 'seen', dismissedAt: null, planId: service.data.plan.id,
+        })]);
+        await service.setMicrocycleReviewStatus({fingerprint: 'fp'}, 'dismissed');
+        expect(service.data.microcycleReviews).toHaveLength(1);
+        expect(service.data.microcycleReviews[0]).toMatchObject({status: 'dismissed'});
+        expect(service.data.microcycleReviews[0].dismissedAt).toBeTruthy();
+    });
+
+    test('a ride on the last plan day resolves the session but skips recalculation past the horizon', async () => {
+        const {service, setDate} = await setup();
+        const workout = service.data.plan.workouts[0];
+        setDate(service.data.plan.endDate);
+        const revisionsBefore = service.data.revisions.length;
+        await service.recordRide({id: 'closing-ride', start: `${workout.date}T10:00:00Z`,
+            duration: workout.duration}, workout.id);
+        expect(service.data.plan.workouts.find(w => w.id === workout.id).status).toBe('completed');
+        // No replan is possible at the horizon end, so the adapted plan is kept as a revision.
+        expect(service.data.revisions.length).toBe(revisionsBefore + 1);
+        expect(service.data.plan.replanTrigger).not.toBe('activity');
+    });
+
+    test('a failing recalculation keeps the adapted plan and warns instead of losing the outcome', async () => {
+        const {service, setDate} = await setup();
+        const workout = service.data.plan.workouts[0];
+        setDate(workout.date);
+        await service.recordRide({id: 'kept-ride', start: `${workout.date}T10:00:00Z`,
+            duration: workout.duration}, workout.id);
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        const replan = jest.spyOn(service, 'replanOn')
+            .mockImplementation(() => { throw new Error('planner unavailable'); });
+        await service.updateFeedback('kept-ride', {rpe: 7}, workout.date);
+        expect(warn).toHaveBeenCalledWith(
+            'Automatic plan recalculation failed; keeping the adapted plan:', 'planner unavailable');
+        expect(service.data.plan.workouts.find(w => w.id === workout.id).status).toBe('completed');
+        expect(service.data.plan).not.toBeNull();
+        replan.mockRestore();
+        warn.mockRestore();
+    });
+
+    test('whenIdle resolves only after an in-flight commit finishes', async () => {
+        const {service, storage} = await setup();
+        const originalSet = storage.setItem.bind(storage);
+        let release;
+        storage.setItem = (key, value) => new Promise(resolve => {
+            release = () => { originalSet(key, value); resolve(); };
+        });
+        const pending = service.recordRide({id: 'slow-ride', start: `${start}T10:00:00Z`, duration: 60});
+        const idle = service.whenIdle();
+        let idleResolved = false;
+        void idle.then(() => { idleResolved = true; });
+        await Promise.resolve();
+        expect(idleResolved).toBe(false);
+        release();
+        await pending;
+        await idle;
+        expect(idleResolved).toBe(true);
+        expect(service.data.activities.some(a => a.id === 'slow-ride')).toBe(true);
+    });
+
+    test('auto heart-rate zones fall back to defaults when the history cannot estimate them', async () => {
+        const service = new CoachingService(memoryStorage(), () => timestamp);
+        await service.configure({...profile,
+            heartRateZonesAuto: {cycling: true},
+            heartRateZones: {cycling: {reference: 'maxHeartRate', cuts: [0.7], referenceValue: 140}}}, goal);
+        // No history yet: the auto-managed override is removed instead of kept stale.
+        expect(service.data.profile.heartRateZonesAuto).toBeUndefined();
+        expect(service.data.profile.heartRateZones).toBeUndefined();
+    });
+});
