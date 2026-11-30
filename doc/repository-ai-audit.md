@@ -170,7 +170,8 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
-| `feat/continuous-plan-recalculation` | Training plan / Coach profile, sessions or feedback | Join-style automatic replan on any change (FTP, outcomes, sync, reconfigure); device FTP follows into the Coach profile; FTP-mismatch guards removed — see [proposals/continuous-plan-recalculation](../proposals/continuous-plan-recalculation/README.md) | in progress |
+| `fix/ci-coverage-ratchet-and-codeql` | Docker/CI, testing; Coach profile, sessions or feedback | Clear the `check:ratchet` CI failures (runs #169–#174): add service.js tests for the 95% floor, fix the CodeQL host-suffix alert in interactive-map.js — see [proposals/ci-coverage-ratchet-failures](../proposals/ci-coverage-ratchet-failures/README.md) | in progress |
+| `feat/continuous-plan-recalculation` | Training plan / Coach profile, sessions or feedback | Join-style automatic replan on any change (FTP, outcomes, sync, reconfigure); device FTP follows into the Coach profile; FTP-mismatch guards removed — see [proposals/continuous-plan-recalculation](../proposals/continuous-plan-recalculation/README.md) | merged (PR #44) |
 | `chore/parallel-agent-safeguards` | Docker/CI, docs, governance | CODEOWNERS, CI coverage ratchet, this registry | merged |
 | `feat/similar-efforts` | Activities and Intervals.icu integration | Similar-efforts route matching, see [proposals/similar-activities](../proposals/similar-activities/README.md) | merged |
 | `fix/pin-babel-7` | Docker/CI, dependencies | Pin @babel/* devDeps to ^7 (Babel 8 broke Parcel and the Jest gate); dependabot ignores @babel majors | merged |

@@ -47,8 +47,10 @@ export function isValidTileLayerUrl(value) {
 /** Human-readable tile attribution shown outside the map (Leaflet's own control is off). */
 export function attributionForTileUrl(value) {
     try {
-        const {host} = new URL(String(value).trim());
-        return host.endsWith('openstreetmap.org') ? '© OpenStreetMap contributors' : `Map tiles: ${host}`;
+        const {hostname} = new URL(String(value).trim());
+        const host = hostname.toLowerCase();
+        const isOpenStreetMapHost = host === 'openstreetmap.org' || host.endsWith('.openstreetmap.org');
+        return isOpenStreetMapHost ? '© OpenStreetMap contributors' : `Map tiles: ${host}`;
     } catch {
         return '';
     }
