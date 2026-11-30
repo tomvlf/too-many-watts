@@ -8,6 +8,8 @@
  */
 
 import { html } from '../html.js';
+import { hrZoneDistribution } from '../analysis/hr-zones.js';
+import { hrZoneBars } from './analysis.js';
 
 // Number helpers for the metric rows: num rejects missing values, round formats for display.
 const num = value => typeof value === 'number' && Number.isFinite(value);
@@ -117,11 +119,14 @@ export function activityDetailRows(activity = {}) {
  * @param {object} activity - Normalized activity.
  * @returns {string} HTML markup, or an empty string when nothing is available.
  */
-export function renderActivityDetails(activity) {
+export function renderActivityDetails(activity, profile = null) {
     const rows = activityDetailRows(activity);
     const description = typeof activity?.details?.description === 'string' ? activity.details.description.trim() : '';
     const trainNow = typeof activity?.trainNowReasoning === 'string' ? activity.trainNowReasoning.trim() : '';
-    if(!rows.length && !description && !trainNow) return '';
+    const hrZones = profile ? hrZoneDistribution(activity, profile) : null;
+    // The html template escapes interpolated values, so the id is safe in the attribute.
+    const segmentId = String(activity?.id ?? '');
+    if(!rows.length && !description && !trainNow && !(hrZones?.available)) return '';
     const highlightLabels = ['Elapsed time', 'Distance', 'Average power', 'Normalized power',
         'Average heart rate', 'Work', 'Training load (Intervals)', 'RPE'];
     const highlights = highlightLabels.flatMap(label => {
@@ -133,10 +138,22 @@ export function renderActivityDetails(activity) {
             html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>` : ''}
         ${description ? html`<p class="activity-details--description">${description}</p>` : ''}
         ${trainNow ? html`<p class="activity-details--description"><strong>Why Train Now:</strong> ${trainNow}</p>` : ''}
+        ${hrZones?.available ? html`<div class="activity-hr-zones">
+            <h3>Heart-rate zones</h3>${hrZoneBars(hrZones)}
+            <p class="muted">Zones anchor to ${hrZones.basis === 'thresholdHeartRate' ? 'your threshold heart rate' : 'your max heart rate'} (${hrZones.reference} bpm).</p>
+        </div>` : ''}
         <details class="activity-details">
             <summary>All metrics</summary>
             <dl>${rows.map(([label, value]) =>
                 html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>
+        </details>
+        <details class="activity-details segment-creator">
+            <summary>Save route as segment</summary>
+            <p class="muted">Turn this ride's GPS route into a named segment to compare efforts on it (shown on Progress).</p>
+            <div class="button-row">
+                <input type="text" maxlength="80" placeholder="Segment name" aria-label="Segment name">
+                <button type="button" data-action="segment-create" data-activity-id="${segmentId}">Save segment</button>
+            </div>
         </details>
     </section>`;
 }

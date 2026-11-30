@@ -21,6 +21,14 @@ export const mainDatabaseMigrations = Object.freeze([
             createStore('activity-data');
         },
     },
+    {
+        version: 5,
+        name: 'add-segments-store',
+        apply({createStore}) {
+            // User-defined segments (named GPS route stretches with recorded efforts).
+            createStore('segments');
+        },
+    },
 ]);
 
 /**
