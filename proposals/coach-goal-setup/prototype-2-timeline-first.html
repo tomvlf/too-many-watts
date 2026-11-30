@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype 2 — Timeline-first · Coach “set your goal” redesign</title>
+<style>
+:root{
+  --bg:#0e151d; --panel:#17212d; --panel-2:#121c27; --border:#2b3948;
+  --text:#eef4fa; --muted:#a4b4c5; --accent:#65e4be; --accent-ink:#10251e;
+  --blue:#1265ff; --cyan:#00c8f8; --warn:#ffcb6b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.app-top{display:flex;align-items:center;gap:18px;padding:0 28px;height:60px;border-bottom:1px solid var(--border);background:#0b121a}
+.app-top .brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.app-top nav{display:flex;gap:4px;color:var(--muted);font-size:14px}
+.app-top nav span{padding:6px 12px;border-radius:8px}
+.app-top nav span.on{background:#14283a;color:#fff;font-weight:600}
+main{max-width:1000px;margin:0 auto;padding:28px 28px 60px}
+.crumbs{color:var(--muted);font-size:13px;margin:0 0 4px}
+h1{font-size:24px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 24px;max-width:640px}
+.proto-tag{display:inline-block;padding:3px 10px;border:1px solid var(--border);border-radius:99px;color:var(--accent);font-size:12px;font-weight:650;margin-bottom:14px}
+.step-head{display:flex;align-items:center;gap:12px;margin:0 0 16px}
+.step-chip{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:15px}
+.step-head h2{font-size:18px;margin:0}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:24px 28px;margin-bottom:20px}
+.ghost{background:var(--panel-2);border:1px dashed var(--border);border-radius:16px;padding:20px 28px;color:var(--muted);font-size:14px}
+.ghost h2{font-size:16px;margin:0 0 6px;color:var(--text)}
+.map-note{margin-top:18px;padding:12px 16px;border-left:3px solid var(--blue);background:#12233a;border-radius:0 10px 10px 0;color:var(--muted);font-size:13px}
+.map-note code{color:var(--text);background:#0b121a;padding:1px 6px;border-radius:6px;font-size:12px}
+label.f{display:block;margin:0 0 14px;font-weight:600;font-size:14px}
+label.f small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+input[type=text],input[type=date]{display:block;width:100%;min-height:44px;margin-top:6px;padding:10px 12px;background:#0b121a;border:1px solid var(--border);border-radius:10px;color:var(--text)}
+input::placeholder{color:#5f7185}
+
+/* slider + timeline */
+.when-row{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
+input[type=range]{flex:1 1 260px;min-width:220px;accent-color:var(--accent);height:44px;cursor:pointer}
+.when-out{font-size:20px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.when-out small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.event-toggle{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);cursor:pointer;min-height:44px}
+.event-toggle input{width:20px;height:20px;accent-color:var(--accent)}
+#eventDateBox{flex:1 1 100%;max-width:320px}
+.timeline{margin:22px 0 6px}
+.phase-bar{display:flex;height:44px;border-radius:10px;overflow:hidden;border:1px solid var(--border)}
+.phase-bar > div{height:100%}
+.ph-assess{background:#223141}
+.ph-base{background:#1b3a5e}
+.ph-build{background:linear-gradient(90deg,var(--blue),#2f8fff)}
+.ph-specific{background:linear-gradient(90deg,#2f8fff,var(--cyan))}
+.ph-peak{background:var(--cyan)}
+.ph-taper{background:var(--accent)}
+.ph-event{background:var(--warn);width:10px;flex:none}
+.phase-labels{display:flex;margin-top:8px;font-size:11.5px;color:var(--muted)}
+.phase-labels span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* goal chips */
+.chip-row{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin-top:10px;scrollbar-width:thin}
+.chip-row label{position:relative;flex:none}
+.chip-row input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0}
+.chip-row span{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;border:1px solid var(--border);border-radius:99px;background:var(--panel-2);color:var(--muted);font-weight:600;white-space:nowrap;cursor:pointer}
+.chip-row input:checked + span{border-color:var(--accent);color:var(--text);background:#14312a}
+.chip-row input:focus-visible + span{outline:2px solid var(--cyan);outline-offset:2px}
+.chip-desc{min-height:24px;color:var(--muted);font-size:13.5px;margin:2px 0 0}
+.seg{display:inline-flex;background:#0b121a;border:1px solid var(--border);border-radius:12px;padding:4px;gap:4px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg span{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 18px;border-radius:9px;color:var(--muted);font-weight:600;cursor:pointer}
+.seg input:checked + span{background:var(--panel);color:var(--text);box-shadow:inset 0 0 0 1px var(--accent)}
+.seg input:focus-visible + span{outline:2px solid var(--cyan);outline-offset:2px}
+
+.pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+.pills label{position:relative;margin:0}
+.pills input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0}
+.pills .pill{display:block;min-height:60px;padding:11px 14px;border:1px solid var(--border);border-radius:12px;background:var(--panel-2);cursor:pointer}
+.pills .pill b{display:block;font-size:14px}
+.pills .pill small{color:var(--muted);font-size:12px}
+.pills input:checked + .pill{border-color:var(--accent);background:#14312a;box-shadow:inset 0 0 0 1px var(--accent)}
+.pills input:focus-visible + .pill{outline:2px solid var(--cyan);outline-offset:2px}
+
+.summary{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center;margin-top:22px;padding:16px 20px;border:1px solid var(--border);border-radius:12px;background:var(--panel-2)}
+.summary b{font-size:15px}
+.summary span{color:var(--muted);font-size:13.5px}
+.summary .dot{width:4px;height:4px;border-radius:50%;background:var(--border)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 26px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:750;font-size:16px;cursor:pointer}
+
+@media (max-width:820px){.pills{grid-template-columns:1fr}.phase-labels span:nth-child(n+4){display:none}}
+@media (max-width:560px){main{padding:20px 16px 48px}.panel{padding:18px}.app-top nav span:nth-child(-n+3){display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<header class="app-top">
+  <div class="brand">
+    <svg viewBox="0 0 830 255" width="30" height="10" aria-hidden="true"><defs><linearGradient id="mw" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#0B1F33"/><stop offset=".32" stop-color="#1265A4"/><stop offset=".58" stop-color="#1265FF"/><stop offset="1" stop-color="#00C8F8"/></linearGradient></defs><path d="M 233 102 L 142 103 L 93 174 L 42 244 L 42 246 L 128 246 L 133 244 L 231 107 Z" fill="url(#mw)"/><path d="M 25 92 L 294 91 L 299 89 L 348 20 L 348 17 L 318 15 L 86 16 L 79 21 L 31 82 Z" fill="url(#mw)"/><path d="M 507 224 L 379 18 L 376 17 L 202 246 L 290 246 L 296 243 L 370 149 L 431 245 L 487 246 L 496 240 L 507 226 Z" fill="url(#mw)"/><path d="M 815 15 L 718 15 L 710 18 L 702 26 L 610 143 L 551 53 L 548 51 L 474 144 L 474 150 L 514 216 L 519 212 L 544 182 L 586 243 L 593 246 L 631 245 L 641 237 Z" fill="url(#mw)"/></svg>
+    Too Many Watts
+  </div>
+  <nav aria-label="Mock navigation"><span>Overview</span><span>Calendar</span><span>Ride</span><span class="on">Coach</span><span>Library</span><span>Settings</span></nav>
+</header>
+<main>
+  <p class="crumbs">Coach</p>
+  <h1>Build a plan that fits your life</h1>
+  <p class="lede"><span class="proto-tag">Prototype 2 of 5 · “Timeline-first”</span><br>
+  Step 1 starts from the date, not the dropdown: drag the horizon and watch the plan take shape (base → build → specific → peak → taper → event), then pick what you are training for. Steps 2–4 stay unchanged.</p>
+
+  <form class="panel" data-coach-form="setup" onsubmit="return false">
+    <div class="step-head"><span class="step-chip">1</span><h2>When do you want to be ready?</h2></div>
+
+    <div class="when-row">
+      <input type="range" id="weeks" name="weeks" min="6" max="52" step="1" value="13" aria-label="Plan length in weeks">
+      <output class="when-out" id="whenOut">13 weeks <small>plan ends Fri 3 Oct</small></output>
+      <label class="event-toggle"><input type="checkbox" id="hasEvent"> I have an event date</label>
+      <div id="eventDateBox" hidden>
+        <label class="f" style="margin:0">Event date<input type="date" name="date" id="eventDate"></label>
+      </div>
+    </div>
+
+    <div class="timeline" aria-hidden="true">
+      <div class="phase-bar" id="phaseBar"></div>
+      <div class="phase-labels" id="phaseLabels"></div>
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin:6px 0 0">This is the shape of your plan: the Coach builds volume in base, adds intensity in build, gets specific near the end, then tapers before the goal.</p>
+
+    <div style="margin-top:26px">
+      <div class="seg" role="radiogroup" aria-label="Sport" id="sportSeg">
+        <label><input type="radio" name="sport" value="cycling" checked><span id="ic-bike"></span>Cycling</label>
+        <label><input type="radio" name="sport" value="running"><span id="ic-run"></span>Running</label>
+      </div>
+    </div>
+    <fieldset style="border:0;padding:0;margin:16px 0 0">
+      <legend style="font-weight:600;font-size:14px;margin-bottom:2px">And what is it?</legend>
+      <div class="chip-row" id="goalChips" role="radiogroup" aria-label="Goal type"></div>
+      <p class="chip-desc" id="chipDesc">Pick a goal to see what it trains.</p>
+    </fieldset>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin-top:14px" class="row2">
+      <label class="f">Give it a name<input type="text" name="name" placeholder="e.g. Marmotte, first 5K, higher FTP"></label>
+      <div class="f">How important is it?
+        <div class="pills" role="radiogroup" aria-label="Priority">
+          <label><input type="radio" name="priority" value="A" checked><span class="pill"><b>My main goal</b><small>Plan peaks for this.</small></span></label>
+          <label><input type="radio" name="priority" value="B"><span class="pill"><b>Important</b><small>A real target.</small></span></label>
+          <label><input type="radio" name="priority" value="C"><span class="pill"><b>Side event</b><small>Finish it well.</small></span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary" id="summary" aria-live="polite">
+      <b id="sumGoal">General fitness</b><span class="dot"></span>
+      <span id="sumSport">Cycling</span><span class="dot"></span>
+      <span id="sumLen">13-week plan</span><span class="dot"></span>
+      <span id="sumEnd">ends Fri 3 Oct</span><span class="dot"></span>
+      <span id="sumPrio">main goal</span>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-top:20px">
+      <button class="btn" type="submit">Continue to step 2</button>
+      <span style="align-self:center;color:var(--muted);font-size:13px">Event details (distance, climbing, targets) can still be added in step 4’s “More options”.</span>
+    </div>
+    <p class="map-note">Submits <code>name</code>, <code>type</code>, <code>horizon</code> (weeks × 7 days, same 42/91/182/365 presets plus any value in between) or <code>date</code>, <code>priority</code>. <code>goalFrom()</code> and <code>validateGoal()</code> accept any horizon from 1 to <code>maxPlanDays</code> days, so the slider needs no backend change.</p>
+  </form>
+
+  <section class="ghost" aria-hidden="true">
+    <h2><span class="step-chip" style="width:26px;height:26px;font-size:13px">2</span> Check your athlete profile <span style="font-weight:400">— unchanged</span></h2>
+    <h2 style="margin-top:12px"><span class="step-chip" style="width:26px;height:26px;font-size:13px">3</span> When can you train? <span style="font-weight:400">— unchanged</span></h2>
+    <h2 style="margin-top:12px"><span class="step-chip" style="width:26px;height:26px;font-size:13px">4</span> Create your plan <span style="font-weight:400">— unchanged</span></h2>
+  </section>
+</main>
+
+<script>
+const CAPS = ['Endurance','Threshold','Aerobic','Sprint','Durability'];
+const GOALS = {
+  cycling: [
+    ['general_fitness','General fitness','Everyday energy on the bike, mostly easy miles.',[5,2,1,1,1],'heart'],
+    ['ftp_improvement','Higher FTP','Raise the power you can hold for about an hour.',[2,5,3,1,1],'gauge'],
+    ['gran_fondo','Gran Fondo','Long-distance events; all-day endurance and durability.',[5,3,2,1,4],'route'],
+    ['climbing','Climbing','Faster uphill: sustained threshold and tempo work.',[3,5,3,1,3],'mountain'],
+    ['time_trial','Time trial','Race against the clock over a fixed distance.',[3,5,2,1,2],'clock'],
+    ['road_race','Road race','Group racing: surges, tempo and a fast finish.',[3,3,4,3,3],'users'],
+    ['criterium','Criterium','Short laps with repeated hard efforts.',[2,3,4,5,1],'repeat'],
+    ['sprint','Sprint','Maximal efforts and jump power.',[1,1,2,5,1],'zap'],
+    ['long_distance_completion','Ultra distance','Finish a very long event; durability above all.',[5,2,1,1,5],'medal'],
+  ],
+  running: [
+    ['general_running','General running fitness','Feel better day to day, mostly easy running.',[5,2,1,1,1],'heart'],
+    ['first_5k','First 5K','Get to the finish of your first 5K.',[5,1,1,1,1],'flag'],
+    ['run_5k','5K race','Race 5K fast.',[3,3,5,2,1],'clock'],
+    ['run_10k','10K race','Hold a strong pace over 10K.',[4,5,4,1,2],'clock'],
+    ['half_marathon','Half marathon','21.1K at a steady, controlled effort.',[4,5,2,1,3],'route'],
+    ['marathon','Marathon','42.2K: endurance and durability.',[5,4,1,1,5],'medal'],
+    ['ultra_trail','Ultra / trail','Beyond the marathon, on trails.',[5,2,1,1,5],'mountain'],
+  ],
+};
+const ICONS = {
+  heart:'<path d="M12 20s-7-4.5-9-9c-1.2-2.8.6-6 3.7-6C9 5 12 8 12 8s3-3 5.3-3c3.1 0 4.9 3.2 3.7 6-2 4.5-9 9-9 9z"/>',
+  gauge:'<path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.4"/>',
+  route:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',
+  mountain:'<path d="M3 20 10 6l4 7 2-3 5 10z"/>',
+  clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  users:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.5c2.8.4 5 2.6 5 5.5"/>',
+  repeat:'<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  zap:'<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>',
+  medal:'<circle cx="12" cy="15" r="5"/><path d="M8.5 10 6 2h4l2 4 2-4h4l-2.5 8"/>',
+  flag:'<path d="M5 21V4"/><path d="M5 4c4-2 7 2 12 0v9c-5 2-8-2-12 0"/>',
+  bike:'<circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17 10 8h5l3 9M10 8 8.5 5H6m7 3 2-3h2"/>',
+  run:'<circle cx="14" cy="4.5" r="2"/><path d="M11 9l3-2 3 3 3 1M11 9 8 12l-3 1m6-3-1 5 3 3v4m-3-7-4 2-1 4"/>',
+};
+const icon = (n,s=16) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||ICONS.heart}</svg>`;
+document.getElementById('ic-bike').innerHTML = icon('bike',18);
+document.getElementById('ic-run').innerHTML = icon('run',18);
+
+const $ = id => document.getElementById(id);
+const chips = $('goalChips'), desc = $('chipDesc');
+let sport = 'cycling', goalId = GOALS.cycling[0][0];
+const PRIO = {A:'main goal', B:'important', C:'side event'};
+
+function focusText(w){ return CAPS.map((c,i)=>[c,w[i]]).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0].toLowerCase()).join(' and '); }
+function renderChips(){
+  chips.innerHTML = GOALS[sport].map(([id,label,,w,ic],i) =>
+    `<label><input type="radio" name="type" value="${id}" ${id===goalId?'checked':''}>${icon(ic)}<span>${label}</span></label>`).join('');
+  chips.querySelectorAll('input').forEach(r => r.addEventListener('change', e => {
+    goalId = e.target.value;
+    const g = GOALS[sport].find(x => x[0]===goalId);
+    desc.textContent = `${g[1]} trains ${focusText(g[3])} — the plan weights its hard sessions accordingly.`;
+    updateSummary();
+  }));
+  const g = GOALS[sport].find(x => x[0]===goalId);
+  desc.textContent = `${g[1]} trains ${focusText(g[3])} — the plan weights its hard sessions accordingly.`;
+}
+renderChips();
+document.querySelectorAll('#sportSeg input').forEach(r => r.addEventListener('change', e => {
+  sport = e.target.value; goalId = GOALS[sport][0][0]; renderChips(); updateSummary();
+}));
+
+/* phase model mirrors planner.js proportions: assessment 1 wk, taper by priority (A 2 wk, B 10 d, C 7 d) */
+const PHASES = [['Baseline','ph-assess'],['Base','ph-base'],['Build','ph-build'],['Specific','ph-specific'],['Peak','ph-peak'],['Taper','ph-taper']];
+function phases(weeks, prio){
+  const taperDays = prio==='A' ? 14 : prio==='B' ? 10 : 7;
+  const taper = Math.max(0.5, taperDays/7);
+  const rest = weeks - 1 - taper;
+  const pct = v => Math.max(2, v/rest*100);
+  return [
+    ['Baseline', 1/weeks*100, 'ph-assess'],
+    ['Base', pct(rest*0.45), 'ph-base'],
+    ['Build', pct(rest*0.28), 'ph-build'],
+    ['Specific', pct(rest*0.15), 'ph-specific'],
+    ['Peak', pct(rest*0.08), 'ph-peak'],
+    ['Taper', taper/weeks*100, 'ph-taper'],
+  ];
+}
+function fmtDay(d){ return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}); }
+function update(){
+  const hasEvent = $('hasEvent').checked;
+  $('eventDateBox').hidden = !hasEvent;
+  $('weeks').disabled = hasEvent;
+  let weeks = Number($('weeks').value), end;
+  if(hasEvent && $('eventDate').value){
+    const ev = new Date($('eventDate').value + 'T12:00:00Z');
+    const today = new Date(); today.setHours(12,0,0,0);
+    weeks = Math.max(1, Math.round((ev - today)/604800000));
+    end = ev;
+  } else {
+    const today = new Date(); today.setHours(12,0,0,0);
+    end = new Date(today.getTime() + weeks*604800000);
+  }
+  const prio = document.querySelector('input[name=priority]:checked').value;
+  $('whenOut').innerHTML = `${weeks} week${weeks>1?'s':''} <small>plan ends ${fmtDay(end)}</small>`;
+  const ph = phases(weeks, prio);
+  $('phaseBar').innerHTML = ph.map(([n,w,c]) => `<div class="${c}" style="width:${w}%"></div>`).join('') + '<div class="ph-event"></div>';
+  $('phaseLabels').innerHTML = ph.map(([n,w]) => `<span style="width:${w}%">${n}</span>`).join('') + '<span style="width:14px"></span>';
+  updateSummary(end, weeks);
+}
+function updateSummary(end, weeks){
+  if(!end){ const t = new Date(); t.setHours(12,0,0,0); end = new Date(t.getTime() + Number($('weeks').value)*604800000); weeks = Number($('weeks').value); }
+  const g = GOALS[sport].find(x => x[0]===goalId);
+  const prio = document.querySelector('input[name=priority]:checked').value;
+  $('sumGoal').textContent = document.querySelector('input[name=name]').value || g[1];
+  $('sumSport').textContent = sport === 'running' ? 'Running' : 'Cycling';
+  $('sumLen').textContent = `${weeks}-week plan`;
+  $('sumEnd').textContent = `ends ${fmtDay(end)}`;
+  $('sumPrio').textContent = PRIO[prio];
+}
+['weeks','hasEvent','eventDate'].forEach(id => $(id).addEventListener('input', update));
+document.querySelectorAll('input[name=priority]').forEach(r => r.addEventListener('change', update));
+document.querySelector('input[name=name]').addEventListener('input', updateSummary);
+update();
+</script>
+</body>
+</html>
