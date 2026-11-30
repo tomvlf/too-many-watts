@@ -26,6 +26,18 @@ beforeAll(() => {
 // Flush the microtask/macrotask queue so fire-and-forget coaching updates (device FTP follow) settle.
 const settle = async () => { for(let i = 0; i < 30; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
 
+// Wait until the shared Coach has no queued or in-flight save left. The service is a module
+// singleton shared by every test in this file, and ui:ftp-set follows fire-and-forget, so a
+// commit from a previous test can still be saving when the next test starts.
+const flushCoaching = async service => {
+    if(service.ftpQueue) await service.ftpQueue.catch(() => {});
+    await service.whenIdle();
+};
+
+beforeEach(async () => {
+    await flushCoaching(await initializeCoaching(new IDBFactory()));
+});
+
 test('generated ZWO and app workouts expose the durations required by the existing player', () => {
     const workout = progressWorkout({id: 'structured', date: '2026-01-01', minutes: 45, family: 'threshold',
         phaseId: 'p', weekId: 'w', phaseType: 'build', level: 2, profile});
@@ -85,12 +97,14 @@ test('coaching forms create a persistent plan that appears and adapts in the exi
         // A device FTP change now flows into the Coach profile and recalculates the plan,
         // so starting the session is no longer blocked by an FTP mismatch.
         xf.dispatch('ui:ftp-set', ftp + 20);
+        await flushCoaching(service);
         await settle();
         expect(service.data.profile.ftp).toBe(ftp + 20);
         expect(service.data.plan.replanTrigger).toBe('ftp-change');
         xf.dispatch('ui:coaching:select', toAppWorkout(workout));
         expect(db.workout.coachingWorkoutId).toBe(workout.id);
         xf.dispatch('ui:ftp-set', ftp);
+        await flushCoaching(service);
         await settle();
         expect(service.data.profile.ftp).toBe(ftp);
         await panel.click({target: panel.querySelector('[data-coach=recovery]')});
@@ -101,7 +115,8 @@ test('coaching forms create a persistent plan that appears and adapts in the exi
         panel.remove();
         calendar.remove();
     }
-});
+// Heavy form-to-plan journey; the default 5 s is too tight under full-suite parallel coverage runs.
+}, 20000);
 
 /**
  * The plan dashboard leads with the goal item (including today's session under the progress line),
