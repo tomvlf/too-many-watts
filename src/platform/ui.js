@@ -30,6 +30,10 @@ import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, 
 import { html, raw, setHTML, insertHTML } from '../html.js';
 import { renderActivityStreamData, loadLabels } from './activities.js';
 import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.js';
+import { fillProgressAnalysis } from './progress-analysis.js';
+import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
+import { putSegment, removeSegment } from '../storage/segments.js';
+import { uuid } from '../storage/uuid.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
 import { ridePowerZone, rideTimeline, ridePosition, rideProfile } from './ride.js';
 import { mountVersions, versionMarkup } from './version.js';
@@ -269,6 +273,7 @@ export async function launchPlatform(root) {
     let timeline;
     let state;
     let stateVersion = 0;
+    let powerCurvePeriod = 'allTime';
     const sensorStatus = {};
     const requestedDevices = new Set();
     /**
@@ -741,7 +746,7 @@ export async function launchPlatform(root) {
      */
     function progress(data) {
         const summary = trainingSummary(data);
-        return html`${card('Last seven days', html`<div class="stats">${stat('Ride time', number(summary.seconds / 3600, 1), 'h')}
+        const base = html`${card('Last seven days', html`<div class="stats">${stat('Ride time', number(summary.seconds / 3600, 1), 'h')}
             ${stat('Cycling activities', summary.week.length)}${stat('Plan completion to date', summary.adherence == null ? '--' : `${Math.round(summary.adherence * 100)}%`)}</div>
             ${weekChart(summary)}<p class="muted">Duration includes cycling activities in your normalized history. Plan completion is completed/substituted sessions divided by all sessions scheduled through today.</p>`)}
             ${state ? html`<div class="dashboard-grid">${card('Training load', html`<p class="eyebrow">Scale: ${state.loadSource} / confidence: ${state.loadConfidence}</p>
@@ -751,6 +756,7 @@ export async function launchPlatform(root) {
                 <div class="table-scroll"><table><thead><tr><th>Duration</th><th>Watts</th><th>W/kg</th></tr></thead><tbody>
                 ${state.powerDuration.map(effort => html`<tr><td>${time(effort.seconds)}</td><td>${number(effort.watts)}</td><td>${number(effort.wKg, 2)}</td></tr>`)}</tbody></table></div>`, '', true)}</div>` :
                 card('Training metrics', html`<p>Configure your Coach profile to calculate training-load and power metrics from your history. No inferred fitness score is shown without sufficient data.</p>`)}`;
+        return html`${base}<div id="progress-analysis"></div>`;
     }
     /**
      * Build the full-screen ride cockpit: a slim top bar, the workout power profile across the
@@ -1291,6 +1297,9 @@ export async function launchPlatform(root) {
         updateMobileSections();
         if(route === 'settings') void refreshStorageStatus();
         if(route === 'player') updateRide();
+        if(route === 'progress') {
+            void fillProgressAnalysis(content.querySelector('#progress-analysis'), data, state, powerCurvePeriod);
+        }
     }
     /**
      * Read the address fragment, safely decode a workout ID, close menus and render the
@@ -1467,6 +1476,13 @@ export async function launchPlatform(root) {
         }
         if(event.target.id === 'ride-mode') xf.dispatch('ui:mode-set', event.target.value);
         if(event.target.id === 'color-scheme') xf.dispatch('ui:color-scheme', event.target.value);
+        if(event.target.matches('[data-action="power-curve-period"]')) {
+            powerCurvePeriod = String(event.target.value || 'allTime');
+            if(ready && route === 'progress') {
+                void fillProgressAnalysis(content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
+            }
+            return;
+        }
         if(event.target.id === 'restore-backup') {
             const file = event.target.files[0];
             if(!file) return;
@@ -1838,6 +1854,46 @@ export async function launchPlatform(root) {
         }
         const action = event.target.closest('[data-action]')?.dataset.action;
         if(!action) return;
+        if(action === 'ftp-use-estimate') {
+            const watts = Number(event.target.closest('[data-watts]')?.dataset.watts);
+            if(Number.isFinite(watts) && watts > 0) {
+                xf.dispatch('ui:ftp-set', Math.round(watts));
+                report(`FTP set to ${Math.round(watts)} W from the 20-minute estimate.`);
+            }
+            return;
+        }
+        if(action === 'segment-delete') {
+            const id = event.target.closest('[data-segment-id]')?.dataset.segmentId || '';
+            void removeSegment(id).then(() => {
+                report('Segment deleted.');
+                if(ready && route === 'progress') {
+                    void fillProgressAnalysis(content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
+                }
+            });
+            return;
+        }
+        if(action === 'segment-create') {
+            const activityId = event.target.closest('[data-activity-id]')?.dataset.activityId || '';
+            const input = event.target.closest('.segment-creator')?.querySelector('input');
+            const name = String(input?.value || '').trim();
+            if(!name) {
+                report('Give the segment a name first.', true);
+                return;
+            }
+            void run(async () => {
+                const record = await getActivityData(activityId);
+                const latlngs = decodeActivityData(record)?.map?.latlngs;
+                if(!Array.isArray(latlngs) || latlngs.length < 2) {
+                    throw new Error('This activity has no recorded GPS route to save as a segment.');
+                }
+                await putSegment({id: uuid(), name, latlngs});
+                report(`Segment "${name}" saved. It appears on the Progress page.`);
+                if(ready && route === 'progress') {
+                    void fillProgressAnalysis(content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
+                } else if(ready) render();
+            });
+            return;
+        }
         if(action === 'daily-edit') {
             const data = coachingData();
             dailyGoalEditor = {sport: data?.profile?.sport || data?.goal?.type && sportForGoalType(data.goal.type) || 'cycling',

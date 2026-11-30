@@ -1,0 +1,26 @@
+Dreeve src/ tree listings (github.com/dreeveapp/dreeve, master @ 497abf1, fetched 2026-11-30)
+
+== src/Domain/Activity ==
+Name, AddActivityImage, BestEffort, Collection, DeleteActivities, Eddington, EnrichActivity, FindActivityNeighbours, FindActivityTotals, FindFirstActivityStartDate, Gap, Lap
+
+== src/Domain/Dashboard ==
+Name, AddWidget, ConfigureWidget, DeleteWidget, ResetDashboardLayoutToDefault, SaveDashboardLayout, Widget, DashboardInvalidateCacheTagsListener.php, DashboardLayout.php, DashboardLayoutRepository.php, DashboardLayoutWasUpdated.php
+
+== src/Domain/Athlete ==
+Name, HeartRateZone, MaxHeartRate, RestingHeartRate, Weight, Athlete.php, AthleteBirthDate.php, InvalidHeartRateFormula.php, ProvideDateRangeBasedFormula.php
+
+== src/Domain/Ftp ==
+Name, Ftp.php, FtpHistory.php, FtpHistoryChart.php, FtpValue.php, Ftps.php
+
+== src/Domain/Segment ==
+Name, AddCustomSegment, DeleteSegment, FindEffortSummaryPerSegment, Overview, Search, SegmentEffort, UpdateSegment, DbalSegmentRepository.php, Segment.php, SegmentCacheTag.php, SegmentHydrator.php
+
+== src/Domain/Geography ==
+Name, Country, ExplorerTile, Grid
+
+== src/Domain/Milestone ==
+Name, Context, Discoverer, FunComparison, Milestone.php, MilestoneCategory.php, MilestoneCollector.php, MilestoneFilterGroup.php, MilestoneId.php, MilestoneIdFactory.php, Milestones.php, PreviousMilestone.php
+
+== src/Domain/Calendar ==
+Name, FindMonthlyStats, Calendar.php, Day.php, Days.php, Month.php, Months.php, Week.php, Weeks.php
+

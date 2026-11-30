@@ -236,7 +236,7 @@ export function localActivityRow(activity, timeZone) {
  * Describe a history entry and offer only applicable file/provider actions. A history record can
  * outlive its locally cached FIT file.
  */
-export function historyActivityRow(activity, local, connected) {
+export function historyActivityRow(activity, local, connected, profile = null) {
     const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
     const actions = local || activity.source === 'too-many-watts' || (connected && intervalsId) ? html`<div class="button-row activity-file-actions">
         ${local ? html`<button class="secondary" data-download="${activity.id}">FIT</button>` : ''}
@@ -249,7 +249,7 @@ export function historyActivityRow(activity, local, connected) {
         <td data-label="Activity" class="activity-title"><span class="activity-heading">${activityIcon(activity)}
             <strong>${activity.name || 'Activity'}</strong></span>
             <small>${activity.day} · ${activityTypeLabel(activity.activityType, activity.sport || 'cycling')}</small>
-            ${profileMarkup(activity, local)}${renderActivityDetails(activity)}
+            ${profileMarkup(activity, local)}${renderActivityDetails(activity, profile)}
             ${connected && intervalsId ? html`<div class="activity-stream-panel" hidden></div>` : ''}
             ${connected && intervalsId ? html`<div class="activity-similar-panel" hidden></div>` : ''}</td>
         <td data-label="Duration">${time(activity.duration)}</td>
@@ -395,7 +395,7 @@ export function renderActivityPage(data, lists, {timeZone, connected = false, st
         ${card('Activity history', !lists.historyAvailable ? html`<p role="status">Activity history is currently unavailable.</p>` :
             lists.history.length ? html`<div class="table-scroll"><table><thead><tr><th>Activity</th><th>Duration</th><th>Distance</th>
             <th>Avg power</th><th>Avg HR</th><th>Load / feedback</th><th>Source</th><th>File</th></tr></thead><tbody>${lists.history.map(activity =>
-            historyActivityRow(activity, lists.localById.get(String(activity.id)), connected))}</tbody></table></div>` :
+            historyActivityRow(activity, lists.localById.get(String(activity.id)), connected, data?.profile))}</tbody></table></div>` :
             empty('Your activities will appear here after you finish a workout or connect Intervals.icu.', 'settings', 'Connect an integration'), 'activity-history')}
         <p class="muted">Missing measurements are shown as --, not estimated. FIT downloads are retained locally for the most recent seven rides.</p>`;
 }

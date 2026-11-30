@@ -1,0 +1,26 @@
+// Excerpt: dreeveapp/dreeve master @ 497abf1 (fetched 2026-11-30)
+// https://raw.githubusercontent.com/dreeveapp/dreeve/master/src/Domain/Activity/Eddington/EddingtonCalculator.php
+// Eddington number E: largest E such that at least E days had >= E units of distance.
+// Also builds a history (day each E was completed) and "days to complete" future numbers.
+
+private function calculateFor(config, unitSystem, array $distancePerDay): Eddington {
+    $numberOfDaysPerDistance = [];
+    $numberOfDaysAtOrAboveNextNumber = 0;
+    $nextNumber = 1;
+    $eddingtonNumber = 0;
+    $longestDistanceInADay = 0;
+    $history = [];
+    foreach ($distancePerDay as $day => $distance) {
+        $distanceInADay = (int) floor($distance->toKilometer()->toUnitSystem($unitSystem)->toFloat());
+        $longestDistanceInADay = max($longestDistanceInADay, $distanceInADay);
+        $numberOfDaysPerDistance[$distanceInADay] = ($numberOfDaysPerDistance[$distanceInADay] ?? 0) + 1;
+        if ($distanceInADay >= $nextNumber) ++$numberOfDaysAtOrAboveNextNumber;
+        while ($numberOfDaysAtOrAboveNextNumber >= $nextNumber) {
+            $eddingtonNumber = $nextNumber;
+            $history[$nextNumber] = SerializableDateTime::fromString($day);
+            $numberOfDaysAtOrAboveNextNumber -= $numberOfDaysPerDistance[$nextNumber] ?? 0;
+            ++$nextNumber;
+        }
+    }
+    // ... timesCompletedData + daysToCompleteForFutureNumbers for E+1..longestDistanceInADay
+}
