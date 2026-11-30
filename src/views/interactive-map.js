@@ -6,11 +6,15 @@
  * makes zero network requests.
  *
  * Invariants this module must keep:
- * - Trusted Types: production CSP allows only the `too-many-watts` policy, and Leaflet's
- *   built-in zoom/attribution controls assign innerHTML. The map therefore disables both
- *   controls and uses the canvas renderer, polylines and circle markers only; the zoom buttons
- *   and attribution line are built with `html`/`insertHTML` from src/html.js.
- * - Transport: tile layers are added only for https: URLs (isValidTileLayerUrl).
+ * - Trusted Types: production CSP allows only the `too-many-watts` policy, and stock Leaflet
+ *   assigns innerHTML both at module scope and in its built-in controls. The import therefore
+ *   targets the vendored, patched src/vendor/leaflet-src.js (one change: the module-scope SVG
+ *   detection no longer uses innerHTML) instead of the npm package, and the map additionally
+ *   disables both built-in controls and uses the canvas renderer, polylines and circle markers
+ *   only; the zoom buttons and attribution line are built with `html`/`insertHTML` from
+ *   src/html.js. The leaflet npm dependency stays pinned for leaflet.css and re-vendoring.
+ * - Transport/privacy: tile layers are added only for same-origin URLs (isValidTileLayerUrl),
+ *   so no tile request can ever leave this app's origin — the production CSP blocks the rest.
  * - Offline: if the Leaflet chunk cannot load, the container falls back to the SVG route
  *   sketch computed by src/platform/activities.js and carried in the data attribute.
  * - Untrusted input: route points and the tile URL in the data attribute are re-validated
@@ -22,11 +26,19 @@ const ROUTE_COLOR = '#fc6719';
 const MAX_ROUTE_POINTS = 5000;
 const MAX_ZOOM = 19;
 
-/** True only for absolute https: URLs, the only tile sources the transport rules allow. */
+/**
+ * True only for tile URLs on this app's own origin (absolute or relative), over https except
+ * in localhost development. The production CSP (img-src/connect-src 'self' plus
+ * intervals.icu) blocks every third-party tile host, so a same-origin check keeps the setting
+ * honest: a stored URL can never cause a third-party request.
+ */
 export function isValidTileLayerUrl(value) {
-    if(typeof value !== 'string' || !value.trim()) return false;
+    if(typeof value !== 'string' || !value.trim() || !value.includes('{z}')) return false;
     try {
-        return new URL(value.trim()).protocol === 'https:';
+        const url = new URL(value.trim(), globalThis.location?.href);
+        if(url.origin !== globalThis.location?.origin) return false;
+        if(url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) return false;
+        return true;
     } catch {
         return false;
     }
@@ -72,10 +84,14 @@ export function sanitizeRoutePoints(points) {
         .slice(0, MAX_ROUTE_POINTS);
 }
 
-/** Load Leaflet and its stylesheet lazily; throws when the chunk is unavailable (offline). */
+/**
+ * Load the vendored, Trusted-Types-patched Leaflet (src/vendor/leaflet-src.js — the npm package
+ * itself assigns innerHTML at module scope, which the production CSP forbids) and its stylesheet
+ * lazily; throws when the chunk is unavailable (offline).
+ */
 export async function loadLeaflet() {
     await import('leaflet/dist/leaflet.css');
-    const mod = await import('leaflet');
+    const mod = await import('../vendor/leaflet-src.js');
     const L = mod.default ?? mod;
     if(!L || typeof L.map !== 'function') throw new Error('Leaflet failed to load.');
     return L;
@@ -97,7 +113,7 @@ function addMapChrome(container, map, tileLayerUrl) {
 /**
  * Mount an interactive map into a container carrying a data-interactive-map payload:
  * {points, tileLayerUrl, path, start, finish, width, height}. No tile layer is added unless
- * tileLayerUrl is a valid https: URL. Resolves with the Leaflet map.
+ * tileLayerUrl is a valid same-origin URL. Resolves with the Leaflet map.
  */
 export async function mountInteractiveMap(container, payload) {
     const L = await loadLeaflet();

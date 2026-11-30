@@ -16,7 +16,7 @@
 
 ## Existing Coverage Worth Keeping
 
-- 996 passing Jest tests across Coach, platform, storage, BLE/ANT, FIT, workout, model, and view behavior.
+- Full run on 2026-11-30: 1287 tests across 126 files — 1273 passing, 11 skipped, 1 skipped suite. Two suites (Parcel build timeout, coaching UI timeout) can flake under full parallel load and pass with `--runInBand`. Coverage spans Coach, platform, storage, BLE/ANT, FIT, workout, model, view, and agentic-routing behavior.
 - Deliberately skipped historical tests remain explicitly labelled.
 - CSP, Trusted Types, HTML sink, backup, service-worker, mobile, and version-build regressions have dedicated tests.
 - A real Parcel build is covered in the Docker build and version build tests.

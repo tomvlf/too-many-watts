@@ -1095,7 +1095,7 @@ export async function launchPlatform(root) {
                     </select>`, {for: 'color-scheme', helpId: 'color-scheme-help'})}
                 ${settingsRow('Interactive maps', 'Opt-in. Activity routes then render on a pannable map. Off by default: no map code or tiles are loaded until you enable it. Saved and backed up with your other local settings.',
                     html`<input type="checkbox" id="maps-interactive" ${db.maps?.interactive ? 'checked' : ''}>`, {for: 'maps-interactive', helpId: 'maps-interactive-help'})}
-                ${settingsRow('Map tile URL', 'Optional https tile URL, for example https://tile.openstreetmap.org/{z}/{x}/{y}.png. Leave empty to draw routes without tiles and without any network request. Tile requests go to the provider you enter and can reveal where you ride.',
+                ${settingsRow('Map tile URL', 'Optional tile URL served from this app’s own origin, for example /tiles/{z}/{x}/{y}.png (self-hosted tiles). Leave empty to draw routes without tiles and without any network request. Third-party tile hosts are blocked by the app’s Content-Security-Policy, so no outside server ever sees where you ride.',
                     html`<input type="url" id="maps-tile-url" class="settings-text" inputmode="url" placeholder="https://…/{z}/{x}/{y}.png" value="${db.maps?.tileLayerUrl ?? ''}">`, {for: 'maps-tile-url', helpId: 'maps-tile-url-help'})}
             `)}
             ${settingsGroup('settings-devices', 'Devices', 'devices', devicesGroup())}
@@ -2034,7 +2034,9 @@ export async function launchPlatform(root) {
                 const {trainNowWorkout} = await import('../coaching/train-now.js');
                 const result = trainNowWorkout({data, asOf: today(data), restDay});
                 if(data.profile.ftp !== db.ftp) {
-                    throw new Error('Update device FTP to match your Coach profile before using Train Now.');
+                    throw new Error(`Train Now is blocked by an FTP mismatch: your Coach profile has ${data.profile.ftp} W but this device is set to ${db.ftp} W. ` +
+                        'Train Now prescribes targets as a percentage of the Coach profile FTP, while the trainer applies the device FTP to set watt targets, so the two must be equal. ' +
+                        'Make them match — update the FTP in Settings, on Intervals.icu (when connected it manages this device), or in your Coach profile — then try again.');
                 }
                 const workout = toAppWorkout(result.workout);
                 // An ad-hoc session is not a planned session: record it as unplanned.

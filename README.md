@@ -160,7 +160,7 @@ Host it once and riders only need the address: there is no backend, database or
 authentication to operate. Node.js 22.18.0 or newer with npm is enough to develop locally.
 
 ```sh
-npm install
+npm ci --ignore-scripts --no-audit --no-fund   # install from the lockfile, no install scripts
 npm start        # development server with live reload
 npm run build    # browser-ready files in dist/
 npm test         # automated checks

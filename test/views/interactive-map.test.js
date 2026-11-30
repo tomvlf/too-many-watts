@@ -18,7 +18,7 @@ const mockPolyline = jest.fn(() => layerWithAddTo({getBounds: () => 'BOUNDS'}));
 const mockCircleMarker = jest.fn(() => layerWithAddTo());
 const mockTileLayer = jest.fn(() => layerWithAddTo());
 
-jest.mock('leaflet', () => ({
+jest.mock('../../src/vendor/leaflet-src.js', () => ({
     __esModule: true,
     default: {map: mockMap, polyline: mockPolyline, circleMarker: mockCircleMarker, tileLayer: mockTileLayer},
 }));
@@ -41,9 +41,14 @@ beforeEach(() => {
 });
 
 describe('isValidTileLayerUrl', () => {
-    test('accepts only absolute https URLs', () => {
-        expect(isValidTileLayerUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png')).toBe(true);
-        expect(isValidTileLayerUrl('  https://tiles.example.org/{z}/{x}/{y}.png  ')).toBe(true);
+    test('accepts only same-origin URLs over https (or localhost in dev)', () => {
+        // The production CSP allows tiles only from this app's own origin.
+        expect(isValidTileLayerUrl(`${location.origin}/tiles/{z}/{x}/{y}.png`)).toBe(true);
+        expect(isValidTileLayerUrl('/tiles/{z}/{x}/{y}.png')).toBe(true);
+        expect(isValidTileLayerUrl('  /tiles/{z}/{x}/{y}.png  ')).toBe(true);
+        expect(isValidTileLayerUrl('http://localhost:1234/tiles/{z}/{x}/{y}.png')).toBe(location.origin === 'http://localhost:1234');
+        expect(isValidTileLayerUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png')).toBe(false);
+        expect(isValidTileLayerUrl('https://tiles.example.org/{z}/{x}/{y}.png')).toBe(false);
         expect(isValidTileLayerUrl('')).toBe(false);
         expect(isValidTileLayerUrl('   ')).toBe(false);
         expect(isValidTileLayerUrl(undefined)).toBe(false);
@@ -51,6 +56,7 @@ describe('isValidTileLayerUrl', () => {
         expect(isValidTileLayerUrl('http://tile.openstreetmap.org/{z}/{x}/{y}.png')).toBe(false);
         expect(isValidTileLayerUrl('javascript:alert(1)')).toBe(false);
         expect(isValidTileLayerUrl('not a url')).toBe(false);
+        expect(isValidTileLayerUrl('/tiles/no-template.png')).toBe(false);
         expect(isValidTileLayerUrl('//tile.example.org/{z}/{x}/{y}.png')).toBe(false);
     });
 });
@@ -96,16 +102,17 @@ describe('mountInteractiveMap', () => {
         expect(container.querySelector('.interactive-map-attribution')).toBeNull();
     });
 
-    test('adds a tile layer only for a valid https URL and shows its attribution', async () => {
+    test('adds a tile layer only for a valid same-origin URL and shows its attribution', async () => {
         const container = document.createElement('div');
-        await mountInteractiveMap(container, {...PAYLOAD, tileLayerUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'});
+        const url = `${location.origin}/tiles/{z}/{x}/{y}.png`;
+        await mountInteractiveMap(container, {...PAYLOAD, tileLayerUrl: url});
         expect(mockTileLayer).toHaveBeenCalledTimes(1);
-        expect(mockTileLayer.mock.calls[0][0]).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
-        expect(container.querySelector('.interactive-map-attribution').textContent).toBe('© OpenStreetMap contributors');
+        expect(mockTileLayer.mock.calls[0][0]).toBe(url);
+        expect(container.querySelector('.interactive-map-attribution').textContent).toBe(`Map tiles: ${location.host}`);
     });
 
-    test('never creates a tile layer for http or malformed URLs', async () => {
-        for(const tileLayerUrl of ['http://tile.openstreetmap.org/{z}/{x}/{y}.png', 'javascript:alert(1)', 'nope']) {
+    test('never creates a tile layer for third-party, http or malformed URLs', async () => {
+        for(const tileLayerUrl of ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', 'http://tiles.example.org/{z}/{x}/{y}.png', 'javascript:alert(1)', 'nope', '//cdn.example.org/{z}/{x}/{y}.png', '/tiles/missing-template.png']) {
             jest.clearAllMocks();
             const container = document.createElement('div');
             await mountInteractiveMap(container, {...PAYLOAD, tileLayerUrl});
