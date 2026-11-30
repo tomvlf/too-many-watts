@@ -150,7 +150,11 @@ describe('persistent coaching loop', () => {
         // One bump for the refreshed-evidence adaptation plus one for the automatic recalculation.
         expect(service.data.plan.revision).toBe(revision + 2);
         expect(service.data.snapshots.at(-1).acuteLoad).not.toEqual(previousLoad);
-        expect(service.data.plan.workouts.find(w => w.id === workout.id)).toEqual(completed);
+        // The session content is recalculated, but the resolved outcome is grafted onto it.
+        expect(service.data.plan.workouts.find(w => w.id === workout.id)).toMatchObject({
+            status: completed.status, matchedActivity: completed.matchedActivity,
+            completionQuality: completed.completionQuality,
+        });
         expect(service.data.activities.find(a => a.id === raw.id)).toMatchObject({rpe: 5, feedback: {sleepQuality: 3}});
         const updatedRevision = service.data.plan.revision;
         await service.importActivities([{...raw, normalizedPower: 300, syncedAt: `${workout.date}T16:00:00Z`}]);
@@ -240,6 +244,25 @@ describe('persistent coaching loop', () => {
         expect(service.data.plan.status).toBe('active');
         storage.setItem('too-many-watts-coaching-v1', '{"version":"unknown"}');
         expect(() => new CoachingService(storage)).toThrow(/Unsupported/);
+    });
+    test('device FTP changes follow into the profile and recalculate the active plan automatically', async () => {
+        const {service} = await setup();
+        const before = JSON.parse(JSON.stringify(service.data.plan));
+        const activities = JSON.parse(JSON.stringify(service.data.activities));
+        await service.syncDeviceFtp(265);
+        expect(service.data.profile.ftp).toBe(265);
+        expect(service.data.plan.replanTrigger).toBe('ftp-change');
+        expect(service.data.plan.revision).toBe(before.revision + 1);
+        expect(service.data.plan.id).toBe(before.id);
+        // Recorded history keeps the FTP each ride was logged with; only the plan recalculates.
+        expect(service.data.activities).toEqual(activities);
+        expect(() => validatePlan(service.data.plan, {...profile, ftp: 265})).not.toThrow();
+        // Idempotent: the same FTP does not replan again.
+        await service.syncDeviceFtp(265);
+        expect(service.data.plan.revision).toBe(before.revision + 1);
+        // Invalid values are ignored.
+        await service.syncDeviceFtp(0);
+        expect(service.data.profile.ftp).toBe(265);
     });
     test('requires an adult confirmation before a profile can be configured', async () => {
         const service = new CoachingService(memoryStorage(), () => timestamp);

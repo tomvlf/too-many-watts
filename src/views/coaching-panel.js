@@ -149,7 +149,7 @@ class CoachingPanel extends HTMLElement {
         // Collect actionable attention items into one list instead of a row of alert boxes.
         const attention = [];
         if(!adultConfirmed) attention.push('This legacy profile has no adult confirmation. Archive and reconfigure, confirming the athlete is 18 or older, before starting or exporting coached workouts.');
-        if(!plan.workouts.length) attention.push('No sessions fit the current training-load and availability limits. Review the warnings below and check your history and profile before archiving and regenerating.');
+        if(!plan.workouts.length) attention.push('No sessions fit the current training-load and availability limits. Review the warnings below and check your history and profile, then reconfigure to recalculate the plan.');
         const overdueAction = overdue && adultConfirmed;
         return `
             <header class="coach-hero coach-hero--active">

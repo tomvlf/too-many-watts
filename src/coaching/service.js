@@ -79,6 +79,9 @@ export class CoachingService {
         this.storage = storage;
         this.clock = clock;
         this.rules = validateCoachingConfig(rules);
+        this.saving = false;
+        this.idleWaiters = [];
+        this.ftpQueue = null;
         const stored = storage.getItem(KEY);
         this.data = stored ? validateCoachingState(JSON.parse(stored)) : empty();
         delete this.data.safetyStatus;
@@ -100,7 +103,17 @@ export class CoachingService {
             return next;
         } finally {
             this.saving = false;
+            const waiters = this.idleWaiters.splice(0);
+            for(const resolve of waiters) resolve();
         }
+    }
+    /**
+     * Resolves once no commit is in flight. Background updates (for example following a device
+     * FTP change) await this so rapid setting changes serialize instead of racing each other.
+     */
+    whenIdle() {
+        if(!this.saving) return Promise.resolve();
+        return new Promise(resolve => this.idleWaiters.push(resolve));
     }
     /**
      * Recalculate the heart-rate zones of every sport whose auto-calculation is still enabled
@@ -231,6 +244,15 @@ export class CoachingService {
      * @returns {Promise<object>} Updated coaching state.
      */
     async syncDeviceFtp(ftp) {
+        // Serialize calls and any in-flight commit, then re-read the live state: rapid device
+        // changes collapse into the latest value instead of racing each other.
+        const run = (this.ftpQueue ?? Promise.resolve())
+            .then(() => this.whenIdle())
+            .then(() => this.applyDeviceFtp(ftp));
+        this.ftpQueue = run.catch(() => {});
+        return run;
+    }
+    async applyDeviceFtp(ftp) {
         if(!this.data.profile || sportOf(this.data.profile) !== 'cycling') return this.data;
         if(!Number.isInteger(ftp) || ftp < 1 || ftp > 1500) return this.data;
         if(this.data.profile.ftp === ftp) return this.data;

@@ -196,12 +196,11 @@ failed or low-quality work does not earn progression. Day to day:
    healthcare assessment.
 
 The first implementation supports one athlete and one active goal at a time,
-over a 1-366 day horizon. Archive a plan before reconfiguring or generating a
-replacement. Archived revisions and their goal definitions remain in history.
-FTP is captured from the existing profile when configuring; after changing FTP,
-archive and regenerate before starting a generated workout. The player rejects
-a coaching selection with a different FTP rather than silently raising watts.
-Other profile changes likewise require reconfiguration for future plans.
+over a 1-366 day horizon. Archived revisions and their goal definitions remain in
+history. Changing FTP, the goal or any profile setting recalculates the active plan
+automatically (see "Continuous recalculation" below); no manual archive is needed.
+The device FTP (Settings, or Intervals.icu when connected) flows into the Coach
+profile automatically, and recorded history keeps the FTP each ride was logged with.
 Do not stack the coach's prescription with separate library or Intervals.icu
 sessions; choose a substitution and let the completed ride update the coach.
 An active plan created before adult confirmation remains visible but cannot be
@@ -752,12 +751,24 @@ the change is only made when weekly load headroom permits it. Failure, low
 completion quality, missed work and non-sleep subjective caution signals reduce
 future prescriptions. Poor sleep alone is monitoring only. Large unplanned
 rides consume the week's remaining load budget. Later substitution/feedback
-does not count the same ride's load twice. Completed and past-dated workout
-prescriptions remain unchanged; future workouts retain their stable identifiers
-when modified. There are no catch-up sessions or automatic FTP increases, and
-missing maximal efforts never earn progression.
+does not count the same ride's load twice. There are no catch-up sessions or
+automatic FTP increases, and missing maximal efforts never earn progression.
 
-Short-term reductions are bounded in time and structure:
+### Continuous recalculation
+
+Any new information — a completed, missed, failed or substituted session, rider
+feedback, an Intervals.icu sync, an FTP change, or a profile/goal change —
+recalculates the remaining plan automatically: the planner regenerates every
+session from the current state (settings, goal, history, resolved outcomes) and
+the resolved past sessions are grafted back onto their dates with stable workout
+ids. The previous plan is discarded, not archived. There are no catch-up sessions
+and the Coach never raises FTP by itself, but workout targets are percentages of
+FTP, so a device FTP change re-scales the remaining sessions at the new value.
+`validatePlan` still rejects any recalculation that breaks the safety limits.
+`adaptPlan`'s bounded reductions remain as the fallback when a recalculation
+cannot produce a safe plan, and still resolve the targeted outcome.
+
+### Bounded reductions (fallback)
 
 * Reductions (caution, missed, failed or low-quality outcomes) only change
   sessions inside the next `adaptationWindowDays` (7). Sessions after the

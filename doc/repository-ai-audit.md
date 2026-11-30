@@ -170,6 +170,7 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
+| `feat/continuous-plan-recalculation` | Training plan / Coach profile, sessions or feedback | Join-style automatic replan on any change (FTP, outcomes, sync, reconfigure); device FTP follows into the Coach profile; FTP-mismatch guards removed — see [proposals/continuous-plan-recalculation](../proposals/continuous-plan-recalculation/README.md) | in progress |
 | `chore/parallel-agent-safeguards` | Docker/CI, docs, governance | CODEOWNERS, CI coverage ratchet, this registry | merged |
 | `feat/similar-efforts` | Activities and Intervals.icu integration | Similar-efforts route matching, see [proposals/similar-activities](../proposals/similar-activities/README.md) | merged |
 | `fix/pin-babel-7` | Docker/CI, dependencies | Pin @babel/* devDeps to ^7 (Babel 8 broke Parcel and the Jest gate); dependabot ignores @babel majors | merged |
