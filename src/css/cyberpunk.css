@@ -23,9 +23,10 @@
     --tmw-radius: 18px;
     /*
      * Surface, text and status tokens that the color schemes in schemes.css
-     * override. Defaults reproduce the original brand-light values exactly;
-     * --tmw-navy stays the dark chrome (sidebar, primary buttons) in every
-     * scheme, while --tmw-strong is the page ink that dark schemes flip.
+     * override. Defaults reproduce the original brand-light values exactly.
+     * --tmw-navy stays the dark chrome of the primary buttons in every scheme,
+     * while the menu chrome (--tmw-sidebar, --tmw-nav, --tmw-brand tokens)
+     * follows the chosen scheme: dark schemes re-tint it dark, light schemes light.
      */
     --tmw-strong: var(--tmw-navy);
     --tmw-on-navy: #ffffff;
@@ -36,6 +37,8 @@
     --tmw-nav-bottom: #738797;
     --tmw-nav-line: #203447;
     --tmw-nav-strong: #c7d3dc;
+    --tmw-brand-name: #eef4fa;
+    --tmw-brand-tagline: #a4b4c5;
     --tmw-card: #ffffff;
     --tmw-card-soft: #f7fafc;
     --tmw-tint: #edf5ff;
@@ -1992,8 +1995,8 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
         background: var(--tmw-blue);
     }
     #platform .sidebar nav a:hover {
-        background: #102436;
-        color: #fff;
+        background: var(--tmw-nav-active-bg);
+        color: var(--tmw-nav-active-text);
         transform: translate3d(2px, 0, 0);
     }
     #platform .workout-card:hover {
@@ -2015,39 +2018,39 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
 @media (max-width: 700px) {
     .mobile-app .sidebar {
         padding: 7px 8px;
-        border: 1px solid #20384a;
+        border: 1px solid var(--tmw-nav-line);
         border-radius: 18px;
-        background: rgba(7, 24, 39, .98);
-        box-shadow: 0 12px 34px rgba(7, 24, 39, .35);
+        background: var(--tmw-sidebar);
+        box-shadow: 0 12px 34px rgba(0, 0, 0, .3);
         backdrop-filter: blur(18px);
     }
 
     .mobile-app #platform .sidebar nav .tab {
-        color: #8fa3b5;
+        color: var(--tmw-nav-link);
         border-radius: 10px;
     }
-    .mobile-app #platform .sidebar nav .tab.active { color: #fff; }
+    .mobile-app #platform .sidebar nav .tab.active { color: var(--tmw-nav-active-text); }
     .mobile-app #platform .sidebar nav .tab.active svg {
         border-radius: 10px;
         background: var(--tmw-blue);
-        color: #fff;
+        color: var(--tmw-on-navy);
     }
     .mobile-app #platform .more-menu-panel {
-        border-color: #20384a;
+        border-color: var(--tmw-nav-line);
         border-radius: 22px 22px 0 0;
-        background: var(--tmw-navy);
-        box-shadow: 0 -20px 50px rgba(7, 24, 39, .35);
+        background: var(--tmw-sidebar);
+        box-shadow: 0 -20px 50px rgba(0, 0, 0, .3);
     }
     .mobile-app #platform .more-menu a {
-        border-color: #294255;
+        border-color: var(--tmw-nav-line);
         border-radius: 12px;
-        background: #102437;
-        color: #fff;
+        background: var(--tmw-nav-active-bg);
+        color: var(--tmw-nav-active-text);
     }
     .mobile-app #platform .more-menu a[aria-current="page"] {
-        border-color: var(--tmw-cyan);
-        background: #12304a;
-        color: var(--tmw-cyan);
+        border-color: var(--tmw-blue);
+        background: var(--tmw-tint-cyan);
+        color: var(--tmw-cyan-ink);
     }
 
     .mobile-app #main-content { padding: 20px 14px calc(var(--tab-bar-height) + 28px); }

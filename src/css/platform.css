@@ -28,16 +28,17 @@ body.platform-app, body:has(.auth-screen) { margin: 0; background: var(--platfor
 #platform p { margin: 10px 0 18px; }
 #platform .muted, #platform small { color: var(--platform-muted); font-size: 13px; }
 #platform .eyebrow { color: var(--platform-accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 10px; }
-#platform .brand { display: block; padding-bottom: 20px; border-bottom: 1px solid #1e2c3b; text-decoration: none; }
+#platform .brand { display: block; padding-bottom: 20px; border-bottom: 1px solid var(--tmw-nav-line); text-decoration: none; }
+/* Default (dark) menu chrome uses the white mark; light schemes in schemes.css swap in the dark mark. */
 #platform .brand-mark { display: block; width: 64px; height: 20px; margin-bottom: 10px; background: url('../images/logo/too-many-watts-mark-white.png') center / contain no-repeat; }
-#platform .brand-name { display: block; font-size: 17px; font-weight: 800; letter-spacing: .01em; line-height: 1.2; color: #eef4fa; }
-#platform .brand-tagline { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; color: #a4b4c5; text-transform: uppercase; letter-spacing: .22em; }
+#platform .brand-name { display: block; font-size: 17px; font-weight: 800; letter-spacing: .01em; line-height: 1.2; color: var(--tmw-brand-name); }
+#platform .brand-tagline { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; color: var(--tmw-brand-tagline); text-transform: uppercase; letter-spacing: .22em; }
 #platform .platform-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
 #platform .mobile-brand-mark { display: none; }
-.sidebar { position: fixed; inset: 0 auto 0 0; width: 230px; padding: 30px 20px; background: #101923; border-right: 1px solid var(--platform-border); display: flex; flex-direction: column; z-index: 20; }
+.sidebar { position: fixed; inset: 0 auto 0 0; width: 230px; padding: 30px 20px; background: var(--tmw-sidebar, #101923); border-right: 1px solid var(--platform-border); display: flex; flex-direction: column; z-index: 20; }
 .sidebar nav { display: grid; gap: 5px; margin-top: 24px; }
-#platform .sidebar nav a { color: var(--platform-muted); padding: 10px 15px; border-radius: 8px; font-size: 14px; }
-#platform .sidebar nav a[aria-current="page"] { color: var(--platform-accent); background: #213831; font-weight: 700; }
+#platform .sidebar nav a { color: var(--tmw-nav-link, var(--platform-muted)); padding: 10px 15px; border-radius: 8px; font-size: 14px; }
+#platform .sidebar nav a[aria-current="page"] { color: var(--tmw-nav-active-text, var(--platform-accent)); background: var(--tmw-nav-active-bg, #213831); font-weight: 700; }
 .sidebar-bottom { margin-top: auto; display: grid; gap: 10px; font-size: 12px; color: var(--platform-muted); padding: 20px 10px 0; }
 #main-content { margin-left: 230px; max-width: 1800px; padding: 38px 44px 70px; }
 .platform-header { display: flex; justify-content: space-between; gap: 24px; align-items: center; margin-bottom: 36px; }
@@ -638,12 +639,12 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #platform .sidebar nav .tab:focus-visible { outline-offset: -3px; }
 .mobile-app #platform .more-menu { position: fixed; inset: 0 0 var(--tab-bar-height); z-index: 30; display: flex; align-items: flex-end; background: rgba(4, 7, 11, .62); touch-action: none; }
 .mobile-app #platform .more-menu[hidden] { display: none; }
-.mobile-app #platform .more-menu-panel { width: 100%; max-height: 100%; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; padding: 16px 12px 12px; border: 1px solid var(--platform-border); border-bottom: 0; border-radius: 16px 16px 0 0; background: #101820; box-shadow: 0 -12px 30px rgba(0, 0, 0, .35); touch-action: pan-y; }
+.mobile-app #platform .more-menu-panel { width: 100%; max-height: 100%; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; padding: 16px 12px 12px; border: 1px solid var(--tmw-nav-line); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--tmw-sidebar); box-shadow: 0 -12px 30px rgba(0, 0, 0, .35); touch-action: pan-y; }
 .mobile-app #platform .more-menu .eyebrow { margin: 0 4px 10px; }
 .mobile-app #platform .more-menu ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.mobile-app #platform .more-menu a { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 12px; border: 1px solid #2f4452; border-radius: 0 12px 0 0; background: #142731; box-shadow: none; color: var(--platform-text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.mobile-app #platform .more-menu a { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 12px; border: 1px solid var(--tmw-nav-line); border-radius: 0 12px 0 0; background: var(--tmw-nav-active-bg); box-shadow: none; color: var(--tmw-nav-active-text); font-size: 14px; font-weight: 600; text-decoration: none; }
 .mobile-app #platform .more-menu a svg { flex: none; color: var(--cyber-cyan, var(--platform-accent)); }
-.mobile-app #platform .more-menu a[aria-current="page"] { border-color: var(--platform-accent); background: #2c2e20; color: var(--platform-accent); }
+.mobile-app #platform .more-menu a[aria-current="page"] { border-color: var(--platform-accent); background: var(--tmw-tint-cyan); color: var(--tmw-cyan-ink); }
 .mobile-app #platform .more-menu a:focus-visible { outline-offset: 2px; }
 .mobile-app .skip-link { left: 12px; }
 .mobile-app #main-content { margin: 0 auto; max-width: 900px; padding: 20px 16px 100px; }
