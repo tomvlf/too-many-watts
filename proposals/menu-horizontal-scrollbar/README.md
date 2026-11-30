@@ -1,6 +1,6 @@
 # Menu horizontal scrollbar investigation
 
-Status: in progress (investigation; fix not landed)
+Status: fixed (landed in `src/css/platform.css`; verified by re-running the probe)
 
 ## Context
 
@@ -40,19 +40,71 @@ Probe served `dist/` on 127.0.0.1:4174 and measured menu elements at viewports
 - Page itself never overflowed horizontally in the probe (`docScrollW == clientW`
   at all widths).
 
-## Candidate fix direction (not yet implemented)
+## Fix (implemented)
 
-1. Add `width: auto` to `.mobile-app .sidebar` (repairs the pill width and the
-   4px nav overflow it caused).
-2. Guarantee no visible horizontal scrollbar in the menu in every mode:
-   - `.mobile-app .sidebar` and `.mobile-app .sidebar nav`: `overflow-x: clip`
-     (or `hidden`).
-   - `body:not(.mobile-app)` ≤700px nav: keep it scrollable if needed but hide the
-     scrollbar (`scrollbar-width: none` + `::-webkit-scrollbar { display: none }`),
-     same pattern as `.settings-chips` in `src/css/cyberpunk.css:2262-2267`;
-     alternatively prevent the overflow entirely.
-3. Re-run the probe after the fix and confirm `hOverflow: false` everywhere and
-   sidebar `clientW == innerWidth - 20` at mobile widths.
+In `src/css/platform.css`:
+
+1. `.mobile-app .sidebar` now has `width: auto` — the base `.sidebar` rule
+   (`width: 230px`, platform.css:37) no longer wins over the fixed pill's
+   left+right insets, so the bar spans `viewport - 2 * --tab-bar-gap` again.
+2. `overflow-x: clip` on `.mobile-app .sidebar`, `.mobile-app .sidebar nav`,
+   `.mobile-app .more-menu-panel`, and on the ≥701px `body:not(.mobile-app)`
+   `.sidebar`/`.nav` (where `overflow-y: auto` used to make `overflow-x` compute
+   to `auto`). `clip` keeps the other axis scrollable while making a horizontal
+   scrollbar impossible.
+3. ≤700px `body:not(.mobile-app) .sidebar nav` (the pre-boot/resize-gap fallback,
+   the mode in the user screenshot): kept horizontally scrollable
+   (`overflow-x: auto; overflow-y: hidden`) but the scrollbar is hidden with
+   `scrollbar-width: none` + `::-webkit-scrollbar { display: none }`, the same
+   pattern as `.settings-chips` in `src/css/cyberpunk.css`.
+
+## Post-fix probe results (`probe-output.log`, re-run after `npm run build`)
+
+- Mobile 320/390/700: `.sidebar` clientW 298/368/678 = `innerWidth - 22`
+  (10px gap + 1px border per side; previously stuck at 246), `hOverflow: false`
+  on `.sidebar`, `.sidebar nav`, `.sidebar nav .tab` and `.more-menu-panel`
+  (also with the More menu open), `overflow-x: clip` computed everywhere.
+- 701 desktop: no horizontal overflow; `overflow-x: clip`, `overflow-y: auto`.
+- Page never overflowed (`docScrollW == docClientW` at all widths).
+- Pre-boot fallback (`.mobile-app` removed at ≤700px, screenshots
+  `menu-preboot-*.png`): nav computes `scrollbar-width: none`,
+  `overflow-x: auto / overflow-y: hidden`, `offsetW - clientW <= 2` → no classic
+  scrollbar can render even when the links overflow.
+- `test/platform/mobile.test.js`, `test/platform/branding.test.js`,
+  `test/coaching/microcycle-review-ui.test.js` pass; `npm run build` green.
+
+Note: `probe-menu.cjs` had an off-by-one in its repo-root path
+(`'..', '..', '..'` from `proposals/menu-horizontal-scrollbar`); fixed to two
+levels up so the committed script is re-runnable from its checked-in location.
+
+## Second bug found while verifying: More menu opened as a tiny sliver
+
+Status: fixed (same change set; verified by geometry probe + screenshots).
+
+User report: "opening of the menu wasn't working great, only a small part of the
+menu was visible."
+
+Root cause: the `#more-menu` overlay was rendered inside `<aside class="sidebar">`
+(`src/platform/ui.js`), and the always-loaded `cyberpunk.css` gives the mobile
+pill `backdrop-filter: blur(18px)` (`cyberpunk.css:2022`). A `backdrop-filter` on
+an ancestor makes `position: fixed` descendants resolve against that ancestor
+instead of the viewport, so `.more-menu { position: fixed; inset: 0 0
+var(--tab-bar-height) }` collapsed to **zero height** at the bottom of the ~59px
+pill. Measured before the fix (320/390/700, menu open): menu rect `h: 0` at
+`y: 723`, panel `h: 29` with `scrollHeight: 183` — a 29px sliver of a 183px menu.
+
+Fix: move the overlay out of the sidebar in `src/platform/ui.js` — `#more-menu`
+is now a direct child of `#platform` (after `</aside>`), created by a `moreMenu()`
+template and synced in the 700px resize handler; the four
+`.mobile-app #platform .sidebar .more-menu …` selectors in `platform.css` /
+`cyberpunk.css` became `.mobile-app #platform .more-menu …`.
+
+Post-fix measurements (menu open, 320/390/700): menu rect `0,0 → viewport width,
+h = 800 − 75` (full overlay above the tab bar), panel full width, bottom-anchored,
+`scrollHeight == clientHeight` (nothing clipped), `visibleFraction: 1`.
+Screenshots `more-open-*.png` show the dimmed full-screen overlay with all More
+links visible above the tab bar. All 17 `hOverflow` measurements in
+`probe-output.log` remain `false`.
 
 ## Artifacts
 
@@ -60,3 +112,6 @@ Probe served `dist/` on 127.0.0.1:4174 and measured menu elements at viewports
   `node proposals/menu-horizontal-scrollbar/probe-menu.cjs`
 - `probe-output.log` — last probe output
 - `menu-bar-*.png`, `menu-more-*.png`, `menu-top-*.png` — screenshots per width
+- `menu-preboot-*.png` — ≤700px `body:not(.mobile-app)` fallback state screenshots
+- `more-open-*.png` — More menu open at 320/390/700 after the overlay fix (before the
+  fix it rendered as a ~29px sliver; measured geometry in the README above)

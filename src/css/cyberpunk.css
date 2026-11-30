@@ -2038,13 +2038,13 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
         background: var(--tmw-navy);
         box-shadow: 0 -20px 50px rgba(7, 24, 39, .35);
     }
-    .mobile-app #platform .sidebar .more-menu a {
+    .mobile-app #platform .more-menu a {
         border-color: #294255;
         border-radius: 12px;
         background: #102437;
         color: #fff;
     }
-    .mobile-app #platform .sidebar .more-menu a[aria-current="page"] {
+    .mobile-app #platform .more-menu a[aria-current="page"] {
         border-color: var(--tmw-cyan);
         background: #12304a;
         color: var(--tmw-cyan);

@@ -170,7 +170,7 @@ dirty master.
 | `fix/pin-babel-7` | Docker/CI, dependencies | Pin @babel/* devDeps to ^7 (Babel 8 broke Parcel and the Jest gate); dependabot ignores @babel majors | merged |
 | `fix/dashboard-home-test-tz` | Overview / Today dashboard | Make dashboard-home test timezone-independent (profile-less scenario must use today({})) | open |
 | `fix/tz-stable-ci` | Docker/CI, testing | Pin test TZ to UTC unless set, add date-boundary Jest legs to the quality job, add today() boundary contract test | open |
-| `fix/tz-stable-ci` | Styles/mobile layout, Coach panel | Floating bottom tab bar, coach "today" block removed, horizontal-scrollbar fix in progress — see HANDOVER.md and [proposals/menu-horizontal-scrollbar](../proposals/menu-horizontal-scrollbar/README.md) | open |
+| `fix/tz-stable-ci` | Styles/mobile layout, Coach panel | Floating bottom tab bar, coach "today" block removed, horizontal-scrollbar fix and More-menu overlay collapse fix landed and probe-verified — see HANDOVER.md and [proposals/menu-horizontal-scrollbar](../proposals/menu-horizontal-scrollbar/README.md) | open |
 
 ## Architecture Implementation Status
 

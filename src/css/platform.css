@@ -626,10 +626,10 @@ body.mobile-app.white-theme, body.mobile-app.auto-theme { --background-color: va
 /* The viewport scrolls on the root element, so reserve the fixed tab bar there for focus and anchor scrolling. */
 html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 /* The bottom tab bar floats above the app edge: inset on every side, full border with rounded corners. */
-.mobile-app .sidebar { inset: auto var(--tab-bar-gap) calc(var(--tab-bar-gap) + env(safe-area-inset-bottom, 0px)); padding: 6px 8px; border: 1px solid var(--platform-border); border-radius: 18px; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+.mobile-app .sidebar { inset: auto var(--tab-bar-gap) calc(var(--tab-bar-gap) + env(safe-area-inset-bottom, 0px)); width: auto; overflow-x: clip; padding: 6px 8px; border: 1px solid var(--platform-border); border-radius: 18px; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
 #platform .sidebar .app-versions[hidden] { display: none; }
 .mobile-app #platform .sidebar .brand, .mobile-app .sidebar-bottom { display: none; }
-.mobile-app .sidebar nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 0; }
+.mobile-app .sidebar nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 0; overflow-x: clip; }
 .mobile-app #platform .sidebar nav .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-width: 0; min-height: 52px; margin: 0; padding: 3px 2px; border: 0; border-radius: 12px; background: transparent; box-shadow: none; color: var(--platform-muted); font-size: 11px; font-weight: 600; line-height: 1.25; text-decoration: none; }
 .mobile-app #platform .sidebar nav .tab svg { flex: none; width: 52px; height: 30px; padding: 3px 14px; border-radius: 15px; transition: background-color .15s, color .15s; }
 .mobile-app #platform .sidebar nav .tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -638,13 +638,13 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #platform .sidebar nav .tab:focus-visible { outline-offset: -3px; }
 .mobile-app #platform .more-menu { position: fixed; inset: 0 0 var(--tab-bar-height); z-index: 30; display: flex; align-items: flex-end; background: rgba(4, 7, 11, .62); touch-action: none; }
 .mobile-app #platform .more-menu[hidden] { display: none; }
-.mobile-app #platform .more-menu-panel { width: 100%; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 16px 12px 12px; border: 1px solid var(--platform-border); border-bottom: 0; border-radius: 16px 16px 0 0; background: #101820; box-shadow: 0 -12px 30px rgba(0, 0, 0, .35); touch-action: pan-y; }
+.mobile-app #platform .more-menu-panel { width: 100%; max-height: 100%; overflow-x: clip; overflow-y: auto; overscroll-behavior: contain; padding: 16px 12px 12px; border: 1px solid var(--platform-border); border-bottom: 0; border-radius: 16px 16px 0 0; background: #101820; box-shadow: 0 -12px 30px rgba(0, 0, 0, .35); touch-action: pan-y; }
 .mobile-app #platform .more-menu .eyebrow { margin: 0 4px 10px; }
 .mobile-app #platform .more-menu ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.mobile-app #platform .sidebar .more-menu a { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 12px; border: 1px solid #2f4452; border-radius: 0 12px 0 0; background: #142731; box-shadow: none; color: var(--platform-text); font-size: 14px; font-weight: 600; text-decoration: none; }
-.mobile-app #platform .sidebar .more-menu a svg { flex: none; color: var(--cyber-cyan, var(--platform-accent)); }
-.mobile-app #platform .sidebar .more-menu a[aria-current="page"] { border-color: var(--platform-accent); background: #2c2e20; color: var(--platform-accent); }
-.mobile-app #platform .sidebar .more-menu a:focus-visible { outline-offset: 2px; }
+.mobile-app #platform .more-menu a { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 12px; border: 1px solid #2f4452; border-radius: 0 12px 0 0; background: #142731; box-shadow: none; color: var(--platform-text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.mobile-app #platform .more-menu a svg { flex: none; color: var(--cyber-cyan, var(--platform-accent)); }
+.mobile-app #platform .more-menu a[aria-current="page"] { border-color: var(--platform-accent); background: #2c2e20; color: var(--platform-accent); }
+.mobile-app #platform .more-menu a:focus-visible { outline-offset: 2px; }
 .mobile-app .skip-link { left: 12px; }
 .mobile-app #main-content { margin: 0 auto; max-width: 900px; padding: 20px 16px 100px; }
 .mobile-app .platform-header { margin-bottom: 8px; }
@@ -936,8 +936,8 @@ body.mobile-app[data-route="devices"] #legacy-slot .device-card--cont { padding:
 .mobile-app .plan-stats { gap: 10px; margin: 12px 0; }
 .mobile-app .plan-next { padding: 12px 0 0; gap: 10px; }
 @media (min-width: 701px) {
-    body:not(.mobile-app) .sidebar { overflow-y: auto; }
-    body:not(.mobile-app) .sidebar nav { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #526276 transparent; }
+    body:not(.mobile-app) .sidebar { overflow-x: clip; overflow-y: auto; }
+    body:not(.mobile-app) .sidebar nav { min-height: 0; overflow-x: clip; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #526276 transparent; }
     body:not(.mobile-app) #platform .sidebar nav a:focus-visible { outline-offset: -3px; }
 }
 @media (max-width: 1100px) {
@@ -952,7 +952,8 @@ body.mobile-app[data-route="devices"] #legacy-slot .device-card--cont { padding:
 }
 @media (max-width: 700px) {
     body:not(.mobile-app) .sidebar { position: static; width: auto; padding: 16px; }
-    body:not(.mobile-app) .sidebar nav { margin-top: 16px; display: flex; overflow: auto; }
+    body:not(.mobile-app) .sidebar nav { margin-top: 16px; display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    body:not(.mobile-app) .sidebar nav::-webkit-scrollbar { display: none; }
     body:not(.mobile-app) .sidebar nav a { white-space: nowrap; }
     body:not(.mobile-app) .sidebar-bottom { display: none; }
     body:not(.mobile-app) #main-content { margin-left: 0; padding: 24px 16px; }
