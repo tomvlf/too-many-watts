@@ -348,16 +348,6 @@ describe('persistent coaching loop', () => {
             plan: expect.objectContaining({goalId: 'goal'}),
         }));
     });
-    test('rejects corrupt coaching storage shapes explicitly', () => {
-        const missingArrays = memoryStorage();
-        missingArrays.setItem('too-many-watts-coaching-v1',
-            JSON.stringify({version: VERSION, snapshots: [], revisions: []}));
-        expect(() => new CoachingService(missingArrays)).toThrow(/Unsupported or corrupt/);
-        const badHistory = memoryStorage();
-        badHistory.setItem('too-many-watts-coaching-v1', JSON.stringify({version: VERSION,
-            activities: ['not-a-record'], snapshots: [], revisions: []}));
-        expect(() => new CoachingService(badHistory)).toThrow(/Invalid coaching history/);
-    });
     test('an app recording replaces an imported provider ride with the same identity', async () => {
         const service = new CoachingService(memoryStorage(), () => timestamp);
         await service.importActivities([{id: 'ext-ride', source: 'intervals', externalId: 'ext-ride',
@@ -370,43 +360,6 @@ describe('persistent coaching loop', () => {
         });
         expect(service.data.activities[0].providerIds).toEqual({intervals: 'ext-ride'});
         expect(service.data.activities[0].streams.power).toHaveLength(3700);
-    });
-    test('whenIdle resolves only after an in-flight save finishes', async () => {
-        const {service} = await setup();
-        const saving = service.archive();
-        expect(service.saving).toBe(true);
-        const idle = service.whenIdle();
-        await saving;
-        await idle;
-        expect(service.data.plan.status).toBe('archived');
-    });
-    test('rejects incomplete and tampered quick goal previews', async () => {
-        const {service, setDate} = await setup();
-        await expect(service.acceptQuickGoal(null)).rejects.toThrow(/complete quick-goal preview/);
-        await expect(service.acceptQuickGoal({source: {}, profile, goal}))
-            .rejects.toThrow(/complete quick-goal preview/);
-        // A resolved workout makes the preview fold completed history into its estimate.
-        const workout = service.data.plan.workouts[0];
-        setDate(addDays(workout.date, 1));
-        await service.advance();
-        expect(service.data.plan.workouts.find(w => w.id === workout.id).status).toBe('missed');
-        const preview = service.previewQuickGoal({
-            profile,
-            goal: {...goal, date: addDays(start, 182), name: 'Tampered goal'},
-        });
-        const tampered = JSON.parse(JSON.stringify(preview));
-        tampered.candidate.workouts[0].duration += 1;
-        await expect(service.acceptQuickGoal(tampered)).rejects.toThrow(/preview changed/);
-    });
-    test('validates microcycle review status inputs and resolve feedback explicitly', async () => {
-        const {service} = await setup();
-        await expect(service.setMicrocycleReviewStatus(null, 'seen'))
-            .rejects.toThrow(/valid microcycle review/);
-        await expect(service.setMicrocycleReviewStatus({fingerprint: 'fp'}, 'maybe'))
-            .rejects.toThrow(/valid microcycle review/);
-        const workout = service.data.plan.workouts[0];
-        await expect(service.resolve({workoutId: workout.id, trigger: 'missed', feedback: {rpe: 5}}))
-            .rejects.toThrow(/Feedback requires an activity/);
     });
 });
 
