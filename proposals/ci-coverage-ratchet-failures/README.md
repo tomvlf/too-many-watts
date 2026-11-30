@@ -1,9 +1,6 @@
 # CI builds failing on the coverage ratchet (Publish Docker image workflow)
 
-Status: fixed on master (2026-11-30) — option 1 applied: focused tests added to
-`test/coaching/service.test.js` raised `src/coaching/service.js` from 94.15% to 97.49%
-(floor 95%); `npm run test:coverage && npm run check:ratchet` now passes. The CodeQL
-alert in `src/views/interactive-map.js` (option 3) is still open.
+Status: accepted — fix implemented on branch `fix/ci-coverage-ratchet-and-codeql` (2026-11-30): service.js tests raise it to 96.1% line coverage (floor 95%), ui.js maps-settings controls got a rendering/dispatch test, and `attributionForTileUrl` now matches only exact openstreetmap hosts (CodeQL alert cleared)
 
 ## Context
 
