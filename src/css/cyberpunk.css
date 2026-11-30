@@ -2014,10 +2014,11 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
 
 @media (max-width: 700px) {
     .mobile-app .sidebar {
-        padding: 7px 6px max(7px, env(safe-area-inset-bottom));
-        border: 0;
+        padding: 7px 8px;
+        border: 1px solid #20384a;
+        border-radius: 18px;
         background: rgba(7, 24, 39, .98);
-        box-shadow: 0 -10px 34px rgba(7, 24, 39, .14);
+        box-shadow: 0 12px 34px rgba(7, 24, 39, .35);
         backdrop-filter: blur(18px);
     }
 

@@ -1,0 +1,54 @@
+{
+  "320": {
+    "innerWidth": 320,
+    "bodyClass": "",
+    "docScrollW": 320,
+    "docClientW": 320,
+    "bodyScrollW": 320,
+    "els": {},
+    "moreInfo": null,
+    "errors": [
+      "goto: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4174/#/settings\nCall log:\n  - navigating to \"http://127.0.0.1:4174/#/settings\", waiting until \"domcontentloaded\"\n",
+      "no sidebar nav"
+    ]
+  },
+  "390": {
+    "innerWidth": 390,
+    "bodyClass": "",
+    "docScrollW": 390,
+    "docClientW": 390,
+    "bodyScrollW": 390,
+    "els": {},
+    "moreInfo": null,
+    "errors": [
+      "goto: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4174/#/settings\nCall log:\n  - navigating to \"http://127.0.0.1:4174/#/settings\", waiting until \"domcontentloaded\"\n",
+      "no sidebar nav"
+    ]
+  },
+  "700": {
+    "innerWidth": 700,
+    "bodyClass": "",
+    "docScrollW": 700,
+    "docClientW": 700,
+    "bodyScrollW": 700,
+    "els": {},
+    "moreInfo": null,
+    "errors": [
+      "goto: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4174/#/settings\nCall log:\n  - navigating to \"http://127.0.0.1:4174/#/settings\", waiting until \"domcontentloaded\"\n",
+      "no sidebar nav"
+    ]
+  },
+  "701": {
+    "innerWidth": 701,
+    "bodyClass": "",
+    "docScrollW": 701,
+    "docClientW": 701,
+    "bodyScrollW": 701,
+    "els": {},
+    "moreInfo": null,
+    "errors": [
+      "goto: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4174/#/settings\nCall log:\n  - navigating to \"http://127.0.0.1:4174/#/settings\", waiting until \"domcontentloaded\"\n",
+      "no sidebar nav"
+    ]
+  }
+}

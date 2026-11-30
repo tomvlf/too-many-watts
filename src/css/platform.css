@@ -620,12 +620,13 @@ body[data-route="player"] #graph-workout { margin-top: 24px; }
  * For shared buttons, keep .mobile-app #platform in overrides: the earlier
  * #platform .button rule (including font: inherit) beats less-specific selectors.
  */
-.mobile-app { --tab-bar-height: calc(59px + max(6px, env(safe-area-inset-bottom))); }
+.mobile-app { --tab-bar-gap: 10px; --tab-bar-height: calc(59px + var(--tab-bar-gap) + max(6px, env(safe-area-inset-bottom))); }
 /* The mobile shell is dark-only, so the legacy light palettes would put dark ink on dark panels; its Theme option is hidden. */
 body.mobile-app.white-theme, body.mobile-app.auto-theme { --background-color: var(--dark); --background-color-2: var(--chrome); --foreground-color: var(--white); --foreground-color-inactive: var(--gray); --border-color: var(--white-opacity-01); --progress: #fff4; --input-color: var(--white); --toogle-inactive-color: var(--gray); --toogle-active-color: var(--white); }
 /* The viewport scrolls on the root element, so reserve the fixed tab bar there for focus and anchor scrolling. */
-html:has(> body.mobile-app) { scroll-padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
-.mobile-app .sidebar { inset: auto 0 0; width: 100%; padding: 6px 4px max(6px, env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--platform-border); }
+html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+/* The bottom tab bar floats above the app edge: inset on every side, full border with rounded corners. */
+.mobile-app .sidebar { inset: auto var(--tab-bar-gap) calc(var(--tab-bar-gap) + env(safe-area-inset-bottom, 0px)); padding: 6px 8px; border: 1px solid var(--platform-border); border-radius: 18px; box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
 #platform .sidebar .app-versions[hidden] { display: none; }
 .mobile-app #platform .sidebar .brand, .mobile-app .sidebar-bottom { display: none; }
 .mobile-app .sidebar nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 0; }
@@ -985,7 +986,7 @@ body.mobile-app[data-route="devices"] #legacy-slot .device-card--cont { padding:
     .mobile-app .ride-metric strong { font-size: 34px; }
     .mobile-app .ride-profile-plot { height: 92px; }
     .mobile-app #main-content { padding-top: 10px; }
-    .mobile-app { --tab-bar-height: calc(51px + max(6px, env(safe-area-inset-bottom))); }
+    .mobile-app { --tab-bar-height: calc(51px + var(--tab-bar-gap) + max(6px, env(safe-area-inset-bottom))); }
     .mobile-app #platform .sidebar nav .tab { flex-direction: row; gap: 4px; min-height: 44px; }
     .mobile-app #platform .sidebar nav .tab svg { width: 40px; height: 28px; padding: 2px 8px; }
 }

@@ -1,9 +1,9 @@
-/** Extends the Coach dashboard with today guidance, review controls, forecasts and revision history. */
+/** Extends the Coach dashboard with review controls, forecasts and revision history. */
 
 import { CoachingPanel } from './coaching-panel.js';
 import { coachingService } from '../coaching/service.js';
 import { reviewMicrocycle, acceptMicrocycle } from '../coaching/microcycle-service.js';
-import { microcycleChangeSummary, todayRecommendation } from '../coaching/microcycle-summary.js';
+import { microcycleChangeSummary } from '../coaching/microcycle-summary.js';
 import { compareMicrocycleForecasts } from '../coaching/microcycle-forecast.js';
 import { microcycleRevisionHistory } from '../coaching/microcycle-history.js';
 import { microcycleReviewTrigger } from '../coaching/microcycle-triggers.js';
@@ -39,25 +39,6 @@ const pendingBadge = (pending, day) => {
     if(pending.notesByDate[day]) parts.push(microcycleMessage('badgeNote'));
     return parts.join(' · ');
 };
-
-/**
- * Render today's conservative Coach recommendation.
- *
- * @param {object|null} recommendation - Today recommendation data.
- * @returns {string} Safe HTML fragment.
- */
-export function todayRecommendationView(recommendation) {
-    if(!recommendation) return '';
-    const session = recommendation.session;
-    return `<section class="coach-card" data-today-recommendation><p class="eyebrow">Today</p><h3>${escape(visibleText(recommendation.title))}</h3>
-        ${session ? `<p><strong>${escape(session.family)}</strong> · ${minutes(session.duration)} · Effort ${escape(session.expectedRpe ?? '—')}/10</p>` : ''}
-        <p>${escape(visibleText(recommendation.reason))}</p>
-        ${recommendation.snapshotDate ? `<p class="muted">Evidence snapshot: ${escape(formatMicrocycleDate(recommendation.snapshotDate))}</p>` : ''}
-        ${recommendation.status === 'review' ? `<button type="button" class="secondary" data-coach="microcycle-review">${microcycleMessage('reviewBeforeTraining')}</button>` : ''}
-        ${recommendation.status === 'rest' && recommendation.canTrainNow
-            ? '<div class="button-row"><button type="button" data-action="train-now" data-rest-day="true">Feeling like riding today?</button></div>'
-            : ''}</section>`;
-}
 
 /**
  * Render the transparent current-versus-candidate forecast comparison.
@@ -158,18 +139,12 @@ export function microcycleReviewView(review, plan = null, ui = null) {
 
 const originalPlanView = CoachingPanel.prototype.planView;
 CoachingPanel.prototype.planView = function(data, plan) {
-    let todayState = null;
-    let now = new Date().toISOString();
     let day = null;
     if(data?.profile) {
         try {
-            const working = JSON.parse(JSON.stringify(data));
-            const service = coachingService();
-            now = service.clock();
-            day = localDay(now, data.profile.timeZone);
-            todayState = service.snapshot(working, day);
+            day = localDay(coachingService().clock(), data.profile.timeZone);
         } catch(error) {
-            console.warn('Fresh Coach evidence snapshot could not be prepared:', error);
+            console.warn('Coach day could not be resolved:', error);
         }
     }
     const trigger = microcycleReviewTrigger({data});
@@ -181,7 +156,7 @@ CoachingPanel.prototype.planView = function(data, plan) {
         catch(error) { console.warn('Automatic Coach review could not be prepared:', error); }
     }
     this.syncMicrocyclePending();
-    return `${todayRecommendationView(todayRecommendation({data, state: todayState, now}))}${originalPlanView.call(this, data, plan)}${microcycleReviewView(this.microcycleReview, plan, {pending: this.microcyclePending ?? emptyPending, selectedId: this.microcycleSelectedId ?? null, today: day})}${microcycleHistoryView(data)}`;
+    return `${originalPlanView.call(this, data, plan)}${microcycleReviewView(this.microcycleReview, plan, {pending: this.microcyclePending ?? emptyPending, selectedId: this.microcycleSelectedId ?? null, today: day})}${microcycleHistoryView(data)}`;
 };
 
 /** Pending per-day adapt choices, created on first use. */

@@ -1,4 +1,4 @@
-/** Exercises Phase 4/5 review controls, today guidance and XSS-safe summaries. */
+/** Exercises Phase 4/5 review controls and XSS-safe summaries. */
 
 /** @jest-environment jsdom */
 
@@ -7,7 +7,6 @@ import { initializeCoaching } from '../../src/coaching/service.js';
 import { CoachingPanel } from '../../src/views/coaching-panel.js';
 import '../../src/views/microcycle-review.js';
 import {
-    todayRecommendationView,
     microcycleForecastView,
     microcycleHistoryView,
     microcycleReviewView,
@@ -110,24 +109,7 @@ describe('Adaptive Microcycle Engine review UI', () => {
         } finally { panel.remove(); }
     });
 
-    test('renders direct view helpers for recommendation, forecast and history', () => {
-        expect(todayRecommendationView(null)).toBe('');
-        expect(todayRecommendationView({
-            status: 'review',
-            title: '<b>Today</b>',
-            reason: '<img src=x>',
-            session: {family: 'threshold', duration: 2700, expectedRpe: 7},
-        })).not.toContain('<b>');
-        const rest = todayRecommendationView({
-            status: 'rest',
-            title: 'Recovery and rest today',
-            reason: 'Keep today easy.',
-            canTrainNow: true,
-        });
-        expect(rest).toContain('Feeling like riding today?');
-        expect(rest).toContain('data-action="train-now"');
-        expect(rest).toContain('data-rest-day="true"');
-
+    test('renders direct view helpers for forecast and history', () => {
         const forecast = microcycleForecastView({
             current: {sessions: [{
                 workoutId: 'a', date: '2026-01-01', role: 'quality', duration: 3600,
@@ -178,12 +160,11 @@ describe('Adaptive Microcycle Engine review UI', () => {
         })).not.toContain('<b>');
     });
 
-    test('shows today guidance and review/dismiss remains side-effect free', async () => {
+    test('coach page has no today block and review/dismiss remains side-effect free', async () => {
         const {service, panel} = await setup();
         const before = JSON.stringify(service.data);
         try {
-            expect(panel.querySelector('[data-today-recommendation]')).not.toBeNull();
-            expect(panel.textContent).toContain('Evidence snapshot:');
+            expect(panel.querySelector('[data-today-recommendation]')).toBeNull();
             await panel.click({target: panel.querySelector('[data-coach=microcycle-review]')});
             expect(panel.textContent).toContain('Your adjusted week');
             expect(JSON.stringify(service.data)).toBe(before);
