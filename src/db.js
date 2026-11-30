@@ -330,6 +330,8 @@ xf.reg('ui:ftp-set', (ftp, db) => {
     if(!canEditProfile()) return;
     db.ftp = models.ftp.set(ftp);
     models.ftp.backup(db.ftp);
+    // The Coach profile follows the device FTP and the active plan recalculates automatically.
+    followDeviceFtp(db.ftp);
 });
 xf.reg('ui:weight-set', (weight, db) => {
     if(!canEditProfile()) return;
@@ -341,7 +343,23 @@ xf.reg('intervals:profile', (profile, db) => {
     db.weight = models.weight.set(profile.weight);
     models.ftp.backup(db.ftp);
     models.weight.backup(db.weight);
+    // A provider-side FTP change flows into the Coach profile and replans automatically.
+    followDeviceFtp(db.ftp);
 });
+
+/**
+ * Push a device FTP change into the loaded Coach (when one exists) so the profile follows the
+ * device and the active plan is recalculated. No-op before coaching storage has loaded.
+ */
+function followDeviceFtp(ftp) {
+    try {
+        if(!coachingService().data.profile) return;
+        void coachingService().syncDeviceFtp(ftp)
+            .catch(error => xf.dispatch('coaching:error', error.message));
+    } catch {
+        // Coaching storage not initialized yet; the next sync picks the device FTP up anyway.
+    }
+}
 xf.reg('ui:theme-switch', (_, db) => {
     db.theme = models.theme.switch(db.theme);
     models.theme.backup(db.theme);
@@ -390,8 +408,7 @@ xf.reg('workout', (workout, db) => {
 });
 /**
  * Recheck a coaching start at the final entry point: current plan, today's unresolved cycling
- * session, adult confirmation and unchanged FTP. A stale calendar selection must not
- * bypass these checks.
+ * session and adult confirmation. A stale calendar selection must not bypass these checks.
  */
 xf.reg('ui:coaching:select', (workout, db) => {
     try {
@@ -409,9 +426,6 @@ xf.reg('ui:coaching:select', (workout, db) => {
         }
         if(profile.ftp == null) {
             throw new Error('FTP is unavailable. Use duration/RPE guidance, or set FTP and regenerate for power-based execution.');
-        }
-        if(profile.ftp !== db.ftp) {
-            throw new Error('FTP has changed since plan creation. Archive and regenerate the coaching plan before starting its workouts.');
         }
         db.workout = models.workout.set(toAppWorkout(current));
         xf.dispatch('ui:page-set', 'home');

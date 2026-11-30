@@ -2033,11 +2033,6 @@ export async function launchPlatform(root) {
                 const data = coachingData();
                 const {trainNowWorkout} = await import('../coaching/train-now.js');
                 const result = trainNowWorkout({data, asOf: today(data), restDay});
-                if(data.profile.ftp !== db.ftp) {
-                    throw new Error(`Train Now is blocked by an FTP mismatch: your Coach profile has ${data.profile.ftp} W but this device is set to ${db.ftp} W. ` +
-                        'Train Now prescribes targets as a percentage of the Coach profile FTP, while the trainer applies the device FTP to set watt targets, so the two must be equal. ' +
-                        'Make them match — update the FTP in Settings, on Intervals.icu (when connected it manages this device), or in your Coach profile — then try again.');
-                }
                 const workout = toAppWorkout(result.workout);
                 // An ad-hoc session is not a planned session: record it as unplanned.
                 workout.coachingWorkoutId = null;
@@ -2064,7 +2059,6 @@ export async function launchPlatform(root) {
                             ? 'Runs are not played on the trainer. Follow the pace guide in the calendar or export the ZWO to your watch.'
                             : startBlocker(data, planned);
                     if(blocked) throw new Error(blocked);
-                    if(data.profile.ftp !== db.ftp) throw new Error('Update device FTP to match your Coach profile, or regenerate your plan.');
                     const previous = db.workout;
                     xf.dispatch('ui:coaching:select', workout);
                     // The engine reports its own rejection through coaching:error; never start the previous workout instead.

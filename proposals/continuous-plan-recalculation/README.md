@@ -1,6 +1,6 @@
 # Continuous plan recalculation (Join-style auto-replan)
 
-Status: proposed
+Status: accepted — implemented on branch `feat/continuous-plan-recalculation`
 
 ## Context
 

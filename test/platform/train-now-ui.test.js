@@ -159,7 +159,7 @@ test('Train Now refuses an unfinished ride, then generates and starts an ad-hoc 
     }));
 });
 
-test('Train Now explains an FTP mismatch between the Coach profile and the device instead of starting', async () => {
+test('Train Now starts even when the Coach profile FTP lags the device FTP (the profile follows the device)', async () => {
     intervals.status.mockReturnValue({configured: true, connected: false, status: 'disconnected'});
     window.innerWidth = 1024;
     window.history.replaceState({}, '', '/');
@@ -184,18 +184,15 @@ test('Train Now explains an FTP mismatch between the Coach profile and the devic
     await launchPlatform(root);
     await settle();
 
-    // The device FTP changed after the Coach profile was configured with 250 W.
+    // The device FTP moved on; there is no mismatch guard anymore, so Train Now starts.
     db.elapsed = 0;
     db.ftp = 265;
     xf.dispatch.mockClear();
     root.querySelector('[data-action="train-now"]').click();
     await settle();
-    const message = root.querySelector('#platform-message').textContent;
-    expect(message).toMatch(/FTP mismatch/);
-    expect(message).toContain('250 W');
-    expect(message).toContain('265 W');
-    expect(xf.dispatch).not.toHaveBeenCalledWith('workout', expect.anything());
-    expect(xf.dispatch).not.toHaveBeenCalledWith('ui:watchStart');
-    expect(window.location.hash).not.toBe('#/player');
+    expect(root.querySelector('#platform-message').textContent).not.toMatch(/FTP/i);
+    expect(xf.dispatch).toHaveBeenCalledWith('workout', expect.objectContaining({id: 'train-now:test'}));
+    expect(xf.dispatch).toHaveBeenCalledWith('ui:watchStart');
+    expect(window.location.hash).toBe('#/player');
     db.ftp = 250;
 });

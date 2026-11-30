@@ -144,7 +144,7 @@ export function renderPlanSchedule(plan, day) {
     if(!workouts.length) {
         return html`<section class="panel plan-weeks"><h2>Week by week</h2>
             <p class="muted">No sessions fit within your current availability and training-load limits.
-            Review your available days and hours in the setup form, then archive and regenerate the plan.</p></section>`;
+            Review your available days and hours in the setup form, then reconfigure to recalculate the plan.</p></section>`;
     }
     const weeks = plan.weeks?.length ? plan.weeks : [{id: 'all', startDate: plan.startDate, endDate: plan.endDate}];
     /**

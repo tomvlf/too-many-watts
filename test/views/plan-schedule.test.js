@@ -81,5 +81,5 @@ test('running plans use running words and session names', () => {
 test('a plan without fitting sessions explains what to review instead of showing empty weeks', () => {
     const html = String(renderPlanSchedule({...plan, workouts: []}, '2026-11-12'));
     expect(html).toContain('No sessions fit');
-    expect(html).toContain('archive and regenerate');
+    expect(html).toContain('reconfigure to recalculate the plan');
 });

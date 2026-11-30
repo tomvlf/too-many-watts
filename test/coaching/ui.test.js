@@ -23,6 +23,9 @@ beforeAll(() => {
     if(!globalThis.structuredClone) globalThis.structuredClone = value => deserialize(serialize(value));
 });
 
+// Flush the microtask/macrotask queue so fire-and-forget coaching updates (device FTP follow) settle.
+const settle = async () => { for(let i = 0; i < 30; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
+
 test('generated ZWO and app workouts expose the durations required by the existing player', () => {
     const workout = progressWorkout({id: 'structured', date: '2026-01-01', minutes: 45, family: 'threshold',
         phaseId: 'p', weekId: 'w', phaseType: 'build', level: 2, profile});
@@ -78,21 +81,21 @@ test('coaching forms create a persistent plan that appears and adapts in the exi
         xf.dispatch('ui:coaching:select', toAppWorkout(workout));
         expect(db.workout.coachingWorkoutId).toBe(workout.id);
         expect(db.workout.meta.duration).toBe(workout.duration);
-        const selected = db.workout;
         const ftp = db.ftp;
-        const errorLog = jest.spyOn(console, 'error').mockImplementation(() => {});
-        try {
-            xf.dispatch('ui:ftp-set', ftp + 20);
-            xf.dispatch('ui:coaching:select', toAppWorkout(workout));
-            expect(db.workout).toBe(selected);
-            expect(panel.textContent).toContain('FTP has changed');
-        } finally {
-            xf.dispatch('ui:ftp-set', ftp);
-            errorLog.mockRestore();
-        }
+        // A device FTP change now flows into the Coach profile and recalculates the plan,
+        // so starting the session is no longer blocked by an FTP mismatch.
+        xf.dispatch('ui:ftp-set', ftp + 20);
+        await settle();
+        expect(service.data.profile.ftp).toBe(ftp + 20);
+        expect(service.data.plan.replanTrigger).toBe('ftp-change');
+        xf.dispatch('ui:coaching:select', toAppWorkout(workout));
+        expect(db.workout.coachingWorkoutId).toBe(workout.id);
+        xf.dispatch('ui:ftp-set', ftp);
+        await settle();
+        expect(service.data.profile.ftp).toBe(ftp);
         await panel.click({target: panel.querySelector('[data-coach=recovery]')});
-        expect(service.data.plan.revision).toBe(2);
-        expect(panel.textContent).toContain('Revision 2');
+        expect(service.data.plan.revision).toBeGreaterThan(1);
+        expect(panel.textContent).toContain(`Revision ${service.data.plan.revision}`);
         expect(panel.querySelector('[role=alert]')).toBeNull();
     } finally {
         panel.remove();
@@ -202,7 +205,7 @@ test('coach view offers an inline FTP editor in setup and plan views that saves 
         // Plan view: the editor also appears inside the adjust section with a plan-specific hint.
         const planEditor = panel.ftpEditor({plan: true});
         expect(planEditor).toContain('data-coach-ftp');
-        expect(planEditor).toContain('Changing FTP does not rewrite an active plan');
+        expect(planEditor).toContain('Changing FTP recalculates your active plan automatically');
 
         // Invalid input is rejected without changing the stored value.
         db.ftp = original;

@@ -710,8 +710,8 @@ export function generatePlan({profile, goal, state, startDate, generatedAt, regi
             throw new Error(`${key} cannot be after the plan start date.`);
         }
     }
-    if(state.date !== startDate || state.athleteId !== profile.id || !Number.isFinite(Date.parse(generatedAt))) {
-        throw new Error('Plan requires a state snapshot for its start date and an explicit generation timestamp.');
+    if(state.date < startDate || state.athleteId !== profile.id || !Number.isFinite(Date.parse(generatedAt))) {
+        throw new Error('Plan requires a state snapshot no earlier than its start date and an explicit generation timestamp.');
     }
     const demand = modelGoalDemand(goal, registry, config), gaps = analyzeGaps(state, demand, goal);
     const id = `${profile.id}:${goal.id}:${startDate}:${state.id}`;
