@@ -1,0 +1,62 @@
+/*
+ * Exercises the segments store against fake-indexeddb: encode/decode round-trips, validation,
+ * CRUD and the version-5 migration that creates the store. No real browser storage is touched.
+ */
+
+/**
+ * @jest-environment jsdom
+ */
+
+import indexedDB from 'fake-indexeddb';
+import { serialize, deserialize } from 'node:v8';
+
+import { idb } from '../../src/storage/idb.js';
+import { mainDatabaseMigrations } from '../../src/storage/migrations.js';
+import { SEGMENTS_STORE, encodeSegment, decodeSegment, getAllSegments, putSegment, removeSegment,
+    MAX_SEGMENT_POINTS, MAX_SEGMENT_NAME } from '../../src/storage/segments.js';
+
+window.indexedDB = indexedDB;
+if(!globalThis.structuredClone) {
+    globalThis.structuredClone = value => deserialize(serialize(value));
+}
+
+beforeAll(async () => {
+    await idb.start('segments-test', 5, ['session', 'workouts', 'activity']);
+});
+
+test('version-5 migration creates the segments store', () => {
+    const migration = mainDatabaseMigrations.find(entry => entry.version === 5);
+    expect(migration?.name).toBe('add-segments-store');
+    return idb.getAllChecked(SEGMENTS_STORE).then(records => expect(records).toEqual([]));
+});
+
+test('encode/decode round-trips a quantized route', () => {
+    const raw = {id: 'seg-1', name: 'River loop', latlngs: [[52.370403, 4.895211], [52.371, 4.9]], createdAt: '2026-11-30T10:00:00Z'};
+    const decoded = decodeSegment(encodeSegment(raw));
+    expect(decoded.id).toBe('seg-1');
+    expect(decoded.name).toBe('River loop');
+    expect(decoded.latlngs[0][0]).toBeCloseTo(52.370403, 6);
+    expect(decoded.latlngs[1]).toEqual([52.371, 4.9]);
+    expect(decoded.createdAt).toBe('2026-11-30T10:00:00Z');
+});
+
+test('encodeSegment rejects invalid input', () => {
+    expect(() => encodeSegment({name: 'x', latlngs: [[1, 2], [3, 4]]})).toThrow('stable id');
+    expect(() => encodeSegment({id: 'a', name: ' ', latlngs: [[1, 2], [3, 4]]})).toThrow('name');
+    expect(() => encodeSegment({id: 'a', name: 'x'.repeat(MAX_SEGMENT_NAME + 1), latlngs: [[1, 2], [3, 4]]})).toThrow('name');
+    expect(() => encodeSegment({id: 'a', name: 'ok', latlngs: [[1, 2]]})).toThrow('route');
+    expect(() => encodeSegment({id: 'a', name: 'ok', latlngs: [[91, 0], [0, 0]]})).toThrow('route');
+    expect(() => encodeSegment({id: 'a', name: 'ok',
+        latlngs: Array.from({length: MAX_SEGMENT_POINTS + 1}, () => [1, 2])})).toThrow('route');
+});
+
+test('put/get/remove round-trip through the store', async () => {
+    const saved = await putSegment({id: 'seg-2', name: 'Hill', latlngs: [[52.0, 4.0], [52.01, 4.0]]});
+    expect(saved.name).toBe('Hill');
+    let all = await getAllSegments();
+    expect(all.map(s => s.id)).toEqual(['seg-2']);
+    await removeSegment('seg-2');
+    all = await getAllSegments();
+    expect(all).toEqual([]);
+    await removeSegment('missing'); // does not throw
+});

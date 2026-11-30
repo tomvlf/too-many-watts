@@ -547,8 +547,8 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
 
     db.sources = models.sources.set(models.sources.restore());
 
-    // IndexedDB Schema Version 4 (v4 migration adds the activity-data store)
-    await idb.start(accountDatabase(), 4, ['session', 'workouts', 'activity']);
+    // IndexedDB Schema Version 5 (v4 adds the activity-data store, v5 adds the segments store)
+    await idb.start(accountDatabase(), 5, ['session', 'workouts', 'activity']);
     db.workouts = await models.workouts.restore();
     db.activity = await models.activity.restore();
     try {

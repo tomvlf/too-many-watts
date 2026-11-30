@@ -1,0 +1,35 @@
+// Excerpt: dreeveapp/dreeve master @ 497abf1 (fetched 2026-11-30)
+// https://raw.githubusercontent.com/dreeveapp/dreeve/master/src/Domain/Geography/Grid/RouteGrid.php
+// Note: the grid/densify/waypoint/checksum algorithm is the same idea as this repo's
+// src/activity/route-signature.js (GRID cells, densify, waypointsFor, checksumFor).
+
+final readonly class RouteGrid
+{
+    public const int GRID_SIZE = 100;
+    public const float DENSIFY_STEP_IN_DEGREES = 0.0005;
+    public const float THRESHOLD = 0.75;
+    public const int MIN_CELL_COUNT = 10;
+    public const float MAX_DISTANCE_RATIO = 0.9;
+    public const int WAYPOINT_COUNT = 7;
+    public const float MAX_WAYPOINT_DRIFT_RATIO = 0.10;
+    public const float MAX_WAYPOINT_DRIFT_IN_METER = 2000;
+
+    private const int LAT_OFFSET = 9_000_000;
+    private const int LNG_OFFSET = 18_000_000;
+    private const int LNG_CELL_COUNT = 36_000_000 / self::GRID_SIZE + 1;
+
+    public static function cellsFor(EncodedPolyline $polyline): RouteCells
+    {
+        $latLngCoordinates = self::densifiedCoordinates($polyline);
+        $cells = [];
+        foreach ($latLngCoordinates as [$latitude, $longitude]) {
+            $latitudeE5 = (int) round($latitude * 100_000);
+            $longitudeE5 = (int) round($longitude * 100_000);
+            $cells[intdiv($latitudeE5 + self::LAT_OFFSET, self::GRID_SIZE) * self::LNG_CELL_COUNT
+                + intdiv($longitudeE5 + self::LNG_OFFSET, self::GRID_SIZE)] = true;
+        }
+        return RouteCells::fromFlippedCellKeys($cells);
+    }
+    // waypointsFor(): 7 length-weighted waypoints along the densified polyline.
+    // checksumFor(): hash('crc32b', GRID_SIZE.':'.DENSIFY_STEP.':'.WAYPOINT_COUNT.':'.$polyline)
+}
