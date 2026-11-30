@@ -7,7 +7,10 @@
  * registration in a real browser.
  */
 
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
 /**
@@ -122,4 +125,38 @@ test('unavailable cache reads fall back to the network for static assets', async
         respondWith: promise => { response = promise; }});
     expect(await response).toBe(network);
     expect(w.console.warn).toHaveBeenCalled();
+});
+
+describe('service worker deployment', () => {
+    let directory;
+    beforeEach(() => { directory = mkdtempSync(join(tmpdir(), 'too-many-watts-sw-deploy-')); });
+    afterEach(() => { rmSync(directory, {recursive: true, force: true}); });
+
+    test('build step publishes sw.js verbatim at the site root', () => {
+        mkdirSync(join(directory, 'src'), {recursive: true});
+        mkdirSync(join(directory, 'dist'), {recursive: true});
+        const worker = readFileSync('src/sw.js', 'utf8');
+        writeFileSync(join(directory, 'src', 'sw.js'), worker);
+
+        execFileSync(process.execPath, [join(process.cwd(), 'scripts/copy-service-worker.mjs')],
+            {cwd: directory});
+
+        expect(readFileSync(join(directory, 'dist', 'sw.js'), 'utf8')).toBe(worker);
+    });
+
+    test('the registration URL in platform/pwa.js resolves to the published /sw.js', () => {
+        const source = readFileSync('src/platform/pwa.js', 'utf8');
+        const match = source.match(/new URL\('([^']+)', import\.meta\.url\)/u);
+        expect(match).not.toBeNull();
+        // Bundles are served from the site root, so the worker URL must be origin + /sw.js.
+        expect(new URL(match[1], 'https://toomanywatts.eu/pwa.3eef4dbe.js').pathname).toBe('/sw.js');
+    });
+
+    test('npm run build publishes the worker before writing the offline manifest', () => {
+        const {scripts} = JSON.parse(readFileSync('package.json', 'utf8'));
+        const copy = scripts.build.indexOf('copy-service-worker.mjs');
+        const manifest = scripts.build.indexOf('write-offline-manifest.mjs');
+        expect(copy).toBeGreaterThanOrEqual(0);
+        expect(manifest).toBeGreaterThan(copy);
+    });
 });
