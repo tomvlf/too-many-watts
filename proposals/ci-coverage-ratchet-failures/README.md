@@ -1,6 +1,9 @@
 # CI builds failing on the coverage ratchet (Publish Docker image workflow)
 
-Status: proposed (investigation only — no fix applied yet, 2026-11-30)
+Status: fixed on master (2026-11-30) — option 1 applied: focused tests added to
+`test/coaching/service.test.js` raised `src/coaching/service.js` from 94.15% to 97.49%
+(floor 95%); `npm run test:coverage && npm run check:ratchet` now passes. The CodeQL
+alert in `src/views/interactive-map.js` (option 3) is still open.
 
 ## Context
 
