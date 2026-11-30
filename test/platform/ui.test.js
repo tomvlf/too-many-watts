@@ -387,6 +387,19 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     schemeSelect.value = 'plum';
     schemeSelect.dispatchEvent(new Event('change', {bubbles: true}));
     expect(dispatch).toHaveBeenCalledWith('ui:color-scheme', 'plum');
+    /** The Appearance group also carries the opt-in interactive-map controls, off by default. */
+    const mapsToggle = root.querySelector('#maps-interactive');
+    const tileUrl = root.querySelector('#maps-tile-url');
+    expect(mapsToggle).not.toBeNull();
+    expect(tileUrl).not.toBeNull();
+    expect(mapsToggle.checked).toBe(false);
+    expect(tileUrl.value).toBe('');
+    mapsToggle.checked = true;
+    tileUrl.value = '/tiles/{z}/{x}/{y}.png';
+    mapsToggle.dispatchEvent(new Event('change', {bubbles: true}));
+    expect(dispatch).toHaveBeenCalledWith('ui:maps-settings-set', {
+        interactive: true, tileLayerUrl: '/tiles/{z}/{x}/{y}.png',
+    });
     const profile = root.querySelector('#profile-form');
     profile.elements.ftp.value = '270';
     profile.elements.weight.value = '74';
