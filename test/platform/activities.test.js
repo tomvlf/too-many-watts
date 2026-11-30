@@ -248,3 +248,25 @@ test('offers on-demand route and renders full-resolution stream previews', () =>
     expect(root.querySelector('[data-download-activity-csv]')).not.toBeNull();
     expect(String(renderActivityStreamData({streams: {}, map: null}))).toContain('No route is available');
 });
+
+test('activity route renders the SVG sketch by default and a mount point only when interactive maps are on', () => {
+    const data = {streams: {}, map: {latlngs: [[52.1, 5.1], [52.2, 5.2], [52.15, 5.3]]}};
+
+    const off = document.createElement('div');
+    off.innerHTML = renderActivityStreamData(data);
+    expect(off.querySelector('.activity-route > svg path')).not.toBeNull();
+    expect(off.querySelector('[data-interactive-map]')).toBeNull();
+
+    const on = document.createElement('div');
+    on.innerHTML = renderActivityStreamData(data, {maps: {interactive: true, tileLayerUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'}});
+    expect(on.querySelector('.activity-route > svg')).toBeNull();
+    const node = on.querySelector('[data-interactive-map]');
+    expect(node).not.toBeNull();
+    const payload = JSON.parse(node.getAttribute('data-interactive-map'));
+    expect(payload.points).toEqual([[52.1, 5.1], [52.2, 5.2], [52.15, 5.3]]);
+    expect(payload.tileLayerUrl).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    expect(typeof payload.path).toBe('string');
+    expect(payload.path).toMatch(/^M /);
+    expect(payload.start).toHaveLength(2);
+    expect(payload.finish).toHaveLength(2);
+});

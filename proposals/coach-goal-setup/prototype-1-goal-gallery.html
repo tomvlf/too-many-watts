@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype 1 — Goal gallery · Coach “set your goal” redesign</title>
+<style>
+:root{
+  --bg:#0e151d; --panel:#17212d; --panel-2:#121c27; --border:#2b3948;
+  --text:#eef4fa; --muted:#a4b4c5; --accent:#65e4be; --accent-ink:#10251e;
+  --blue:#1265ff; --cyan:#00c8f8; --warn:#ffcb6b;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* --- mock app chrome (mirrors #platform shell) --- */
+.app-top{display:flex;align-items:center;gap:18px;padding:0 28px;height:60px;border-bottom:1px solid var(--border);background:#0b121a}
+.app-top .brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.app-top nav{display:flex;gap:4px;color:var(--muted);font-size:14px}
+.app-top nav span{padding:6px 12px;border-radius:8px}
+.app-top nav span.on{background:#14283a;color:#fff;font-weight:600}
+main{max-width:1000px;margin:0 auto;padding:28px 28px 60px}
+.crumbs{color:var(--muted);font-size:13px;margin:0 0 4px}
+h1{font-size:24px;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 24px;max-width:640px}
+.proto-tag{display:inline-block;padding:3px 10px;border:1px solid var(--border);border-radius:99px;color:var(--accent);font-size:12px;font-weight:650;margin-bottom:14px}
+
+/* --- shared prototype pieces --- */
+.step-head{display:flex;align-items:center;gap:12px;margin:0 0 16px}
+.step-chip{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:15px}
+.step-head h2{font-size:18px;margin:0}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:24px 28px;margin-bottom:20px}
+.ghost{background:var(--panel-2);border:1px dashed var(--border);border-radius:16px;padding:20px 28px;color:var(--muted);font-size:14px}
+.ghost h2{font-size:16px;margin:0 0 6px;color:var(--text)}
+.map-note{margin-top:18px;padding:12px 16px;border-left:3px solid var(--blue);background:#12233a;border-radius:0 10px 10px 0;color:var(--muted);font-size:13px}
+.map-note code{color:var(--text);background:#0b121a;padding:1px 6px;border-radius:6px;font-size:12px}
+
+label.f{display:block;margin:0 0 14px;font-weight:600;font-size:14px}
+label.f small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+input[type=text],input[type=date],input[type=number],select{
+  display:block;width:100%;min-height:44px;margin-top:6px;padding:10px 12px;
+  background:#0b121a;border:1px solid var(--border);border-radius:10px;color:var(--text)}
+input::placeholder{color:#5f7185}
+
+/* sport segmented control */
+.seg{display:inline-flex;background:#0b121a;border:1px solid var(--border);border-radius:12px;padding:4px;gap:4px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg span{display:flex;align-items:center;gap:8px;min-height:40px;padding:8px 18px;border-radius:9px;color:var(--muted);font-weight:600;cursor:pointer;transition:background .15s,color .15s}
+.seg input:checked + span{background:var(--panel);color:var(--text);box-shadow:inset 0 0 0 1px var(--accent)}
+.seg input:focus-visible + span{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* goal cards (radio group) */
+.goal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 4px}
+.goal-card{position:relative}
+.goal-card input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0}
+.goal-card .card{display:block;height:100%;padding:16px;border:1px solid var(--border);border-radius:14px;background:var(--panel-2);cursor:pointer;transition:border-color .15s,background .15s}
+.goal-card:hover .card{border-color:#3d5268}
+.goal-card input:checked ~ .card{border-color:var(--accent);background:#14312a;box-shadow:inset 0 0 0 1px var(--accent)}
+.goal-card input:focus-visible ~ .card{outline:2px solid var(--cyan);outline-offset:2px}
+.goal-card .top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.goal-card .ic{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#1b2836;color:var(--cyan);flex:none}
+.goal-card h3{margin:0;font-size:15px}
+.goal-card p{margin:0 0 10px;color:var(--muted);font-size:13px;line-height:1.5;min-height:39px}
+.goal-card .focus{display:flex;align-items:flex-end;gap:6px}
+.goal-card .focus small{color:var(--muted);font-size:11px;margin-right:auto}
+.meter{display:flex;align-items:flex-end;gap:3px;height:18px}
+.meter i{width:6px;border-radius:2px 2px 0 0;background:#2b3948}
+.goal-card input:checked ~ .card .meter i{background:var(--accent)}
+.check{position:absolute;top:10px;right:10px;display:none;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink)}
+.goal-card input:checked ~ .check{display:grid}
+
+/* chips (horizon) and pills (priority) */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chips label{position:relative}
+.chips input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0}
+.chips span{display:inline-flex;align-items:center;min-height:44px;padding:9px 16px;border:1px solid var(--border);border-radius:99px;background:var(--panel-2);color:var(--muted);font-weight:600;cursor:pointer}
+.chips input:checked + span{border-color:var(--accent);color:var(--text);background:#14312a}
+.chips input:focus-visible + span{outline:2px solid var(--cyan);outline-offset:2px}
+.pills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+.pills label{position:relative;margin:0}
+.pills input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0}
+.pills .pill{display:block;min-height:64px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--panel-2);cursor:pointer}
+.pills .pill b{display:block;font-size:14px}
+.pills .pill small{color:var(--muted);font-size:12px}
+.pills input:checked + .pill{border-color:var(--accent);background:#14312a;box-shadow:inset 0 0 0 1px var(--accent)}
+.pills input:focus-visible + .pill{outline:2px solid var(--cyan);outline-offset:2px}
+
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+details{border:1px solid var(--border);border-radius:12px;background:var(--panel-2);padding:0;margin-top:16px}
+details summary{cursor:pointer;min-height:52px;padding:13px 18px;font-weight:600;list-style:none}
+details summary::before{content:"+";display:inline-block;width:22px;color:var(--accent);font-weight:800}
+details[open] summary::before{content:"–"}
+details .body{padding:4px 18px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 26px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:750;font-size:16px;cursor:pointer}
+.btn.secondary{background:#223141;border:1px solid #3a4b5e;color:var(--text)}
+
+@media (max-width:820px){
+  .goal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pills{grid-template-columns:1fr}
+  .row2{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  main{padding:20px 16px 48px}
+  .panel{padding:18px}
+  .goal-grid{grid-template-columns:1fr}
+  .app-top nav span:nth-child(-n+3){display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<header class="app-top">
+  <div class="brand">
+    <svg viewBox="0 0 830 255" width="30" height="10" aria-hidden="true"><defs><linearGradient id="mw" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#0B1F33"/><stop offset=".32" stop-color="#1265A4"/><stop offset=".58" stop-color="#1265FF"/><stop offset="1" stop-color="#00C8F8"/></linearGradient></defs><path d="M 233 102 L 142 103 L 93 174 L 42 244 L 42 246 L 128 246 L 133 244 L 231 107 Z" fill="url(#mw)"/><path d="M 25 92 L 294 91 L 299 89 L 348 20 L 348 17 L 318 15 L 86 16 L 79 21 L 31 82 Z" fill="url(#mw)"/><path d="M 507 224 L 379 18 L 376 17 L 202 246 L 290 246 L 296 243 L 370 149 L 431 245 L 487 246 L 496 240 L 507 226 Z" fill="url(#mw)"/><path d="M 815 15 L 718 15 L 710 18 L 702 26 L 610 143 L 551 53 L 548 51 L 474 144 L 474 150 L 514 216 L 519 212 L 544 182 L 586 243 L 593 246 L 631 245 L 641 237 Z" fill="url(#mw)"/></svg>
+    Too Many Watts
+  </div>
+  <nav aria-label="Mock navigation"><span>Overview</span><span>Calendar</span><span>Ride</span><span class="on">Coach</span><span>Library</span><span>Settings</span></nav>
+</header>
+<main>
+  <p class="crumbs">Coach</p>
+  <h1>Build a plan that fits your life</h1>
+  <p class="lede"><span class="proto-tag">Prototype 1 of 5 · “Goal gallery”</span><br>
+  Step 1 becomes a visual picker: choose the sport, then a goal card that says what it trains. The old dropdown of 16 archetypes is replaced by recognition, not recall. Steps 2–4 below stay unchanged.</p>
+
+  <form class="panel" data-coach-form="setup" onsubmit="return false">
+    <div class="step-head"><span class="step-chip">1</span><h2>What are you training for?</h2></div>
+
+    <fieldset style="border:0;padding:0;margin:0 0 6px">
+      <legend style="font-weight:600;font-size:14px;margin-bottom:8px">Your sport</legend>
+      <div class="seg" role="radiogroup" aria-label="Sport">
+        <label><input type="radio" name="sport" value="cycling" checked><span id="ic-bike"></span>Cycling</label>
+        <label><input type="radio" name="sport" value="running"><span id="ic-run"></span>Running</label>
+      </div>
+    </fieldset>
+
+    <fieldset style="border:0;padding:0;margin:18px 0 0">
+      <legend style="font-weight:600;font-size:14px;margin-bottom:4px">Pick a goal</legend>
+      <div class="goal-grid" id="goalGrid"><!-- goal cards rendered from the same GOALS table as src/coaching/domain.js --></div>
+    </fieldset>
+
+    <div class="row2">
+      <label class="f">Give it a name
+        <input type="text" name="name" placeholder="e.g. Marmotte, first 5K, higher FTP" value="">
+        <small>Shown on your Coach page and Today card.</small>
+      </label>
+      <div class="f">When do you want to reach it?
+        <div class="chips" role="radiogroup" aria-label="Time frame" id="horizonChips">
+          <label><input type="radio" name="horizon" value="42"><span>About 6 weeks</span></label>
+          <label><input type="radio" name="horizon" value="91" checked><span>About 3 months</span></label>
+          <label><input type="radio" name="horizon" value="182"><span>About 6 months</span></label>
+          <label><input type="radio" name="horizon" value="365"><span>About a year</span></label>
+        </div>
+        <small>Or set an exact event date in “Event details” below — it replaces this time frame.</small>
+      </div>
+    </div>
+
+    <div class="f" style="margin-top:6px">How important is it?
+      <div class="pills" role="radiogroup" aria-label="Priority" id="priorityPills">
+        <label><input type="radio" name="priority" value="A" checked><span class="pill"><b>My main goal</b><small>The plan peaks and tapers for this one.</small></span></label>
+        <label><input type="radio" name="priority" value="B"><span class="pill"><b>Important</b><small>A real target, but not the only one.</small></span></label>
+        <label><input type="radio" name="priority" value="C"><span class="pill"><b>Side event</b><small>Something you want to finish well.</small></span></label>
+      </div>
+    </div>
+
+    <details>
+      <summary>Event details (optional)</summary>
+      <div class="body">
+        <label class="f">Event date<input type="date" name="date"><small>Have a fixed event day? It replaces the time frame above.</small></label>
+        <label class="f">Distance (km)<input type="number" name="distanceKm" min="0" step="0.1"></label>
+        <label class="f">Climbing (m)<input type="number" name="elevationM" min="0" step="1"></label>
+        <label class="f">Terrain<select name="terrain"><option value="">Not specified</option><option>Flat</option><option>Rolling</option><option>Hilly</option><option>Mountainous</option></select></label>
+        <label class="f">Objective<input type="text" name="completionObjective" placeholder="e.g. finish comfortably"></label>
+      </div>
+    </details>
+
+    <div style="display:flex;gap:12px;margin-top:20px">
+      <button class="btn" type="submit">Continue to step 2</button>
+      <span style="align-self:center;color:var(--muted);font-size:13px">Your answers are saved with the plan.</span>
+    </div>
+    <p class="map-note">Submits the same fields the current form uses — <code>name</code>, <code>type</code> (goal id), <code>horizon</code> or <code>date</code>, <code>priority</code>, and the optional event fields — so <code>goalFrom()</code> in <code>src/views/coaching-panel.js</code> works unchanged. The sport switch only drives which goal cards are shown; the goal id still selects the sport via <code>sportForGoalType()</code>.</p>
+  </form>
+
+  <section class="ghost" aria-hidden="true">
+    <h2><span class="step-chip" style="width:26px;height:26px;font-size:13px">2</span> Check your athlete profile <span style="font-weight:400">— unchanged</span></h2>
+    FTP / weight checklist, threshold pace or race estimate, last-tested dates.
+    <h2 style="margin-top:12px"><span class="step-chip" style="width:26px;height:26px;font-size:13px">3</span> When can you train? <span style="font-weight:400">— unchanged</span></h2>
+    <h2 style="margin-top:12px"><span class="step-chip" style="width:26px;height:26px;font-size:13px">4</span> Create your plan <span style="font-weight:400">— unchanged</span></h2>
+  </section>
+</main>
+
+<script>
+/* Goal archetypes mirrored from src/coaching/domain.js (GOALS / RUN_GOALS).
+   w = capability weights [endurance, threshold, aerobic, sprint, durability]. */
+const CAPS = ['Endurance','Threshold','Aerobic','Sprint','Durability'];
+const GOALS = {
+  cycling: [
+    ['general_fitness','General fitness','Everyday energy on the bike, mostly easy miles.',[5,2,1,1,1],'heart'],
+    ['ftp_improvement','Higher FTP','Raise the power you can hold for about an hour.',[2,5,3,1,1],'gauge'],
+    ['gran_fondo','Gran Fondo','Long-distance events; all-day endurance and durability.',[5,3,2,1,4],'route'],
+    ['climbing','Climbing','Faster uphill: sustained threshold and tempo work.',[3,5,3,1,3],'mountain'],
+    ['time_trial','Time trial','Race against the clock over a fixed distance.',[3,5,2,1,2],'clock'],
+    ['road_race','Road race','Group racing: surges, tempo and a fast finish.',[3,3,4,3,3],'users'],
+    ['criterium','Criterium','Short laps with repeated hard efforts.',[2,3,4,5,1],'repeat'],
+    ['sprint','Sprint','Maximal efforts and jump power.',[1,1,2,5,1],'zap'],
+    ['long_distance_completion','Ultra distance','Finish a very long event; durability above all.',[5,2,1,1,5],'medal'],
+  ],
+  running: [
+    ['general_running','General running fitness','Feel better day to day, mostly easy running.',[5,2,1,1,1],'heart'],
+    ['first_5k','First 5K','Get to the finish of your first 5K.',[5,1,1,1,1],'flag'],
+    ['run_5k','5K race','Race 5K fast.',[3,3,5,2,1],'clock'],
+    ['run_10k','10K race','Hold a strong pace over 10K.',[4,5,4,1,2],'clock'],
+    ['half_marathon','Half marathon','21.1K at a steady, controlled effort.',[4,5,2,1,3],'route'],
+    ['marathon','Marathon','42.2K: endurance and durability.',[5,4,1,1,5],'medal'],
+    ['ultra_trail','Ultra / trail','Beyond the marathon, on trails.',[5,2,1,1,5],'mountain'],
+  ],
+};
+const ICONS = {
+  heart:'<path d="M12 20s-7-4.5-9-9c-1.2-2.8.6-6 3.7-6C9 5 12 8 12 8s3-3 5.3-3c3.1 0 4.9 3.2 3.7 6-2 4.5-9 9-9 9z"/>',
+  gauge:'<path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.4"/>',
+  route:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',
+  mountain:'<path d="M3 20 10 6l4 7 2-3 5 10z"/>',
+  clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  users:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.5c2.8.4 5 2.6 5 5.5"/>',
+  repeat:'<path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+  zap:'<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>',
+  medal:'<circle cx="12" cy="15" r="5"/><path d="M8.5 10 6 2h4l2 4 2-4h4l-2.5 8"/>',
+  flag:'<path d="M5 21V4"/><path d="M5 4c4-2 7 2 12 0v9c-5 2-8-2-12 0"/>',
+  bike:'<circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17 10 8h5l3 9M10 8 8.5 5H6m7 3 2-3h2"/>',
+  run:'<circle cx="14" cy="4.5" r="2"/><path d="M11 9l3-2 3 3 3 1M11 9 8 12l-3 1m6-3-1 5 3 3v4m-3-7-4 2-1 4"/>',
+};
+const icon = (name, size=18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]||ICONS.heart}</svg>`;
+document.getElementById('ic-bike').innerHTML = icon('bike');
+document.getElementById('ic-run').innerHTML = icon('run');
+
+const grid = document.getElementById('goalGrid');
+function focusText(w){ return CAPS.map((c,i)=>[c,w[i]]).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0].toLowerCase()).join(' + '); }
+function renderGoals(sport){
+  grid.innerHTML = GOALS[sport].map(([id,label,desc,w,ic],idx) => `
+    <div class="goal-card">
+      <input type="radio" name="type" value="${id}" ${sport==='cycling' && idx===0 ? 'checked' : ''} aria-label="${label}">
+      <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 10 18 20 6"/></svg></span>
+      <span class="card">
+        <span class="top"><span class="ic">${icon(ic)}</span><h3>${label}</h3></span>
+        <p>${desc}</p>
+        <span class="focus"><small>Trains ${focusText(w)}</small>
+          <span class="meter" title="${CAPS.map((c,i)=>`${c} ${w[i]}/5`).join(', ')}">${w.map(v=>`<i style="height:${4+v*2.6}px"></i>`).join('')}</span>
+        </span>
+      </span>
+    </div>`).join('');
+}
+renderGoals('cycling');
+document.querySelectorAll('input[name=sport]').forEach(r => r.addEventListener('change', e => renderGoals(e.target.value)));
+</script>
+</body>
+</html>

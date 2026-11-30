@@ -69,6 +69,35 @@ test.each(['brand', 'slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graph
     expect(existsSync(resolve(source, 'images/backgrounds', image[1].replace(/\.png$/, '.svg')))).toBe(true);
 });
 
+test.each(['slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graphite', 'plum'])(
+    'color scheme "%s" tints the menu chrome (sidebar and nav tokens)', scheme => {
+    const schemes = css('css/schemes.css');
+    // pick the scheme's own token block, not the shared dark-scheme selector group
+    const blocks = [...schemes.matchAll(new RegExp(`data-color-scheme="${scheme}"\\]:not\\(\\[data-route="player"\\]\\)(?:::before)?\\s*{[^}]*}`, 'g'))]
+        .map(match => match[0]);
+    const block = blocks.find(candidate => candidate.includes('--tmw-sidebar'));
+    expect(block).toBeTruthy();
+    for(const token of ['--tmw-sidebar', '--tmw-nav-link', '--tmw-nav-active-bg', '--tmw-nav-active-text',
+        '--tmw-nav-bottom', '--tmw-nav-line', '--tmw-nav-strong']) {
+        expect(block).toContain(token);
+    }
+});
+
+test('light schemes carry a light menu with the dark logo mark, dark schemes keep the white mark', () => {
+    const schemes = css('css/schemes.css');
+    for(const scheme of ['paper', 'sage']) {
+        const rule = schemes.match(new RegExp(`data-color-scheme="${scheme}"\\][^{]*#platform \\.brand-mark\\s*{[^}]*}`));
+        expect(rule).toBeTruthy();
+        const mark = rule[0].match(/url\("([^"]+)"\)/);
+        expect(mark[1]).toContain('too-many-watts-mark.png');
+        expect(mark[1]).not.toContain('mark-white');
+        expect(existsSync(resolve(source, mark[1].replace('../', '')))).toBe(true);
+    }
+    // the default (brand) menu keeps the white mark on the navy sidebar
+    const platform = css('css/platform.css');
+    expect(platform).toMatch(/#platform \.brand-mark\s*{[^}]*too-many-watts-mark-white\.png/);
+});
+
 test('ride cockpit and forced-colors mode hide the backdrop layer', () => {
     const cyberpunk = css('css/cyberpunk.css');
     expect(cyberpunk).toMatch(/body\.platform-app\[data-route="player"\]::before[^{]*{\s*display:\s*none/);

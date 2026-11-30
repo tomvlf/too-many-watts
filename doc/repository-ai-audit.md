@@ -172,6 +172,7 @@ dirty master.
 | `fix/tz-stable-ci` | Docker/CI, testing | Pin test TZ to UTC unless set, add date-boundary Jest legs to the quality job, add today() boundary contract test | open |
 | `fix/tz-stable-ci` | Styles/mobile layout, Coach panel | Floating bottom tab bar, coach "today" block removed, horizontal-scrollbar fix and More-menu overlay collapse fix landed and probe-verified — see HANDOVER.md and [proposals/menu-horizontal-scrollbar](../proposals/menu-horizontal-scrollbar/README.md) | open |
 | `feat/progress-analysis` | Analysis of recorded rides (routing-table row `src/analysis/`) | Progress-page analysis landed from the Dreeve fit assessment: power curve, PMC, Eddington, rolling totals, FTP estimate, heatmap, rewind, milestones, segments, HR zones — see [proposals/dreeve-analysis-fit](../proposals/dreeve-analysis-fit/README.md) | open |
+| `feat/optional-leaflet-map` | Analysis of recorded rides / views (`src/views/interactive-map.js`, settings, activity route) | Opt-in lazy-loaded Leaflet map with tiles off by default — design + threat model in [proposals/optional-leaflet-map](../proposals/optional-leaflet-map/README.md); compatibility record in [proposals/dreeve-maps-compatibility](../proposals/dreeve-maps-compatibility/README.md) | open |
 
 ## Architecture Implementation Status
 

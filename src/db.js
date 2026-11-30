@@ -17,7 +17,7 @@ import { toAppWorkout } from './coaching/workouts.js';
 import { accountDatabase } from './storage/account.js';
 import intervals from './models/intervals.js';
 import { syncRecordedRides } from './storage/ride-sync.js';
-import { APP_EVENTS, DB_EVENTS, COACH_EVENTS, ACTIVITY_EVENTS } from './state/events.js';
+import { APP_EVENTS, DB_EVENTS, COACH_EVENTS, ACTIVITY_EVENTS, UI_EVENTS } from './state/events.js';
 
 // import { trainerMock } from './simulation-scripts.js';
 
@@ -86,6 +86,7 @@ let db = {
     // UI options
     powerSmoothing: 0,
     dataTileSwitch: models.dataTileSwitch.default,
+    maps: models.maps.default,
 
     // Workouts
     workouts: [],
@@ -351,6 +352,16 @@ xf.reg('ui:color-scheme', (scheme, db) => {
     models.colorScheme.backup(db.colorScheme);
 });
 
+xf.reg(UI_EVENTS.mapsSettingsSet, (payload, db) => {
+    const current = db.maps ?? models.maps.default;
+    const next = models.maps.set({
+        interactive: typeof payload?.interactive === 'boolean' ? payload.interactive : current.interactive,
+        tileLayerUrl: typeof payload?.tileLayerUrl === 'string' ? payload.tileLayerUrl.slice(0, 512) : current.tileLayerUrl,
+    });
+    db.maps = next;
+    models.maps.backup(next);
+});
+
 xf.reg('ui:dock-mode-switch', (_, db) => {
     db.theme = models.dockMode.switch(db.dockMode);
     models.dockMode.backup(db.dockMode);
@@ -544,6 +555,7 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
     db.measurement = models.measurement.set(models.measurement.restore());
     db.volume = models.volume.set(models.volume.restore());
     db.dataTileSwitch = models.dataTileSwitch.set(models.dataTileSwitch.restore()),
+    db.maps = models.maps.set(models.maps.restore());
 
     db.sources = models.sources.set(models.sources.restore());
 

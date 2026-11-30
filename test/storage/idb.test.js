@@ -8,7 +8,7 @@
  * @jest-environment jsdom
  */
 
-import { idb } from '../../src/storage/idb.js';
+import { idb, IDB } from '../../src/storage/idb.js';
 import indexedDB from 'fake-indexeddb';
 import { serialize, deserialize } from 'node:v8';
 import { runMainDatabaseMigrations, mainDatabaseMigrations } from '../../src/storage/migrations.js';
@@ -95,6 +95,26 @@ describe('IDB', () => {
         expect(resOpen.constructor.name).toBe('FDBDatabase'); // 'IDBDatabase'
         expect(resOpen.name).toBe('store');
         expect(Array.from(resOpen.objectStoreNames)).toStrictEqual(['numbers']);
+    });
+
+    test('open rejects instead of hanging when another tab blocks the version upgrade', async () => {
+        const name = 'blocked-store';
+        const held = await new Promise((resolve, reject) => {
+            const request = window.indexedDB.open(name, 1);
+            request.onupgradeneeded = () => request.result.createObjectStore('session');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        // A dedicated instance keeps the blocked request from touching the shared singleton.
+        const isolated = IDB();
+        await expect(isolated.open(name, 2, ['session'])).rejects.toThrow(/blocked by another browser tab/);
+        held.close();
+        await new Promise(resolve => {
+            const request = window.indexedDB.deleteDatabase(name);
+            request.onsuccess = () => resolve();
+            request.onerror = () => resolve();
+            request.onblocked = () => resolve();
+        });
     });
 
     test('add', async () => {

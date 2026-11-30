@@ -45,6 +45,7 @@ export const WATCH_EVENTS = Object.freeze({
 export const UI_EVENTS = Object.freeze({
     pageSet: 'ui:page-set',
     moreMenuClose: 'ui:more-menu-close',
+    mapsSettingsSet: 'ui:maps-settings-set',
 });
 
 /**

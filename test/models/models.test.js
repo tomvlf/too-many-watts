@@ -177,3 +177,32 @@ describe('colorScheme', () => {
         expect(models.colorScheme.set('')).toBe('brand');
     });
 });
+
+describe('maps', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    test('defaults to interactive off with an empty tile URL', () => {
+        expect(models.maps.default).toEqual({interactive: false, tileLayerUrl: ''});
+        expect(models.maps.set({interactive: true, tileLayerUrl: 'https://tiles.example/{z}/{x}/{y}.png'}))
+            .toEqual({interactive: true, tileLayerUrl: 'https://tiles.example/{z}/{x}/{y}.png'});
+        expect(models.maps.set('nope')).toEqual({interactive: false, tileLayerUrl: ''});
+        expect(models.maps.set({interactive: 'yes', tileLayerUrl: ''})).toEqual({interactive: false, tileLayerUrl: ''});
+    });
+
+    test('parses stored JSON and falls back to off on malformed text', () => {
+        window.localStorage.setItem('maps', JSON.stringify({interactive: true, tileLayerUrl: 'https://t/{z}'}));
+        expect(models.maps.restore()).toEqual({interactive: true, tileLayerUrl: 'https://t/{z}'});
+        window.localStorage.setItem('maps', '{broken');
+        expect(models.maps.restore()).toEqual({interactive: false, tileLayerUrl: ''});
+        window.localStorage.setItem('maps', JSON.stringify({interactive: true, tileLayerUrl: 'https://t/{z}', extra: 1}));
+        expect(models.maps.restore()).toEqual({interactive: true, tileLayerUrl: 'https://t/{z}'});
+    });
+
+    test('persists through backup/restore as one JSON string', () => {
+        models.maps.backup({interactive: true, tileLayerUrl: 'https://t/{z}'});
+        const stored = window.localStorage.getItem('maps');
+        expect(typeof stored).toBe('string');
+        expect(JSON.parse(stored)).toEqual({interactive: true, tileLayerUrl: 'https://t/{z}'});
+        expect(models.maps.restore()).toEqual({interactive: true, tileLayerUrl: 'https://t/{z}'});
+    });
+});
