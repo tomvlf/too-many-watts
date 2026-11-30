@@ -348,6 +348,19 @@ describe('persistent coaching loop', () => {
             plan: expect.objectContaining({goalId: 'goal'}),
         }));
     });
+    test('an app recording replaces an imported provider ride with the same identity', async () => {
+        const service = new CoachingService(memoryStorage(), () => timestamp);
+        await service.importActivities([{id: 'ext-ride', source: 'intervals', externalId: 'ext-ride',
+            providerIds: {intervals: 'ext-ride'}, start: timestamp, duration: 3600, averagePower: 150}]);
+        await service.recordRide({id: 'ext-ride', source: 'too-many-watts', start: timestamp,
+            duration: 3700, streams: {power: Array(3700).fill(160)}});
+        expect(service.data.activities).toHaveLength(1);
+        expect(service.data.activities[0]).toMatchObject({
+            id: 'ext-ride', source: 'too-many-watts', duration: 3700,
+        });
+        expect(service.data.activities[0].providerIds).toEqual({intervals: 'ext-ride'});
+        expect(service.data.activities[0].streams.power).toHaveLength(3700);
+    });
 });
 
 describe('guard rails and replan fallbacks', () => {
