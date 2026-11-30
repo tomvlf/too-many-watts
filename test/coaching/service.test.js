@@ -89,7 +89,7 @@ describe('persistent coaching loop', () => {
         expect(service.data.revisions).toHaveLength(1);
         expect(service.data.plan).toEqual((await setup()).service.data.plan);
     });
-    test('completion, feedback and missed-session review create immutable revisions', async () => {
+    test('completion, feedback and missed-session review recalculate the remaining plan', async () => {
         const {service, setDate} = await setup();
         const original = JSON.parse(JSON.stringify(service.data.plan));
         const workout = service.data.plan.workouts[0];
@@ -97,14 +97,15 @@ describe('persistent coaching loop', () => {
         await service.recordRide({id: 'done', start: `${workout.date}T10:00:00Z`,
             duration: workout.duration, normalizedPower: workout.targetIntensity * profile.ftp,
             averageHeartRate: 130, rpe: 4}, workout.id);
-        expect(service.data.plan.revision).toBe(2);
+        // One revision bump for the outcome resolution plus one for the automatic recalculation.
+        expect(service.data.plan.revision).toBe(3);
         expect(service.data.plan.workouts.find(w => w.id === workout.id).status).toBe('completed');
         expect(service.data.snapshots.at(-1).completionRate.value).toBe(1);
         expect(service.data.revisions[0]).toEqual(original);
         await service.updateFeedback('done', {sleepQuality: 1, muscleSoreness: 5}, workout.date);
-        expect(service.data.plan.revision).toBe(3);
+        expect(service.data.plan.revision).toBe(5);
         expect(service.data.snapshots.at(-1).readiness.status).toBe('caution');
-        expect(service.data.plan.adaptations.at(-1).loadChange).toBeLessThan(0);
+        expect(service.data.plan.replanTrigger).toBe('feedback');
         const next = service.data.plan.workouts.find(w => w.status === 'scheduled');
         setDate(addDays(next.date, 1));
         await service.advance();
@@ -129,7 +130,7 @@ describe('persistent coaching loop', () => {
         setDate(workout.date);
         const raw = {id: 'batch', start: `${workout.date}T10:00:00Z`, duration: workout.duration};
         await service.importActivities([raw, raw]);
-        expect(service.data.plan.revision).toBe(2);
+        expect(service.data.plan.revision).toBe(3);
     });
     test('provider corrections refresh coaching state without resolving a completed workout again', async () => {
         const {service, storage, clock, setDate} = await setup();
@@ -146,7 +147,8 @@ describe('persistent coaching loop', () => {
         const revision = service.data.plan.revision;
         const previousLoad = service.data.snapshots.at(-1).acuteLoad;
         await service.importActivities([{...raw, normalizedPower: 300, syncedAt: `${workout.date}T15:00:00Z`}]);
-        expect(service.data.plan.revision).toBe(revision + 1);
+        // One bump for the refreshed-evidence adaptation plus one for the automatic recalculation.
+        expect(service.data.plan.revision).toBe(revision + 2);
         expect(service.data.snapshots.at(-1).acuteLoad).not.toEqual(previousLoad);
         expect(service.data.plan.workouts.find(w => w.id === workout.id)).toEqual(completed);
         expect(service.data.activities.find(a => a.id === raw.id)).toMatchObject({rpe: 5, feedback: {sleepQuality: 3}});
@@ -228,10 +230,14 @@ describe('persistent coaching loop', () => {
         expect(service.data).toEqual(before);
         expect(new CoachingService(storage, clock).data).toEqual(before);
     });
-    test('refuses unsupported storage and overwriting active plans', async () => {
+    test('refuses unsupported storage; regenerating or reconfiguring replaces the active plan', async () => {
         const {service, storage} = await setup();
-        await expect(service.generate(start)).rejects.toThrow(/Archive/);
-        await expect(service.configure(profile, goal)).rejects.toThrow(/archive/);
+        const before = JSON.parse(JSON.stringify(service.data.plan));
+        await service.generate(start);
+        expect(service.data.plan).not.toEqual(before);
+        expect(service.data.plan.status).toBe('active');
+        await service.configure(profile, goal);
+        expect(service.data.plan.status).toBe('active');
         storage.setItem('too-many-watts-coaching-v1', '{"version":"unknown"}');
         expect(() => new CoachingService(storage)).toThrow(/Unsupported/);
     });

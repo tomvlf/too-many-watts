@@ -136,8 +136,6 @@ class CoachingPanel extends HTMLElement {
         const profile = data.profile, state = data.snapshots.at(-1), goal = plan.goalDefinition || data.goal || {};
         const today = localDay(new Date().toISOString(), profile.timeZone);
         const running = sportOf(profile) === 'running';
-        // Runs are done outdoors and never started in the indoor player, so FTP changes do not matter.
-        const ftpChanged = !running && profile.ftp !== (db.ftp || null);
         const workouts = [...plan.workouts].sort((a, b) => a.date.localeCompare(b.date));
         const todaySession = workouts.find(w => w.date === today);
         const overdue = workouts.filter(w => w.status === 'scheduled' && w.date < today).length;
@@ -150,7 +148,6 @@ class CoachingPanel extends HTMLElement {
         const adultConfirmed = profile.adultAthleteConfirmed === true;
         // Collect actionable attention items into one list instead of a row of alert boxes.
         const attention = [];
-        if(ftpChanged) attention.push(`Your profile FTP has changed (plan: ${escape(profile.ftp ?? 'none')} W, profile: ${escape(db.ftp ?? 'none')} W). Archive and regenerate this plan before starting its workouts.`);
         if(!adultConfirmed) attention.push('This legacy profile has no adult confirmation. Archive and reconfigure, confirming the athlete is 18 or older, before starting or exporting coached workouts.');
         if(!plan.workouts.length) attention.push('No sessions fit the current training-load and availability limits. Review the warnings below and check your history and profile before archiving and regenerating.');
         const overdueAction = overdue && adultConfirmed;
@@ -280,7 +277,7 @@ class CoachingPanel extends HTMLElement {
             <p class="muted">${locked
                 ? 'FTP is managed by Intervals.icu. Change it there, or disconnect to edit locally.'
                 : plan
-                    ? 'Changing FTP does not rewrite an active plan. Archive and regenerate it before riding its sessions.'
+                    ? 'Every workout target is a percentage of this number. Changing FTP recalculates your active plan automatically.'
                     : 'Every workout target is a percentage of this number. The plan uses it when you create it.'}</p>
         </div>`;
     }

@@ -140,7 +140,69 @@ export class CoachingService {
         validateProfile(profile);
     }
     /**
-     * Saves the rider profile and dated goal and blocks invalid or mismatched athlete data.
+     * Recalculate the remaining plan from the current profile, goal and history: regenerate every
+     * session from the given day onward and carry over the resolved (completed/missed/failed)
+     * sessions before it. The previous plan is discarded, not archived. Runs on a state copy, so a
+     * planner failure leaves the existing plan untouched.
+     *
+     * @param {object} next - Coaching state being mutated; must have an active plan.
+     * @param {string} trigger - What caused the recalculation (activity, import, missed, feedback, configure, ftp-change).
+     * @param {string} asOf - Local day (YYYY-MM-DD) the recalculation is anchored to.
+     * @returns {object|null} The new active plan, or null when nothing can be replanned.
+     */
+    replanOn(next, trigger, asOf) {
+        const plan = next.plan;
+        if(!plan || plan.status !== 'active' || !next.profile) return null;
+        const today = date(asOf || localDay(this.clock(), next.profile.timeZone));
+        const goal = plan.goalDefinition || next.goal;
+        if(!goal || today < plan.startDate || today >= plan.endDate) return null;
+        // Regenerate the full horizon with the state as of the anchor day, so already-done
+        // trainings and current settings/goal are all taken into account, then graft the resolved
+        // outcomes of the old plan onto the regenerated sessions of the same date. Workout ids
+        // stay stable per date, so calendar and matching references survive the recalculation.
+        const state = this.snapshot(next, today);
+        const fresh = generatePlan({profile: next.profile, goal, state,
+            startDate: plan.startDate, generatedAt: this.clock()});
+        const oldByDate = new Map(plan.workouts.map(w => [w.date, w]));
+        fresh.workouts = fresh.workouts.map(w => {
+            const previous = oldByDate.get(w.date);
+            if(!previous) return w;
+            const merged = {...w, id: previous.id};
+            if(previous.status !== 'scheduled' && previous.date <= today) {
+                Object.assign(merged, {
+                    status: previous.status, matchedActivity: previous.matchedActivity,
+                    matchConfidence: previous.matchConfidence,
+                    completionQuality: previous.completionQuality,
+                    progressionEligible: previous.progressionEligible,
+                    completionDurationMinutes: previous.completionDurationMinutes,
+                });
+            }
+            return merged;
+        });
+        fresh.id = plan.id;
+        fresh.revision = (plan.revision || 0) + 1;
+        fresh.replanTrigger = trigger;
+        next.plan = fresh;
+        return fresh;
+    }
+    /**
+     * Replan the active plan, falling back to the already-adapted plan when the planner cannot
+     * produce a safe recalculation, so an outcome is never lost because of a replan failure.
+     *
+     * @returns {boolean} True when the plan was recalculated and replaced.
+     */
+    replanActive(next, trigger, asOf) {
+        try {
+            return Boolean(this.replanOn(next, trigger, asOf));
+        } catch(error) {
+            console.warn('Automatic plan recalculation failed; keeping the adapted plan:', error.message);
+            return false;
+        }
+    }
+    /**
+     * Saves the rider profile and dated goal and blocks invalid or mismatched athlete data. When a
+     * plan is active it is recalculated automatically from the new profile and goal instead of
+     * requiring a manual archive.
      *
      * @param {object} profile - Athlete profile including FTP, availability, and limits.
      * @param {object} goal - Active training goal with priority, date, and objectives.
@@ -149,7 +211,6 @@ export class CoachingService {
     async configure(profile, goal) {
         validateProfile(profile);
         if(profile.adultAthleteConfirmed !== true) throw new Error('The coaching plan is designed for adults; confirm that the athlete is 18 or older.');
-        if(this.data.plan?.status === 'active') throw new Error('Finish or archive the current plan before changing profile or goal.');
         if(this.data.activities.length && this.data.profile && this.data.profile.id !== profile.id) throw new Error('Existing coaching history belongs to a different athlete.');
         const activities = this.data.activities.map(activity => normalizeActivity({
             ...activity.original, providerIds: activity.providerIds,
@@ -157,6 +218,26 @@ export class CoachingService {
         }, profile));
         const next = {...this.data, activities, profile: JSON.parse(JSON.stringify(profile)),
             goal: JSON.parse(JSON.stringify(goal))};
+        this.applyAutoHeartRateZones(next);
+        this.replanActive(next, 'configure');
+        return this.commit(next);
+    }
+    /**
+     * Follow a device-side FTP change (Settings or Intervals.icu sync) into the Coach profile and
+     * recalculate the active plan. Recorded history keeps the FTP each ride was logged with; only
+     * future estimates and the plan use the new value.
+     *
+     * @param {number} ftp - The new device FTP in watts.
+     * @returns {Promise<object>} Updated coaching state.
+     */
+    async syncDeviceFtp(ftp) {
+        if(!this.data.profile || sportOf(this.data.profile) !== 'cycling') return this.data;
+        if(!Number.isInteger(ftp) || ftp < 1 || ftp > 1500) return this.data;
+        if(this.data.profile.ftp === ftp) return this.data;
+        const next = JSON.parse(JSON.stringify(this.data));
+        next.profile.ftp = ftp;
+        validateProfile(next.profile);
+        this.replanActive(next, 'ftp-change');
         this.applyAutoHeartRateZones(next);
         return this.commit(next);
     }
@@ -355,7 +436,6 @@ export class CoachingService {
         const next = JSON.parse(JSON.stringify(this.data));
         if(!next.profile || !next.goal) throw new Error('Configure an athlete and dated goal first.');
         if(next.profile.adultAthleteConfirmed !== true) throw new Error('Confirm that the athlete is 18 or older before generating a plan.');
-        if(next.plan?.status === 'active') throw new Error('Archive the current plan before generating another.');
         const state = this.snapshot(next, date(startDate));
         next.plan = generatePlan({profile: next.profile, goal: next.goal, state,
             startDate, generatedAt: this.clock()});
@@ -449,13 +529,20 @@ export class CoachingService {
         if(next.plan?.status === 'active') {
             const today = [localDay(this.clock(), next.profile.timeZone), next.plan.endDate].sort()[0];
             if(today >= next.plan.startDate) {
+                let touched = false;
                 for(const activity of added.filter(a => a.day <= today && a.day >= next.plan.startDate)) {
                     this.applyActivity(next, activity, today);
+                    touched = true;
                 }
                 if(refreshed || added.some(a => a.sport === sportOf(next.profile) && a.day < next.plan.startDate)) {
                     const state = this.snapshot(next, today);
                     next.plan = adaptPlan({plan: next.plan, profile: next.profile, state,
                         trigger: 'feedback', date: today, timestamp: this.clock()});
+                    touched = true;
+                }
+                // Any new information recalculates the remaining plan from current state; the
+                // intermediate adapted plan is only kept as a revision when no replan happened.
+                if(touched && !this.replanActive(next, 'import', today)) {
                     next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
                 }
             }
@@ -483,7 +570,6 @@ export class CoachingService {
             trigger: match.workoutId ? 'completed' : 'unplanned', date: asOf,
             timestamp: this.clock(), workoutId: match.workoutId, activity,
             match: match.workoutId ? match : null});
-        next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
     }
     /**
      * Records a freshly created ride and tries to map it to the active coaching plan.
@@ -511,7 +597,12 @@ export class CoachingService {
         // reschedule or adapt the active plan.
         if(next.plan?.status === 'active' && raw.trainNow !== true) {
             const asOf = localDay(this.clock(), next.profile.timeZone);
-            if(asOf >= next.plan.startDate && asOf <= next.plan.endDate) this.applyActivity(next, activity, asOf, explicitId);
+            if(asOf >= next.plan.startDate && asOf <= next.plan.endDate) {
+                this.applyActivity(next, activity, asOf, explicitId);
+                if(!this.replanActive(next, 'activity', asOf)) {
+                    next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+                }
+            }
         }
         this.applyAutoHeartRateZones(next);
         await this.commit(next);
@@ -567,7 +658,9 @@ export class CoachingService {
                 progressionEligible: match?.progressionEligible ?? false} : null);
         next.plan = adaptPlan({plan: next.plan, profile: next.profile, state, trigger, date: today,
             timestamp: this.clock(), workoutId, activity, match});
-        next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+        if(!this.replanActive(next, trigger, today)) {
+            next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+        }
         return (await this.commit(next)).plan;
     }
     /**
@@ -592,7 +685,9 @@ export class CoachingService {
             const state = this.snapshot(next, today);
             next.plan = adaptPlan({plan: next.plan, profile: next.profile, state, trigger: 'feedback',
                 date: today, timestamp: this.clock(), activity});
-            next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+            if(!this.replanActive(next, 'feedback', today)) {
+                next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+            }
         }
         return this.commit(next);
     }
@@ -612,6 +707,8 @@ export class CoachingService {
             const state = this.snapshot(next, today, {date: workout.date, status: 'missed', quality: null});
             next.plan = adaptPlan({plan: next.plan, profile: next.profile, state,
                 trigger: 'missed', date: workout.date, timestamp: this.clock(), workoutId: workout.id});
+        }
+        if(due.length && !this.replanActive(next, 'missed', today)) {
             next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
         }
         if(today >= next.plan.endDate) next.plan.status = 'finished';
