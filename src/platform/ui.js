@@ -148,19 +148,22 @@ export async function launchPlatform(root) {
     const navigation = () => mobile
         ? html`${mobileTabs.map(([route, label]) =>
             html`<a class="tab" data-tab="${route}" href="#/${route}">${icons[route]}<span>${label}</span></a>`)}
-            <button type="button" class="tab" data-tab="more" aria-expanded="false" aria-controls="more-menu">${icons.more}<span>More</span></button>
-            <div class="more-menu" id="more-menu" hidden><div class="more-menu-panel">
-                <p class="eyebrow" id="more-menu-title">More</p>
-                <ul aria-labelledby="more-menu-title">${moreRoutes.map(route =>
-                    html`<li><a href="#/${route}">${icons[route]}<span>${routes[route][0]}</span></a></li>`)}</ul>
-            </div></div>`
+            <button type="button" class="tab" data-tab="more" aria-expanded="false" aria-controls="more-menu">${icons.more}<span>More</span></button>`
         : Object.keys(routes).filter(r => r !== 'workout').map(route => link(route, routes[route][0]));
+    // The overlay must live outside .sidebar: the theme gives the pill a backdrop-filter, which
+    // would turn any position:fixed descendant into viewport-relative-to-the-pill and collapse it.
+    const moreMenu = () => html`<div class="more-menu" id="more-menu" hidden><div class="more-menu-panel">
+        <p class="eyebrow" id="more-menu-title">More</p>
+        <ul aria-labelledby="more-menu-title">${moreRoutes.map(route =>
+            html`<li><a href="#/${route}">${icons[route]}<span>${routes[route][0]}</span></a></li>`)}</ul>
+    </div></div>`;
     setHTML(root, html`<a class="skip-link" href="#main-content">Skip to content</a>
         <aside class="sidebar"><a class="brand" href="${mobile ? '/mobile' : '/'}" aria-label="Too Many Watts home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Too Many Watts</span><span class="brand-tagline">Indoor training</span></a>
             <nav aria-label="Main navigation">${navigation()}</nav>
             <div class="sidebar-bottom"><span>Train with intention.</span></div>
             ${mobile ? '' : versionMarkup({showRevision: false})}
         </aside>
+        ${mobile ? moreMenu() : ''}
         <main id="main-content" tabindex="-1"><header class="platform-header">
             <div class="platform-heading"><span class="mobile-brand-mark" aria-hidden="true"></span>
                 <div><p class="eyebrow" id="route-subtitle"></p><h1 id="route-title" tabindex="-1"></h1></div></div>
@@ -244,6 +247,9 @@ export async function launchPlatform(root) {
         mobile = nextMobile;
         document.body.classList.toggle('mobile-app', mobile);
         setHTML(root.querySelector('.sidebar nav'), html`${navigation()}`);
+        const existingMenu = root.querySelector('#more-menu');
+        if(mobile && !existingMenu) insertHTML(root.querySelector('#main-content'), 'beforebegin', moreMenu());
+        else if(!mobile && existingMenu) existingMenu.remove();
         markNavigation();
         const sidebar = root.querySelector('.sidebar');
         let versions = sidebar.querySelector('.app-versions');

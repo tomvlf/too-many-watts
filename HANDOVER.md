@@ -1,16 +1,22 @@
-# Handover — branch `fix/tz-stable-ci`
+# Handover — branch `fix/tz-stable-ci` (work committed on `master` as `cba1629 fix`; latest scrollbar fix uncommitted on `master`)
 
-Working state as of this handover. All changes are **uncommitted** on branch
-`fix/tz-stable-ci` (do not commit/push/PR unless the user asks — repo AGENTS.md rule).
+Working state as of this handover. The earlier session's changes were committed as
+`cba1629 fix` on `master`; the scrollbar fix below is **uncommitted** on `master`
+(do not commit/push/PR unless the user asks — repo AGENTS.md rule).
 
-Modified files (see `git diff`):
+Modified files vs `cba1629` (see `git diff`):
 
-- `src/css/platform.css`
-- `src/css/cyberpunk.css`
-- `src/views/microcycle-review.js`
-- `test/coaching/microcycle-review-ui.test.js`
-- `doc/repository-ai-audit.md` (In-Flight Work Registry row added)
-- `proposals/menu-horizontal-scrollbar/` (new: investigation record, see below)
+- `src/css/platform.css` (scrollbar fix: `width: auto` + `overflow-x: clip` rules,
+  hidden scrollbar on the ≤700px non-mobile nav; `.more-menu a` selectors de-coupled
+  from `.sidebar`)
+- `src/css/cyberpunk.css` (same `.more-menu a` selector change)
+- `src/platform/ui.js` (`#more-menu` overlay moved out of `aside.sidebar` to a direct
+  child of `#platform`, synced on 700px resize — the pill's `backdrop-filter` collapsed
+  the fixed overlay to a ~29px sliver)
+- `doc/repository-ai-audit.md` (registry row updated to "fix landed")
+- `HANDOVER.md` (this file)
+- `proposals/menu-horizontal-scrollbar/` (README status/results, probe path fix,
+  refreshed `probe-output.log` + `menu-*.png`, new `menu-preboot-*.png` + `more-open-*.png`)
 
 ## Done in this session
 
@@ -22,10 +28,11 @@ Modified files (see `git diff`):
    content, the more-menu overlay, and sticky ride actions still clear the bar.
    - Tests: `test/platform/mobile.test.js`, `test/platform/branding.test.js` pass;
      `npm run build` green.
-   - **Suspected regression to fix**: the new rule dropped `width: 100%`, so the
-     base `.sidebar { width: 230px }` (`platform.css:37`) now wins (fixed element
-     with left+right+width → width wins). Probe measured the bar only 246px wide
-     at viewports 320/390/700. Fix: add `width: auto` to `.mobile-app .sidebar`.
+   - **Regression fixed**: the new rule had dropped `width: 100%`, so the base
+     `.sidebar { width: 230px }` (`platform.css:37`) won (fixed element with
+     left+right+width → width wins); the bar measured only 246px wide at 320/390/700.
+     Fixed with `width: auto` on `.mobile-app .sidebar` — probe now measures
+     `innerWidth - 22` (10px gap + 1px border per side). See the scrollbar section below.
 2. **Coach page "today" block removed** — the `data-today-recommendation` card
    ("TODAY / Recovery and rest today / Evidence snapshot / Feeling like riding
    today?") is gone from the Coach page: `todayRecommendationView()` and its call
@@ -37,38 +44,75 @@ Modified files (see `git diff`):
      `test/platform/train-now-ui.test.js`, `test/views/`, `test/state/events.test.js`
      (142 tests) pass; `npm run build` green.
 
-## In progress: horizontal scrollbar sometimes visible in the menu
+## Done: horizontal scrollbar sometimes visible in the menu
 
 User screenshot showed a menu bar with a "Settings" row and a native horizontal
-scrollbar. Investigation artifacts live in `proposals/menu-horizontal-scrollbar/`
-(README with findings, re-runnable `probe-menu.cjs`, `probe-output.log`,
-`menu-*.png` screenshots) — per repo convention these are NOT only in `/tmp`.
+scrollbar. Investigation + fix artifacts live in `proposals/menu-horizontal-scrollbar/`
+(README with findings and post-fix results, re-runnable `probe-menu.cjs`,
+`probe-output.log`, `menu-*.png` screenshots) — per repo convention these are NOT
+only in `/tmp`.
 
-Probe findings (dist served on 127.0.0.1:4174, widths 320/390/700 mobile, 701 desktop,
-route `#/settings`):
+Pre-fix probe findings (dist served on 127.0.0.1:4174, widths 320/390/700 mobile,
+701 desktop, route `#/settings`):
 
 - Mobile: `.sidebar nav` had `scrollWidth 234 > clientWidth 230` (~4px overflow);
   largely caused by the `width: 230px` regression above.
 - `@media (max-width: 700px) body:not(.mobile-app) .sidebar nav { display: flex;
-  overflow: auto; }` (`platform.css:955`) shows a real horizontal scrollbar when
-  the 8 route links don't fit — matches the screenshot; visible pre-boot / during
+  overflow: auto; }` (`platform.css:955`) showed a real horizontal scrollbar when
+  the 8 route links didn't fit — matches the screenshot; visible pre-boot / during
   the ≤700px classification gap.
 - `@media (min-width: 701px)` sets `.sidebar`/`nav` `overflow-y: auto`
-  (`platform.css:939-940`), so `overflow-x` computes to `auto` too.
-- `.more-menu-panel` (`overflow-y: auto`, `platform.css:641`) measured no
-  horizontal overflow when open, but `overflow-x` computes to `auto` there as well.
+  (`platform.css:939-940`), so `overflow-x` computed to `auto` too.
+- `.more-menu-panel` (`overflow-y: auto`, `platform.css:641`) had no horizontal
+  overflow when open, but `overflow-x` computed to `auto` there as well.
 - The page itself never overflowed (`docScrollW == clientW` at all widths).
 
-Planned fix direction (not implemented yet):
+Fix landed in `src/css/platform.css` (uncommitted on `master`):
 
-1. Add `width: auto` to `.mobile-app .sidebar` (repairs pill width + the 4px nav
-   overflow).
-2. Make a visible horizontal scrollbar impossible in the menu: `overflow-x: clip`
-   on `.mobile-app .sidebar` and its `nav`; for the `body:not(.mobile-app)` ≤700px
-   nav either prevent overflow or hide the scrollbar (`scrollbar-width: none` +
-   `::-webkit-scrollbar { display: none }`, pattern at `cyberpunk.css:2262-2267`).
-3. Re-run the probe: expect `hOverflow: false` everywhere and sidebar
-   `clientW == innerWidth - 20` at mobile widths.
+1. `width: auto` on `.mobile-app .sidebar` — repairs the pill width (the base
+   `.sidebar { width: 230px }` was winning over the fixed left+right insets) and
+   the 4px nav overflow it caused.
+2. `overflow-x: clip` on `.mobile-app .sidebar`, `.mobile-app .sidebar nav`,
+   `.mobile-app .more-menu-panel`, and the ≥701px `body:not(.mobile-app)`
+   `.sidebar`/`.nav` — a visible horizontal scrollbar is now impossible in every
+   menu mode while the vertical axis stays scrollable.
+3. ≤700px `body:not(.mobile-app) .sidebar nav` keeps `overflow-x: auto` (links
+   stay touch-scrollable) but the scrollbar is hidden: `scrollbar-width: none` +
+   `::-webkit-scrollbar { display: none }` (pattern from `cyberpunk.css`).
+
+Post-fix probe (re-run after `npm run build`, output in
+`proposals/menu-horizontal-scrollbar/probe-output.log`):
+
+- Mobile 320/390/700: `.sidebar` clientW 298/368/678 (= `innerWidth - 22`: 10px gap
+  + 1px border per side; was stuck at 246), `hOverflow: false` on sidebar, nav, tab
+  and more-menu panel (also with the More menu open), `overflow-x: clip` computed.
+- 701 desktop: no horizontal overflow. Page never overflowed at any width.
+- Pre-boot fallback (`.mobile-app` removed at ≤700px, `menu-preboot-*.png`):
+  nav computes `scrollbar-width: none`, `overflow-x: auto / overflow-y: hidden`,
+  no classic scrollbar can render.
+- `probe-menu.cjs` repo-root path fixed (was `'..','..','..'` — one level too
+  many — so the checked-in script runs from its own location).
+- Tests: focused suites (mobile, branding, microcycle-review-ui) pass;
+  `npm run build` green. Full `npm test -- --runInBand`: 1194 passed, 1 failed —
+  `test/platform/html-sinks.test.js`, a PRE-EXISTING failure on the committed tree
+  (verified via `git stash`): on Windows `path.relative` returns `src\\html.js`
+  which misses the `src/html.js` allowlist. Unrelated to this work; not fixed here.
+
+### Second bug in the same area: More menu opened as a tiny sliver — fixed
+
+While verifying, the open-More-menu screenshots showed the overlay missing. Geometry
+probe (before fix, 320/390/700): `#more-menu` lived inside `aside.sidebar`, whose
+`backdrop-filter: blur(18px)` (cyberpunk.css, always loaded) turns `position: fixed`
+into pill-relative — menu rect `h: 0`, panel 29px of 183px scrollHeight.
+
+Fix in `src/platform/ui.js`: `#more-menu` is now a direct child of `#platform`
+(after `</aside>`), built by a `moreMenu()` template and synced in the resize
+handler; CSS selectors `.sidebar .more-menu a…` → `.more-menu a…` in platform.css
+and cyberpunk.css. After fix: overlay covers the viewport above the tab bar
+(`h = 800 − 75`), panel fully visible (`scrollHeight == clientHeight`), screenshots
+`proposals/menu-horizontal-scrollbar/more-open-*.png`. Focused suites
+(mobile, ui, branding, events) pass; full suite unchanged (1194 pass, same 1
+pre-existing failure). Details in `proposals/menu-horizontal-scrollbar/README.md`.
 
 ## How to reproduce / verify
 
@@ -98,7 +142,13 @@ Planned fix direction (not implemented yet):
 
 ## Environment notes
 
-- Scratch files from this session still in `/tmp` (copies now in `proposals/`):
-  `/tmp/static-server.cjs`, `/tmp/probe-menu.cjs`, `/tmp/probe.out`, `/tmp/menu-*.png`.
-- No dev server is left running; port 4174 was freed. Parcel processes were killed.
+- `node_modules` was reinstalled this session (`npm ci --ignore-scripts --no-audit
+  --no-fund`) and Playwright Chromium installed (`npx playwright install chromium`)
+  — both were missing after the fresh checkout.
+- Scratch file from this session: `probe-preboot.cjs` in the OS temp dir (one-off
+  pre-boot nav probe; its screenshots were saved into `proposals/menu-horizontal-scrollbar/`).
+- No dev server is left running; ports 4174/4175 were freed by the probes.
 - `dist/` is current with the uncommitted source changes (built after the edits).
+- Known pre-existing failure (not caused by this work, verified via `git stash` on
+  `cba1629`): `test/platform/html-sinks.test.js` fails on Windows because
+  `path.relative()` yields `src\\html.js`, missing the `src/html.js` allowlist entry.
