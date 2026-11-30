@@ -27,6 +27,9 @@
         "starttls": "parcel --cert ./dev_cert/cert.pem --key ./dev_cert/key.pem",
         "build": "node scripts/clean-build-output.mjs && parcel build && node scripts/rename-build-output.mjs && node scripts/strip-source-maps.mjs && node scripts/copy-service-worker.mjs && node scripts/write-offline-manifest.mjs"
     },
+    "dependencies": {
+        "leaflet": "^1.9.4"
+    },
     "devDependencies": {
         "@babel/core": "^7.29.7",
         "@babel/plugin-transform-dynamic-import": "^7.29.7",

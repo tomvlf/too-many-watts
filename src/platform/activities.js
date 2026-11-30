@@ -335,9 +335,11 @@ export function sampleRoute(points, maxPoints = 1000) {
 
 /**
  * Draw a simplified, locally projected route outline with start/finish markers. It uses supplied
- * GPS coordinates, not a map-tile service or live location tracking.
+ * GPS coordinates, not a map-tile service or live location tracking. When the opt-in interactive
+ * map is enabled (options.maps.interactive), render a mount point for src/views/interactive-map.js
+ * instead; the SVG path is carried along so that module can fall back to it offline.
  */
-function renderActivityRoute(map) {
+function renderActivityRoute(map, options) {
     const points = map?.latlngs;
     if(!Array.isArray(points) || points.length < 2) {
         return html`<p class="activity-route-empty">No route is available for this activity.</p>`;
@@ -345,6 +347,24 @@ function renderActivityRoute(map) {
     const sampled = sampleRoute(points);
     const [screenPoints] = projectRoutes([sampled]);
     const path = routePath(screenPoints);
+    const maps = options?.maps;
+    if(maps?.interactive) {
+        const payload = {
+            points: sampled,
+            tileLayerUrl: typeof maps.tileLayerUrl === 'string' ? maps.tileLayerUrl : '',
+            path,
+            start: screenPoints[0].map(value => Number(value.toFixed(1))),
+            finish: screenPoints.at(-1).map(value => Number(value.toFixed(1))),
+            width: 320,
+            height: 140,
+            pointCount: points.length,
+        };
+        return html`<figure class="activity-route activity-route--interactive">
+            <figcaption>Activity route <span>${points.length.toLocaleString()} GPS points</span></figcaption>
+            <div class="activity-route-map" role="img" aria-label="Interactive map of the recorded activity route"
+                 data-interactive-map="${JSON.stringify(payload)}"></div>
+        </figure>`;
+    }
     return html`<figure class="activity-route">
         <figcaption>Activity route <span>${points.length.toLocaleString()} GPS points</span></figcaption>
         <svg viewBox="0 0 320 140" role="img" aria-label="Map of the recorded activity route">
@@ -357,9 +377,9 @@ function renderActivityRoute(map) {
 
 /**
  * Combine optional route and sensor charts with the CSV action, explaining when data is unavailable
- * or a route was rejected.
+ * or a route was rejected. options.maps is the persisted maps setting; interactive maps are opt-in.
  */
-export function renderActivityStreamData(data) {
+export function renderActivityStreamData(data, options) {
     const streams = data?.streams || {};
     const charts = [
         renderStreamChart('Power', 'W', streams.watts, 'activity-stream-chart--power'),
@@ -368,7 +388,7 @@ export function renderActivityStreamData(data) {
     ].filter(Boolean);
     const sampleCount = Math.max(0, ...Object.values(streams).filter(Array.isArray).map(values => values.length));
     return html`<section class="activity-stream-data" aria-label="Full activity data">
-        ${data?.routeError ? html`<p role="alert">${data.routeError}</p>` : renderActivityRoute(data?.map)}
+        ${data?.routeError ? html`<p role="alert">${data.routeError}</p>` : renderActivityRoute(data?.map, options)}
         ${charts.length ? html`<div class="activity-stream-charts">${charts}</div>` :
             html`<p class="activity-route-empty">No power, heart-rate or cadence streams are available.</p>`}
         <p class="activity-stream-note">Full-resolution streams are loaded on demand and held only in this browser session.

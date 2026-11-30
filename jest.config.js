@@ -21,4 +21,8 @@ export default {
     transform: {
         '^.+\\.js$': 'babel-jest',
     },
+    moduleNameMapper: {
+        // Stylesheets (for example the lazily imported leaflet.css) are build-time only in tests.
+        '\\.css$': '<rootDir>/test/css-stub.js',
+    },
 };

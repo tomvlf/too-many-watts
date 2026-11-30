@@ -76,6 +76,7 @@
  *   L2152   const volume - volume model instance
  *   L2153   const measurement - measurement units model instance
  *   L2154   const dataTileSwitch - data tile switch model instance
+ *   L2155   const maps - opt-in interactive Leaflet map settings model instance
  *   L2156   const virtualGear - virtual gear model instance
  *   L2158   const power1s - 1-second power window average
  *   L2159   const power3s - 3-second power window average
@@ -811,6 +812,43 @@ class DataTileSwitch extends Model {
     defaultIsValid(value) { return this.values.includes(value); }
     defaultParse(value) {
         return parseInt(value);
+    }
+}
+
+/**
+ * Persist the opt-in interactive-map preference as one JSON string in local storage:
+ * {interactive: boolean, tileLayerUrl: string}. Both default to "off": no Leaflet code is
+ * loaded and no tile request is made unless the rider enables interactive maps, and tiles
+ * only load when tileLayerUrl is a valid https URL (checked at the network boundary in
+ * src/views/interactive-map.js, not here, so a stored value can never trigger a request).
+ */
+class Maps extends Model {
+    postInit(args = {}) {
+        const self = this;
+        self.storage = new args.storage({
+            key: self.prop,
+            fallback: self.defaultValue(),
+            isValid: value => Maps.isValidSettings(value),
+            parse: value => Maps.parseSettings(value),
+            encode: value => JSON.stringify(value),
+        });
+    }
+    defaultValue() { return {interactive: false, tileLayerUrl: ''}; }
+    defaultIsValid(value) { return Maps.isValidSettings(value); }
+    defaultParse(value) { return Maps.parseSettings(value); }
+    static isValidSettings(value) {
+        return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+            typeof value.interactive === 'boolean' &&
+            typeof value.tileLayerUrl === 'string' && value.tileLayerUrl.length <= 512;
+    }
+    /** Accept stored JSON text or an already-parsed object; malformed input falls back to off. */
+    static parseSettings(value) {
+        let parsed = value;
+        if(typeof value === 'string') {
+            try { parsed = JSON.parse(value); } catch { parsed = null; }
+        }
+        if(!Maps.isValidSettings(parsed)) return {interactive: false, tileLayerUrl: ''};
+        return {interactive: parsed.interactive, tileLayerUrl: parsed.tileLayerUrl};
     }
 }
 
@@ -2152,6 +2190,7 @@ const dockMode = new DockMode({prop: 'dockMode', storage: LocalStorageItem});
 const volume = new Volume({prop: 'volume', storage: LocalStorageItem});
 const measurement = new Measurement({prop: 'measurement', storage: LocalStorageItem});
 const dataTileSwitch = new DataTileSwitch({prop: 'dataTileSwitch', storage: LocalStorageItem});
+const maps = new Maps({prop: 'maps', storage: LocalStorageItem});
 
 const virtualGear = new VirtualGear({prop: 'virtualGear'});
 
@@ -2206,6 +2245,7 @@ let models = {
     colorScheme,
     measurement,
     dataTileSwitch,
+    maps,
 
     activity,
     workout,

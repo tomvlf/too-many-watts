@@ -29,6 +29,7 @@ import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, 
     activityStreaks, weeklyLoadChart } from './format.js';
 import { html, raw, setHTML, insertHTML } from '../html.js';
 import { renderActivityStreamData, loadLabels } from './activities.js';
+import { initInteractiveMaps } from '../views/interactive-map.js';
 import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.js';
 import { fillProgressAnalysis } from './progress-analysis.js';
 import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
@@ -39,7 +40,7 @@ import { ridePowerZone, rideTimeline, ridePosition, rideProfile } from './ride.j
 import { mountVersions, versionMarkup } from './version.js';
 import { requestPersistentStorage, storageStatus } from '../storage/persist.js';
 import { routes, mobileTabs, moreRoutes, openOnMobile, parsePlatformRoute } from './router.js';
-import { APP_EVENTS, COACH_EVENTS, ACTIVITY_EVENTS, DB_EVENTS } from '../state/events.js';
+import { APP_EVENTS, COACH_EVENTS, ACTIVITY_EVENTS, DB_EVENTS, UI_EVENTS } from '../state/events.js';
 /**
  * Draw the small line icons used in navigation, settings and cards. `icon` wraps path data in a
  * shared svg shell; `dot` adds the round marks some icons are built from.
@@ -1092,6 +1093,10 @@ export async function launchPlatform(root) {
                         ${Object.entries(colorSchemeLabels).map(([value, label]) =>
                             html`<option value="${value}"${value === db.colorScheme ? ' selected' : ''}>${label}</option>`)}
                     </select>`, {for: 'color-scheme', helpId: 'color-scheme-help'})}
+                ${settingsRow('Interactive maps', 'Opt-in. Activity routes then render on a pannable map. Off by default: no map code or tiles are loaded until you enable it. Saved and backed up with your other local settings.',
+                    html`<input type="checkbox" id="maps-interactive" ${db.maps?.interactive ? 'checked' : ''}>`, {for: 'maps-interactive', helpId: 'maps-interactive-help'})}
+                ${settingsRow('Map tile URL', 'Optional https tile URL, for example https://tile.openstreetmap.org/{z}/{x}/{y}.png. Leave empty to draw routes without tiles and without any network request. Tile requests go to the provider you enter and can reveal where you ride.',
+                    html`<input type="url" id="maps-tile-url" class="settings-text" inputmode="url" placeholder="https://…/{z}/{x}/{y}.png" value="${db.maps?.tileLayerUrl ?? ''}">`, {for: 'maps-tile-url', helpId: 'maps-tile-url-help'})}
             `)}
             ${settingsGroup('settings-devices', 'Devices', 'devices', devicesGroup())}
             ${settingsGroup('settings-intervals', 'Intervals.icu', 'integration', integrationView())}
@@ -1476,6 +1481,12 @@ export async function launchPlatform(root) {
         }
         if(event.target.id === 'ride-mode') xf.dispatch('ui:mode-set', event.target.value);
         if(event.target.id === 'color-scheme') xf.dispatch('ui:color-scheme', event.target.value);
+        if(event.target.id === 'maps-interactive' || event.target.id === 'maps-tile-url') {
+            xf.dispatch(UI_EVENTS.mapsSettingsSet, {
+                interactive: document.getElementById('maps-interactive')?.checked ?? db.maps?.interactive,
+                tileLayerUrl: document.getElementById('maps-tile-url')?.value ?? db.maps?.tileLayerUrl,
+            });
+        }
         if(event.target.matches('[data-action="power-curve-period"]')) {
             powerCurvePeriod = String(event.target.value || 'allTime');
             if(ready && route === 'progress') {
@@ -1696,7 +1707,8 @@ export async function launchPlatform(root) {
                         await intervals.activityData(activityId);
                     activityDataCache.set(activityId, data);
                     if(!panel.isConnected) return;
-                    setHTML(panel, renderActivityStreamData(data));
+                    setHTML(panel, renderActivityStreamData(data, {maps: db.maps}));
+                    initInteractiveMaps(panel);
                     panel.hidden = false;
                     activityButton.setAttribute('aria-expanded', 'true');
                 } finally {

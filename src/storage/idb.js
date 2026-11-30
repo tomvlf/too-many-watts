@@ -77,9 +77,18 @@ function IDB(args = {}) {
                 console.error(`:idb :error :open :db '${name}'`, openReq.error);
                 return reject(openReq.error);
             };
+            // A version upgrade blocked by another tab's open connection never completes on its
+            // own; reject instead of leaving startup waiting forever.
+            openReq.onblocked = function() {
+                const error = new Error(`:idb :open :db '${name}' is blocked by another browser tab; close that tab and reload`);
+                console.error(error.message);
+                return reject(error);
+            };
             openReq.onsuccess = function() {
                 setDB(openReq.result);
                 print.log(`:idb :version ${db.version}`);
+                // Release the connection when a newer tab needs to upgrade, so it is not blocked.
+                db.onversionchange = () => db.close();
                 return resolve(openReq.result);
             };
         });
@@ -310,4 +319,4 @@ function IDB(args = {}) {
 
 const idb = IDB();
 
-export { idb };
+export { idb, IDB };
