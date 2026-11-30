@@ -17,3 +17,7 @@ Load the repository role matching the task:
 - [Security](./agents/security.agent.md)
 - [DevOps](./agents/devops.agent.md)
 - [Reviewer](./agents/reviewer.agent.md)
+
+For automatic agent and skill picking, load the [Dispatcher](./agents/dispatcher.agent.md)
+or run `npm run route -- "<task>"`, which scores [routing.json](./agents/routing.json) and
+prints the recommended agent, skills, docs, tests, and branch.

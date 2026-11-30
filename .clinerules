@@ -2,3 +2,4 @@ Read AGENTS.md first.
 Follow `.github/instructions/too-many-watts-standards.instructions.md`.
 Use `.github/instructions/too-many-watts-security.instructions.md` for security-sensitive work.
 Load only the relevant `.github/agents/*.agent.md` definition.
+For a new task, run `npm run route -- "<task>"` (or load `.github/agents/dispatcher.agent.md`) to pick the agent and skills automatically.

@@ -15,6 +15,7 @@ Too Many Watts is a browser-only indoor training application. It is Parcel-bundl
 - For product/domain and brand behavior: `.github/instructions/too-many-watts-product.instructions.md`
 - For the task's architecture or domain: `README.md`, `doc/code-guide.md`, `doc/coaching.md`, `doc/backend.md`, or `doc/intervals-guide.md`
 - For the selected role: `.github/agents/<agent>.agent.md`
+- For automatic agent and skill picking: run `npm run route -- "<task>"` (scores `.github/agents/routing.json`, guarded by `test/agentic/routing.test.js`) or load `.github/agents/dispatcher.agent.md`
 
 ## Fast Repository Routing
 
@@ -29,7 +30,7 @@ domain rule. Use these route and behavior boundaries before searching broadly.
 | Workout library or workout details | `src/platform/library.js`, `src/platform/ui.js`, `src/workouts/workouts.js`, `src/workouts/zwo.js` | `test/platform/library.test.js`, `test/workouts/library.test.js`, `test/workouts/zwo.test.js` |
 | Workout editor | `src/views/editor.js`, `src/workouts/workouts.js`, `src/workouts/zwo.js` | `test/views/imported-workout-xss.test.js`, `test/workouts/workouts.test.js` |
 | Training calendar and activity history | `src/views/training-calendar.js`, `src/platform/activities.js`, `src/platform/similar-activities.js`, `src/storage/activity-data.js`, `src/coaching/storage.js`, `src/platform/ui.js` | `test/views/training-calendar.test.js`, `test/platform/activities.test.js`, `test/platform/similar-activities.test.js`, `test/storage/activity-data.test.js`, `test/platform/ui.test.js` |
-| Training plan or plan rendering | `src/platform/plan-view.js`, `src/platform/ui.js`, `src/coaching/planner.js`, `src/coaching/adaptation.js` | `test/platform/plan-view.test.js`, `test/coaching/planning.test.js`, `test/coaching/microcycle.test.js` |
+| Training plan or plan rendering | `src/views/coaching-panel.js`, `src/views/microcycle-review.js`, `src/platform/ui.js`, `src/coaching/planner.js`, `src/coaching/adaptation.js` | `test/coaching/planning.test.js`, `test/coaching/microcycle.test.js`, `test/coaching/microcycle-review-ui.test.js`, `test/coaching/ui.test.js` |
 | Coach profile, sessions or feedback | `src/views/coaching-panel.js`, `src/coaching/service.js`, `src/coaching/domain.js`, `src/coaching/planner.js` | `test/coaching/service.test.js`, `test/coaching/ui.test.js`, `test/coaching/planning.test.js`, `test/views/activity-details.test.js` |
 | Ride cockpit or live readings | `src/platform/ui.js`, `src/platform/ride.js`, `src/watch.js`, `src/timer.js`, `src/views/watch.js`, `src/views/data-views.js` | `test/platform/ride.test.js`, `test/platform/ride-cockpit.test.js`, `test/watch/watch.test.js`, `test/watch/timer.test.js` |
 | Activity save, discard or recovery | `src/activity/`, `src/watch.js`, `src/storage/ride-outbox.js`, `src/storage/ride-sync.js` | `test/watch/discard.test.js`, `test/watch/stop.test.js`, `test/watch/pedal.test.js`, `test/server/ride-sync.test.js` |
@@ -40,13 +41,14 @@ domain rule. Use these route and behavior boundaries before searching broadly.
 | Bluetooth or FTMS/WCPS equipment | `src/ble/`, `src/views/connection-switch.js`, `src/platform/ui.js` | `test/ble/` |
 | ANT+ equipment | `src/ant/`, `src/views/ant-device-scan.js` | `test/ant/` |
 | Styles, themes or mobile layout | `src/css/base.css`, `src/css/platform.css`, `src/css/cyberpunk.css`, `src/platform/ui.js` | `test/platform/mobile.test.js`, `test/platform/branding.test.js` |
+| Vendored third-party code (patched Leaflet) | `src/vendor/` — re-vendor from the pinned `leaflet` npm package and re-apply the header patch; never edit it by hand | `test/platform/html-sinks.test.js` (vendor excluded), `test/views/interactive-map.test.js`, `proposals/optional-leaflet-map/` |
 | PWA, offline caching or service worker | `src/platform/pwa.js`, `src/sw.js`, `src/platform/start.js`, `src/manifest.webmanifest` | `test/platform/sw.test.js`, `test/platform/security-headers.test.js` |
 | Docker, Nginx, Caddy or image release | `Dockerfile`, `nginx.conf`, `Caddyfile`, `compose*.yaml`, `scripts/`, `.github/workflows/` | `test/platform/security-headers.test.js`, `test/platform/version-build.test.js` |
 | Browser E2E behavior | `test/e2e/app.spec.js` and existing `test/platform/` coverage | `npm run test:e2e` |
 
-The former `activities` route is merged into the calendar page (`#/calendar`): the calendar's
-List view carries the activity history table and ride file actions, and `#/activities` is a
-retired route alias in `src/platform/router.js`.
+Retired route aliases in `src/platform/router.js`: `#/activities` lands on `#/calendar` (the
+calendar's List view carries the activity history table and ride file actions), `#/devices`
+lands on `#/settings`, and `#/plan` lands on `#/coach`.
 
 ## Event and Storage Tracing
 
@@ -115,11 +117,19 @@ retired route alias in `src/platform/router.js`.
 
 ## Agent Ecosystem
 
+- `dispatcher`: triage only — picks the role agent and skills for a task (automatic agent/skill picking)
 - `architect`: requirements, architecture, planning, and task decomposition
 - `app-engineer`: application implementation across UI, Coach, storage, devices, FIT, workouts, and ride logic
 - `security`: SAST/SCA, secrets, browser security, supply chain, and security review
 - `devops`: Docker, Compose, Nginx/Caddy, GitHub Actions, releases, and observability
 - `reviewer`: correctness, test quality, accessibility, performance, documentation, and merge readiness
+
+### Auto Agent and Skill Picking
+
+1. Describe the task, then run `npm run route -- "<task>"` (or load the `dispatcher` agent).
+2. The command ranks the routes in `.github/agents/routing.json` by keyword signals and mentioned paths, and prints the recommended agent, skills, instruction files, docs, nearest tests, and a suggested task branch.
+3. Load `.github/agents/<agent>.agent.md` and the listed `.github/skills/<skill>/SKILL.md` files, then work the task. Skill descriptions are written as auto-pick triggers, so agents and tools can also select skills directly from them.
+4. `test/agentic/routing.test.js` keeps the manifest valid: every referenced agent, skill, instruction, doc, test, and path must exist, and the dispatcher must mention every role agent.
 
 ## Shared Commands
 

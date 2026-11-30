@@ -7,6 +7,9 @@
 Entry points for agents and humans:
 
 - [AGENTS.md](AGENTS.md) — repository instructions and the Fast Repository Routing table; start here.
+- [.github/agents/routing.json](.github/agents/routing.json) — machine-readable task routing for automatic agent and skill picking; query it with `npm run route -- "<task>"` (scripts/agent-route.mjs).
+- [.github/agents/dispatcher.agent.md](.github/agents/dispatcher.agent.md) — triage agent that picks the role agent, skills, docs, and tests for a task.
+- [.github/skills/](.github/skills/) — repository skills; each SKILL.md description doubles as the auto-pick trigger.
 - [README.md](README.md) — what the app is and how to run, test, and build it.
 - [doc/code-guide.md](doc/code-guide.md) — beginner guide to the code: event model, live state, module boundaries.
 - [doc/backend.md](doc/backend.md) — storage, sync, and backup behavior (all local, no server).

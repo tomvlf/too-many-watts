@@ -27,18 +27,23 @@ agents are the root `llms.txt`, [AGENTS.md](../AGENTS.md), and the generated
 - Per-file coverage ratchet: `npm run check:ratchet` (`scripts/check-coverage-ratchet.mjs`)
   enforces floors from `scripts/coverage-ratchet.json` after `npm run test:coverage`, wired into
   `npm run check`.
+- Automatic agent and skill picking: the `dispatcher` triage agent
+  (`.github/agents/dispatcher.agent.md`), the machine-readable route manifest
+  `.github/agents/routing.json`, the `npm run route -- "<task>"` command
+  (`scripts/agent-route.mjs`), 11 domain skills under `.github/skills/` whose frontmatter
+  descriptions double as auto-pick triggers, and the `test/agentic/routing.test.js` contract
+  test that keeps the manifest, dispatcher, and entry-point docs in sync.
 
 See [proposals/agentic-coding-review](../proposals/agentic-coding-review/README.md) for the
 review that proposed these.
 
 ## Current Inventory
 
-- 5 specialized agents
-- 8 repository skills
+- 6 specialized agents (including the dispatcher for auto agent/skill picking)
+- 19 repository skills (8 workflow skills + 11 domain skills)
 - 2 shared standards plus testing, DevOps, and product standards
-- 108 Jest test files
-- 1169 active tests across 107 passing suites
-- 1 skipped suite and 11 skipped tests
+- 126 Jest test files (the generated `doc/module-map.md` header carries the current count)
+- Full run on 2026-11-30: 1287 tests — 1273 passing, 11 skipped, 1 skipped suite; two suites (Parcel build timeout, coaching UI timeout) flaked under full parallel load and pass with `--runInBand`
 - No snapshots
 - 2 Playwright Chromium test files (8 tests)
 - 1 hardened publish workflow
@@ -63,12 +68,12 @@ review that proposed these.
 
 ## Test Coverage
 
-Baseline coverage is approximately:
+Coverage from the full run on 2026-11-30:
 
-- Statements: 69.63%
-- Branches: 69.32%
-- Functions: 66.82%
-- Lines: 69.99%
+- Statements: 78.47%
+- Branches: 73.40%
+- Functions: 80.01%
+- Lines: 79.25%
 
 The Jest threshold gate is set to statements 68%, branches 68%, functions 65%, and lines 69%.
 
@@ -165,14 +170,17 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
-| `chore/parallel-agent-safeguards` | Docker/CI, docs, governance | CODEOWNERS, CI coverage ratchet, this registry | open |
-| `feat/similar-efforts` | Activities and Intervals.icu integration | Similar-efforts route matching, see [proposals/similar-activities](../proposals/similar-activities/README.md) | open |
+| `chore/parallel-agent-safeguards` | Docker/CI, docs, governance | CODEOWNERS, CI coverage ratchet, this registry | merged |
+| `feat/similar-efforts` | Activities and Intervals.icu integration | Similar-efforts route matching, see [proposals/similar-activities](../proposals/similar-activities/README.md) | merged |
 | `fix/pin-babel-7` | Docker/CI, dependencies | Pin @babel/* devDeps to ^7 (Babel 8 broke Parcel and the Jest gate); dependabot ignores @babel majors | merged |
-| `fix/dashboard-home-test-tz` | Overview / Today dashboard | Make dashboard-home test timezone-independent (profile-less scenario must use today({})) | open |
-| `fix/tz-stable-ci` | Docker/CI, testing | Pin test TZ to UTC unless set, add date-boundary Jest legs to the quality job, add today() boundary contract test | open |
-| `fix/tz-stable-ci` | Styles/mobile layout, Coach panel | Floating bottom tab bar, coach "today" block removed, horizontal-scrollbar fix and More-menu overlay collapse fix landed and probe-verified — see HANDOVER.md and [proposals/menu-horizontal-scrollbar](../proposals/menu-horizontal-scrollbar/README.md) | open |
-| `feat/progress-analysis` | Analysis of recorded rides (routing-table row `src/analysis/`) | Progress-page analysis landed from the Dreeve fit assessment: power curve, PMC, Eddington, rolling totals, FTP estimate, heatmap, rewind, milestones, segments, HR zones — see [proposals/dreeve-analysis-fit](../proposals/dreeve-analysis-fit/README.md) | open |
-| `feat/optional-leaflet-map` | Analysis of recorded rides / views (`src/views/interactive-map.js`, settings, activity route) | Opt-in lazy-loaded Leaflet map with tiles off by default — design + threat model in [proposals/optional-leaflet-map](../proposals/optional-leaflet-map/README.md); compatibility record in [proposals/dreeve-maps-compatibility](../proposals/dreeve-maps-compatibility/README.md) | open |
+| `fix/dashboard-home-test-tz` | Overview / Today dashboard | Make dashboard-home test timezone-independent (profile-less scenario must use today({})) | merged |
+| `fix/tz-stable-ci` | Docker/CI, testing | Pin test TZ to UTC unless set, add date-boundary Jest legs to the quality job, add today() boundary contract test | merged (`cba1629`) |
+| `fix/tz-stable-ci` | Styles/mobile layout, Coach panel | Floating bottom tab bar, coach "today" block removed, horizontal-scrollbar fix and More-menu overlay collapse fix landed and probe-verified — see HANDOVER.md and [proposals/menu-horizontal-scrollbar](../proposals/menu-horizontal-scrollbar/README.md) | merged (PRs #39/#41) |
+| `feat/progress-analysis` | Analysis of recorded rides (routing-table row `src/analysis/`) | Progress-page analysis landed from the Dreeve fit assessment: power curve, PMC, Eddington, rolling totals, FTP estimate, heatmap, rewind, milestones, segments, HR zones — see [proposals/dreeve-analysis-fit](../proposals/dreeve-analysis-fit/README.md) | merged (PR #40) |
+| `feat/optional-leaflet-map` | Analysis of recorded rides / views (`src/views/interactive-map.js`, settings, activity route) | Opt-in lazy-loaded Leaflet map with tiles off by default — design + threat model in [proposals/optional-leaflet-map](../proposals/optional-leaflet-map/README.md); compatibility record in [proposals/dreeve-maps-compatibility](../proposals/dreeve-maps-compatibility/README.md) | merged (PR #42) |
+| `master` (uncommitted) | Agent ecosystem (`.github/agents/`, `.github/skills/`, `scripts/agent-route.mjs`) | Automatic agent/skill picking: `dispatcher` agent, `routing.json`, 11 domain skills, `npm run route` | open |
+| `master` (uncommitted) | Documentation (AGENTS.md routing table, `doc/`, CODEOWNERS, HANDOVER.md) | 2026-11-30 documentation audit fixes: retired-alias note, backup settings list, audit inventory/registry, test counts | open |
+| `feat/agentic-auto-pick` | Docs/governance (Agent Ecosystem, llms.txt, pointer files) | Auto agent/skill picking: dispatcher agent, `.github/agents/routing.json` + `npm run route` (`scripts/agent-route.mjs`), 11 domain skills, `test/agentic/routing.test.js` contract test | open |
 
 ## Architecture Implementation Status
 
