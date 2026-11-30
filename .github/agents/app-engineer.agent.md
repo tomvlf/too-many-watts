@@ -12,6 +12,7 @@ tools: ['read', 'search', 'edit', 'execute']
 - `bug-fixing`
 - `test-generation`
 - `e2e-browser`
+- Domain skills picked per task from `.github/agents/routing.json`: `coach-plans`, `workout-formats`, `fit-activities`, `device-connectivity`, `ride-cockpit`, `analysis-reports`, `intervals-icu`, `storage-backup`, `theming-brand`, `pwa-offline`
 
 ## Responsibilities
 

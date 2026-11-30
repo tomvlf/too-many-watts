@@ -5,11 +5,14 @@
 # Default owner for everything not listed below.
 * @tomvlf
 
-# App startup, navigation, hash routes, dashboard, plan view, ride cockpit, settings UI
+# App startup, navigation, hash routes, dashboard, ride cockpit, settings UI
 /src/platform/ @tomvlf
 
-# Reusable UI widgets and route-level views (editor, calendar, coach panel, watch)
+# Reusable UI widgets and route-level views (editor, calendar, coach panel, plan schedule, watch)
 /src/views/ @tomvlf
+
+# Vendored third-party code (patched Leaflet; re-vendor from the pinned npm package, never edit by hand)
+/src/vendor/ @tomvlf
 
 # Workout library, workout editor data, ZWO parsing
 /src/workouts/ @tomvlf

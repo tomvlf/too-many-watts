@@ -1,8 +1,13 @@
-# Handover — branch `fix/tz-stable-ci` (work committed on `master` as `cba1629 fix`; latest scrollbar fix uncommitted on `master`)
+# Handover — branch `fix/tz-stable-ci`
+
+**Status: historical (superseded).** Everything described below was committed on `master`
+(`cba1629 fix`, the scrollbar/Menu fixes via PRs #39/#41); this file is kept as the session
+record, not as a description of the current working tree. Current uncommitted work on
+`master` is registered in [doc/repository-ai-audit.md](doc/repository-ai-audit.md)
+(In-Flight Work Registry). Do not commit/push/PR unless the user asks — repo AGENTS.md rule.
 
 Working state as of this handover. The earlier session's changes were committed as
-`cba1629 fix` on `master`; the scrollbar fix below is **uncommitted** on `master`
-(do not commit/push/PR unless the user asks — repo AGENTS.md rule).
+`cba1629 fix` on `master`; the scrollbar fix below was uncommitted on `master` at the time.
 
 Modified files vs `cba1629` (see `git diff`):
 

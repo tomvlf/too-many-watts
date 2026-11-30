@@ -11,6 +11,7 @@ tools: ['read', 'search', 'edit', 'execute']
 - `migration-work`
 - `feature-implementation`
 - `code-review`
+- `proposal-record`
 
 ## Responsibilities
 

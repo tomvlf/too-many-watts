@@ -12,6 +12,11 @@ const allowed = new Set(['src/html.js']);
 
 function javascriptFiles(directory) {
     return readdirSync(directory).flatMap(name => {
+        // Vendored third-party code (patched Leaflet, see its header) is excluded like in eslint:
+        // its module-scope sink is removed by the patch, and the remaining runtime sinks are
+        // unreachable because src/views/interactive-map.js disables the controls that use them
+        // (asserted by test/views/interactive-map.test.js).
+        if(name === 'vendor') return [];
         const path = join(directory, name);
         if(statSync(path).isDirectory()) return javascriptFiles(path);
         return name.endsWith('.js') ? [path] : [];

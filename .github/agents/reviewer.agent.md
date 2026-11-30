@@ -11,6 +11,7 @@ tools: ['read', 'search', 'execute']
 - `code-review`
 - `test-generation`
 - `security-review`
+- Plus the domain skill of the reviewed area, picked from `.github/agents/routing.json`
 
 ## Responsibilities
 

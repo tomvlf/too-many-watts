@@ -22,6 +22,7 @@
         "check:ratchet": "node scripts/check-coverage-ratchet.mjs",
         "map": "node scripts/module-map.mjs",
         "map:update": "node scripts/module-map.mjs --update-doc",
+        "route": "node scripts/agent-route.mjs",
         "check": "npm run lint && npm run test:coverage && npm run check:ratchet && npm run build && npm run check:links",
         "start": "parcel",
         "starttls": "parcel --cert ./dev_cert/cert.pem --key ./dev_cert/key.pem",

@@ -158,3 +158,44 @@ test('Train Now refuses an unfinished ride, then generates and starts an ad-hoc 
         restDay: true,
     }));
 });
+
+test('Train Now explains an FTP mismatch between the Coach profile and the device instead of starting', async () => {
+    intervals.status.mockReturnValue({configured: true, connected: false, status: 'disconnected'});
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/');
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    coachingData.mockReturnValue({profile, goal: null, plan: null, activities: [], snapshots: []});
+    trainNowWorkout.mockReturnValue({
+        workout: {
+            id: 'train-now:test', date: '2026-01-01', title: 'Train Now · Endurance 60 min',
+            family: 'endurance', duration: 3600, steps: [{duration: 3600, power: 0.65}],
+            trainNow: {reasoning: 'Endurance chosen because load is moderate.'},
+        },
+        reasoning: 'Endurance chosen because load is moderate.',
+        signals: {},
+    });
+    const root = document.querySelector('#platform');
+    // The index.js mock fires app:ready only once per module registry; re-fire for this launch.
+    queueMicrotask(() => globalThis.window.dispatchEvent(new CustomEvent('app:ready')));
+    await launchPlatform(root);
+    await settle();
+
+    // The device FTP changed after the Coach profile was configured with 250 W.
+    db.elapsed = 0;
+    db.ftp = 265;
+    xf.dispatch.mockClear();
+    root.querySelector('[data-action="train-now"]').click();
+    await settle();
+    const message = root.querySelector('#platform-message').textContent;
+    expect(message).toMatch(/FTP mismatch/);
+    expect(message).toContain('250 W');
+    expect(message).toContain('265 W');
+    expect(xf.dispatch).not.toHaveBeenCalledWith('workout', expect.anything());
+    expect(xf.dispatch).not.toHaveBeenCalledWith('ui:watchStart');
+    expect(window.location.hash).not.toBe('#/player');
+    db.ftp = 250;
+});

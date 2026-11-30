@@ -82,6 +82,9 @@ export default [
             'test-results/**',
             'playwright-report/**',
             'doc/**',
+            // Vendored third-party code (patched Leaflet, see src/vendor/leaflet-src.js header):
+            // lint rules for application code do not apply, the patch keeps it Trusted-Types-safe.
+            'src/vendor/**',
         ],
     },
     {
