@@ -11,9 +11,52 @@
 import { readFileSync } from 'node:fs';
 
 import { resolve } from 'node:path';
+import { inflateSync } from 'node:zlib';
 
 
 const source = resolve('src');
+
+/** Minimal PNG alpha reader (8-bit, color types 2/3/6) — enough to inspect backdrop edges. */
+function pngAlphaRow(file, row) {
+
+    const buf = readFileSync(file);
+    expect(buf.readUInt32BE(0)).toBe(0x89504e47);
+    let off = 8, width = 0, height = 0, colorType = 0;
+    const idat = [];
+    let trns = null;
+    while(off < buf.length) {
+
+        const len = buf.readUInt32BE(off);
+        const type = buf.toString('ascii', off + 4, off + 8);
+        const data = buf.subarray(off + 8, off + 8 + len);
+        if(type === 'IHDR') {
+
+            width = data.readUInt32BE(0); height = data.readUInt32BE(4);
+            expect(data[8]).toBe(8);
+            colorType = data[9];
+
+        } else if(type === 'tRNS') trns = data;
+        else if(type === 'IDAT') idat.push(data);
+        else if(type === 'IEND') break;
+        off += 12 + len;
+    }
+    const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
+    const raw = inflateSync(Buffer.concat(idat));
+    const stride = width * channels;
+    const line = raw.subarray(row * (stride + 1) + 1, row * (stride + 1) + 1 + stride);
+    // Row 0 has no predecessor, so only filter types 0/1 are unambiguous there; the
+    // backdrop exports use filter 0. Decode filter 0/1 directly.
+    const filter = raw[row * (stride + 1)];
+    const alphas = [];
+    for(let x = 0; x < width; x++) {
+
+        let v = line[x * channels + (colorType === 6 ? 3 : 0)];
+        if(filter === 1 && colorType === 6) v = (v + (x > 0 ? alphas[x - 1] : 0)) & 0xff;
+        if(colorType === 3) v = trns ? (trns[line[x]] ?? 255) : 255;
+        alphas.push(v);
+    }
+    return { width, height, alphas };
+}
 
 const read = path => readFileSync(resolve(source, path), 'utf8');
 
@@ -119,3 +162,13 @@ test('mobile calendar text keeps breathing room from borders', () => {
     expect(platform).toMatch(/\.training-calendar \.mobile-details > summary \{\s*padding:\s*12px 2px/);
     expect(platform).toMatch(/calendar-day--select:focus-visible::after \{\s*outline:\s*2px solid var\(--tmw-focus-ring/);
 });
+
+test.each(['bg-ridge', 'bg-profile', 'bg-streaks', 'bg-topo'])(
+    'backdrop motif %s.png has no opaque top edge row (stray background line)', name => {
+
+        // A fully opaque first row renders as a crisp horizontal line at the top of the
+        // masked body::before backdrop wherever content is transparent.
+        const { width, alphas } = pngAlphaRow(resolve(source, `images/backgrounds/${name}.png`), 0);
+        const opaque = alphas.filter(a => a > 8).length;
+        expect(opaque).toBeLessThan(width);
+    });

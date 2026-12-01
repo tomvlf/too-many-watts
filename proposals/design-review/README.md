@@ -161,3 +161,19 @@ gets 12px 2px padding; the mobile day-cell focus ring uses `--tmw-focus-ring` in
 low-contrast `#a8fff2`. Evidence: `screenshots/cal-before.png` vs `cal-after.png` /
 `cal-after-crop.png`. Contract tests added to `design-review-fixes.test.js` (12 tests
 total); platform suite 146 passed with only the 2 pre-existing base-commit failures.
+
+## Follow-up: stray background line (user-reported)
+
+A 1px fully opaque top row (plus stray left-edge pixels) in all four
+`src/images/backgrounds/bg-*.png` exports rendered as a crisp horizontal line at the
+top edge of the masked `body.platform-app::before` backdrop wherever content above it is
+transparent — the "small line in the background" next to "About these totals".
+
+Fix: regenerated all four PNGs from their SVG masters (headless Chromium render at the
+original pixel dimensions, `omitBackground` for true alpha) and re-encoded as palette
+PNG8 with a tRNS ramp (the artwork is pure white + alpha, so this is lossless and keeps
+files small). Row 0 is now transparent for ridge/profile and only the designed partial
+artwork for streaks/topo. Evidence: `screenshots/line-zoom.png` (before) vs
+`line-final.png` (after). Contract test added: no backdrop PNG may have a fully opaque
+top row (`design-review-fixes.test.js`, 16 tests total). Platform suite: 150 passed,
+same 2 pre-existing base-commit failures; lint and link check pass.
