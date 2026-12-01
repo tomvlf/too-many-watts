@@ -99,3 +99,23 @@ test('color scheme application also drives root color-scheme and the theme-color
     expect(ui).toMatch(/xf\.sub\('db:colorScheme', applyColorScheme\)/);
     expect(ui).toMatch(/if\(db\.colorScheme\) applyColorScheme\(db\.colorScheme\)/);
 });
+
+test('mobile calendar is flat: no card around the view, no table lines around the month grid', () => {
+
+    expect(platform).toMatch(/\.mobile-app #legacy-slot \.training-calendar \{[^}]*border:\s*0[^}]*background:\s*transparent/);
+    expect(platform).toMatch(/\.mobile-app #platform \.training-calendar--grid-wrap \{[^}]*border:\s*0[^}]*background:\s*transparent/);
+    expect(platform).toMatch(/\.mobile-app #platform \.training-calendar--grid th,\s*\.mobile-app #platform \.training-calendar--grid td \{\s*border:\s*0/);
+    expect(platform).toMatch(/\.mobile-app #platform \.training-calendar--grid thead th \{[^}]*background:\s*transparent/);
+    expect(platform).toMatch(/\.calendar-week \{[^}]*border-top:\s*0[^}]*background:\s*transparent/);
+    expect(platform).toMatch(/\.calendar-day\.outside-month \{\s*background:\s*transparent/);
+    // The month-overview details row is not a card either (cyberpunk.css loads after platform.css).
+    expect(cyberpunk).toMatch(/\.mobile-app #legacy-slot \.training-calendar \.mobile-details \{\s*border:\s*0[^}]*background:\s*transparent/);
+});
+
+test('mobile calendar text keeps breathing room from borders', () => {
+
+    expect(platform).toMatch(/\.training-calendar--day \{[^}]*padding:\s*16px[^}]*border-radius:\s*16px/);
+    expect(platform).toMatch(/\.training-calendar--day \.training-calendar--empty \{\s*padding:\s*12px 14px/);
+    expect(platform).toMatch(/\.training-calendar \.mobile-details > summary \{\s*padding:\s*12px 2px/);
+    expect(platform).toMatch(/calendar-day--select:focus-visible::after \{\s*outline:\s*2px solid var\(--tmw-focus-ring/);
+});

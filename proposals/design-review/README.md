@@ -144,3 +144,20 @@ screenshot of the mobile hero and a keyboard-focus test for the settings heads.
 Contract tests: `test/platform/design-review-fixes.test.js` (10 tests). Full suite:
 1315 passed; the only 2 failures (`html-sinks`, `sw-build-output`) also fail on the base
 commit without these changes. `npm run lint` and `npm run build` pass.
+
+## Follow-up: flat mobile calendar (user-reported)
+
+A mobile screenshot showed the calendar's month view wrapped in table chrome: cell
+borders on every day, a tinted weekday header row, a bordered grid card, a bordered
+"Month overview" details card, and a bordered outer container — with text (the summary
+label, the dashed "Nothing scheduled" empty state) pressed against those borders.
+
+Fix (mobile ≤700px only; desktop keeps its card): the outer `.training-calendar`
+container, the grid-wrap, all `th`/`td` cell borders, the thead background, the week-row
+line and the month-overview details card are now borderless and transparent
+(`platform.css`, `cyberpunk.css`); the selected-day panel stays a card with symmetric
+16px radius and 16px padding; the empty state gets 12px 14px padding; the details summary
+gets 12px 2px padding; the mobile day-cell focus ring uses `--tmw-focus-ring` instead of
+low-contrast `#a8fff2`. Evidence: `screenshots/cal-before.png` vs `cal-after.png` /
+`cal-after-crop.png`. Contract tests added to `design-review-fixes.test.js` (12 tests
+total); platform suite 146 passed with only the 2 pre-existing base-commit failures.

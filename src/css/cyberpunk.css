@@ -2150,6 +2150,14 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
         border-radius: 14px;
         background: var(--tmw-card);
     }
+    /* The calendar's month overview is a plain collapsible row on mobile, not another card. */
+    .mobile-app #legacy-slot .training-calendar .mobile-details {
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        padding: 0;
+        margin: 0 0 4px;
+    }
     .mobile-app #legacy-slot .training-calendar--day {
         border-color: var(--platform-border);
         border-radius: 16px;
