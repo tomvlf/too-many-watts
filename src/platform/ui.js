@@ -1510,16 +1510,22 @@ export async function launchPlatform(root) {
         if(event.target.id === 'segment-search') {
             segmentFilters.search = event.target.value;
             if(ready && route === 'segments' && !selectedId) {
+                const position = event.target.selectionStart;
                 void fillSegments(content.querySelector('#segments-panel'), coachingData(),
-                    {maps: db.maps, filters: segmentFilters});
+                    {maps: db.maps, filters: segmentFilters}).then(() => {
+                    const input = root.querySelector('#segment-search');
+                    input?.focus();
+                    input?.setSelectionRange(position, position);
+                });
             }
             return;
         }
         if(event.target.id === 'segment-min-distance' || event.target.id === 'segment-max-distance') {
             segmentFilters[event.target.id === 'segment-min-distance' ? 'minDistanceKm' : 'maxDistanceKm'] = event.target.value;
             if(ready && route === 'segments' && !selectedId) {
+                const id = event.target.id;
                 void fillSegments(content.querySelector('#segments-panel'), coachingData(),
-                    {maps: db.maps, filters: segmentFilters});
+                    {maps: db.maps, filters: segmentFilters}).then(() => root.querySelector(`#${id}`)?.focus());
             }
         }
     });
@@ -1564,8 +1570,9 @@ export async function launchPlatform(root) {
             if(segmentField) segmentFilters[segmentField] = event.target.value;
             else segmentFilters.effortsOnly = event.target.checked;
             if(ready && route === 'segments' && !selectedId) {
+                const id = event.target.id;
                 void fillSegments(content.querySelector('#segments-panel'), coachingData(),
-                    {maps: db.maps, filters: segmentFilters});
+                    {maps: db.maps, filters: segmentFilters}).then(() => root.querySelector(`#${id}`)?.focus());
             }
             return;
         }
@@ -1612,27 +1619,6 @@ export async function launchPlatform(root) {
             if(ready && route === 'heatmap') {
                 void fillHeatmap(content.querySelector('#heatmap-panel'), coachingData(), db.maps, heatmapSport);
             }
-            return;
-        }
-        const sortButton = event.target.closest('[data-segment-sort]');
-        if(sortButton) {
-            const key = sortButton.dataset.segmentSort;
-            if(segmentFilters.sort === key) segmentFilters.sortDir = segmentFilters.sortDir === 'asc' ? 'desc' : 'asc';
-            else { segmentFilters.sort = key; segmentFilters.sortDir = 'asc'; }
-            if(ready && route === 'segments' && !selectedId) {
-                void fillSegments(content.querySelector('#segments-panel'), coachingData(),
-                    {maps: db.maps, filters: segmentFilters});
-                root.querySelector(`[data-segment-sort="${key}"]`)?.focus();
-            }
-            return;
-        }
-        if(event.target.closest('[data-segment-reset]')) {
-            segmentFilters = initialSegmentFilters();
-            if(ready && route === 'segments' && !selectedId) {
-                void fillSegments(content.querySelector('#segments-panel'), coachingData(),
-                    {maps: db.maps, filters: segmentFilters});
-            }
-            root.querySelector('#segment-search')?.focus();
             return;
         }
         if(event.target.id === 'restore-backup') {
@@ -1761,6 +1747,29 @@ export async function launchPlatform(root) {
             libraryPage = 0;
             render();
             root.querySelector('#workout-search').focus();
+            return;
+        }
+        const sortButton = event.target.closest('[data-segment-sort]');
+        if(sortButton) {
+            const key = sortButton.dataset.segmentSort;
+            if(segmentFilters.sort === key) segmentFilters.sortDir = segmentFilters.sortDir === 'asc' ? 'desc' : 'asc';
+            else { segmentFilters.sort = key; segmentFilters.sortDir = 'asc'; }
+            if(ready && route === 'segments' && !selectedId) {
+                void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+                    {maps: db.maps, filters: segmentFilters})
+                    .then(() => root.querySelector(`[data-segment-sort="${key}"]`)?.focus());
+            }
+            return;
+        }
+        if(event.target.closest('[data-segment-reset]')) {
+            segmentFilters = initialSegmentFilters();
+            if(ready && route === 'segments' && !selectedId) {
+                void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+                    {maps: db.maps, filters: segmentFilters})
+                    .then(() => root.querySelector('#segment-search')?.focus());
+            } else {
+                root.querySelector('#segment-search')?.focus();
+            }
             return;
         }
         const pageButton = event.target.closest('[data-library-page]');

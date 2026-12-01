@@ -694,3 +694,118 @@ test('segment delete asks for confirmation and never reports a failed delete as 
     await settle();
     expect(root.querySelector('#platform-message').textContent).toContain('Segment deleted.');
 });
+
+test('heatmap route renders the page shell and surfaces a storage failure as an alert', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
+        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    expect(root.querySelector('nav a[href="#/heatmap"]')).not.toBeNull();
+    await go('heatmap');
+    await settle();
+    expect(document.body.dataset.route).toBe('heatmap');
+    expect(root.querySelector('#route-title').textContent).toBe('Route heatmap');
+    // The idb double has no getAllChecked, so no records come back: the page must show its
+    // explicit empty state, never a blank or zeroed heatmap.
+    const panel = root.querySelector('#heatmap-panel');
+    expect(panel.textContent).toContain('No recorded GPS routes yet');
+    // The sport filter re-fills the panel through the same action handler.
+    const select = document.createElement('select');
+    select.dataset.action = 'heatmap-sport';
+    select.value = 'all';
+    panel.append(select);
+    select.dispatchEvent(new Event('change', {bubbles: true}));
+    await settle();
+    expect(panel.textContent).toContain('No recorded GPS routes yet');
+});
+
+test('segments route applies and resets filters and supports keyboard-focusable sorting', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
+        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    getAllSegments.mockResolvedValue([
+        {id: 'zulu', name: 'Zulu loop', latlngs: [[52, 4], [52.001, 4]]},
+        {id: 'alpha', name: 'Alpha climb', latlngs: [[52, 4], [52.002, 4]]},
+    ]);
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    await go('segments');
+    await settle();
+    const segmentNames = () => [...root.querySelectorAll('.segments-table tbody a')]
+        .map(link => link.textContent.trim());
+    expect(segmentNames()).toEqual(['Alpha climb', 'Zulu loop']);
+
+    const search = root.querySelector('#segment-search');
+    search.value = 'Zulu';
+    search.dispatchEvent(new Event('input', {bubbles: true}));
+    await settle();
+    expect(segmentNames()).toEqual(['Zulu loop']);
+    expect(document.activeElement.id).toBe('segment-search');
+
+    const reset = root.querySelector('[data-segment-reset]');
+    reset.click();
+    await settle();
+    expect(segmentNames()).toEqual(['Alpha climb', 'Zulu loop']);
+    expect(document.activeElement.id).toBe('segment-search');
+
+    const minDistance = root.querySelector('#segment-min-distance');
+    minDistance.value = '2';
+    minDistance.dispatchEvent(new Event('input', {bubbles: true}));
+    await settle();
+    expect(root.textContent).toContain('No segments match your filters');
+    expect(document.activeElement.id).toBe('segment-min-distance');
+    root.querySelector('[data-segment-reset]').click();
+    await settle();
+
+    const from = root.querySelector('#segment-last-from');
+    from.value = '2026-01-01';
+    from.dispatchEvent(new Event('change', {bubbles: true}));
+    await settle();
+    expect(root.textContent).toContain('No segments match your filters');
+    expect(document.activeElement.id).toBe('segment-last-from');
+    root.querySelector('[data-segment-reset]').click();
+    await settle();
+
+    const effortsOnly = root.querySelector('#segment-efforts-only');
+    effortsOnly.checked = true;
+    effortsOnly.dispatchEvent(new Event('change', {bubbles: true}));
+    await settle();
+    expect(root.textContent).toContain('No segments match your filters');
+    expect(document.activeElement.id).toBe('segment-efforts-only');
+    root.querySelector('[data-segment-reset]').click();
+    await settle();
+
+    const titleSort = root.querySelector('[data-segment-sort="name"]');
+    titleSort.click();
+    await settle();
+    expect(segmentNames()).toEqual(['Zulu loop', 'Alpha climb']);
+    expect(document.activeElement.dataset.segmentSort).toBe('name');
+
+    root.querySelector('[data-segment-sort="distance"]').click();
+    await settle();
+    expect(segmentNames()).toEqual(['Zulu loop', 'Alpha climb']);
+    expect(document.activeElement.dataset.segmentSort).toBe('distance');
+});

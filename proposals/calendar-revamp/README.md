@@ -72,17 +72,20 @@ as a historical fixture, but no current prototype loads it. Validate them all wi
     for linked pairs, unmatched plans, explicit misses and additional training. Practical.
 16. [Focus strip](prototype-16-focus-strip.html) — the selected day expands,
     keeping neighbouring dates and their plan/record summaries visible. Novel.
-17. [View modes](prototype-17-view-modes.html) — one page with a **Week / Month / Year**
-    switcher: the carbon-copy ledger, the calendar month grid and the year heatmap.
-    Unlike the other concepts, it has **no both/plans/recordings filter**: plans and
-    recordings are always shown together, and the switcher changes the view, not the data.
+17. [View modes](prototype-17-view-modes.html) — one page with an **Activities / Week /
+    Month / Year** switcher: a Dreeve-style activities list (every recording in the
+    sample, newest first — selecting one opens the same shared day detail), the
+    carbon-copy ledger, the calendar month grid and the year heatmap. Unlike the
+    other concepts, it has **no both/plans/recordings filter**: plans and recordings
+    are always shown together, and the switcher changes the view, not the data.
 
 ### Concept 17: view modes instead of filters
 
 The other sixteen concepts keep a Both/Plans/Recordings filter in the toolbar.
-Concept 17 removes that option and replaces it with a three-way view switcher —
-**Week**, **Month**, **Year** — reusing the paired ledger (7),
-the month grid (1) and the full-year matrix (4) on the same shared week
+Concept 17 removes that option and replaces it with a four-way view switcher —
+**Activities**, **Week**, **Month**, **Year** — adding a Dreeve-style activities
+list (in the spirit of demo.dreeve.app/activities) on top of the paired ledger (7),
+the month grid (1) and the full-year matrix (4), all on the same shared week
 navigation, day selection and detail panel. Because there is no filter, every view
 always shows both the intention and the recording; mixed days such as Wednesday
 keep their linked plan, additional run and unavailable-load label in all three
@@ -305,9 +308,9 @@ Verified for this addition:
   at every tested width. Month/year/timeline cross-week navigation and rail/agenda
   selection stay synchronized. All seventeen gallery images load and all seventeen
   concepts appear in the switcher. Concept 17 keeps plans and recordings visible in
-  every view and offers the Week / Month / Year switcher instead of a filter.
-  (Week is the concept-7 carbon-copy ledger, Month the concept-1 month grid and
-  Year the concept-4 full-year matrix; those pages keep their own names.)
+  every view and offers the Activities / Week / Month / Year switcher instead of a
+  filter. (Week is the concept-7 carbon-copy ledger, Month the concept-1 month grid
+  and Year the concept-4 full-year matrix; those pages keep their own names.)
 - Match-board connectors do not join Thursday's unrelated events. Minute tiles
   retain exact durations, including a half tile for a 25-minute run. Week climb
   shares one cumulative time scale, supports keyboard scrolling and draws no

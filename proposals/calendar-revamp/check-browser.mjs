@@ -82,7 +82,7 @@ try {
         }
         assert.match(await page.locator('#detail').innerText(), /\+4 min versus its linked plan/);
         if(id === 17) {
-            // Concept 17 replaces the both/plans/recordings filter with a three-way view switcher.
+            // Concept 17 replaces the both/plans/recordings filter with a four-way view switcher.
             assert.equal(await page.locator('[data-filter]').count(), 0,
                 'Concept 17 must not offer a both/plans/recordings filter');
             await page.getByRole('button', {name: 'Year', exact: true}).click();
@@ -104,6 +104,19 @@ try {
             await page.getByRole('button', {name: 'Month', exact: true}).click();
             assert.equal(await page.locator('.calendar-grid > button').count(), 42);
             assert.equal(await page.locator('button[data-view="calendar"]').getAttribute('aria-pressed'), 'true');
+            assert.match(await page.locator('.panel-heading h2').innerText(), /Month overview/);
+            await page.getByRole('button', {name: 'Activities', exact: true}).click();
+            assert.equal(await page.locator('.activities-list .activity-row').count(), 8,
+                'Activities view lists all eight sample recordings');
+            assert.equal(await page.locator('.activities-list .activity-row').first().getAttribute('data-entry'), 'a5',
+                'Newest recording first');
+            assert.match(await page.locator('.panel-heading h2').innerText(), /All activities/);
+            await page.locator('.activity-row[data-entry="a01"]').click();
+            assert.match(await page.locator('#range').innerText(), /23 Nov - 29 Nov/);
+            assert.match(await page.locator('#detail').innerText(), /After-work endurance/);
+            assert(await page.locator('.activity-row[data-entry="a01"]').evaluate(el => el === document.activeElement),
+                'Selecting an activity retains keyboard focus');
+            await page.getByRole('button', {name: 'Month', exact: true}).click();
         } else {
             await page.getByRole('button', {name: 'Plans', exact: true}).click();
             assert(!await page.locator('#detail').innerText().then(text => text.includes('What happened')));

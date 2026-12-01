@@ -8,7 +8,7 @@
         "src/physics.js": 65,
         "src/functions.js": 66,
         "src/html.js": 92,
-        "src/platform/ui.js": 78,
+        "src/platform/ui.js": 80,
         "src/coaching/service.js": 95,
         "src/analysis/best-efforts.js": 100,
         "src/analysis/eddington.js": 100,
