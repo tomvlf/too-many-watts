@@ -1,135 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TMW calendar prototype 2 — journal feed</title>
-<!--
-  Prototype 2: "Journal". A reverse-chronological feed grouped by ISO week. Each day is a
-  card with its entries as rows (icon, name, metrics), a mini load sparkline for the week,
-  and status badges. Planned future days render as outlined cards. Click a card to expand
-  the day inline (accordion). Inspiration: WHOOP journal, Strava activity feed, Apple Fitness.
--->
-<style>
-:root { --navy: #071827; --ink: #0B1F33; --steel: #53687A; --blue: #1265FF; --cyan: #00C8F8;
-    --bg: #F4F7FA; --surface: #FFFFFF; --border: #D7E1E9; }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, ui-sans-serif, -apple-system, "Segoe UI", sans-serif; }
-header { display: flex; align-items: baseline; gap: 12px; padding: 16px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
-header h1 { font-size: 18px; margin: 0; color: var(--navy); }
-header p { margin: 0; color: var(--steel); font-size: 13px; }
-main { max-width: 720px; margin: 0 auto; padding: 16px 20px 80px; }
-.week { margin-bottom: 28px; }
-.week > h2 { font-size: 13px; color: var(--steel); text-transform: uppercase; letter-spacing: .07em; display: flex; align-items: center; gap: 10px; }
-.week > h2 .spark { flex: 1; height: 26px; }
-.day-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
-.day-card > button.head { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: none; text-align: left; align-items: center; }
-.day-card.future > button.head { background: #F7FAFF; }
-.day-card .date { font-weight: 750; color: var(--navy); font-size: 14px; }
-.day-card .date small { display: block; color: var(--steel); font-weight: 500; font-size: 11px; }
-.day-card .summary { color: var(--ink); font-size: 13px; }
-.day-card .summary b { font-variant-numeric: tabular-nums; }
-.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.badge.done { background: #E9F8EE; color: #1D6B38; }
-.badge.planned { background: #E9F2FF; color: #1A5BB8; }
-.badge.missed { background: #FFF1EA; color: #B43A12; }
-.badge.rest { background: #EEF1F4; color: #53687A; }
-.day-card .body { display: none; border-top: 1px solid var(--border); padding: 10px 14px; }
-.day-card.open .body { display: block; }
-.row { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--border); }
-.row:last-child { border-bottom: 0; }
-.row .icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 700; }
-.row .name { font-weight: 600; }
-.row .meta { color: var(--steel); font-size: 12px; }
-.row .metrics { text-align: right; font-size: 12px; color: var(--steel); font-variant-numeric: tabular-nums; }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-@media (max-width: 700px) { main { padding: 12px; } .day-card > button.head { grid-template-columns: 52px 1fr auto; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-</style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Journal feed - Calendar concept 2 - Too Many Watts</title>
+    <link rel="icon" href="../../src/favicon-32.png">
+    <link rel="stylesheet" href="concepts.css">
+    <script defer src="comparison-data.js"></script>
+    <script defer src="concepts.js"></script>
 </head>
-<body>
-<header>
-    <h1>Journal</h1>
-    <p>Everything you rode, ran and planned — newest first.</p>
-</header>
-<main id="feed" aria-live="polite"></main>
-<script src="mock-data.js"></script>
-<script>
-(function () {
-    const {days, today, zoneColors} = window.TMW_MOCK;
-    const U = window.TMW_UTILS;
-    const feed = document.getElementById('feed');
-
-    // ISO week key per day
-    const weekKey = date => {
-        const d = new Date(`${date}T00:00:00Z`);
-        d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
-        return d.getUTCFullYear() + '-W' + String(Math.ceil(((d - new Date(Date.UTC(d.getUTCFullYear(), 0, 1))) / 86400000 + 1) / 7)).padStart(2, '0');
-    };
-    const groups = new Map();
-    for(const day of [...days].reverse()) {
-        const k = weekKey(day.date);
-        if(!groups.has(k)) groups.set(k, []);
-        groups.get(k).push(day);
-    }
-
-    const sportIcon = s => s === 'running' ? 'R' : 'C';
-
-    for(const [week, weekDays] of groups) {
-        const section = document.createElement('section');
-        section.className = 'week';
-        const h = document.createElement('h2');
-        h.textContent = week.replace('-W', ' · week ');
-        // week sparkline: one bar per day load
-        const loads = weekDays.map(U.dayLoad);
-        const max = Math.max(1, ...loads);
-        const svg = `<svg class="spark" viewBox="0 0 ${weekDays.length * 14} 26" preserveAspectRatio="none" aria-hidden="true">` +
-            weekDays.map((d, i) => `<rect x="${i * 14}" y="${26 - Math.max(2, loads[i] / max * 24)}" width="9" height="${Math.max(2, loads[i] / max * 24)}" rx="2" fill="${d.entries.some(e => e.kind === 'missed') ? '#D72A1C' : 'var(--cyan)'}"></rect>`).join('') +
-            `</svg>`;
-        h.insertAdjacentHTML('beforeend', svg);
-        section.append(h);
-
-        for(const day of weekDays) {
-            const load = U.dayLoad(day);
-            const future = day.date > today;
-            const card = document.createElement('article');
-            card.className = 'day-card' + (future ? ' future' : '');
-            const status = !day.entries.length ? 'rest' : day.entries.some(e => e.kind === 'missed') ? 'missed' : future ? 'planned' : 'done';
-            const label = status === 'rest' ? 'Rest' : status === 'missed' ? 'Missed' : future ? 'Planned' : 'Done';
-            const summary = day.entries.length
-                ? day.entries.map(e => e.name).join(' + ')
-                : (future ? 'Rest day' : 'No training');
-            const metrics = day.entries.length
-                ? `${day.entries.reduce((t, e) => t + e.durationMin, 0)} min · ${load ? 'load ' + load : '—'}`
-                : '';
-            card.innerHTML = `<button type="button" class="head" aria-expanded="false">
-                    <span class="date">${U.dayLabel(day.date).split(',')[0]}<small>${day.date.slice(5)}</small></span>
-                    <span class="summary">${'' /* name set below */}</span>
-                    <span><span class="badge ${status}">${label}</span></span>
-                </button>
-                <div class="body"></div>`;
-            card.querySelector('.summary').textContent = summary + (metrics ? ` — ${metrics}` : '');
-            const head = card.querySelector('.head');
-            const body = card.querySelector('.body');
-            for(const e of day.entries) {
-                const row = document.createElement('div');
-                row.className = 'row';
-                row.innerHTML = `<span class="icon" style="background:${e.kind === 'activity' ? zoneColors[e.zone - 1] : e.kind === 'missed' ? '#D72A1C' : 'var(--blue)'}" aria-hidden="true">${sportIcon(e.sport)}</span>
-                    <span><span class="name"></span><br><span class="meta">${e.source} · ${e.sport}</span></span>
-                    <span class="metrics">${U.fmtDuration(e.durationMin)}<br>${e.distanceKm ? U.fmtDistance(e.distanceKm) : '—'}${e.load ? ` · ${e.load}` : ''}</span>`;
-                row.querySelector('.name').textContent = e.name;
-                body.append(row);
-            }
-            if(!day.entries.length) body.innerHTML = '<p style="color:var(--steel);margin:6px 0">Nothing planned or recorded.</p>';
-            head.addEventListener('click', () => {
-                const open = card.classList.toggle('open');
-                head.setAttribute('aria-expanded', String(open));
-            });
-            section.append(card);
-        }
-        feed.append(section);
-    }
-})();
-</script>
+<body data-concept="2">
+    <noscript>This interactive proposal requires JavaScript. Read the alternatives in <a href="README.md">the design notes</a>.</noscript>
 </body>
 </html>

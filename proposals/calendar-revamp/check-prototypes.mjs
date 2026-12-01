@@ -5,7 +5,7 @@
  *
  * Loads every prototype-*.html in this folder in jsdom (with scripts enabled), then asserts:
  *  - no script errors on load, html lang="en", viewport meta present
- *  - the mock dataset mounted (window.TMW_MOCK)
+ *  - the same three-week comparison dataset mounted for every concept
  *  - at least one interactive day/workout control exists and clicking it updates a detail
  *    region (aria-live) or selection state
  *  - every button has an accessible name (text or aria-label)
@@ -13,8 +13,8 @@
  * Exits non-zero when any check fails.
  */
 import { readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { JSDOM, VirtualConsole } from 'jsdom';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,9 +52,10 @@ for(const file of files) {
     check('no script errors', errors.length === 0);
     check('lang="en"', document.documentElement.lang === 'en');
     check('viewport meta', Boolean(document.querySelector('meta[name="viewport"]')));
-    check('mock data mounted', Boolean(dom.window.TMW_MOCK?.days?.length));
-    check('reduced-motion rule', /prefers-reduced-motion/.test(document.querySelector('style')?.textContent || ''));
-    check('700px breakpoint', /@media \(max-width: 700px\)/.test(document.querySelector('style')?.textContent || ''));
+    check('shared three-week comparison data mounted', dom.window.TMW_COMPARISON?.weeks?.length === 3);
+    const styles = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules].map(rule => rule.cssText)).join('\n');
+    check('reduced-motion rule', /prefers-reduced-motion/.test(styles));
+    check('700px breakpoint', /@media \(max-width: 700px\)/.test(styles));
 
     // Every button needs an accessible name.
     const unnamed = [...document.querySelectorAll('button')]
@@ -65,7 +66,7 @@ for(const file of files) {
     const control = document.querySelector('[data-day], .block, .bar, .cell[data-day], .agenda-item, .day-card .head');
     let interactionOk = false;
     if(control) {
-        const live = document.querySelector('[aria-live]');
+        const live = document.querySelector('#detail') || document.querySelector('[aria-live]');
         const before = live ? live.textContent : document.body.textContent;
         control.dispatchEvent(new dom.window.MouseEvent('click', {bubbles: true}));
         await new Promise(r => setTimeout(r, 50));
@@ -73,6 +74,47 @@ for(const file of files) {
         interactionOk = before !== after || document.querySelector('.selected, .open, [aria-expanded="true"]');
     }
     check('day/workout click updates UI', interactionOk);
+
+    if(dom.window.TMW_COMPARISON) {
+        const detail = document.getElementById('detail');
+        const clickDay = date => document.querySelector(`[data-day="${date}"]`).dispatchEvent(
+            new dom.window.MouseEvent('click', {bubbles: true, cancelable: true}));
+        clickDay('2026-11-30');
+        check('linked plan and recording retain different durations',
+            detail.textContent.includes('1h') && detail.textContent.includes('1h 4m')
+            && detail.textContent.includes('+4 min versus its linked plan'));
+        clickDay('2026-12-01');
+        check('explicit missed plan remains a plan', detail.textContent.includes('Missed plan')
+            && detail.textContent.includes('No recording in this sample'));
+        clickDay('2026-12-02');
+        check('multiple recordings and unavailable load', detail.textContent.includes('Lunch run')
+            && detail.textContent.includes('Load unavailable') && detail.textContent.includes('Not linked to a plan'));
+        const firstControl = document.querySelector('button[data-day="2026-12-02"]');
+        firstControl.focus();
+        firstControl.click();
+        check('day selection preserves keyboard focus', document.activeElement === firstControl);
+        document.querySelector('[data-filter="plan"]').click();
+        check('plan filter changes visible detail', detail.textContent.includes('The intention')
+            && !detail.textContent.includes('What happened') && !detail.textContent.includes('Lunch run'));
+        document.querySelector('[data-filter="record"]').click();
+        check('recording filter changes visible detail', !detail.textContent.includes('The intention')
+            && detail.textContent.includes('Lunch run') && !detail.textContent.includes('Plan with linked recording'));
+        document.querySelector('[data-filter="both"]').click();
+        clickDay('2026-12-06');
+        check('empty day does not infer rest or missed training', detail.textContent.includes('Nothing scheduled.')
+            && detail.textContent.includes('This does not prove rest or a missed workout'));
+        document.getElementById('next').click();
+        check('next week preserves weekday selection', detail.textContent.includes('Sun 13 Dec')
+            && document.getElementById('next').disabled);
+        document.getElementById('previous').click();
+        document.getElementById('previous').click();
+        check('previous week reaches fixture boundary', detail.textContent.includes('Sun 29 Nov')
+            && document.getElementById('previous').disabled);
+        const records = dom.window.TMW_COMPARISON.weeks.flat().flatMap(day => day.entries);
+        check('every explicit recording link resolves to one plan',
+            records.filter(entry => entry.planId).every(record =>
+                records.filter(entry => entry.kind === 'plan' && entry.id === record.planId).length === 1));
+    }
 
     const failed = checks.filter(([, ok]) => !ok);
     if(failed.length || errors.length) failures++;

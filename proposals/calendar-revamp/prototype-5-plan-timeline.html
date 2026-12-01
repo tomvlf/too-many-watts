@@ -1,139 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TMW calendar prototype 5 — plan timeline</title>
-<!--
-  Prototype 5: "Plan timeline". The Coach plan horizon as a horizontal timeline: one column
-  per week, session bars positioned by weekday, colored by workout family, with status
-  encoded by fill vs outline plus an icon. A "today" line crosses the current week. Click a
-  bar for a detail panel on the right. This visualizes the plan itself, not the calendar
-  grid. Inspiration: TrainerRoad plan builder, Intervals.icu plan view, Gantt-style planners.
--->
-<style>
-:root { --navy: #071827; --ink: #0B1F33; --steel: #53687A; --blue: #1265FF; --cyan: #00C8F8;
-    --bg: #F4F7FA; --surface: #FFFFFF; --border: #D7E1E9; }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, ui-sans-serif, -apple-system, "Segoe UI", sans-serif; }
-header { display: flex; align-items: baseline; gap: 12px; padding: 16px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
-header h1 { font-size: 18px; margin: 0; color: var(--navy); }
-header p { margin: 0; color: var(--steel); font-size: 13px; }
-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 16px 20px; max-width: 1200px; margin: 0 auto; }
-.timeline { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; overflow-x: auto; }
-.track { display: grid; gap: 8px; min-width: 720px; }
-.week-col { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; border-right: 1px dashed var(--border); padding-right: 8px; }
-.week-col:last-child { border-right: 0; }
-.week-label { grid-column: 1 / -1; font-size: 11px; font-weight: 700; color: var(--steel); }
-.lane { min-height: 46px; position: relative; }
-.bar { position: absolute; top: 4px; bottom: 4px; border-radius: 7px; border: 0; padding: 3px 7px; font-size: 11px; font-weight: 650;
-    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
-.bar.done { color: #fff; }
-.bar.scheduled { background: var(--surface); border: 1.5px solid var(--blue); color: var(--ink); }
-.bar.missed { background: #FFF1EA; border: 1.5px dashed #D72A1C; color: #B43A12; }
-.bar.selected { outline: 2px solid var(--navy); outline-offset: 1px; }
-.today-line { grid-column: 1 / -1; border-top: 2px solid var(--cyan); margin-top: -2px; position: relative; }
-.today-line span { position: absolute; right: 0; top: -16px; font-size: 10px; font-weight: 700; color: var(--blue); }
-aside { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; align-self: start; position: sticky; top: 16px; }
-aside h2 { margin: 0 0 6px; font-size: 16px; color: var(--navy); }
-aside .meta { color: var(--steel); font-size: 13px; }
-.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-.badge.done { background: #E9F8EE; color: #1D6B38; }
-.badge.scheduled { background: #E9F2FF; color: #1A5BB8; }
-.badge.missed { background: #FFF1EA; color: #B43A12; }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-@media (max-width: 700px) { main { grid-template-columns: 1fr; padding: 12px; } aside { position: static; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-</style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Plan timeline - Calendar concept 5 - Too Many Watts</title>
+    <link rel="icon" href="../../src/favicon-32.png">
+    <link rel="stylesheet" href="concepts.css">
+    <script defer src="comparison-data.js"></script>
+    <script defer src="concepts.js"></script>
 </head>
-<body>
-<header>
-    <h1>Plan timeline</h1>
-    <p>Coach plan horizon by week — bars are sessions, positioned by day.</p>
-</header>
-<main>
-    <section class="timeline" aria-label="Plan timeline">
-        <div class="track" id="track"></div>
-    </section>
-    <aside aria-live="polite">
-        <h2 id="dd-title">Select a session</h2>
-        <p class="meta" id="dd-meta"></p>
-        <div id="dd-badge"></div>
-    </aside>
-</main>
-<script src="mock-data.js"></script>
-<script>
-(function () {
-    const {days, today, zoneColors} = window.TMW_MOCK;
-    const U = window.TMW_UTILS;
-    const byDate = new Map(days.map(d => [d.date, d]));
-    const monday = date => {
-        const d = new Date(`${date}T00:00:00Z`);
-        d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-        return d.toISOString().slice(0, 10);
-    };
-    const familyColor = f => ({Endurance: '#328AFF', Tempo: '#44A5AB', Threshold: '#57C057', 'VO2': '#F8C73A', Recovery: '#636468', 'Long ride': '#1265FF', Hills: '#FF663A', 'Easy run': '#00C8F8'})[f] || 'var(--blue)';
-
-    const start = monday(U.addDays(today, -14));
-    const weeks = [];
-    for(let w = 0; w < 8; w++) weeks.push(U.addDays(start, w * 7));
-
-    const track = document.getElementById('track');
-    track.style.gridTemplateColumns = `repeat(${weeks.length}, minmax(96px, 1fr))`;
-    let selectedId = null;
-
-    function render() {
-        track.textContent = '';
-        for(const ws of weeks) {
-            const col = document.createElement('div');
-            col.className = 'week-col';
-            const wk = new Date(`${ws}T00:00:00Z`);
-            wk.setUTCDate(wk.getUTCDate() + 3);
-            const label = document.createElement('div');
-            label.className = 'week-label';
-            label.textContent = 'W' + String(Math.ceil(((wk - new Date(Date.UTC(wk.getUTCFullYear(), 0, 1))) / 86400000 + 1) / 7)).padStart(2, '0') + ' · ' + ws.slice(5);
-            col.append(label);
-            for(let i = 0; i < 7; i++) {
-                const lane = document.createElement('div');
-                lane.className = 'lane';
-                const date = U.addDays(ws, i);
-                const day = byDate.get(date);
-                for(const e of day?.entries || []) {
-                    const b = document.createElement('button');
-                    b.type = 'button';
-                    b.className = 'bar ' + e.status + (e.id === selectedId ? ' selected' : '');
-                    if(e.status === 'done') b.style.background = familyColor(e.family);
-                    b.style.left = '2px';
-                    b.style.right = '2px';
-                    b.textContent = e.name.replace(/^Coach: /, '');
-                    b.setAttribute('aria-label', `${e.name}, ${U.dayLabel(date)}, ${e.status}`);
-                    b.addEventListener('click', () => {
-                        selectedId = e.id;
-                        document.getElementById('dd-title').textContent = e.name;
-                        document.getElementById('dd-meta').textContent = `${U.dayLabel(date)} · ${e.sport} · ${U.fmtDuration(e.durationMin)}${e.distanceKm ? ' · ' + U.fmtDistance(e.distanceKm) : ''}${e.load ? ' · load ' + e.load : ''} · ${e.source}`;
-                        const badge = document.createElement('span');
-                        badge.className = 'badge ' + e.status;
-                        badge.textContent = e.status;
-                        const bb = document.getElementById('dd-badge');
-                        bb.textContent = '';
-                        bb.append(badge);
-                        render();
-                    });
-                    lane.append(b);
-                }
-                if(date === today) {
-                    const line = document.createElement('div');
-                    line.className = 'today-line';
-                    line.innerHTML = '<span>today</span>';
-                    lane.append(line);
-                }
-                col.append(lane);
-            }
-            track.append(col);
-        }
-    }
-    render();
-})();
-</script>
+<body data-concept="5">
+    <noscript>This interactive proposal requires JavaScript. Read the alternatives in <a href="README.md">the design notes</a>.</noscript>
 </body>
 </html>

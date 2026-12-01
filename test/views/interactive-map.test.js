@@ -129,6 +129,7 @@ describe('mountInteractiveMap', () => {
         await mountInteractiveMap(container, {...PAYLOAD, tileLayerUrl: url});
         expect(mockTileLayer).toHaveBeenCalledTimes(1);
         expect(mockTileLayer.mock.calls[0][0]).toBe(url);
+        expect(mockTileLayer.mock.calls[0][1].referrerPolicy).toBeUndefined();
         expect(container.querySelector('.interactive-map-attribution').textContent).toBe(`Map tiles: ${location.host}`);
     });
 
@@ -138,6 +139,9 @@ describe('mountInteractiveMap', () => {
         expect(mockTileLayer).toHaveBeenCalledTimes(1);
         expect(mockTileLayer.mock.calls[0][0]).toBe(DEFAULT_TILE_LAYER_URL);
         expect(mockTileLayer.mock.calls[0][1]).toMatchObject({attribution: '© OpenStreetMap contributors'});
+        // OSM's tile usage policy blocks requests without a valid Referer, and the app's
+        // document-wide policy is no-referrer — so the OSM layer must opt into 'origin'.
+        expect(mockTileLayer.mock.calls[0][1].referrerPolicy).toBe('origin');
         const attribution = container.querySelector('.interactive-map-attribution');
         expect(attribution.textContent).toBe('© OpenStreetMap contributors');
         expect(attribution.querySelector('a').getAttribute('href')).toBe('https://www.openstreetmap.org/copyright');

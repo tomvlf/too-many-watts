@@ -41,6 +41,22 @@ test('classic training sessions are in the library with their prescribed structu
         'Cadence Drills', 'Endurance 90', 'Openers']) expect(find(name)).toBeDefined();
 });
 
+test('appended license-cleared workouts keep source attribution and the running set is sportType run', () => {
+    // 25 appended cycling recipes credit their source repository and license in <author>.
+    const attributed = parsed.filter(w => /(MIT|zwift-workouts-library)\)/.test(w.meta.author));
+    expect(attributed.length).toBe(25);
+    expect(attributed.every(w => w.meta.sportType === 'bike')).toBe(true);
+    // 15 originally authored running recipes use sportType run with threshold-pace fractions.
+    const runs = parsed.filter(w => w.meta.sportType === 'run');
+    expect(runs.length).toBe(15);
+    expect(runs.every(w => w.meta.name.startsWith('Run '))).toBe(true);
+    expect(runs.every(w => w.meta.author === 'Too Many Watts')).toBe(true);
+    const find = name => parsed.find(w => w.meta.name === name);
+    expect(find('Run 400m Repeats').intervals.length).toBeGreaterThan(0);
+    expect(find('MAP Pyramid 30min').meta.author).toContain('phisad/structured-cycling-workouts');
+    expect(find('Sweet Spot L03 - 2x15 @ 88%').meta.author).toContain('seblambla/zwift-workouts-library');
+});
+
 test('long endurance rides have the advertised multi-hour durations', () => {
     const durations = new Map(parsed.map(w => [w.meta.name, w.meta.duration]));
     expect(durations.get('Endurance 2h30')).toBe(2.5 * 60 * 60);

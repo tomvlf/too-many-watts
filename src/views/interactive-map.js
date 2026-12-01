@@ -16,6 +16,8 @@
  * - Transport/privacy: tile layers are added only for same-origin URLs or the allowlisted
  *   OpenStreetMap tile hosts (isValidTileLayerUrl), which the production CSP permits in img-src
  *   alongside 'self'. Every other third-party host is blocked by both the validator and the CSP.
+ *   Cross-origin tile layers opt into referrerPolicy 'origin' because OSM's tile usage policy
+ *   blocks requests without a valid Referer; the app otherwise sends no Referer at all.
  * - Offline: if the Leaflet chunk cannot load, the container falls back to the SVG route
  *   sketch computed by src/platform/activities.js and carried in the data attribute.
  * - Untrusted input: route points and the tile URL in the data attribute are re-validated
@@ -147,7 +149,15 @@ export async function mountInteractiveMap(container, payload) {
 
     const tileLayerUrl = isValidTileLayerUrl(payload?.tileLayerUrl) ? String(payload.tileLayerUrl).trim() : '';
     if(tileLayerUrl) {
-        L.tileLayer(tileLayerUrl, {maxZoom: MAX_ZOOM, attribution: attributionForTileUrl(tileLayerUrl)}).addTo(map);
+        // The app serves Referrer-Policy: no-referrer, but OSM's tile usage policy blocks
+        // requests without a valid Referer. Opt cross-origin (OSM) tile layers into sending
+        // just the app origin; same-origin tiles keep the document default.
+        const crossOrigin = new URL(tileLayerUrl, globalThis.location?.href).origin !== globalThis.location?.origin;
+        L.tileLayer(tileLayerUrl, {
+            maxZoom: MAX_ZOOM,
+            attribution: attributionForTileUrl(tileLayerUrl),
+            ...(crossOrigin ? {referrerPolicy: 'origin'} : {}),
+        }).addTo(map);
     }
 
     map.fitBounds(line.getBounds(), {padding: [20, 20]});

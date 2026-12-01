@@ -170,6 +170,8 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
+| `feat/workout-library-expansion` | Workout library (`src/workouts/workouts.js`) | Append 40 license-cleared workouts (25 cycling ZWOs from MIT / free-to-share sources with author attribution, 15 originally authored running workouts, sportType run) | integrated locally into master |
+| `docs/calendar-five-more-concepts` | Training calendar and activity history (proposals only) | Upgrade originals 1–6 to the same shared fixtures, interactions and screenshot gallery as additions 7–16 in [calendar-revamp](../proposals/calendar-revamp/README.md); no application changes | integrated locally into master |
 | `fix/coaching-ui-test-race` | Training calendar and activity history; PWA/security headers | OpenStreetMap standard tiles as the allowlisted interactive-map tile provider (validator + CSP img-src + default setting, OSM attribution link); also carries the coaching UI test deflake | in progress |
 | `fix/ci-coverage-ratchet-and-codeql` | Docker/CI, testing; Coach profile, sessions or feedback | Clear the `check:ratchet` CI failures (runs #169–#174): add service.js tests for the 95% floor, fix the CodeQL host-suffix alert in interactive-map.js — see [proposals/ci-coverage-ratchet-failures](../proposals/ci-coverage-ratchet-failures/README.md) | in progress |
 | `feat/continuous-plan-recalculation` | Training plan / Coach profile, sessions or feedback | Join-style automatic replan on any change (FTP, outcomes, sync, reconfigure); device FTP follows into the Coach profile; FTP-mismatch guards removed — see [proposals/continuous-plan-recalculation](../proposals/continuous-plan-recalculation/README.md) | merged (PR #44) |
