@@ -845,12 +845,11 @@ class TrainingCalendar extends HTMLElement {
             ` : ''}`;
     }
 
-    // Only today's scheduled cycling session in an active, adult-confirmed plan
-    // gets an indoor Start button; runs are followed outside this player.
+    // Only today's scheduled session in an active, adult-confirmed plan gets an indoor Start
+    // button; runs start the run trainer with pace guidance like any other session.
     canStartCoaching(workout) {
         const data = coachingData();
-        // Runs happen away from the indoor player: follow them on a watch or export the ZWO.
-        return workout.sport !== 'running' && data.profile.adultAthleteConfirmed === true &&
+        return data.profile.adultAthleteConfirmed === true &&
             data.plan.status === 'active' && workout.status === 'scheduled' &&
             workout.date === localDay(new Date().toISOString(), data.profile.timeZone);
     }

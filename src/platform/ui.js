@@ -491,7 +491,8 @@ export async function launchPlatform(root) {
         if(daily.status === 'planned' && daily.session) {
             const run = (daily.session.sport ?? 'cycling') === 'running';
             return todayCard(`Today · ${escape(daily.session.family)} · ${minutes(daily.session.duration)}`, escape(title), escape(reason),
-                run ? link(`workout/${encodeURIComponent(daily.session.id)}`, 'View run', 'button')
+                run ? html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start run</button>
+                        ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View run', 'button secondary')}`
                     : html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start training</button>
                         ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View training', 'button secondary')}`, snapshot);
         }

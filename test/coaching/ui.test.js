@@ -89,7 +89,8 @@ test('coaching forms create a persistent plan that appears and adapts in the exi
         expect(calendar.entriesForDate(workout.date).some(e => e.id === workout.id)).toBe(true);
         expect(calendar.canStartCoaching(workout)).toBe(true);
         expect(calendar.canStartCoaching(service.data.plan.workouts.at(-1))).toBe(false);
-        expect(calendar.canStartCoaching({...workout, sport: 'running'})).toBe(false);
+        // Runs start on the run trainer with pace guidance like any other scheduled session.
+        expect(calendar.canStartCoaching({...workout, sport: 'running'})).toBe(true);
         xf.dispatch('ui:coaching:select', toAppWorkout(workout));
         expect(db.workout.coachingWorkoutId).toBe(workout.id);
         expect(db.workout.meta.duration).toBe(workout.duration);

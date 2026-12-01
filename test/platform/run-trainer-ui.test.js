@@ -159,3 +159,36 @@ test('coach run sessions start through ui:coaching:select like cycling sessions'
     expect(window.location.hash).toBe('#/player');
     xf.unsub('ui:coaching:select', sub);
 });
+
+test('dashboard today card offers Start run for a planned run session', async () => {
+    const { coachingData } = jest.requireMock('../../src/coaching/service.js');
+    const day = today({profile: mockAthleteProfile});
+    coachingData.mockReturnValue({
+        activities: [],
+        profile: {...mockAthleteProfile, sport: 'running', thresholdPace: 300},
+        goal: {id: 'g', name: '5K', type: 'first_5k', date: '2026-06-01'},
+        plan: {status: 'active', workouts: [
+            {id: 'run-today', date: day, status: 'scheduled', duration: 1800, title: 'Threshold run',
+                family: 'threshold', sport: 'running', expectedRpe: 7, description: 'Comfortably hard.',
+                steps: [{duration: 600, power: .75}, {duration: 1200, power: 1.0}]},
+        ]},
+        snapshots: [],
+    });
+    const root = await launch('dashboard');
+    const start = root.querySelector('.overview-today [data-action="start-workout"]');
+    expect(start).not.toBeNull();
+    expect(start.textContent).toBe('Start run');
+    let engineAccepts = false;
+    const sub = xf.sub('ui:coaching:select', workout => { if(engineAccepts) db.workout = workout; });
+    xf.dispatch.mockClear();
+    start.click();
+    await settle();
+    expect(xf.dispatch.mock.calls.map(([event]) => event)).toEqual(['ui:coaching:select']);
+    engineAccepts = true;
+    xf.dispatch.mockClear();
+    start.click();
+    await settle();
+    expect(xf.dispatch.mock.calls.map(([event]) => event)).toEqual(['ui:coaching:select', 'ui:watchStart', 'ui:workoutStart']);
+    expect(window.location.hash).toBe('#/player');
+    xf.unsub('ui:coaching:select', sub);
+});

@@ -411,6 +411,35 @@ describe('training calendar', () => {
         expect(calendar.querySelector('img')).toBeNull();
     });
 
+    test('today\'s scheduled running session gets an indoor Start button on the run trainer', () => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-11-03T12:00:00Z'));
+        const calendar = new TrainingCalendar();
+        const date = '2026-11-03';
+        const data = {
+            profile: {timeZone: 'UTC', adultAthleteConfirmed: true, thresholdPace: 300},
+            plan: {status: 'active', workouts: []},
+            activities: [],
+        };
+        coachingData.mockReturnValue(data);
+        coachingService.mockReturnValue({data});
+        calendar.innerHTML = calendar.renderEntry({
+            id: 'coach-run',
+            name: 'Threshold run',
+            date,
+            source: 'coaching',
+            workout: {
+                id: 'run-1',
+                meta: {duration: 1800, category: 'Threshold', sportType: 'run'},
+                intervals: [{steps: [{duration: 1800, power: 1.0}]}],
+            },
+            coaching: {date, status: 'scheduled', sport: 'running', targetLoad: 20, expectedRpe: 7,
+                description: 'Comfortably hard.', steps: [{duration: 1800, power: 1.0}]},
+        });
+        const actions = calendar.querySelector('.training-calendar--entry-actions');
+        expect(actions.querySelector('[data-action="start"]')).not.toBeNull();
+        expect(calendar.textContent).toContain('Pace guide');
+    });
+
     // Storage cases protect lightweight references and prevent one calendar overwriting another.
     test('stores a library reference instead of copying a large course', () => {
         const course = {
