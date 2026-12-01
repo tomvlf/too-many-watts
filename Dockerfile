@@ -14,11 +14,9 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY . .
 ARG TOO_MANY_WATTS_BUILD_VERSION=development
 ARG TOO_MANY_WATTS_BUILD_REVISION=
-# Require passing tests before embedding the release label and building the app. Use the image
-# jest config: .dockerignore keeps .github/doc out of the build context, so the agent-routing
-# contract suite (test/agentic) cannot run here and is covered by the CI quality job instead.
+# Require passing tests before embedding the release label and building the app.
 # Security-header hashes must be regenerated whenever the built HTML changes.
-RUN npm test -- --config jest.config.image.js --runInBand \
+RUN npm test -- --runInBand \
     && node scripts/write-build-info.mjs src/platform/build-info.json \
     && npm run build \
     && node scripts/write-security-headers.mjs dist/index.html /app/security-headers.conf
