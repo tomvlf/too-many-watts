@@ -133,8 +133,11 @@ test('ride startup constructs the actual timer Worker with TrustedScriptURL and 
     expect(String(url)).toBe(new URL('/timer.js', window.location.href).href);
     expect(options).toEqual({type: 'module'});
     expect(page.tickListeners).toHaveLength(1);
-    page.tickListeners[0]({data: 'tick'});
-    expect(page.xf.dispatch).toHaveBeenCalledWith('watch:elapsed', watch.elapsed + 1);
+    // A tick only advances the clock by wall-clock seconds while the ride is started.
+    watch.state = 'started';
+    watch.startStamp = Date.now();
+    page.tickListeners[0]({data: {type: 'tick', ts: watch.startStamp + 1000}});
+    expect(page.xf.dispatch).toHaveBeenCalledWith('watch:elapsed', 1);
 });
 
 test('PWA registration from a separate chunk reuses the policy and reports no CSP failure', async () => {
