@@ -73,7 +73,7 @@ test('focus ring uses a token that holds >=3:1 on light surfaces and switches to
     expect(cyberpunk).toMatch(/#platform :focus-visible[^{]*{[^}]*outline:\s*3px solid var\(--tmw-focus-ring\)/);
     expect(platform).not.toMatch(/:focus[^{]*{[^}]*#87cfff/);
     // Schemes also apply to the ride cockpit (no data-route exclusion since it follows the theme).
-    const darkBlock = schemes.match(/body\\.platform-app\\[data-color-scheme="slate"\\],[\\s\\S]*?--tmw-focus-ring:\\s*var\\(--tmw-cyan\\)/);
+    const darkBlock = schemes.match(/body\.platform-app\[data-color-scheme="slate"\],[^{}]*\{[^{}]*--tmw-focus-ring:\s*var\(--tmw-cyan\)/);
     expect(darkBlock).toBeTruthy();
     for(const scheme of ['slate', 'charcoal', 'dusk', 'volt', 'graphite', 'plum']) {
 
