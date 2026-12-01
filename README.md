@@ -39,9 +39,9 @@ are the biggest things on screen, next to the interval countdown and the cadence
 asks for. A marker walks along the session profile so you always know what is left and what
 is next.
 
-**Structured sessions, not just a stopwatch.** 46 built-in workouts cover recovery, tempo,
-sweet spot, threshold, VO2 max, sprints and race prep, each with power and cadence targets.
-Import `.zwo` files, load `.FIT` courses, or build your own session in the workout editor.
+**Structured sessions, not just a stopwatch.** Built-in cycling and running workouts cover
+recovery, tempo, sweet spot, threshold, VO2 max, sprints and race prep. Import `.zwo` files,
+load `.FIT` courses, or build cycling and running sessions in the workout editor.
 
 **A Coach that works around your week.** Give it a goal, a date and the days you can train.
 It lays out the phases, picks the sessions and explains why — then adapts when life, illness
@@ -117,8 +117,8 @@ The Coach is a local rules engine, so you can always ask what it is thinking:
 - **Honest adaptation.** Missed sessions are reviewed rather than silently stacked onto
   later days, and upcoming training can be made easier without being made up elsewhere.
 - **Stated limits.** It needs your FTP and, ideally, some history. With little evidence it
-  stays conservative and says so. Running plans provide guidance and exports; structured
-  execution needs a trainer that accepts commands.
+  stays conservative and says so. Running plans provide pace guidance, executable run workouts,
+  local plan exports and treadmill-aware FIT recording; they do not issue trainer ERG commands.
 
 ## Your data stays in your browser
 

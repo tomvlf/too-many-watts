@@ -31,3 +31,13 @@ survives. Retired on 2026-11-29 (removal committed in `deb57eb`, folders restore
 - `proposals/backgrounds/` — background art proposals
 - `proposals/hr-zones-settings/` — heart-rate zones in Settings
 - `proposals/mobile-menu/` — mobile navigation "More" menu alternatives
+
+Retired on 2026-12-01 (records restored after repository cleanup):
+
+- `proposals/agentic-coding-review/` — repository agent-operating-system review
+- `proposals/ci-coverage-ratchet-failures/` — coverage ratchet and CodeQL fixes
+- `proposals/design-review/` — full-application design review
+- `proposals/dreeve-analysis-fit/` — progress-analysis fit assessment
+- `proposals/dreeve-maps-compatibility/` — Leaflet compatibility assessment
+- `proposals/menu-horizontal-scrollbar/` — mobile navigation layout investigation
+- `proposals/optional-leaflet-map/` — opt-in interactive map design

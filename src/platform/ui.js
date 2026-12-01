@@ -30,6 +30,8 @@ import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, 
 import { html, raw, setHTML, insertHTML } from '../html.js';
 import { renderActivityStreamData, loadLabels } from './activities.js';
 import { initInteractiveMaps } from '../views/interactive-map.js';
+import { fillHeatmap } from '../views/heatmap.js';
+import { initialSegmentFilters, fillSegments } from '../views/segments.js';
 import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.js';
 import { fillProgressAnalysis } from './progress-analysis.js';
 import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
@@ -37,6 +39,7 @@ import { putSegment, removeSegment } from '../storage/segments.js';
 import { safeDownloadName } from '../file.js';
 import { uuid } from '../storage/uuid.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
+import { renderRunningPaceGuide } from './running-pace-guide.js';
 import { ridePowerZone, rideTimeline, ridePosition, rideProfile, runTimeline, runProfile } from './ride.js';
 import { mountVersions, versionMarkup } from './version.js';
 import { requestPersistentStorage, storageStatus } from '../storage/persist.js';
@@ -57,6 +60,8 @@ const icons = {
     more: icon(`${dot(5.5, 12)}${dot(12, 12)}${dot(18.5, 12)}`),
     library: icon(`<path d="M9 6.5h11M9 12h11M9 17.5h11"/>${dot(4.5, 6.5)}${dot(4.5, 12)}${dot(4.5, 17.5)}`),
     progress: icon('<path d="M6 19v-6M12 19V6M18 19v-9"/>'),
+    heatmap: icon('<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>'),
+    segments: icon('<path d="M4 19c4.5-1 3.5-8 8-9.5S17.5 8 20 4.5"/><circle cx="4" cy="19" r="1.7"/><circle cx="20" cy="4.5" r="1.7"/>'),
     settings: icon('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
 };
 const devices = {
@@ -289,6 +294,8 @@ export async function launchPlatform(root) {
     let state;
     let stateVersion = 0;
     let powerCurvePeriod = 'allTime';
+    let heatmapSport = 'all';
+    let segmentFilters = initialSegmentFilters();
     const sensorStatus = {};
     const requestedDevices = new Set();
     /**
@@ -728,7 +735,9 @@ export async function launchPlatform(root) {
                 </div>
                 <dl class="workout-detail--metrics">${metrics.map(([label, value]) =>
                     html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>
-                <div class="workout-detail--actions">${action}${link('settings', 'Connect devices', 'button secondary')}</div>
+                <div class="workout-detail--actions">${action}${run
+                    ? '<a class="button secondary" href="#/pace-guide">Running pace guide</a>' : ''}
+                    ${link('settings', 'Connect devices', 'button secondary')}</div>
             </header>
             <section class="workout-detail--profile" aria-labelledby="workout-detail-profile-title">
                 <div class="workout-detail--section-head"><div><p class="eyebrow">Session shape</p>
@@ -780,6 +789,22 @@ export async function launchPlatform(root) {
                 ${state.powerDuration.map(effort => html`<tr><td>${time(effort.seconds)}</td><td>${number(effort.watts)}</td><td>${number(effort.wKg, 2)}</td></tr>`)}</tbody></table></div>`, '', true)}</div>` :
                 card('Training metrics', html`<p>Configure your Coach profile to calculate training-load and power metrics from your history. No inferred fitness score is shown without sufficient data.</p>`)}`;
         return html`${base}<div id="progress-analysis"></div>`;
+    }
+    /**
+     * Dedicated route heatmap page (#/heatmap, ported from Dreeve's /heatmap): all recorded GPS
+     * routes aggregated into grid cells. fillHeatmap loads the stored signatures and mounts the
+     * interactive map or the SVG fallback into the panel.
+     */
+    function heatmap(data) {
+        return html`<div id="heatmap-panel"></div>`;
+    }
+    /**
+     * Dedicated segments page (#/segments, ported from Dreeve's /segments; #/segments/<id> shows
+     * one segment's efforts). fillSegments loads the stored segments and activity routes and
+     * renders the sortable, filterable overview or the detail view into the panel.
+     */
+    function segments(data) {
+        return html`<div id="segments-panel"></div>`;
     }
     /**
      * Build the full-screen ride cockpit: a slim top bar, the workout power profile across the
@@ -1322,7 +1347,10 @@ export async function launchPlatform(root) {
         legacy.hidden = !['calendar', 'coach', 'editor'].includes(route);
         setHTML(content, route === 'player' ? player() : route === 'dashboard' ? dashboard(data) : route === 'library' ? renderLibrary(db.workouts, libraryFilters,
             {page: libraryPage, pageSize: mobile ? 6 : Infinity})
+            : route === 'pace-guide' ? renderRunningPaceGuide(data)
             : route === 'workout' ? details(data) : route === 'progress' ? progress(data)
+            : route === 'heatmap' ? heatmap(data)
+            : route === 'segments' ? segments(data)
                     : route === 'settings' ? settings()
                         : html``);
         updateRideBanner();
@@ -1331,6 +1359,13 @@ export async function launchPlatform(root) {
         if(route === 'player') updateRide();
         if(route === 'progress') {
             void fillProgressAnalysis(content.querySelector('#progress-analysis'), data, state, powerCurvePeriod);
+        }
+        if(route === 'heatmap') {
+            void fillHeatmap(content.querySelector('#heatmap-panel'), data, db.maps, heatmapSport);
+        }
+        if(route === 'segments') {
+            void fillSegments(content.querySelector('#segments-panel'), data,
+                {selectedId, maps: db.maps, filters: segmentFilters});
         }
     }
     /**
@@ -1462,14 +1497,31 @@ export async function launchPlatform(root) {
     }
 
     root.addEventListener('input', event => {
-        if(event.target.id !== 'workout-search') return;
-        libraryFilters.search = event.target.value;
-        libraryPage = 0;
-        const position = event.target.selectionStart;
-        render();
-        const input = root.querySelector('#workout-search');
-        input.focus();
-        input.setSelectionRange(position, position);
+        if(event.target.id === 'workout-search') {
+            libraryFilters.search = event.target.value;
+            libraryPage = 0;
+            const position = event.target.selectionStart;
+            render();
+            const input = root.querySelector('#workout-search');
+            input.focus();
+            input.setSelectionRange(position, position);
+            return;
+        }
+        if(event.target.id === 'segment-search') {
+            segmentFilters.search = event.target.value;
+            if(ready && route === 'segments' && !selectedId) {
+                void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+                    {maps: db.maps, filters: segmentFilters});
+            }
+            return;
+        }
+        if(event.target.id === 'segment-min-distance' || event.target.id === 'segment-max-distance') {
+            segmentFilters[event.target.id === 'segment-min-distance' ? 'minDistanceKm' : 'maxDistanceKm'] = event.target.value;
+            if(ready && route === 'segments' && !selectedId) {
+                void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+                    {maps: db.maps, filters: segmentFilters});
+            }
+        }
     });
     /**
      * Use one parent listener for replaceable page controls. Backup restoration requires a stopped
@@ -1503,6 +1555,18 @@ export async function launchPlatform(root) {
             libraryPage = 0;
             render();
             root.querySelector(`#${event.target.id}`).focus();
+            return;
+        }
+        const segmentField = {
+            'segment-last-from': 'lastFrom', 'segment-last-to': 'lastTo',
+        }[event.target.id];
+        if(segmentField || event.target.id === 'segment-efforts-only') {
+            if(segmentField) segmentFilters[segmentField] = event.target.value;
+            else segmentFilters.effortsOnly = event.target.checked;
+            if(ready && route === 'segments' && !selectedId) {
+                void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+                    {maps: db.maps, filters: segmentFilters});
+            }
             return;
         }
         if(event.target.name === 'hrZoneModel') {
@@ -1541,6 +1605,34 @@ export async function launchPlatform(root) {
             if(ready && route === 'progress') {
                 void fillProgressAnalysis(content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
             }
+            return;
+        }
+        if(event.target.matches('[data-action="heatmap-sport"]')) {
+            heatmapSport = String(event.target.value || 'all');
+            if(ready && route === 'heatmap') {
+                void fillHeatmap(content.querySelector('#heatmap-panel'), coachingData(), db.maps, heatmapSport);
+            }
+            return;
+        }
+        const sortButton = event.target.closest('[data-segment-sort]');
+        if(sortButton) {
+            const key = sortButton.dataset.segmentSort;
+            if(segmentFilters.sort === key) segmentFilters.sortDir = segmentFilters.sortDir === 'asc' ? 'desc' : 'asc';
+            else { segmentFilters.sort = key; segmentFilters.sortDir = 'asc'; }
+            if(ready && route === 'segments' && !selectedId) {
+                void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+                    {maps: db.maps, filters: segmentFilters});
+                root.querySelector(`[data-segment-sort="${key}"]`)?.focus();
+            }
+            return;
+        }
+        if(event.target.closest('[data-segment-reset]')) {
+            segmentFilters = initialSegmentFilters();
+            if(ready && route === 'segments' && !selectedId) {
+                void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+                    {maps: db.maps, filters: segmentFilters});
+            }
+            root.querySelector('#segment-search')?.focus();
             return;
         }
         if(event.target.id === 'restore-backup') {
@@ -1933,6 +2025,10 @@ export async function launchPlatform(root) {
                 if(ready && route === 'progress') {
                     void fillProgressAnalysis(content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
                 }
+                if(ready && route === 'segments') {
+                    void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+                        {selectedId, maps: db.maps, filters: segmentFilters});
+                }
             });
             return;
         }
@@ -1955,7 +2051,7 @@ export async function launchPlatform(root) {
                     throw new Error('This activity has no recorded GPS route to save as a segment.');
                 }
                 await putSegment({id: uuid(), name, latlngs});
-                report(`Segment "${name}" saved. It appears on the Progress page.`);
+                report(`Segment "${name}" saved. It appears on the Progress and Segments pages.`);
                 if(ready && route === 'progress') {
                     void fillProgressAnalysis(content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
                 } else if(ready) render();

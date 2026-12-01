@@ -149,7 +149,7 @@ export function renderActivityDetails(activity, profile = null) {
         </details>
         <details class="activity-details segment-creator">
             <summary>Save route as segment</summary>
-            <p class="muted">Turn this ride's GPS route into a named segment to compare efforts on it (shown on Progress).</p>
+            <p class="muted">Turn this ride's GPS route into a named segment to compare efforts on it (shown on Progress and Segments).</p>
             <div class="button-row">
                 <input type="text" maxlength="80" placeholder="Segment name" aria-label="Segment name">
                 <button type="button" data-action="segment-create" data-activity-id="${segmentId}">Save segment</button>

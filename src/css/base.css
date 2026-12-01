@@ -1936,6 +1936,22 @@ navigation-action {
     font-size: 1.4em;
     font-weight: bold;
 }
+workout-editor[data-sport="run"] .editor--cycle-only,
+workout-editor[data-sport="run"] .editor--row .ramp,
+workout-editor[data-sport="run"] .editor--row .slope,
+workout-editor[data-sport="run"] .editor--row .cadence {
+    display: none;
+}
+workout-editor[data-sport="run"] .editor--row {
+    grid-template-columns: 10% repeat(3, 30%);
+}
+.editor--status {
+    max-width: 48em;
+    margin: 1em auto;
+    padding: 0 1em;
+}
+.editor--status[data-state="success"] { color: var(--green); }
+.editor--status[data-state="error"] { color: var(--red); }
 
 .editor--header {
     font-size: 1em;

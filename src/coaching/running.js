@@ -34,6 +34,23 @@ export const RUN_WALK_STAGES = Object.freeze([[60, 90], [90, 60], [120, 60], [18
  */
 export const isRunWorkout = workout => workout?.meta?.sportType === 'run';
 
+/** Named guides used by the compact running pace reference and workout guidance. */
+export const RUN_PACE_GUIDES = Object.freeze([
+    ['Recovery', RUN_FAMILIES.recovery.power, 'Very easy movement or recovery between hard days.'],
+    ['Easy', RUN_FAMILIES.endurance.power, 'Conversational aerobic running and long-run work.'],
+    ['Threshold', RUN_FAMILIES.threshold.power, 'Comfortably hard sustained work or cruise intervals.'],
+    ['Intervals', RUN_FAMILIES.aerobic.power, 'Repeated high-aerobic efforts with recovery.'],
+    ['Repetitions', RUN_FAMILIES.sprint.power, 'Short, fast repetitions with enough easy recovery.'],
+]);
+
+/** Resolve the guide in display order, retaining threshold-speed fractions as the source of truth. */
+export function runningPaceGuide(thresholdPace) {
+    if(!(thresholdPace > 0)) return [];
+    return RUN_PACE_GUIDES.map(([name, intensity, description]) => ({
+        name, intensity, description, pace: paceForIntensity(thresholdPace, intensity),
+    }));
+}
+
 const QUALITY = Object.freeze({
     threshold: {on: [300, 300, 480, 480, 600], reps: [3, 4, 3, 4, 3], rest: on => Math.max(60, Math.round(on / 5)),
         share: 'runThresholdWeeklyShare'},

@@ -2,7 +2,7 @@
  * Heatmap cell aggregation/projection and the milestones timeline.
  */
 
-import { aggregateCells, cellCenter, heatmapView } from '../../src/analysis/heatmap.js';
+import { aggregateCells, cellBounds, cellCenter, heatmapView, summarizeCells } from '../../src/analysis/heatmap.js';
 import { milestones } from '../../src/analysis/milestones.js';
 import { cellsFor } from '../../src/activity/route-signature.js';
 
@@ -32,6 +32,28 @@ test('heatmapView projects cells into rects scaled by visit count', () => {
         expect(r.size).toBeGreaterThan(0);
     }
     expect(heatmapView(new Map())).toEqual({rects: [], max: 0, width: 320, height: 220});
+});
+
+test('cellBounds returns the cell\'s [[south, west], [north, east]] in degrees', () => {
+    const route = [[52.37, 4.89], [52.38, 4.90]];
+    const cell = cellsFor(route)[0];
+    const [[south, west], [north, east]] = cellBounds(cell);
+    expect(north - south).toBeCloseTo(0.001, 6);
+    expect(east - west).toBeCloseTo(0.001, 6);
+    expect(south).toBeLessThanOrEqual(52.37);
+    expect(north).toBeGreaterThan(52.37);
+    expect(west).toBeLessThanOrEqual(4.89);
+    expect(east).toBeGreaterThan(4.89);
+    // cellCenter is the south-west corner of the same cell
+    expect(cellCenter(cell)).toEqual([south, west]);
+});
+
+test('summarizeCells counts covered cells, total visits and the max', () => {
+    const counts = aggregateCells([{cells: [1, 2, 3]}, {cells: [2, 3]}, {cells: [3]}]);
+    expect(summarizeCells(counts)).toEqual({cells: 3, visits: 6, max: 3});
+    expect(summarizeCells(new Map())).toEqual({cells: 0, visits: 0, max: 0});
+    expect(summarizeCells(new Map([[1, 0], [2, -1], [3, 2]]))).toEqual({cells: 1, visits: 2, max: 2});
+    expect(summarizeCells(null)).toEqual({cells: 0, visits: 0, max: 0});
 });
 
 const rides = [

@@ -237,6 +237,18 @@ body.platform-app, body:has(.auth-screen) { margin: 0; background: var(--platfor
 #platform .interactive-map-zoom { width: 28px; height: 28px; padding: 0; border: 1px solid var(--platform-border); border-radius: 6px; background: var(--platform-surface); color: var(--platform-text); font-size: 16px; line-height: 1; cursor: pointer; }
 #platform .interactive-map-zoom:hover { background: var(--platform-panel); }
 #platform .interactive-map-attribution { position: absolute; right: 4px; bottom: 2px; z-index: 1001; padding: 0 4px; border-radius: 4px; background: rgba(16, 24, 32, 0.72); color: #cfd8e3; font-size: 10px; }
+
+/* Route heatmap page (#/heatmap, src/views/heatmap.js): toolbar, legend and the map/fallback host. */
+#platform .heatmap-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+#platform .heatmap-toolbar .stats { margin: 0; }
+#platform .heatmap-toolbar .analysis-period { margin-bottom: 0; }
+#platform .heatmap-legend { display: flex; align-items: center; gap: 3px; margin: 6px 0 8px; color: var(--platform-muted); font-size: 12px; }
+#platform .heatmap-legend .heatmap-swatch { width: 12px; height: 12px; margin-right: 0; border-radius: 3px; }
+#platform .heatmap-map { position: relative; display: block; width: 100%; height: 420px; border: 1px solid var(--platform-border); border-radius: 10px; overflow: hidden; background: #101820; }
+#platform .heatmap-map .leaflet-container { background: #101820; font: inherit; }
+#platform .heatmap-map .analysis-chart { margin: 0; border: 0; border-radius: 0; }
+#platform .heatmap-map .analysis-chart svg { height: 100%; }
+#platform .mobile-app .heatmap-map { height: 320px; }
 #platform .settings-text { width: min(100%, 320px); padding: 6px 8px; border: 1px solid var(--platform-border); border-radius: 6px; background: var(--platform-surface); color: var(--platform-text); font-size: 13px; }
 .device-buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
 #platform .device-buttons button { flex: 1; min-width: 125px; flex-direction: column; font-size: 13px; }
@@ -500,6 +512,26 @@ coaching-panel [hidden] { display: none !important; }
 .coach-upcoming li:first-child { border-top: 0; }
 .coach-upcoming li > span:first-child { color: var(--platform-muted); font-size: 13px; }
 .coach-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.plan-export-actions { align-items: center; grid-template-columns: repeat(auto-fit, minmax(150px, max-content)); }
+.plan-print-document { display: none; }
+.running-pace-guide--head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.running-pace-guide--source { display: grid; grid-template-columns: 1fr auto; gap: 4px 24px; margin: 24px 0 8px; padding: 16px; border: 1px solid var(--platform-border); border-radius: 12px; background: var(--platform-surface); }
+.running-pace-guide--source span { color: var(--platform-muted); }
+.running-pace-guide--source strong { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 28px; }
+.running-pace-guide--zones { margin: 0; }
+.running-pace-guide--zones > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; padding: 16px 0; border-top: 1px solid var(--platform-border); }
+.running-pace-guide--zones dt { display: grid; gap: 4px; }
+.running-pace-guide--zones dt span, .running-pace-guide--zones dd small { color: var(--platform-muted); }
+.running-pace-guide--zones dd { display: grid; justify-items: end; gap: 2px; margin: 0; font-size: 22px; font-weight: 700; }
+.running-pace-guide--zones dd small { font-size: 11px; font-weight: 500; }
+.running-pace-guide--empty { padding: 30px 0 10px; text-align: center; }
+@media (max-width: 700px) {
+    .running-pace-guide--head { align-items: stretch; flex-direction: column; }
+    .running-pace-guide--source { grid-template-columns: minmax(0, 1fr); }
+    .running-pace-guide--source strong { grid-row: auto; grid-column: auto; font-size: 24px; }
+    .running-pace-guide--zones > div { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+    .running-pace-guide--zones dd { font-size: 18px; }
+}
 .coach-ftp { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--platform-border); }
 .coach-ftp label { margin: 0 0 6px; }
 .coach-ftp--row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -1096,6 +1128,28 @@ body.mobile-app[data-route="devices"] #legacy-slot .device-card--cont { padding:
 #platform .milestone-list li .muted { flex: 1; min-width: 0; }
 #platform .segment-creator .button-row { align-items: center; }
 #platform .segment-creator input { flex: 1; min-width: 0; }
+/* Segments page (#/segments): sortable overview table and filter panel. */
+#platform .segments-sort { display: inline-flex; align-items: center; gap: 4px; margin: -4px 0; padding: 4px 2px; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+#platform .segments-sort:hover, #platform .segments-sort:focus-visible { color: var(--platform-accent); }
+#platform .segments-sort-icon { font-size: 9px; color: var(--platform-muted); }
+#platform .segments-actions-col { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#platform .segments-efforts-only { display: flex; align-items: center; gap: 8px; }
+#platform .segments-page .panel { margin-bottom: 24px; }
 @media (max-width: 700px) {
     #platform .segment-list li, #platform .milestone-list li { flex-wrap: wrap; row-gap: 4px; }
+}
+
+@media print {
+    .printing-coach-plan { background: #fff !important; color: #111 !important; }
+    .printing-coach-plan * { visibility: hidden !important; }
+    .printing-coach-plan .plan-print-document,
+    .printing-coach-plan .plan-print-document * { visibility: visible !important; }
+    .printing-coach-plan .plan-print-document { position: absolute; inset: 0; display: block !important; max-width: none; padding: 18px; color: #111; }
+    .plan-print-document header { margin-bottom: 16px; }
+    .plan-print-document h1 { margin: 0; font-size: 24pt; }
+    .plan-print-document p { margin: 4px 0; }
+    .plan-print-document table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+    .plan-print-document th, .plan-print-document td { padding: 5px; border: 1px solid #bbb; text-align: left; vertical-align: top; }
+    .plan-print-document thead { display: table-header-group; }
+    .plan-print-document tr { break-inside: avoid; }
 }

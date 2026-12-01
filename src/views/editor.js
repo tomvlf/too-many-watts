@@ -11,9 +11,12 @@
 
 import { print,  xf, equals, exists, empty, first, second, last, toFixed } from '../functions.js';
 import { models, } from '../models/models.js';
+import { db } from '../db.js';
+import { coachingData } from '../coaching/service.js';
+import { formatPace, parsePace, paceForIntensity } from '../coaching/running.js';
 import { formatTime } from '../utils.js';
 import { zwo } from '../workouts/zwo.js';
-import { fileHandler } from '../file.js';
+import { fileHandler, safeDownloadName } from '../file.js';
 import { uuid } from '../storage/uuid.js';
 import { html, insertHTML } from '../html.js';
 
@@ -21,6 +24,34 @@ import { html, insertHTML } from '../html.js';
 function stringToSeconds(str) {
     const values = str.split(':').map(Number);
     return first(values) * 60 + second(values);
+}
+
+const unit = () => db.measurement === 'imperial' ? 'imperial' : 'metric';
+
+/** Decode a running target entered as threshold-speed percent or as a displayed pace. */
+export function decodeRunTarget(value, thresholdPace) {
+    const text = String(value ?? '').trim();
+    const percent = /^(\d+(?:\.\d+)?)\s*%$/.exec(text);
+    if(percent) {
+        const intensity = Number(percent[1]) / 100;
+        if(intensity > 0 && intensity <= 3) return intensity;
+        throw new Error('Run effort must be above 0% and at most 300%.');
+    }
+    const pace = parsePace(text);
+    if(pace == null) throw new Error('Enter a run pace as minutes:seconds or an effort such as 80%.');
+    if(!(thresholdPace > 0)) throw new Error('Set a threshold pace before entering an absolute run pace.');
+    const secondsPerKm = unit() === 'imperial' ? pace / 1.609344 : pace;
+    const intensity = thresholdPace / secondsPerKm;
+    if(intensity > 0 && intensity <= 3) return intensity;
+    throw new Error('Run pace is outside the supported target range.');
+}
+
+/** Display a run target as pace when possible, or as threshold-speed percent otherwise. */
+export function encodeRunTarget(intensity, thresholdPace) {
+    if(thresholdPace > 0 && intensity > 0) {
+        return formatPace(paceForIntensity(thresholdPace, intensity), unit()).split('/')[0];
+    }
+    return `${Math.round((intensity || 0) * 100)}%`;
 }
 
 // Remove display units such as "%" while retaining digits, minus signs, and decimals.
@@ -157,6 +188,10 @@ function Row(args = {}) {
         state.power = percentage;
         state.powerZone = models.ftp.percentageToZone(state.power);
     }
+    function setPowerFraction(value) {
+        state.power = value;
+        state.powerZone = models.ftp.percentageToZone(value);
+    }
 
     // A missing ramp end clears the ramp, turning the row back into a steady interval.
     function setRamp(value) {
@@ -233,7 +268,10 @@ function Row(args = {}) {
     }
 
     // Choose a steady step or a sequence approaching the row's ramp-end power.
-    function toInterval(row = state) {
+    function toInterval(row = state, {run = false} = {}) {
+        if(run) return {duration: row.duration, steps: [{
+            duration: row.duration, power: row.power,
+        }]};
         if(exists(row.ramp)) {
             return { duration: row.duration, steps: toRamp(row), };
         } else {
@@ -292,6 +330,7 @@ function Row(args = {}) {
         getRamp,
         getSlope,
         getCadence,
+        setPowerFraction,
         set,
         get,
         switchSelect,
@@ -335,7 +374,7 @@ function Selection(args = {}) {
 }
 
 // Holds workout metadata and ordered rows; saving assembles a workout in memory.
-function Editor() {
+export function Editor() {
     const rows = [];
 
     let workout = {
@@ -344,7 +383,7 @@ function Editor() {
             author: 'Too Many Watts',
             category: 'SweetSpot',
             description: 'Best workout ever!',
-            type: 'bike',
+            sportType: 'bike',
         },
         intervals: [],
     };
@@ -373,6 +412,18 @@ function Editor() {
     function getDescription(value) {
         return workout.meta.description;
     }
+    function setSport(value) {
+        workout.meta.sportType = value === 'run' ? 'run' : 'bike';
+    }
+    function getSport() {
+        return workout.meta.sportType === 'run' ? 'run' : 'bike';
+    }
+    function setThresholdPace(value) {
+        workout.meta.thresholdPace = Number.isFinite(value) && value > 0 ? value : null;
+    }
+    function getThresholdPace() {
+        return workout.meta.thresholdPace;
+    }
     // Duplicate selected rows (unselected copies), or add one default row if none is selected.
     // Return only the new rows so the view can append them without rebuilding the table.
     function add() {
@@ -392,6 +443,7 @@ function Editor() {
 
         if(empty(addition)) {
             const row = Row();
+            if(getSport() === 'run' && row.getPower() === 0) row.setPowerFraction(.8);
             rows.push(row);
             addition.push(row);
         }
@@ -410,14 +462,15 @@ function Editor() {
         }, {duration: 0});
 
         const intervals = rows.reduce((acc, row) => {
-            acc.push(row.toInterval());
+            acc.push(row.toInterval(undefined, {run: getSport() === 'run'}));
             return acc;
         }, []);
 
         workout.meta = Object.assign(workout.meta, meta);
-        workout.intervals = Object.assign(workout.intervals, intervals);
+        workout.intervals = intervals;
 
         print.log(workout);
+        return workout;
     }
     function format(args = {}) {
         return toZwo(workout);
@@ -436,6 +489,10 @@ function Editor() {
         getCategory,
         setDescription,
         getDescription,
+        setSport,
+        getSport,
+        setThresholdPace,
+        getThresholdPace,
         add,
         remove,
         save,
@@ -452,6 +509,9 @@ function Editor() {
  */
 function RowView(args = {}) {
     const model = args.model;
+    const sport = args.sport || (() => 'bike');
+    const thresholdPace = args.thresholdPace || (() => null);
+    let runTargetText = null;
 
     const selectors = {
         select: '.select',
@@ -501,8 +561,7 @@ function RowView(args = {}) {
         $slope.addEventListener(`input`, onSlope.bind(this), signal);
         $cadence.addEventListener(`input`, onCadence.bind(this), signal);
 
-        renderPowerZone();
-        renderRampZone();
+        refresh();
     }
     function disconnect() {
         abortController.abort();
@@ -540,8 +599,21 @@ function RowView(args = {}) {
         model.setDuration(e.target.value);
     }
     function onPower(e) {
-        model.setPower(e.target.value);
-        renderPowerZone();
+        runTargetText = sport() === 'run' ? e.target.value : null;
+        applyPower(e.target.value);
+    }
+    function applyPower(value) {
+        try {
+            if(sport() === 'run') {
+                model.setPowerFraction(decodeRunTarget(value, thresholdPace()));
+            } else {
+                model.setPower(value);
+            }
+            $power.setCustomValidity('');
+            renderPowerZone();
+        } catch(error) {
+            $power.setCustomValidity(error.message);
+        }
     }
     function onRamp(e) {
         model.setRamp(e.target.value);
@@ -552,6 +624,22 @@ function RowView(args = {}) {
     }
     function onCadence(e) {
         model.setCadence(e.target.value);
+    }
+    function refresh() {
+        const running = sport() === 'run';
+        if(running) {
+            $power.value = runTargetText || encodeRunTarget(model.getPower(), thresholdPace());
+            $power.setAttribute('aria-label', 'Target pace or threshold-speed percentage');
+        } else {
+            $power.value = model.toView(model.get()).power;
+            $power.setAttribute('aria-label', 'Power as a percentage of FTP');
+        }
+        renderPowerZone();
+        renderRampZone();
+    }
+    function refreshThreshold() {
+        if(sport() === 'run' && runTargetText) applyPower(runTargetText);
+        if(!$power.validationMessage) refresh();
     }
     // Build inputs from the field helpers' numeric display strings, not raw descriptions.
     function template(data) {
@@ -589,6 +677,9 @@ function RowView(args = {}) {
         disconnect,
         template,
         build,
+        refresh,
+        refreshThreshold,
+        root: () => $root,
     });
 }
 
@@ -602,6 +693,9 @@ class WorkoutEditor extends HTMLElement {
             author: '.editor--author',
             category: '.editor--category',
             description: '.editor--description',
+            sport: '.editor--sport',
+            threshold: '.editor--threshold-pace',
+            status: '.editor--status',
             body: '.editor--body',
             add: '.editor--add',
             remove: '.editor--remove',
@@ -621,6 +715,9 @@ class WorkoutEditor extends HTMLElement {
         this.$author = this.$root.querySelector(this.selectors.author);
         this.$category = this.$root.querySelector(this.selectors.category);
         this.$description = this.$root.querySelector(this.selectors.description);
+        this.$sport = this.$root.querySelector(this.selectors.sport);
+        this.$threshold = this.$root.querySelector(this.selectors.threshold);
+        this.$status = this.$root.querySelector(this.selectors.status);
         this.$body = this.$root.querySelector(this.selectors.body);
         this.$add = this.$root.querySelector(this.selectors.add);
         this.$remove = this.$root.querySelector(this.selectors.remove);
@@ -633,6 +730,8 @@ class WorkoutEditor extends HTMLElement {
         this.$author.addEventListener(`input`, this.onAuthor.bind(this), this.signal);
         this.$category.addEventListener(`input`, this.onCategory.bind(this), this.signal);
         this.$description.addEventListener(`input`, this.onDescription.bind(this), this.signal);
+        this.$sport.addEventListener(`change`, this.onSport.bind(this), this.signal);
+        this.$threshold.addEventListener(`input`, this.onThresholdPace.bind(this), this.signal);
         this.$add.addEventListener(`pointerup`, this.onAdd.bind(this), this.signal);
         this.$remove.addEventListener(`pointerup`, this.onRemove.bind(this), this.signal);
         this.$save.addEventListener(`pointerup`, this.onSave.bind(this), this.signal);
@@ -642,8 +741,14 @@ class WorkoutEditor extends HTMLElement {
         this.$author.value = this.editor.getAuthor();
         this.$category.value = this.editor.getCategory();
         this.$description.value = this.editor.getDescription();
+        const savedPace = coachingData()?.profile?.thresholdPace;
+        if(savedPace > 0) {
+            this.editor.setThresholdPace(savedPace);
+            this.$threshold.value = formatPace(savedPace, unit()).split('/')[0];
+        }
 
         this.onAdd();
+        this.syncSport();
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -673,6 +778,40 @@ class WorkoutEditor extends HTMLElement {
     onDescription(e) {
         this.editor.setDescription(e.target.value);
     }
+    onSport(e) {
+        this.editor.setSport(e.target.value);
+        if(this.editor.getSport() === 'run') {
+            for(const row of this.rows.values()) {
+                if(row.root()?.querySelector('.power')?.value === '0%') {
+                    row.root().querySelector('.power').value = '80%';
+                    row.root().querySelector('.power').dispatchEvent(new Event('input', {bubbles: true}));
+                }
+            }
+        }
+        this.syncSport();
+    }
+    onThresholdPace(e) {
+        const text = e.target.value.trim();
+        try {
+            const displayed = text ? parsePace(text) : null;
+            if(text && displayed == null) throw new Error('Enter threshold pace as minutes:seconds, e.g. 5:00.');
+            const secondsPerKm = displayed == null ? null : unit() === 'imperial' ? displayed / 1.609344 : displayed;
+            this.editor.setThresholdPace(secondsPerKm);
+            e.target.setCustomValidity('');
+            for(const row of this.rows.values()) row.refreshThreshold();
+        } catch(error) {
+            e.target.setCustomValidity(error.message);
+        }
+    }
+    syncSport() {
+        const running = this.editor.getSport() === 'run';
+        this.$root.dataset.sport = running ? 'run' : 'bike';
+        this.$sport.value = running ? 'run' : 'bike';
+        this.$threshold.closest('.editor--form--group').hidden = !running;
+        this.$root.querySelector('.editor--target-label').textContent = running
+            ? 'Pace / effort' : 'Power';
+        for(const row of this.rows.values()) row.refresh();
+    }
     // Append views for the model's new/copied rows, then refresh cumulative times.
     onAdd(e) {
         // const rowModel = this.editor.add();
@@ -688,7 +827,11 @@ class WorkoutEditor extends HTMLElement {
         const rowModels = this.editor.add();
 
         rowModels.forEach(rowModel => {
-            const rowView = RowView({model: rowModel});
+            const rowView = RowView({
+                model: rowModel,
+                sport: () => this.editor.getSport(),
+                thresholdPace: () => this.editor.getThresholdPace(),
+            });
             this.rows.set(this.rows.size, rowView);
             insertHTML(this.$body, 'beforeend', rowView.build());
             const $row = this.$body.lastChild;
@@ -712,18 +855,19 @@ class WorkoutEditor extends HTMLElement {
             this.setTime();
         }
     }
-    // Validation is not implemented here yet; the requested save/download runs directly.
     validate(fn) {
-        // const { isValid, errors } = this.editor.validate();
-        // if(isValid) {
-        //     fn();
-        // } else {
-        //     this.onError(errors);
-        // }
-
-        fn();
+        const invalid = this.$root.querySelector('input:invalid, select:invalid');
+        if(invalid) {
+            this.onError(invalid.validationMessage || 'Complete the highlighted workout field.');
+            invalid.reportValidity?.();
+            return;
+        }
+        Promise.resolve(fn()).catch(error => this.onError(error.message || 'Workout action failed.'));
     }
-    onError(errors) {
+    onError(error) {
+        this.$status.textContent = error;
+        this.$status.dataset.state = 'error';
+        this.$status.setAttribute('role', 'alert');
     }
     onSave() {
         this.validate(this.save.bind(this));
@@ -731,20 +875,30 @@ class WorkoutEditor extends HTMLElement {
     onDownload() {
         this.validate(this.download.bind(this));
     }
-    save() {
-        this.editor.save();
+    async save() {
+        const workout = this.editor.save();
+        await models.workouts.save(workout);
+        db.workouts = db.workouts.some(item => item.id === workout.id)
+            ? db.workouts.map(item => item.id === workout.id ? workout : item)
+            : [...db.workouts, workout];
+        this.$status.textContent = 'Workout saved to your local library.';
+        this.$status.dataset.state = 'success';
+        this.$status.setAttribute('role', 'status');
     }
     // Assemble current edits and ask the browser to download a named .zwo text file.
     download() {
         this.editor.save();
         const file = this.editor.format({format: 'zwo'});
-        const name = `${this.editor.getName()}.zwo`;
+        const name = safeDownloadName(`${this.editor.getName()}.zwo`);
         print.log(file);
-        fileHandler.download()(file, name, fileHandler.Type.TextPlain);
+        fileHandler.download()(file, name, 'application/xml;charset=utf-8');
+        this.$status.textContent = `${this.editor.getSport() === 'run' ? 'Running' : 'Cycling'} ZWO downloaded.`;
+        this.$status.dataset.state = 'success';
+        this.$status.setAttribute('role', 'status');
     }
 }
 
 customElements.define('workout-editor', WorkoutEditor);
 
-export { Editor };
+export { WorkoutEditor };
 

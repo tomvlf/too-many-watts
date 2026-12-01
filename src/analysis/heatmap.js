@@ -29,6 +29,25 @@ export function cellCenter(cell) {
     return [(latIndex * CELL_SIZE - LAT_OFFSET) / 100_000, (lngIndex * CELL_SIZE - LNG_OFFSET) / 100_000];
 }
 
+/** Geographic bounds [[south, west], [north, east]] of one cell key, in degrees. */
+export function cellBounds(cell) {
+    const [lat, lng] = cellCenter(cell);
+    const size = CELL_SIZE / 100_000;
+    return [[lat, lng], [lat + size, lng + size]];
+}
+
+/** Summary of a cell-count map: covered cells, total visits and the most-ridden cell's count. */
+export function summarizeCells(counts) {
+    let cells = 0, visits = 0, max = 0;
+    for(const count of counts?.values?.() ?? []) {
+        if(!Number.isInteger(count) || count <= 0) continue;
+        cells += 1;
+        visits += count;
+        if(count > max) max = count;
+    }
+    return {cells, visits, max};
+}
+
 /**
  * Project cell centers into an SVG viewBox, preserving aspect via a simple equirectangular
  * projection scaled to fit. Returns {rects: [{x, y, size, count}], max, width, height}.

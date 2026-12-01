@@ -109,7 +109,7 @@ export async function loadLeaflet() {
 }
 
 /** Zoom buttons and tile attribution, built through the html helpers outside Leaflet's DOM. */
-function addMapChrome(container, map, tileLayerUrl) {
+export function addMapChrome(container, map, tileLayerUrl) {
     insertHTML(container, 'beforeend', html`<div class="interactive-map-controls">
         <button type="button" class="interactive-map-zoom" data-map-zoom="in" aria-label="Zoom in">+</button>
         <button type="button" class="interactive-map-zoom" data-map-zoom="out" aria-label="Zoom out">−</button>

@@ -7,9 +7,12 @@ export const routes = Object.freeze({
     calendar: ['Training calendar', 'Make room for progress'],
     coach: ['Coach', 'Guidance grounded in your training'],
     library: ['Workout library', 'Find your next session'],
+    'pace-guide': ['Running pace guide', 'One reference for every run'],
     workout: ['Workout details', 'Know the work ahead'],
     player: ['Ride', 'One interval at a time'],
     progress: ['Progress', 'Consistency, made visible'],
+    heatmap: ['Route heatmap', 'Every recorded route, at a glance'],
+    segments: ['Segments', 'Your segments, your records'],
     settings: ['Settings', 'Your profile, devices and integrations'],
 });
 
@@ -21,7 +24,7 @@ export const mobileTabs = Object.freeze([
 ]);
 
 export const moreRoutes = Object.freeze([
-    'library', 'progress', 'settings',
+    'library', 'progress', 'heatmap', 'segments', 'settings',
 ]);
 
 /** Retired routes that now live inside another page. */

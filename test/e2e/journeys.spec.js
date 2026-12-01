@@ -6,6 +6,7 @@
  * ids and data attributes over positional ones; pages are addressed by their hash routes.
  */
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test.describe('Too Many Watts headless smoke journeys (no paired devices)', () => {
     test('library filters change the visible workout cards and a card opens its detail view', async ({page}) => {
@@ -95,10 +96,36 @@ test.describe('Too Many Watts headless smoke journeys (no paired devices)', () =
         await expect(editor.locator('.editor--body .editor--row').first()).toBeVisible();
     });
 
+    test('running pace guide and run editor provide a complete local handoff', async ({page}) => {
+        await page.goto('/#/library');
+        await page.getByRole('link', {name: 'Running pace guide'}).click();
+        await expect(page).toHaveURL(/#\/pace-guide$/);
+        await expect(page.locator('#route-title')).toContainText('Running pace guide');
+        await expect(page.locator('.running-pace-guide')).toContainText('No absolute running paces yet');
+
+        await page.goto('/#/editor');
+        const editor = page.locator('workout-editor#view--workouts-editor');
+        await editor.locator('.editor--sport').selectOption('run');
+        await expect(editor).toHaveAttribute('data-sport', 'run');
+        await expect(editor.locator('.editor--target-label')).toHaveText('Pace / effort');
+        await expect(editor.locator('.editor--ramp').first()).toBeHidden();
+        await editor.locator('.editor--threshold-pace').fill('5:00');
+        await editor.locator('.editor--body .power').fill('4:30');
+
+        const downloadPromise = page.waitForEvent('download');
+        await editor.locator('.editor--download').click();
+        const download = await downloadPromise;
+        const content = await readFile(await download.path(), 'utf8');
+        expect(download.suggestedFilename()).toMatch(/\.zwo$/);
+        expect(content).toContain('<sportType>run</sportType>');
+        expect(content).toContain('Power="1.111');
+        expect(content).not.toMatch(/Slope=|Cadence=/);
+    });
+
     test('visits every smoke route and reloads without uncaught page errors', async ({page}) => {
         const pageErrors = [];
         page.on('pageerror', error => pageErrors.push(error.message));
-        for(const route of ['/', '/#/library', '/#/settings', '/#/coach', '/#/editor', '/#/calendar', '/#/progress']) {
+        for(const route of ['/', '/#/library', '/#/settings', '/#/coach', '/#/editor', '/#/pace-guide', '/#/calendar', '/#/progress']) {
             await page.goto(route);
             await expect(page.locator('#platform')).toBeVisible();
             await expect(page.locator('#route-title')).toBeVisible();

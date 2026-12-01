@@ -428,11 +428,24 @@
                         <form action="">
                             <div class="editor--meta">
                                 <div class="editor--form--group">
+                                    <label class="editor--label" for="editor-sport">Sport:</label>
+                                    <select class="editor--sport editor--input" id="editor-sport" name="sport">
+                                        <option value="bike">Cycling</option>
+                                        <option value="run">Running</option>
+                                    </select>
+                                </div>
+                                <div class="editor--form--group editor--run-only" hidden>
+                                    <label class="editor--label" for="editor-threshold-pace">Threshold pace:</label>
+                                    <input class="editor--threshold-pace editor--input" id="editor-threshold-pace"
+                                           name="thresholdPace" type="text" inputmode="numeric"
+                                           placeholder="e.g. 5:00">
+                                </div>
+                                <div class="editor--form--group">
                                     <label class="editor--label"
                                            for="name">Name:</label>
                                     <input class="editor--name editor--input"
                                            name="name"
-                                           type="text" />
+                                           type="text" required />
                                 </div>
                                 <div class="editor--form--group">
                                     <label class="editor--label"
@@ -464,10 +477,10 @@
                                         <div class="editor--th"></div>
                                         <div class="editor--th">Time</div>
                                         <div class="editor--th">Duration</div>
-                                        <div class="editor--th">Power</div>
-                                        <div class="editor--th">Ramp</div>
-                                        <div class="editor--th">Slope</div>
-                                        <div class="editor--th">Cadence</div>
+                                        <div class="editor--th editor--target-label">Power</div>
+                                        <div class="editor--th editor--cycle-only">Ramp</div>
+                                        <div class="editor--th editor--cycle-only">Slope</div>
+                                        <div class="editor--th editor--cycle-only">Cadence</div>
                                     </div>
                                 </div>
                                 <div class="editor--body"></div>
@@ -505,6 +518,7 @@
                                     <path d="M19 12v7H5v-7H3v9h18v-9h-2zm-6 .67l2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2v9.67z"/>
                                 </svg>
                             </div> <!-- end editor--controls -->
+                            <p class="editor--status" role="status" aria-live="polite"></p>
                         </form>
                     </div> <!-- end editor--cont -->
                 </workout-editor>

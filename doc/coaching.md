@@ -254,8 +254,9 @@ The **Why this workout?** panel on the ride screen shows the reasoning (readines
 load, recent sessions, missed sessions, phase and progression level). The same
 text is stored with the recorded activity and shown under its metrics. This is
 decision support from the same heuristics as the planned Coach, not a diagnosis
-or a guarantee of the best possible session. Running profiles are directed to
-the calendar, because the player executes cycling workouts only.
+or a guarantee of the best possible session. Running profiles can start Coach
+sessions or library run ZWOs in the pace-guided player; trainer ERG commands
+remain cycling-only.
 
 ## Running coach
 
@@ -285,8 +286,18 @@ is not combined into the coached sport's load budget.
 **Threshold pace.** Enter it directly, or enter a recent all-out race. The race
 time is converted to a one-hour equivalent with Riegel's formula
 (`T2 = T1 x (D2 / D1)^1.06`); for example 5 km in 25:00 gives about 5:15/km.
+The profile keeps whether the value was declared or estimated from that race,
+and the **Running pace guide** derives recovery, easy, threshold, interval and
+repetition paces from the same source.
 Without a threshold pace the plan still works, but sessions are described by
 effort (RPE) and recorded runs have no pace load.
+
+**Run authoring and handoff.** The workout editor's running mode accepts an
+absolute pace or a threshold-speed percentage, hides cycling power/ramp/slope/
+cadence controls, saves to the local library and exports a `sportType="run"` ZWO.
+An active Coach plan can be downloaded locally as CSV or `.ics`, or printed
+through the browser's "Save as PDF" dialog. All three handoffs use the same dated
+session rows and keep unavailable distance or pace values blank.
 
 **What the plan contains.**
 

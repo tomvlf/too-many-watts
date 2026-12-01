@@ -21,9 +21,20 @@ test('falls back safely for malformed route IDs', () => {
 
 test('keeps the platform route and mobile navigation catalog together', () => {
     expect(routes.player).toEqual(['Ride', 'One interval at a time']);
+    expect(parsePlatformRoute('#/pace-guide')).toEqual({route: 'pace-guide', selectedId: ''});
+    expect(parsePlatformRoute('#/heatmap')).toEqual({route: 'heatmap', selectedId: ''});
+    expect(routes.heatmap[0]).toBe('Route heatmap');
     expect(mobileTabs.map(([route]) => route)).toEqual(['dashboard', 'calendar', 'player', 'coach']);
+    expect(moreRoutes).toContain('heatmap');
+    expect(moreRoutes).toContain('segments');
     expect(moreRoutes).toContain('settings');
     expect(moreRoutes).not.toContain('devices');
+});
+
+test('routes the segments page and its per-segment detail addresses', () => {
+    expect(routes.segments).toEqual(['Segments', 'Your segments, your records']);
+    expect(parsePlatformRoute('#/segments')).toEqual({route: 'segments', selectedId: ''});
+    expect(parsePlatformRoute('#/segments/seg-1')).toEqual({route: 'segments', selectedId: 'seg-1'});
 });
 
 test('sends the retired devices route to settings', () => {
