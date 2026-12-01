@@ -902,6 +902,7 @@ class Activity extends Model {
             timestamp,
             start: ride.start,
             name,
+            sport: ride.sport,
             duration: db.elapsed ?? 0,
             distance: ride.distance,
             averagePower: ride.averagePower,
@@ -1123,12 +1124,15 @@ class Workout extends Model {
         const laps = db.laps;
         const events = db.events;
         const ftp = db.ftp;
+        const run = db.workout?.meta?.sportType === 'run';
 
         return fit.localActivity.encode({
             records,
             laps,
             events,
             ftp,
+            sport: run ? 'running' : 'cycling',
+            subSport: run ? 'treadmill' : 'virtual_activity',
         });
     }
     // utils

@@ -12,7 +12,8 @@ import { idb } from './storage/idb.js';
 import { ControlMode, } from './ble/enums.js';
 import { TimerStatus, EventType, } from './activity/enums.js';
 import { stopRide } from './activity/stop.js';
-import { evaluatePedalState } from './activity/pedal.js';
+import { evaluatePedalState, movementReading } from './activity/pedal.js';
+import { isRunWorkout } from './coaching/running.js';
 import { trustedScriptURL } from './html.js';
 
 // const timer = new Worker('./timer.js');
@@ -44,6 +45,8 @@ class Watch {
         this.intervals         = [];
         this.textEvents        = [];
         this.textEvent         = '';
+        this.runMode           = false;
+        this.speed             = 0;
         this.workoutType       = "workout";
         this.autoStartCounter  = 3;
         this.autoPauseCounter  = 0;
@@ -86,6 +89,7 @@ class Watch {
         xf.sub('db:workout',       workout => {
             self.intervals  = workout.intervals;
             self.textEvents = flattenMessages(self.intervals);
+            self.runMode    = isRunWorkout(workout);
             if(workout.meta.category?.toLowerCase().includes("test")) {
                 self.workoutType = "test";
                 // force turn off auto pausing for Test Category workouts
@@ -97,6 +101,7 @@ class Watch {
             self.dispatchTextEvent();
         });
         xf.sub('db:power1s', self.onPower1s.bind(this));
+        xf.sub('db:speed', speed => { self.speed = speed; });
         xf.sub('db:sources', self.onSources.bind(this));
         timer.addEventListener('message', self.onTick.bind(self));
 
@@ -150,7 +155,7 @@ class Watch {
      */
     onPower1s(power) {
         const next = evaluatePedalState({
-            power,
+            power: movementReading({runMode: this.runMode, power, speed: this.speed}),
             watchStatus: this.state,
             autoStart: this.autoStart,
             autoPause: this.autoPause,
@@ -530,6 +535,11 @@ xf.reg('watch:stepIndex',     (index, db) => {
     const cadenceTarget  = db.workout.intervals[intervalIndex].steps[index].cadence;
     const distanceTarget = db.workout.intervals[intervalIndex].steps[index].distance;
 
+    // A run workout is pace-guided: the treadmill is not ERG-controlled, so no trainer commands.
+    if(isRunWorkout(db.workout)) {
+        xf.dispatch('ui:cadence-target-set', exists(cadenceTarget) ? cadenceTarget : 0);
+        return;
+    }
     if(exists(slopeTarget)) {
         xf.dispatch('ui:slope-target-set', slopeTarget);
         if(!equals(db.mode, ControlMode.sim)) {

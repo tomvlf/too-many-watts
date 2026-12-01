@@ -141,7 +141,8 @@ export function toAppWorkout(workout) {
     return {
         id: workout.id, coachingWorkoutId: workout.id,
         meta: {name: workout.title, description: workout.description, author: workout.libraryName ? 'Too Many Watts workout library, adjusted by the Coach' : 'Too Many Watts deterministic coach',
-            category: workout.family, startDateLocal: workout.date, duration: workout.duration},
+            category: workout.family, startDateLocal: workout.date, duration: workout.duration,
+            sportType: workout.sport === 'running' ? 'run' : 'bike'},
         intervals: workout.steps.map(step => ({duration: step.duration, steps: [{...step}]})),
     };
 }

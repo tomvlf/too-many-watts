@@ -198,6 +198,12 @@ describe('goal-specific deterministic planning', () => {
         expect(toAppWorkout(w).intervals).toHaveLength(w.steps.length);
         expect(toAppWorkout(w).meta.duration).toBe(w.duration);
         expect(toAppWorkout(w).intervals.every(i => i.duration === i.steps[0].duration)).toBe(true);
+        expect(toAppWorkout(w).meta.sportType).toBe('bike');
+        const run = progressWorkout({id: 'r', date: start, minutes: 30, family: 'endurance',
+            level: 1, phaseId: 'p', weekId: 'w', phaseType: 'base',
+            profile: {...profile, sport: 'running', thresholdPace: 300}});
+        expect(run.sport).toBe('running');
+        expect(toAppWorkout(run).meta.sportType).toBe('run');
     });
     test('interval load forecasts equal normalized-power load from ideal execution, not a lower squared-power proxy', () => {
         const steps = [{duration: 300, power: 0.5}, {duration: 300, power: 1.2}, {duration: 300, power: 0.5}];

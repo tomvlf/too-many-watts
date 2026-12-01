@@ -3,7 +3,7 @@
  * while interval/countdown state determines position through pauses and skips. Free rides and
  * distance-only courses must not gain an invented timed power chart.
  */
-import { ridePowerZone, rideTimeline, ridePosition, rideProfile } from '../../src/platform/ride.js';
+import { ridePowerZone, rideTimeline, ridePosition, rideProfile, runTimeline, runProfile } from '../../src/platform/ride.js';
 
 const watts = (power, ftp) => power < 9 ? Math.round(power * ftp) : power;
 const workout = {intervals: [
@@ -53,4 +53,30 @@ test('free rides and distance-based courses do not invent a timed power profile'
     expect(String(rideProfile(withoutPower))).toContain('No power target');
     const unavailableFtp = rideTimeline({intervals: [{steps: [{duration: 60, power: .5}]}]}, undefined, watts);
     expect(String(rideProfile(unavailableFtp))).not.toMatch(/NaN|Infinity|undefined/);
+});
+
+test('run timeline keeps threshold-speed fractions and derives paces only with a threshold pace', () => {
+    const runWorkout = {meta: {sportType: 'run'}, intervals: [
+        {duration: 120, steps: [{duration: 60, power: .8}, {duration: 60, power: 1.05}]},
+        {duration: 60, steps: [{duration: 60, power: .7}]},
+    ]};
+    const timeline = runTimeline(runWorkout, 300); // 5:00/km threshold
+    expect(timeline.duration).toBe(180);
+    expect(timeline.intervals.map(interval => interval.start)).toEqual([0, 120]);
+    expect(timeline.intervals.flatMap(interval => interval.steps.map(step => step.speed))).toEqual([.8, 1.05, .7]);
+    expect(timeline.intervals.flatMap(interval => interval.steps.map(step => step.pace))).toEqual([300 / .8, 300 / 1.05, 300 / .7]);
+    const graph = String(runProfile(timeline, 'metric'));
+    expect(graph).toContain('0:00 / 6:15/km');
+    expect(graph).toContain('1:00 / 4:46/km');
+    expect(graph).not.toMatch(/NaN|Infinity|undefined/);
+    // Imperial display converts to per-mile.
+    expect(String(runProfile(timeline, 'imperial'))).toContain('10:04/mi');
+    // Without a threshold pace the raw speed fraction is shown instead of a fabricated pace.
+    const noPace = runTimeline(runWorkout, null);
+    expect(noPace.thresholdPace).toBeNull();
+    expect(noPace.intervals.flatMap(interval => interval.steps.map(step => step.pace))).toEqual([null, null, null]);
+    expect(String(runProfile(noPace))).toContain('105% of threshold speed');
+    expect(runTimeline({}, 300)).toBeNull();
+    expect(runTimeline({intervals: [{steps: [{duration: 0, power: 1}]}]}, 300)).toBeNull();
+    expect(String(runProfile(null))).toContain('No timed pace profile');
 });

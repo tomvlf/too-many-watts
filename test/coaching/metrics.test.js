@@ -62,6 +62,15 @@ describe('activity normalization', () => {
         expect(a.hasPower).toBe(false);
         expect(a.warnings.length).toBeGreaterThan(2);
     });
+    test('run workouts tag the recorded ride as running so the Coach matches it as a run', () => {
+        const base = {elapsed: 60, records: [{timestamp: 1000, power: 0, heart_rate: 140}]};
+        const ride = fromRecordedRide({...base, workout: {meta: {name: 'Ride', sportType: 'bike'}}}, 'r', 0);
+        const run = fromRecordedRide({...base, workout: {meta: {name: 'Run', sportType: 'run'}}}, 'r', 0);
+        const free = fromRecordedRide(base, 'r', 0);
+        expect(ride.sport).toBe('cycling');
+        expect(run.sport).toBe('running');
+        expect(free.sport).toBe('cycling');
+    });
     test('does not treat interrupted recording as contiguous power samples', () => {
         const raw = fromRecordedRide({elapsed: 60, records: [{timestamp: 1000, power: 100},
             {timestamp: 5000, power: 200}]}, 'ride', Date.parse('2026-01-01T09:00:00Z'));
