@@ -816,11 +816,19 @@ class DataTileSwitch extends Model {
 }
 
 /**
+ * Default tile provider for the opt-in interactive map: the OpenStreetMap standard layer.
+ * The network boundary (src/views/interactive-map.js) re-validates any stored URL, so this
+ * default can never trigger a request to a non-allowlisted host.
+ */
+export const DEFAULT_TILE_LAYER_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+/**
  * Persist the opt-in interactive-map preference as one JSON string in local storage:
- * {interactive: boolean, tileLayerUrl: string}. Both default to "off": no Leaflet code is
- * loaded and no tile request is made unless the rider enables interactive maps, and tiles
- * only load when tileLayerUrl is a valid https URL (checked at the network boundary in
- * src/views/interactive-map.js, not here, so a stored value can never trigger a request).
+ * {interactive: boolean, tileLayerUrl: string}. Interactive defaults to off: no Leaflet code is
+ * loaded and no tile request is made unless the rider enables it. The tile URL defaults to the
+ * OpenStreetMap standard layer; it only loads when it is a valid https URL (checked at the
+ * network boundary in src/views/interactive-map.js, not here, so a stored value can never
+ * trigger a request), and an empty URL draws routes without tiles and without any request.
  */
 class Maps extends Model {
     postInit(args = {}) {
@@ -833,7 +841,7 @@ class Maps extends Model {
             encode: value => JSON.stringify(value),
         });
     }
-    defaultValue() { return {interactive: false, tileLayerUrl: ''}; }
+    defaultValue() { return {interactive: false, tileLayerUrl: DEFAULT_TILE_LAYER_URL}; }
     defaultIsValid(value) { return Maps.isValidSettings(value); }
     defaultParse(value) { return Maps.parseSettings(value); }
     static isValidSettings(value) {
@@ -847,7 +855,7 @@ class Maps extends Model {
         if(typeof value === 'string') {
             try { parsed = JSON.parse(value); } catch { parsed = null; }
         }
-        if(!Maps.isValidSettings(parsed)) return {interactive: false, tileLayerUrl: ''};
+        if(!Maps.isValidSettings(parsed)) return {interactive: false, tileLayerUrl: DEFAULT_TILE_LAYER_URL};
         return {interactive: parsed.interactive, tileLayerUrl: parsed.tileLayerUrl};
     }
 }

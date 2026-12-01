@@ -9,7 +9,7 @@
  */
 
 import { xf } from '../../src/functions.js';
-import { models } from '../../src/models/models.js';
+import { models, DEFAULT_TILE_LAYER_URL } from '../../src/models/models.js';
 
 // Date.now = jest.fn(() => endTime);
 
@@ -181,19 +181,19 @@ describe('colorScheme', () => {
 describe('maps', () => {
     beforeEach(() => window.localStorage.clear());
 
-    test('defaults to interactive off with an empty tile URL', () => {
-        expect(models.maps.default).toEqual({interactive: false, tileLayerUrl: ''});
+    test('defaults to interactive off with the OpenStreetMap standard tile URL', () => {
+        expect(models.maps.default).toEqual({interactive: false, tileLayerUrl: DEFAULT_TILE_LAYER_URL});
         expect(models.maps.set({interactive: true, tileLayerUrl: 'https://tiles.example/{z}/{x}/{y}.png'}))
             .toEqual({interactive: true, tileLayerUrl: 'https://tiles.example/{z}/{x}/{y}.png'});
-        expect(models.maps.set('nope')).toEqual({interactive: false, tileLayerUrl: ''});
-        expect(models.maps.set({interactive: 'yes', tileLayerUrl: ''})).toEqual({interactive: false, tileLayerUrl: ''});
+        expect(models.maps.set('nope')).toEqual({interactive: false, tileLayerUrl: DEFAULT_TILE_LAYER_URL});
+        expect(models.maps.set({interactive: 'yes', tileLayerUrl: ''})).toEqual({interactive: false, tileLayerUrl: DEFAULT_TILE_LAYER_URL});
     });
 
     test('parses stored JSON and falls back to off on malformed text', () => {
         window.localStorage.setItem('maps', JSON.stringify({interactive: true, tileLayerUrl: 'https://t/{z}'}));
         expect(models.maps.restore()).toEqual({interactive: true, tileLayerUrl: 'https://t/{z}'});
         window.localStorage.setItem('maps', '{broken');
-        expect(models.maps.restore()).toEqual({interactive: false, tileLayerUrl: ''});
+        expect(models.maps.restore()).toEqual({interactive: false, tileLayerUrl: DEFAULT_TILE_LAYER_URL});
         window.localStorage.setItem('maps', JSON.stringify({interactive: true, tileLayerUrl: 'https://t/{z}', extra: 1}));
         expect(models.maps.restore()).toEqual({interactive: true, tileLayerUrl: 'https://t/{z}'});
     });

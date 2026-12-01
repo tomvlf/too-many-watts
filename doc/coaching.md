@@ -48,10 +48,13 @@ were completed.
 
 For the dashboard's “Today” recommendation, the Coach derives a fresh dated
 athlete-state snapshot for the local day before presenting planned work.
-The UI shows that snapshot date. If setup is incomplete, no active plan exists,
-or the snapshot is missing or stale, it gives an explicit review/setup fallback
-instead of implying medical clearance or complete evidence. Limited or monitor
-readiness evidence also asks for review rather than assuming quality eligibility.
+The UI shows that snapshot date. A planned session is always presented as
+startable; limited or monitor readiness evidence is appended as context, not
+used as a gate, because the plan is already recalculated from the recorded
+history. If setup is incomplete, no active plan exists, or the snapshot is
+missing or stale, it gives an explicit setup/evidence fallback. Days without a
+planned session always offer a “Just ride”/Train Now option (cycling) that
+picks the most suitable session from the available data.
 
 Read [Using the Coach](#using-the-coach) and, if relevant, [Running coach](#running-coach)
 first. The later architecture, formulas and scientific references are optional
@@ -73,7 +76,7 @@ what the numbers cannot tell you.
 | Snapshot | A dated copy of derived information about the athlete, based on the available evidence. |
 | Revision / adaptation | A saved plan version / a reasoned change that produces another version. |
 | Provenance / confidence | Where a value came from / how well the available evidence supports it. Confidence is not certainty. |
-| Readiness | A labelled monitoring/caution result from software rules, not medical clearance or a direct body measurement. |
+| Readiness | A labelled monitoring/caution result from software rules, shown as context alongside the plan; it is not a direct body measurement. |
 
 ## Using the coach
 

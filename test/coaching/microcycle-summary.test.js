@@ -18,11 +18,12 @@ test('returns today’s existing session without creating a separate prescriptio
     expect(JSON.stringify(input)).toBe(before);
 });
 
-test('asks for review when readiness evidence requires it', () => {
+test('still presents the planned session when readiness evidence is cautious, with the reason as context', () => {
     const cautious = state();
     cautious.readiness = {...cautious.readiness, status: 'caution', reason: 'Combined warning signals.'};
-    expect(todayRecommendation({data: data({snapshots: [cautious]}), now: `${start}T10:00:00Z`}))
-        .toMatchObject({status: 'review', session: workout});
+    const result = todayRecommendation({data: data({snapshots: [cautious]}), now: `${start}T10:00:00Z`});
+    expect(result).toMatchObject({status: 'planned', session: workout, title: workout.title});
+    expect(result.reason).toContain('Combined warning signals.');
 });
 
 test('returns a conservative rest message when nothing is planned today', () => {
@@ -44,11 +45,12 @@ test('requires setup or a dated snapshot and does not invent missing evidence', 
         now: `${start}T10:00:00Z`})).toMatchObject({status: 'unknown', snapshotDate: '2025-12-31'});
 });
 
-test('limits advice when the recent evidence sufficiency is limited', () => {
+test('presents the planned session even when the recent evidence sufficiency is limited', () => {
     const limited = {...state(), sufficiency: 'limited', confidence: 'low',
         readiness: {status: 'unknown', reason: 'Recent training evidence is limited.'}};
-    expect(todayRecommendation({data: data(), state: limited, now: `${start}T10:00:00Z`}))
-        .toMatchObject({status: 'review', snapshotDate: start});
+    const result = todayRecommendation({data: data(), state: limited, now: `${start}T10:00:00Z`});
+    expect(result).toMatchObject({status: 'planned', session: workout, snapshotDate: start});
+    expect(result.reason).toContain('Training evidence is limited');
 });
 
 test('does not expose percent-encoded whitespace in rest guidance', () => {

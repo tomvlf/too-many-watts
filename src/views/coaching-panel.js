@@ -196,7 +196,7 @@ class CoachingPanel extends HTMLElement {
                     <div>${this.confirmArchive ? `<button type="button" class="danger" data-coach="archive">Yes, archive this plan</button>
                         <button type="button" class="secondary" data-coach="cancel-archive">Cancel</button>`
                         : '<button type="button" class="secondary" data-coach="confirm-archive">Archive plan and start over</button>'}
-                        <p class="muted">Needed after changing ${running ? 'threshold pace' : 'FTP'}, availability or your goal. History is kept.</p></div>
+                        <p class="muted">FTP, availability and goal changes adapt the plan automatically. Use this only to start over. History is kept.</p></div>
                 </div>
                 ${running ? '' : this.ftpEditor({cycling: true, plan: true})}
             </section>

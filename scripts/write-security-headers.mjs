@@ -35,7 +35,9 @@ const policy = [
     "require-trusted-types-for 'script'",
     "trusted-types too-many-watts",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    // Tiles for the opt-in interactive map: own origin (self-hosted) plus the allowlisted
+    // OpenStreetMap standard tile hosts; every other third-party host stays blocked.
+    "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
     "font-src 'self'",
     "connect-src 'self' https://intervals.icu",
     "worker-src 'self'",

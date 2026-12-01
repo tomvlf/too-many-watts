@@ -13,32 +13,41 @@
  *   disables both built-in controls and uses the canvas renderer, polylines and circle markers
  *   only; the zoom buttons and attribution line are built with `html`/`insertHTML` from
  *   src/html.js. The leaflet npm dependency stays pinned for leaflet.css and re-vendoring.
- * - Transport/privacy: tile layers are added only for same-origin URLs (isValidTileLayerUrl),
- *   so no tile request can ever leave this app's origin — the production CSP blocks the rest.
+ * - Transport/privacy: tile layers are added only for same-origin URLs or the allowlisted
+ *   OpenStreetMap tile hosts (isValidTileLayerUrl), which the production CSP permits in img-src
+ *   alongside 'self'. Every other third-party host is blocked by both the validator and the CSP.
  * - Offline: if the Leaflet chunk cannot load, the container falls back to the SVG route
  *   sketch computed by src/platform/activities.js and carried in the data attribute.
  * - Untrusted input: route points and the tile URL in the data attribute are re-validated
  *   here; malformed payloads render the fallback, never invented data.
  */
 import { html, setHTML, insertHTML } from '../html.js';
+import { DEFAULT_TILE_LAYER_URL } from '../models/models.js';
+
+export { DEFAULT_TILE_LAYER_URL };
 
 const ROUTE_COLOR = '#fc6719';
 const MAX_ROUTE_POINTS = 5000;
 const MAX_ZOOM = 19;
 
+/** True only for exact openstreetmap.org hosts (apex or subdomains), never look-alikes. */
+export function isOpenStreetMapHost(hostname) {
+    const host = String(hostname).toLowerCase();
+    return host === 'openstreetmap.org' || host.endsWith('.openstreetmap.org');
+}
+
 /**
- * True only for tile URLs on this app's own origin (absolute or relative), over https except
- * in localhost development. The production CSP (img-src/connect-src 'self' plus
- * intervals.icu) blocks every third-party tile host, so a same-origin check keeps the setting
- * honest: a stored URL can never cause a third-party request.
+ * True for tile URLs on this app's own origin (absolute or relative) or on an OpenStreetMap
+ * tile host, always over https except in localhost development. The production CSP permits
+ * img-src 'self' plus the openstreetmap.org tile hosts and nothing else, so a stored URL can
+ * never cause a request to any other third-party host.
  */
 export function isValidTileLayerUrl(value) {
     if(typeof value !== 'string' || !value.trim() || !value.includes('{z}')) return false;
     try {
         const url = new URL(value.trim(), globalThis.location?.href);
-        if(url.origin !== globalThis.location?.origin) return false;
         if(url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) return false;
-        return true;
+        return url.origin === globalThis.location?.origin || isOpenStreetMapHost(url.hostname);
     } catch {
         return false;
     }
@@ -48,9 +57,7 @@ export function isValidTileLayerUrl(value) {
 export function attributionForTileUrl(value) {
     try {
         const {hostname} = new URL(String(value).trim());
-        const host = hostname.toLowerCase();
-        const isOpenStreetMapHost = host === 'openstreetmap.org' || host.endsWith('.openstreetmap.org');
-        return isOpenStreetMapHost ? '© OpenStreetMap contributors' : `Map tiles: ${host}`;
+        return isOpenStreetMapHost(hostname) ? '© OpenStreetMap contributors' : `Map tiles: ${hostname.toLowerCase()}`;
     } catch {
         return '';
     }
@@ -108,14 +115,19 @@ function addMapChrome(container, map, tileLayerUrl) {
     container.querySelector('[data-map-zoom="in"]')?.addEventListener('click', () => map.zoomIn());
     container.querySelector('[data-map-zoom="out"]')?.addEventListener('click', () => map.zoomOut());
     if(tileLayerUrl) {
-        insertHTML(container, 'beforeend', html`<div class="interactive-map-attribution">${attributionForTileUrl(tileLayerUrl)}</div>`);
+        // OSM's attribution guidelines ask for a link to the copyright page.
+        const isOsm = isOpenStreetMapHost(new URL(tileLayerUrl, globalThis.location?.href).hostname);
+        const attribution = isOsm
+            ? html`<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>`
+            : attributionForTileUrl(tileLayerUrl);
+        insertHTML(container, 'beforeend', html`<div class="interactive-map-attribution">${attribution}</div>`);
     }
 }
 
 /**
  * Mount an interactive map into a container carrying a data-interactive-map payload:
  * {points, tileLayerUrl, path, start, finish, width, height}. No tile layer is added unless
- * tileLayerUrl is a valid same-origin URL. Resolves with the Leaflet map.
+ * tileLayerUrl is a valid same-origin or OpenStreetMap URL. Resolves with the Leaflet map.
  */
 export async function mountInteractiveMap(container, payload) {
     const L = await loadLeaflet();
