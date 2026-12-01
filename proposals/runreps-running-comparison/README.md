@@ -1,6 +1,6 @@
 # RunReps running comparison
 
-Status: proposed
+Status: accepted — implemented on branch `feat/running-workflow-recommendations`
 
 Reviewed: 2026-12-01
 
@@ -128,6 +128,17 @@ from a transparent local plan into a live, timed, pace-guided session and retain
 | `src/coaching/running.js` | Application/Coach | Keep all pace conversion and threshold provenance in the shared domain module |
 | Local file/download helpers | Application | Add CSV, print and `.ics` downloads without a new server |
 | `test/coaching/`, `test/platform/`, `test/watch/`, `test/fit/`, `test/workouts/` | Tests | Cover run authoring, plan exports, pace provenance, live movement and FIT metadata |
+
+## Implementation
+
+- The workout editor now switches between cycling and running, accepts threshold-speed percentages
+  or absolute pace, saves locally and emits `sportType="run"` ZWO without cycling fields.
+- The active Coach plan exports locally to CSV, `.ics`, and a dedicated print view for browser
+  "Save as PDF".
+- `#/pace-guide` presents one compact reference derived from the saved threshold pace and its
+  declared or race-estimated provenance.
+- The existing run trainer, speed-driven movement handling and treadmill FIT metadata remain
+  unchanged.
 
 ## Risks and mitigations
 

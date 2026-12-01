@@ -85,7 +85,7 @@ try {
             // Concept 17 replaces the both/plans/recordings filter with a three-way view switcher.
             assert.equal(await page.locator('[data-filter]').count(), 0,
                 'Concept 17 must not offer a both/plans/recordings filter');
-            await page.getByRole('button', {name: 'Year heatmap', exact: true}).click();
+            await page.getByRole('button', {name: 'Year', exact: true}).click();
             assert.equal(await page.locator('.year-cell').count(), 365);
             assert.equal(await page.locator('button.year-cell').count(), 21);
             assert.equal(await page.locator('.year-cell[data-day="2026-12-02"] .calendar-marker').count(), 3);
@@ -97,11 +97,11 @@ try {
             await checkYearSampleVisible(page);
             assert.match(await page.locator('#detail').innerText(), /Sunset endurance/);
             assert.match(await page.locator('#detail').innerText(), /Aerobic foundation/);
-            await page.getByRole('button', {name: 'Journal', exact: true}).click();
+            await page.getByRole('button', {name: 'Week', exact: true}).click();
             assert.equal(await page.locator('.ledger-row').count(), 7);
             assert(await page.locator('.ledger .status.record').count() > 0);
             assert(await page.locator('.ledger .status.plan, .ledger .status.missed').count() > 0);
-            await page.getByRole('button', {name: 'Calendar view', exact: true}).click();
+            await page.getByRole('button', {name: 'Month', exact: true}).click();
             assert.equal(await page.locator('.calendar-grid > button').count(), 42);
             assert.equal(await page.locator('button[data-view="calendar"]').getAttribute('aria-pressed'), 'true');
         } else {

@@ -66,8 +66,8 @@
             caption: 'Select a date to open its entries without leaving the week. Summaries distinguish planned and recorded time; no entry is not a rest-day judgement.'},
         {id: 17, slug: 'view-modes', name: 'View modes', level: 'Combined prototype',
             thesis: 'One calendar, three lenses.',
-            description: 'A view switcher moves between the calendar month grid, the year heatmap and the carbon-copy ledger. Plans and recordings are always shown together.',
-            caption: 'There is no plans/recordings filter: every view always shows both. Switch views to change the lens, not the data. Calendar-view markers carry a sport icon (ride/run); Intervals.icu plans keep a distinct cyan marker. Day selection, week navigation and the detail panel stay shared across all three views.'},
+            description: 'An Activities / Week / Month / Year view switcher moves between a Dreeve-style activities list, the carbon-copy ledger, the calendar month grid and the year heatmap. Plans and recordings are always shown together.',
+            caption: 'There is no plans/recordings filter: every view always shows both. Switch views to change the lens, not the data. The Activities view lists every recording and opens the same day detail. Month-view markers carry a sport icon (ride/run); Intervals.icu plans keep a distinct cyan marker. Day selection, week navigation and the detail panel stay shared across all four views.'},
     ];
     const data = window.TMW_COMPARISON;
     // Concept 17 never changes filter, so plans and recordings are always shown together.
@@ -257,6 +257,38 @@
             container.append(row);
         }
         return container;
+    }
+
+    // Dreeve-style activities list: every recording in the sample, newest first.
+    // Selecting a row opens the same shared day detail as the Week, Month and Year views.
+    function activitiesView() {
+        const rows = sampleDays()
+            .map(day => ({day, records: visibleEvents(day).filter(entry => entry.kind === 'record')}))
+            .filter(item => item.records.length)
+            .reverse();
+        const list = el('div', {class: 'activities-list'});
+        for(const {day, records} of rows) {
+            for(const entry of records) {
+                const row = dayButton(day, 'activity-row',
+                    el('span', {class: 'activity-date'}, dayLabel(day)),
+                    el('span', {class: 'activity-main'},
+                        el('i', {class: 'activity-sport', 'aria-hidden': 'true'},
+                            icon(entry.sport === 'running' ? 'run' : 'bike')),
+                        el('strong', {}, entry.name)),
+                    el('span', {class: 'activity-meta'},
+                        `${duration(entry.minutes)} · ${entry.distance.toFixed(1)} km · ${entry.load === null ? 'Load unavailable' : `Load ${entry.load}`}`),
+                    el('span', {class: 'activity-source'},
+                        `${entry.source} · ${entry.planId ? 'linked to a plan' : 'additional training'}`));
+                row.dataset.entry = entry.id;
+                row.setAttribute('aria-label', `${entry.name}, ${label(day)}. Inspect this day`);
+                list.append(row);
+            }
+        }
+        if(!list.childNodes.length) list.append(el('p', {class: 'empty'}, 'No recordings in this sample.'));
+        return el('div', {class: 'activities-view'},
+            el('p', {class: 'coverage-note'}, `${list.childNodes.length} recordings across the three sample weeks, newest first. `
+                + 'Select one to open the same day detail as the Week, Month and Year views.'),
+            list);
     }
 
     function journey() {
@@ -723,9 +755,9 @@
         const views = {1: monthHeatmap, 2: journalFeed, 3: weekPlanner, 4: yearHeatmap,
             5: planTimeline, 6: splitRail, 7: ledger, 8: journey, 9: mirror, 10: score, 11: orbit,
             12: matchBoard, 13: minuteTiles, 14: weekClimb, 15: outcomeShelves, 16: focusStrip};
-        // Concept 17 switches between three lenses of the same data instead of filtering it.
-        const modeViews = {calendar: monthHeatmap, year: yearHeatmap, copy: ledger};
-        const headings = {calendar: 'Month overview', year: '2026 sample coverage', copy: 'Intention and reality'};
+        // Concept 17 switches between four lenses of the same data instead of filtering it.
+        const modeViews = {activities: activitiesView, calendar: monthHeatmap, year: yearHeatmap, copy: ledger};
+        const headings = {activities: 'All activities', calendar: 'Month overview', year: '2026 sample coverage', copy: 'Intention and reality'};
         document.getElementById('visualization').replaceChildren(
             (number === 17 ? modeViews[state.view] : views[number])());
         if(number === 17) {
@@ -780,8 +812,8 @@
         }
         // Concept 17 drops the both/plans/recordings filter and switches views instead;
         // plans and recordings are always shown together in every view.
-        const viewSwitcher = el('div', {class: 'filters', role: 'group', 'aria-label': 'Calendar view'},
-            [['copy', 'Journal'], ['calendar', 'Calendar view'], ['year', 'Year heatmap']].map(([value, text]) => {
+        const viewSwitcher = el('div', {class: 'filters', role: 'group', 'aria-label': 'View mode'},
+            [['activities', 'Activities'], ['copy', 'Week'], ['calendar', 'Month'], ['year', 'Year']].map(([value, text]) => {
                 const button = el('button', {type: 'button', 'data-view': value,
                     'aria-pressed': String(value === state.view)}, text);
                 button.addEventListener('click', () => {

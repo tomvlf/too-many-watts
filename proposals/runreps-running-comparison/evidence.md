@@ -48,7 +48,11 @@ npm test -- --runInBand \
   test/fit/fit.test.js
 ```
 
-Result: 7 suites and 56 tests passed on 2026-12-01.
+Implementation verification on 2026-12-01:
+
+- 11 focused Jest suites and 55 tests passed.
+- 6 Chromium smoke journeys passed, including pace-guide navigation and run-ZWO download.
+- ESLint and the production Parcel build passed.
 
 ## Limitations
 

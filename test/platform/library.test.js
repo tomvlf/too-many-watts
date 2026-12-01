@@ -115,4 +115,5 @@ test('sport filter keeps running workouts in the library and labels their cards'
     expect(container.querySelector('.workout-card').textContent).toContain('Ride workout');
     expect(container.querySelector('#workout-sport')).not.toBeNull();
     expect([...container.querySelectorAll('#workout-sport option')].map(o => o.value)).toEqual(['all', 'bike', 'run']);
+    expect(container.querySelector('a[href="#/pace-guide"]').textContent).toContain('Running pace guide');
 });

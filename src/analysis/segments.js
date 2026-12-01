@@ -75,6 +75,17 @@ function polylineLength(points) {
 }
 
 /**
+ * The segment's own measurements: polyline length and gradient percentages. Stored routes carry
+ * no elevation, so gradients come back null (unavailable) instead of being fabricated as 0.
+ */
+export function segmentMetrics(segment) {
+    const points = Array.isArray(segment?.latlngs) ? sanitize(segment.latlngs) : [];
+    if(points.length < 2) return {distanceMeters: 0, averageGradientPct: null, maxGradientPct: null};
+    const distanceMeters = polylineLength(densify(points, 0.0005, 25000));
+    return {distanceMeters, averageGradientPct: null, maxGradientPct: null};
+}
+
+/**
  * Find the longest contiguous run of route points within SEGMENT_MATCH_THRESHOLD_METERS of the
  * segment, as {startIndex, endIndex, coveredMeters, segmentMeters}. Returns null when the run
  * covers less than SEGMENT_MIN_COVERAGE of the segment length.

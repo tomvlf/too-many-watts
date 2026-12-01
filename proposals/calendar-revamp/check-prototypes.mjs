@@ -104,9 +104,10 @@ for(const file of files) {
         } else {
             // Concept 17 removes the both/plans/recordings filter; a view switcher replaces it.
             check('no both/plans/recordings filter present', !document.querySelector('[data-filter]'));
-            check('view switcher orders journal, calendar view, year heatmap',
-                JSON.stringify([...document.querySelectorAll('[data-view]')].map(button => button.dataset.view))
-                    === JSON.stringify(['copy', 'calendar', 'year']));
+            check('view switcher orders activities, week, month, year and uses those labels',
+                [...document.querySelectorAll('[data-view]')].map(button => button.textContent.trim()).join(',') === 'Activities,Week,Month,Year'
+                && JSON.stringify([...document.querySelectorAll('[data-view]')].map(button => button.dataset.view))
+                    === JSON.stringify(['activities', 'copy', 'calendar', 'year']));
             clickDay('2026-12-02');
             check('mixed day always shows plans and recordings', detail.textContent.includes('The intention')
                 && detail.textContent.includes('What happened') && detail.textContent.includes('Lunch run')
@@ -134,6 +135,17 @@ for(const file of files) {
                 && [...document.querySelectorAll('.calendar-marker')].every(marker => marker.querySelector('svg')));
             check('intervals.icu entries keep a distinct marker', document.querySelectorAll('.calendar-marker.intervals').length === 2
                 && [...document.querySelectorAll('.calendar-marker.intervals')].every(marker => marker.dataset.sport === 'cycling'));
+            document.querySelector('[data-view="activities"]').click();
+            check('activities view lists every recording newest first', document.querySelectorAll('.activities-list .activity-row').length === 8
+                && document.querySelector('.activities-list .activity-row').dataset.entry === 'a5'
+                && document.querySelector('.activities-list .activity-row[data-entry="a4"] .activity-sport svg') !== null);
+            document.querySelector('.activity-row[data-entry="a4"]').click();
+            check('activity row opens the same day detail', detail.textContent.includes('Lunch run')
+                && detail.textContent.includes('Load unavailable') && detail.textContent.includes('Not linked to a plan'));
+            document.querySelector('.activity-row[data-entry="a01"]').click();
+            check('activity row can switch sample week', document.getElementById('range').textContent.includes('23 Nov')
+                && detail.textContent.includes('After-work endurance'));
+            document.querySelector('[data-view="calendar"]').click();
         }
         clickDay('2026-12-06');
         check('empty day does not infer rest or missed training', detail.textContent.includes('Nothing scheduled.')

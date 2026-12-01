@@ -107,6 +107,7 @@ export function renderLibrary(workouts, filters, {page = 0, pageSize = Infinity}
             <div class="library-actions">
                 <label class="button secondary library-import">Import .ZWO / .FIT course<input type="file" id="platform-upload" accept=".zwo,.fit" multiple></label>
                 <a class="button secondary" href="#/editor">Workout editor</a>
+                <a class="button secondary" href="#/pace-guide">Running pace guide</a>
             </div>
         </div>
         <div class="library-layout">

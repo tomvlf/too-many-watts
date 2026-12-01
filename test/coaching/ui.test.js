@@ -18,6 +18,7 @@ import { zwo } from '../../src/workouts/zwo.js';
 import { profile, goal, history } from './fixtures.js';
 import { xf } from '../../src/functions.js';
 import { db } from '../../src/db.js';
+import { fileHandler } from '../../src/file.js';
 
 beforeAll(() => {
     if(!globalThis.structuredClone) globalThis.structuredClone = value => deserialize(serialize(value));
@@ -192,6 +193,8 @@ test('running setup derives threshold pace from a typed pace or a race and drops
     expect(panel.profileFrom(values({...base, thresholdPace: '4:45', thresholdPaceDate: '2025-12-01'}), service))
         .toMatchObject({sport: 'running', ftp: null, thresholdPace: 285, thresholdPaceDate: '2025-12-01'});
     expect(panel.profileFrom(values({...base, raceDistanceKm: '5', raceTime: '25:00'}), service).thresholdPace).toBe(315);
+    expect(panel.profileFrom(values({...base, raceDistanceKm: '5', raceTime: '25:00'}), service).thresholdPaceSource)
+        .toBe('race-estimate');
     expect(() => panel.profileFrom(values({...base, raceDistanceKm: '5'}), service)).toThrow('race distance and its finish time');
     expect(() => panel.profileFrom(values({...base, thresholdPace: '1:00'}), service)).toThrow('Threshold pace must be between');
     const goal = panel.goalFrom(values({start: '2026-01-01', name: '10 km', type: 'run_10k', priority: 'A',
@@ -343,6 +346,58 @@ test('coach view offers an inline FTP editor in setup and plan views that saves 
         expect(db.ftp).toBe(original);
         expect(panel.querySelector('[role=alert]').textContent).toContain('valid FTP');
     } finally {
+        panel.remove();
+    }
+});
+
+test('active plan offers local CSV, calendar and print exports', async () => {
+    const service = await initializeCoaching(new IDBFactory());
+    const panel = new CoachingPanel();
+    document.body.append(panel);
+    const workout = {
+        id: 'export-run', weekId: 'week-1', date: '2026-12-01', status: 'scheduled',
+        sport: 'running', family: 'threshold', title: 'Threshold run', duration: 1800,
+        expectedRpe: 7, steps: [{duration: 1800, power: .98}],
+    };
+    service.data.profile = {...profile, sport: 'running', thresholdPace: 300,
+        thresholdPaceDate: '2026-11-01'};
+    service.data.goal = {name: 'December 10K', type: 'run_10k', date: '2026-12-21'};
+    service.data.snapshots = [];
+    service.data.plan = {
+        id: 'export-plan', status: 'active', revision: 1, startDate: '2026-12-01',
+        endDate: '2026-12-21', rationale: 'Local test plan.', workouts: [workout],
+        goalDefinition: service.data.goal, validationWarnings: [], adaptations: [],
+        phases: [{type: 'build', startDate: '2026-12-01', endDate: '2026-12-21', rationale: 'Build.'}],
+        weeks: [{id: 'week-1', startDate: '2026-12-01', endDate: '2026-12-07', scheduledMinutes: 30,
+            phaseType: 'build', rationale: 'Build.'}],
+    };
+    const download = jest.fn();
+    const downloadSpy = jest.spyOn(fileHandler, 'download').mockReturnValue(download);
+    const printSpy = jest.spyOn(window, 'print').mockImplementation(() => {});
+    try {
+        panel.render();
+        expect(panel.querySelector('[data-coach="plan-csv"]')).not.toBeNull();
+        expect(panel.querySelector('[data-coach="plan-calendar"]')).not.toBeNull();
+        expect(panel.querySelector('[data-coach="plan-print"]')).not.toBeNull();
+        expect(panel.querySelector('.plan-print-document')).not.toBeNull();
+
+        await panel.click({target: panel.querySelector('[data-coach="plan-csv"]')});
+        expect(download.mock.calls[0][1]).toBe('December 10K.csv');
+        expect(download.mock.calls[0][2]).toContain('text/csv');
+
+        await panel.click({target: panel.querySelector('[data-coach="plan-calendar"]')});
+        expect(download.mock.calls[1][1]).toBe('December 10K.ics');
+        expect(download.mock.calls[1][2]).toContain('text/calendar');
+
+        await panel.click({target: panel.querySelector('[data-coach="plan-print"]')});
+        expect(printSpy).toHaveBeenCalled();
+        expect(document.body.classList.contains('printing-coach-plan')).toBe(true);
+        window.dispatchEvent(new Event('afterprint'));
+        expect(document.body.classList.contains('printing-coach-plan')).toBe(false);
+    } finally {
+        downloadSpy.mockRestore();
+        printSpy.mockRestore();
+        document.body.classList.remove('printing-coach-plan');
         panel.remove();
     }
 });

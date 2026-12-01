@@ -856,7 +856,7 @@ function Head(args = {}) {
         const description = readContent(doc.querySelector('description'));
         const category    = readContent(doc.querySelector('category'));
         const subcategory = readContent(doc.querySelector('subcategory'));
-        const sportType   = readContent(doc.querySelector('sportType'));
+        const sportType   = readContent(doc.querySelector('sportType') || doc.querySelector('sporttype'));
         const tags        = readContent(doc.querySelector('tags'));
 
         return {
@@ -1138,7 +1138,7 @@ const Elements = {
     Category:    Element({name: 'category', tagOpen:  '<category>', tagClose: '</category>'}),
     SubCategory: Element({name: 'subcategory', tagOpen:  '<subcategory>', tagClose: '</subcategory>'}),
     Description: Element({name: 'description', tagOpen: '<description>', tagClose: '</description>'}),
-    SportType:   Element({name: 'sporttype', tagOpen:  '<sporttype>', tagClose: '</sporttype>'}),
+    SportType:   Element({name: 'sportType', tagOpen:  '<sportType>', tagClose: '</sportType>'}),
     Tags:        Element({name: 'tags', tagOpen: '<tags>', tagClose: '</tags>'}),
 };
 

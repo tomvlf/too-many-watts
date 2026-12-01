@@ -16,7 +16,8 @@ import intervals from '../models/intervals.js';
 import { coachingService, coachingData } from '../coaching/service.js';
 import { GOALS, RUN_GOALS, DEFAULTS, localDay, addDays, sportOf, sportForGoalType, goalRegistry } from '../coaching/domain.js';
 import { parsePace, thresholdPaceFromRace, formatPace } from '../coaching/running.js';
-import { fileHandler } from '../file.js';
+import { planCsv, planIcs, printablePlan } from '../coaching/plan-export.js';
+import { fileHandler, safeDownloadName } from '../file.js';
 import { renderPlanSchedule } from './plan-schedule.js';
 import { html, raw, setHTML } from '../html.js';
 
@@ -195,6 +196,7 @@ class CoachingPanel extends HTMLElement {
                     ${running ? 'Runs and activities' : 'Rides'} you recorded are matched automatically. Review the rest so the coach can adapt; missed training is never made up.</p>
                 <button type="button" data-coach="review">Review missed sessions</button></div>` : ''}
             ${renderPlanSchedule(plan, today)}
+            ${this.planExportTools(running)}
             ${this.feedbackForm(data)}
             <section class="coach-card">
                 <h3>Adjust your plan</h3>
@@ -235,7 +237,8 @@ class CoachingPanel extends HTMLElement {
                 <p class="muted">Session status: ${Object.entries(STATUS).map(([key, text]) =>
                     `${text} ${workouts.filter(w => w.status === key).length}`).join(' · ')}</p>
             </details>
-            ${this.historyTools()}`;
+            ${this.historyTools()}
+            ${printablePlan(plan, profile, goal)}`;
     }
     // Offer recent activities for optional effort/recovery feedback; blank answers are skipped.
     feedbackForm(data) {
@@ -270,6 +273,21 @@ class CoachingPanel extends HTMLElement {
                 <button type="submit" class="secondary">Import activities</button></form>
             <button type="button" class="secondary" data-coach="export">Download coaching history</button>
         </details>`;
+    }
+    /** Browser-local handoff formats for the complete active plan. */
+    planExportTools(running) {
+        return `<section class="coach-card plan-export-card">
+            <p class="eyebrow">Take the plan with you</p>
+            <h3>Export the whole plan</h3>
+            <p class="muted">Download a spreadsheet or calendar file, or print this plan and choose
+                "Save as PDF". Dates and targets are generated locally; nothing is uploaded.</p>
+            <div class="coach-actions plan-export-actions">
+                <button type="button" class="secondary" data-coach="plan-csv">Download CSV</button>
+                <button type="button" class="secondary" data-coach="plan-calendar">Add to calendar (.ics)</button>
+                <button type="button" data-coach="plan-print">Print / save PDF</button>
+                ${running ? '<a class="button secondary" href="#/pace-guide">Running pace guide</a>' : ''}
+            </div>
+        </section>`;
     }
     // Inline FTP editor so the rider can set/update FTP without leaving the Coach view.
     // It saves through the same profile lock as Settings, so provider-managed values stay read-only.
@@ -657,6 +675,8 @@ class CoachingPanel extends HTMLElement {
             const thresholdPace = this.thresholdPaceFrom(values);
             if(thresholdPace != null) {
                 profile.thresholdPace = thresholdPace;
+                profile.thresholdPaceSource = String(values.get('thresholdPace') ?? '').trim()
+                    ? 'declared' : 'race-estimate';
                 if(values.get('thresholdPaceDate')) profile.thresholdPaceDate = values.get('thresholdPaceDate');
             }
         }
@@ -821,6 +841,25 @@ class CoachingPanel extends HTMLElement {
         try {
             const service = coachingService();
             this.confirmArchive = false;
+            if(action.startsWith('plan-')) {
+                const {plan, profile, goal} = service.data;
+                const name = safeDownloadName(goal?.name || plan?.goalDefinition?.name || 'too-many-watts-plan')
+                    .replace(/\.(csv|ics)$/i, '');
+                if(!plan?.workouts?.length) throw new Error('There are no planned sessions to export.');
+                if(action === 'plan-csv') {
+                    fileHandler.download()(planCsv(plan, profile), `${name}.csv`, 'text/csv;charset=utf-8');
+                } else if(action === 'plan-calendar') {
+                    fileHandler.download()(planIcs(plan, profile, plan.goalDefinition || goal),
+                        `${name}.ics`, 'text/calendar;charset=utf-8');
+                } else {
+                    document.body.classList.add('printing-coach-plan');
+                    const cleanup = () => document.body.classList.remove('printing-coach-plan');
+                    window.addEventListener('afterprint', cleanup, {once: true});
+                    try { window.print(); }
+                    catch(error) { cleanup(); throw error; }
+                }
+                return;
+            }
             if(action === 'archive') {
                 await service.archive();
                 this.notice = 'Plan archived. Review your answers below to create a new one.';
@@ -835,6 +874,7 @@ class CoachingPanel extends HTMLElement {
             }
             if(action === 'export') {
                 fileHandler.download()(JSON.stringify(service.data, null, 2), 'too-many-watts-coaching-history.json', 'application/json');
+                return;
             }
             this.changed();
         } catch(error) {

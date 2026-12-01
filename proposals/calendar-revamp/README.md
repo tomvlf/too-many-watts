@@ -72,30 +72,30 @@ as a historical fixture, but no current prototype loads it. Validate them all wi
     for linked pairs, unmatched plans, explicit misses and additional training. Practical.
 16. [Focus strip](prototype-16-focus-strip.html) — the selected day expands,
     keeping neighbouring dates and their plan/record summaries visible. Novel.
-17. [View modes](prototype-17-view-modes.html) — one page that switches between
-    the calendar month grid, the year heatmap and the carbon-copy ledger. Unlike the
-    other concepts, it has **no both/plans/recordings filter**: plans and recordings
-    are always shown together, and the switcher changes the view, not the data.
+17. [View modes](prototype-17-view-modes.html) — one page with a **Week / Month / Year**
+    switcher: the carbon-copy ledger, the calendar month grid and the year heatmap.
+    Unlike the other concepts, it has **no both/plans/recordings filter**: plans and
+    recordings are always shown together, and the switcher changes the view, not the data.
 
 ### Concept 17: view modes instead of filters
 
 The other sixteen concepts keep a Both/Plans/Recordings filter in the toolbar.
 Concept 17 removes that option and replaces it with a three-way view switcher —
-**Journal**, **Calendar view**, **Year heatmap** — reusing the paired ledger (7),
+**Week**, **Month**, **Year** — reusing the paired ledger (7),
 the month grid (1) and the full-year matrix (4) on the same shared week
 navigation, day selection and detail panel. Because there is no filter, every view
 always shows both the intention and the recording; mixed days such as Wednesday
 keep their linked plan, additional run and unavailable-load label in all three
 views. This records the requested prototype direction: filter less, switch lenses.
 
-In the Calendar view (the month grid shared with concepts 1, 4 and 6), every day
+In the Month view (the month grid shared with concepts 1, 4 and 6), every day
 cell now carries one marker per entry with a **sport icon** — a bike for cycling,
 a runner for running — inside the plan/record/missed state styling. Entries
 sourced from **Intervals.icu** (all such possibilities in the fixture: the
 Over-under intervals and the Tempo progression) keep a distinct cyan
 `intervals` marker, and the legend gained Intervals.icu, Ride and Run entries.
 Cell aria-labels name the sports present, so the icons are not the only encoding.
-The **Year heatmap** (concept 4, and the Year view of concept 17) carries the
+The **Year** view (concept 4, and the Year option of concept 17) carries the
 same sport-icon markers inside each covered year cell, scaled down to 9 px.
 
 ## Second exploration: intention versus reality
@@ -305,9 +305,9 @@ Verified for this addition:
   at every tested width. Month/year/timeline cross-week navigation and rail/agenda
   selection stay synchronized. All seventeen gallery images load and all seventeen
   concepts appear in the switcher. Concept 17 keeps plans and recordings visible in
-  every view and offers the Journal / Calendar view / Year heatmap switcher
-  instead of a filter. (The switcher's "Journal" entry is the concept-7 carbon-copy
-  ledger under a shorter name; concept 7's own page keeps the name Carbon copy.)
+  every view and offers the Week / Month / Year switcher instead of a filter.
+  (Week is the concept-7 carbon-copy ledger, Month the concept-1 month grid and
+  Year the concept-4 full-year matrix; those pages keep their own names.)
 - Match-board connectors do not join Thursday's unrelated events. Minute tiles
   retain exact durations, including a half tile for a 25-minute run. Week climb
   shares one cumulative time scale, supports keyboard scrolling and draws no

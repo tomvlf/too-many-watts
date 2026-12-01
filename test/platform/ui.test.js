@@ -618,6 +618,40 @@ test('progress route shows an explicit error state when analysis storage fails',
     expect(container.textContent).toContain('Segments could not be loaded');
 });
 
+test('segments route renders the page shell and surfaces a storage failure as an alert', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
+        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    expect(root.querySelector('nav a[href="#/segments"]')).not.toBeNull();
+    await go('segments');
+    await settle();
+    expect(document.body.dataset.route).toBe('segments');
+    expect(root.querySelector('#route-title').textContent).toBe('Segments');
+    // The idb double has no getAllChecked, so the load rejects: the page must say so, not show an
+    // empty "No segments yet" list.
+    const panel = root.querySelector('#segments-panel');
+    expect(panel.querySelector('[role="alert"]')).not.toBeNull();
+    expect(panel.textContent).toContain('Segments could not be loaded');
+    // Detail addresses parse to the same route with a selected id.
+    await go('segments/seg-1');
+    await settle();
+    expect(document.body.dataset.route).toBe('segments');
+    expect(root.querySelector('#segments-panel [role="alert"]')).not.toBeNull();
+});
+
 test('segment delete asks for confirmation and never reports a failed delete as success', async () => {
     window.innerWidth = 1024;
     window.history.replaceState({}, '', '/mobile');

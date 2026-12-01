@@ -7,7 +7,7 @@
 
 import { html, setHTML } from '../html.js';
 import { addDays, sum } from '../coaching/domain.js';
-import { card, stat } from './markup.js';
+import { card, link, stat } from './markup.js';
 import { number, time, today } from './format.js';
 import { getAllActivityData, decodeActivityData } from '../storage/activity-data.js';
 import { getAllSegments } from '../storage/segments.js';
@@ -124,7 +124,8 @@ export function renderProgressAnalysis(model) {
 
     if(m.heat.rects.length) {
         cards.push(card('Route heatmap', html`${heatmapSvg(m.heat)}
-            <p class="muted">${m.cellCount} route cells covered by your recorded GPS routes; darker cells were ridden more often.</p>`, 'analysis-heatmap', true));
+            <p class="muted">${m.cellCount} route cells covered by your recorded GPS routes; darker cells were ridden more often.</p>
+            <p>${link('heatmap', 'Open the full route heatmap')}</p>`, 'analysis-heatmap', true));
     }
 
     if(m.review && m.review.count) {

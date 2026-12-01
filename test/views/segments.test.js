@@ -1,0 +1,151 @@
+/*
+ * The Segments page (src/views/segments.js, ported from Dreeve's /segments): overview row model,
+ * filters, sorting, the sortable table markup, the segment detail view and the async fill with
+ * its loading/error states. Storage modules are mocked; no real IndexedDB is touched.
+ */
+
+/** @jest-environment jsdom */
+
+import { segmentMetrics } from '../../src/analysis/segments.js';
+import { initialSegmentFilters, SEGMENT_SORTS, segmentRows, filterSegmentRows, sortSegmentRows,
+    renderSegmentsPage, renderSegmentDetail, fillSegments } from '../../src/views/segments.js';
+import { getAllSegments } from '../../src/storage/segments.js';
+import { getAllActivityData } from '../../src/storage/activity-data.js';
+
+jest.mock('../../src/storage/segments.js', () => ({getAllSegments: jest.fn()}));
+jest.mock('../../src/storage/activity-data.js', () => ({
+    getAllActivityData: jest.fn(),
+    decodeActivityData: jest.fn(record => record),
+}));
+
+const segmentLatlngs = [];
+for(let i = 0; i <= 20; i++) segmentLatlngs.push([52.000 + i * 0.0005, 4.000]); // ~1.11 km north
+
+const mkSegment = (id, name, baseLat = 52.000) => ({
+    id, name, createdAt: '2026-11-01T10:00:00Z',
+    latlngs: Array.from({length: 21}, (_, i) => [baseLat + i * 0.0005, 4.000]),
+});
+const mkActivity = (id, day, watts, offset = 0) => ({
+    id, day, start: `${day}T10:00:00Z`,
+    latlngs: segmentLatlngs.map(([lat, lon]) => [lat + offset, lon]),
+    streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(watts)},
+});
+
+const activities = [mkActivity('a1', '2026-11-01', 200), mkActivity('a2', '2026-11-20', 300)];
+// s2 lives far away from the recorded routes, so it has no efforts.
+const segments = [mkSegment('s1', 'River loop'), mkSegment('s2', 'Hill climb', 53.0)];
+
+beforeEach(() => {
+    getAllSegments.mockReset();
+    getAllActivityData.mockReset();
+});
+
+test('segmentMetrics measures polyline distance and reports gradient as unavailable', () => {
+    const metrics = segmentMetrics(mkSegment('s1', 'River loop'));
+    expect(metrics.distanceMeters).toBeGreaterThan(1000);
+    expect(metrics.distanceMeters).toBeLessThan(1200);
+    // stored routes carry no elevation: gradient is null, never fabricated as 0
+    expect(metrics.averageGradientPct).toBeNull();
+    expect(metrics.maxGradientPct).toBeNull();
+    expect(segmentMetrics({latlngs: []}).distanceMeters).toBe(0);
+});
+
+test('segmentRows joins metrics with efforts, best and last effort day', () => {
+    const rows = segmentRows(segments, activities);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].count).toBe(2);
+    expect(rows[0].best.activityId).toBe('a2'); // equal durations: newest day sorts first
+    expect(rows[0].lastDay).toBe('2026-11-20');
+    expect(rows[1].count).toBe(0);
+    expect(rows[1].best).toBeNull();
+    expect(rows[1].lastDay).toBeNull();
+});
+
+test('filterSegmentRows applies search, distance, last-effort and efforts-only filters', () => {
+    const rows = segmentRows(segments, activities);
+    expect(filterSegmentRows(rows, {...initialSegmentFilters(), search: 'hill'}).map(r => r.segment.id)).toEqual(['s2']);
+    expect(filterSegmentRows(rows, {...initialSegmentFilters(), minDistanceKm: '2'}).map(r => r.segment.id)).toEqual([]);
+    expect(filterSegmentRows(rows, {...initialSegmentFilters(), maxDistanceKm: '2'}).map(r => r.segment.id)).toEqual(['s1', 's2']);
+    expect(filterSegmentRows(rows, {...initialSegmentFilters(), lastFrom: '2026-11-10'}).map(r => r.segment.id)).toEqual(['s1']);
+    // s1's last effort (2026-11-20) is after the cutoff; s2 has no efforts at all
+    expect(filterSegmentRows(rows, {...initialSegmentFilters(), lastTo: '2026-11-10'})).toEqual([]);
+    expect(filterSegmentRows(rows, {...initialSegmentFilters(), lastTo: '2026-11-30'}).map(r => r.segment.id)).toEqual(['s1']);
+    expect(filterSegmentRows(rows, {...initialSegmentFilters(), effortsOnly: true}).map(r => r.segment.id)).toEqual(['s1']);
+    // invalid numeric input is ignored, not treated as zero
+    expect(filterSegmentRows(rows, {...initialSegmentFilters(), minDistanceKm: 'abc'})).toHaveLength(2);
+});
+
+test('sortSegmentRows orders by every column and keeps unavailable values last', () => {
+    const rows = segmentRows(segments, activities);
+    expect(sortSegmentRows(rows, 'name', 'asc').map(r => r.segment.id)).toEqual(['s2', 's1']);
+    expect(sortSegmentRows(rows, 'count', 'desc').map(r => r.segment.id)).toEqual(['s1', 's2']);
+    expect(sortSegmentRows(rows, 'count', 'asc').map(r => r.segment.id)).toEqual(['s2', 's1']);
+    expect(sortSegmentRows(rows, 'last', 'desc').map(r => r.segment.id)).toEqual(['s1', 's2']); // s2 has no effort: last
+    expect(sortSegmentRows(rows, 'distance', 'asc')[0].metrics.distanceMeters)
+        .toBeLessThanOrEqual(sortSegmentRows(rows, 'distance', 'desc')[0].metrics.distanceMeters);
+    // unknown sort key falls back to name
+    expect(sortSegmentRows(rows, 'nope', 'asc').map(r => r.segment.id)).toEqual(['s2', 's1']);
+});
+
+test('renderSegmentsPage renders the sortable table, links and delete actions', () => {
+    const rows = segmentRows(segments, activities);
+    const filters = {...initialSegmentFilters(), sort: 'count', sortDir: 'desc'};
+    document.body.innerHTML = '<div id="host"></div>';
+    const host = document.querySelector('#host');
+    host.innerHTML = renderSegmentsPage(rows, filters);
+    expect(host.querySelector('.library-count').textContent).toContain('Showing 2 of 2 segments');
+    const headers = [...host.querySelectorAll('th[aria-sort]')];
+    expect(headers.map(th => th.getAttribute('aria-sort'))).toEqual(['none', 'none', 'none', 'none', 'none', 'descending']);
+    expect(headers.map(th => th.textContent.replace(/[▲▼↕]/g, '').trim())).toEqual(SEGMENT_SORTS.map(([, label]) => label));
+    const links = [...host.querySelectorAll('.segments-table tbody a')].map(a => a.getAttribute('href'));
+    expect(links).toEqual(['#/segments/s1', '#/segments/s2']); // count desc: s1 first
+    expect(host.querySelectorAll('[data-action="segment-delete"]')).toHaveLength(2);
+    // gradient column shows -- because no elevation is stored
+    expect(host.querySelector('.segments-table').textContent).toContain('--');
+});
+
+test('renderSegmentsPage shows distinct empty states for no segments and no matches', () => {
+    document.body.innerHTML = '<div id="host"></div>';
+    const host = document.querySelector('#host');
+    host.innerHTML = renderSegmentsPage([], initialSegmentFilters());
+    expect(host.textContent).toContain('No segments yet');
+    host.innerHTML = renderSegmentsPage(segmentRows(segments, activities),
+        {...initialSegmentFilters(), search: 'zzz'});
+    expect(host.textContent).toContain('No segments match your filters');
+});
+
+test('renderSegmentDetail renders stats, route sketch and the effort history', () => {
+    const [row] = segmentRows(segments, activities);
+    document.body.innerHTML = '<div id="host"></div>';
+    const host = document.querySelector('#host');
+    host.innerHTML = renderSegmentDetail(row, {});
+    expect(host.textContent).toContain('River loop');
+    expect(host.textContent).toContain('Times completed');
+    expect(host.querySelector('a[href="#/segments"]')).not.toBeNull();
+    expect(host.querySelectorAll('.segments-table tbody tr')).toHaveLength(2);
+    expect(host.querySelector('svg[role="img"]')).not.toBeNull(); // offline SVG sketch
+    expect(host.textContent).toContain('no elevation data');
+});
+
+test('fillSegments loads storage and renders the overview, detail or an explicit error', async () => {
+    document.body.innerHTML = '<div id="host"></div>';
+    const host = document.querySelector('#host');
+    const mkRecord = (id, watts) => ({id, map: {latlngs: segmentLatlngs},
+        streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(watts)}});
+    getAllActivityData.mockResolvedValue([mkRecord('a1', 200), mkRecord('a2', 300)]);
+    getAllSegments.mockResolvedValue(segments);
+    const data = {activities: [{id: 'a1', day: '2026-11-01'}, {id: 'a2', day: '2026-11-20'}]};
+
+    await fillSegments(host, data, {filters: initialSegmentFilters()});
+    expect(host.querySelectorAll('.segments-table tbody tr')).toHaveLength(2);
+
+    await fillSegments(host, data, {selectedId: 's1', filters: initialSegmentFilters()});
+    expect(host.textContent).toContain('Efforts (2)');
+
+    await fillSegments(host, data, {selectedId: 'missing', filters: initialSegmentFilters()});
+    expect(host.textContent).toContain('Segment not found');
+
+    getAllSegments.mockRejectedValue(new Error('no segments store'));
+    await fillSegments(host, data, {filters: initialSegmentFilters()});
+    expect(host.querySelector('[role="alert"]').textContent).toContain('Segments could not be loaded');
+});

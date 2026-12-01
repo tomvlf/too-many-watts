@@ -92,6 +92,15 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .entry-list { display: grid; gap: 8px; }
 .entry-compact { display: grid; gap: 3px; }
 .entry-compact .status { font-size: 11px; }
+.activities-list { border-block: 1px solid var(--line); background: white; }
+.activity-row { display: grid; grid-template-columns: 110px 1fr auto auto; gap: 20px; align-items: center; width: 100%; text-align: left; background: white; border: 0; border-bottom: 1px solid var(--line); padding: 12px 24px; }
+.activity-row:last-child { border-bottom: 0; }
+.activity-row:hover { background: var(--paper); }
+.activity-row[aria-pressed="true"] { outline: 2px solid var(--blue); outline-offset: -2px; }
+.activity-main { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.activity-sport svg { display: block; width: 18px; height: 18px; }
+.activity-meta { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.activity-source { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .journey { padding: 26px 24px 16px; position: relative; }
 .journey-track { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); position: relative; isolation: isolate; min-height: 350px; }
 .journey-track::before { content: ""; position: absolute; top: 98px; left: 6.5%; right: 6.5%; border-top: 3px dashed #8297aa; z-index: -1; }
@@ -328,6 +337,8 @@ button:disabled { opacity: .4; cursor: not-allowed; }
     .ledger-row { grid-template-columns: 54px 1fr; gap: 12px; padding: 16px; }
     .ledger-row > .day-label { grid-row: span 2; }
     .ledger-row > .entry-list:last-child { grid-column: 2; }
+    .activity-row { grid-template-columns: 1fr; gap: 4px; padding: 14px 16px; }
+    .activity-meta, .activity-source { white-space: normal; }
     .day-detail { display: block; padding: 20px; }
     .day-detail .detail-section { margin-top: 20px; }
     .comparison-note { margin-top: 20px; }
