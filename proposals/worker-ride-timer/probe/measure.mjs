@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const VISIBLE_S = 20;
-const HIDDEN_S = 90;
-const VISIBLE2_S = 20;
+const VISIBLE_S = Number(process.env.VISIBLE_S ?? 20);
+const HIDDEN_S = Number(process.env.HIDDEN_S ?? 90);
+const VISIBLE2_S = Number(process.env.VISIBLE2_S ?? 20);
 
 const server = createServer(async (req, res) => {
     const body = await readFile(join(here, 'timer-probe.html'));
