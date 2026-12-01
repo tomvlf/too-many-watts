@@ -119,6 +119,11 @@ function addMapChrome(container, map, tileLayerUrl) {
  */
 export async function mountInteractiveMap(container, payload) {
     const L = await loadLeaflet();
+    // The container hosts focusable controls, so it is a labelled region, not a static image
+    // (role="img" would make the zoom buttons presentational to assistive technology).
+    container.setAttribute('role', 'region');
+    container.setAttribute('aria-label',
+        'Interactive map of the recorded activity route; use arrow keys to pan, plus and minus buttons to zoom');
     const points = sanitizeRoutePoints(payload?.points);
     if(points.length < 2) throw new Error('Not enough route points for an interactive map.');
 
@@ -142,6 +147,8 @@ export async function mountInteractiveMap(container, payload) {
 export function renderRouteFallback(container, payload) {
     const {path, start, finish, width = 320, height = 140} = payload ?? {};
     if(!path || !Array.isArray(start) || !Array.isArray(finish)) return;
+    container.setAttribute('role', 'img');
+    container.setAttribute('aria-label', 'Map of the recorded activity route');
     setHTML(container, html`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Map of the recorded activity route" class="activity-route-svg">
         <path d="${path}" vector-effect="non-scaling-stroke"></path>
         <circle class="activity-route-start" cx="${start[0]}" cy="${start[1]}" r="3"></circle>
@@ -162,7 +169,13 @@ export function initInteractiveMaps(root) {
         } catch {
             payload = null;
         }
-        if(!payload) continue;
-        mountInteractiveMap(node, payload).catch(() => renderRouteFallback(node, payload));
+        if(!payload) {
+            insertHTML(node, 'beforeend', html`<p class="muted" role="status">Map unavailable for this activity.</p>`);
+            continue;
+        }
+        insertHTML(node, 'beforeend', html`<p class="muted" role="status" data-map-loading>Loading map…</p>`);
+        mountInteractiveMap(node, payload)
+            .then(() => { node.querySelector('[data-map-loading]')?.remove(); })
+            .catch(() => renderRouteFallback(node, payload));
     }
 }

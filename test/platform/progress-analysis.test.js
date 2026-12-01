@@ -4,7 +4,15 @@
  * Fixture dates are relative to today so the test stays date-independent.
  */
 
-import { progressAnalysisModel, distancePerDay } from '../../src/platform/progress-analysis.js';
+import { progressAnalysisModel, distancePerDay, fillProgressAnalysis } from '../../src/platform/progress-analysis.js';
+import { getAllActivityData } from '../../src/storage/activity-data.js';
+import { getAllSegments } from '../../src/storage/segments.js';
+
+jest.mock('../../src/storage/activity-data.js', () => ({
+    getAllActivityData: jest.fn(),
+    decodeActivityData: jest.fn(record => record),
+}));
+jest.mock('../../src/storage/segments.js', () => ({getAllSegments: jest.fn()}));
 
 const daysAgo = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 
@@ -95,4 +103,48 @@ test('period filtering restricts the power curve window', () => {
     expect(model.curve).toHaveLength(11);
     // both rides are within 28 days, so the all-time best is still visible
     expect(model.curve.find(e => e.seconds === 1200).watts).toBeCloseTo(300);
+});
+
+test('fillProgressAnalysis renders an explicit error state when record storage fails', async () => {
+    getAllActivityData.mockRejectedValue(new Error('store blocked'));
+    getAllSegments.mockResolvedValue([]);
+    const container = document.createElement('div');
+    document.body.append(container);
+    await fillProgressAnalysis(container, {activities: [], profile: {}}, null, 'allTime');
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(container.textContent).toContain('Analysis could not be loaded');
+    container.remove();
+});
+
+test('fillProgressAnalysis flags only the segments card when the segment read fails', async () => {
+    getAllActivityData.mockResolvedValue([]);
+    getAllSegments.mockRejectedValue(new Error('segments store missing'));
+    const container = document.createElement('div');
+    document.body.append(container);
+    await fillProgressAnalysis(container, {activities: [], profile: {}}, null, 'allTime');
+    expect(container.textContent).toContain('Segments could not be loaded');
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    // The rest of the analysis still renders.
+    expect(container.textContent).toContain('Power curve');
+    container.remove();
+});
+
+test('fillProgressAnalysis shows a loading state and drops stale fills', async () => {
+    let resolveFirst;
+    getAllActivityData
+        .mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve; }))
+        .mockResolvedValueOnce([]);
+    getAllSegments.mockResolvedValue([]);
+    const container = document.createElement('div');
+    document.body.append(container);
+    const first = fillProgressAnalysis(container, {activities: [], profile: {}}, null, 'allTime');
+    // The loading state is rendered synchronously, before any storage read resolves.
+    expect(container.textContent).toContain('Loading analysis');
+    const second = fillProgressAnalysis(container, {activities: [], profile: {}}, null, 'fourWeeks');
+    resolveFirst([]);
+    await Promise.all([first, second]);
+    // The stale first fill must not paint over the newer one: the period select shows the second.
+    expect(container.textContent).not.toContain('Loading analysis');
+    expect(container.querySelector('[data-action="power-curve-period"]').value).toBe('fourWeeks');
+    container.remove();
 });

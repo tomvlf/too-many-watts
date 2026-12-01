@@ -49,7 +49,7 @@
     --tmw-tint-plum: #f5f0ff;
     --tmw-tint-warn: #fff9e5;
     --tmw-tint-red: #fff3f2;
-    --tmw-cyan-ink: #008fb4;
+    --tmw-cyan-ink: #00677f;
     --tmw-error-text: #7a271a;
     --tmw-warn-text: #8a4b08;
     --tmw-info: #eef5ff;
@@ -1482,8 +1482,8 @@ body[data-route="coach"] #legacy-slot coaching-panel {
 }
 
 .calendar-event--source { color: var(--tmw-blue); }
-.calendar-event.is-activity .calendar-event--source { color: #008fb4; }
-#platform .training-calendar .activity-icon { color: #008fb4; }
+.calendar-event.is-activity .calendar-event--source { color: var(--tmw-cyan-ink); }
+#platform .training-calendar .activity-icon { color: var(--tmw-cyan-ink); }
 
 .training-calendar--day {
     padding-top: 22px;
@@ -1564,23 +1564,12 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     color: #fff !important;
 }
 
-/* The workspace stays light; the active ride becomes a deep-navy cockpit whose accent follows the target zone. */
-body.platform-app[data-route="player"] {
-    --platform-bg: #f4f7fa;
-    --platform-panel: #ffffff;
-    --platform-surface: #edf3f7;
-    --platform-border: #d7e1e9;
-    --platform-text: #0b1f33;
-    --platform-muted: #617083;
-    --platform-accent: var(--tmw-blue);
-    --background-color: var(--tmw-paper);
-    --background-color-2: var(--tmw-white);
-    --foreground-color: var(--tmw-navy-soft);
-    --foreground-color-inactive: var(--tmw-slate);
-    --border-color: var(--tmw-line);
-    --input-color: var(--tmw-strong);
-    background: var(--tmw-paper);
-}
+/*
+ * The ride cockpit follows the selected color scheme: instead of pinning its own light
+ * palette, body[data-route="player"] inherits the shared --platform-* tokens (base values
+ * here, overridden per scheme in schemes.css). Only the backdrop motif stays hidden on
+ * the cockpit (next rule), keeping the live-reading surface flat and high-contrast.
+ */
 
 body.platform-app[data-route="player"]::before,
 body.platform-app[data-route="player"] .panel::before { display: none; }
@@ -1598,12 +1587,25 @@ body.platform-app[data-route="player"] #platform .muted { color: var(--tmw-slate
  * the zone colour of the current step accents the profile cursor, progress and state pill.
  */
 body.platform-app[data-route="player"] .ride-panel {
-    --ride-surface: #ffffff;
-    --ride-border: #d7e1e9;
-    --ride-border-strong: #c9d6e1;
-    --ride-text: var(--tmw-navy);
+    --ride-surface: var(--platform-panel);
+    --ride-border: var(--platform-border);
+    --ride-border-strong: color-mix(in srgb, var(--platform-border) 60%, var(--platform-text));
+    --ride-text: var(--platform-text);
     --ride-muted: var(--platform-muted);
-    --ride-zone: #00c8f8;
+    --ride-zone: var(--platform-accent);
+    /* Target-state chip colors: light defaults, flipped for dark schemes in schemes.css. */
+    --ride-ok-bg: #e9f8ee;
+    --ride-ok-text: #1d6b38;
+    --ride-ok-border: rgba(87, 192, 87, .6);
+    --ride-info-bg: #e9f2ff;
+    --ride-info-text: #1a5bb8;
+    --ride-info-border: rgba(50, 138, 255, .55);
+    --ride-warn-bg: #fff1ea;
+    --ride-warn-text: #b43a12;
+    --ride-warn-border: rgba(255, 102, 58, .55);
+    --ride-danger-bg: #fff3ee;
+    --ride-danger-text: #b43a12;
+    --ride-danger-border: rgba(255, 102, 58, .5);
     position: relative;
     color: var(--ride-text);
 }
@@ -1650,12 +1652,12 @@ body.platform-app[data-route="player"] #platform .ride-panel .ride-topbar--devic
 body.platform-app[data-route="player"] #platform .ride-panel .ride-exit:hover,
 body.platform-app[data-route="player"] #platform .ride-panel .ride-topbar--devices:hover {
     border-color: var(--ride-border-strong);
-    background: var(--tmw-paper);
+    background: var(--platform-surface);
     text-decoration: none;
 }
 body.platform-app[data-route="player"] .ride-topbar--devices[aria-expanded="true"] {
     border-color: var(--ride-zone);
-    background: color-mix(in srgb, var(--ride-zone) 9%, #fff);
+    background: color-mix(in srgb, var(--ride-zone) 9%, var(--ride-surface));
 }
 body.platform-app[data-route="player"] .ride-topbar--title {
     display: grid;
@@ -1712,21 +1714,21 @@ body.platform-app[data-route="player"] #ride-status::before {
 /* Workout profile across the width: compact, no heading and no legend; zone bars speak for themselves. */
 body.platform-app[data-route="player"] .ride-profile-wrap { display: grid; gap: 10px; }
 body.platform-app[data-route="player"] .ride-profile-plot { height: 108px; border-bottom-color: var(--ride-border); }
-body.platform-app[data-route="player"] .ride-profile-grid { stroke: #cfd9e3; }
+body.platform-app[data-route="player"] .ride-profile-grid { stroke: var(--ride-border); }
 body.platform-app[data-route="player"] .ride-profile-active {
     fill: var(--ride-zone);
     fill-opacity: .12;
     stroke: var(--ride-zone);
     stroke-opacity: .65;
 }
-body.platform-app[data-route="player"] .ride-profile-completed { fill: #071827; fill-opacity: .07; }
+body.platform-app[data-route="player"] .ride-profile-completed { fill: var(--ride-text); fill-opacity: .07; }
 body.platform-app[data-route="player"] .ride-profile-cursor {
     background: var(--ride-zone);
     box-shadow: 0 0 8px color-mix(in srgb, var(--ride-zone) 55%, transparent);
 }
 body.platform-app[data-route="player"] .ride-profile-cursor span {
     background: var(--ride-zone);
-    color: #fff;
+    color: var(--platform-panel);
 }
 body.platform-app[data-route="player"] .ride-profile-times { color: var(--ride-muted); }
 body.platform-app[data-route="player"] #ride-progress { accent-color: var(--ride-zone); }
@@ -1841,7 +1843,7 @@ body.platform-app:not([data-route="player"]) #platform .ride-banner--action {
 }
 body.platform-app[data-route="player"] .ride-instruction {
     border-color: color-mix(in srgb, var(--tmw-blue) 32%, var(--ride-border));
-    background: color-mix(in srgb, var(--tmw-blue) 7%, #fff);
+    background: color-mix(in srgb, var(--tmw-blue) 7%, var(--ride-surface));
     color: var(--ride-text);
 }
 /* Controls: compact right-aligned actions; finish is the one primary exit. */
@@ -1853,7 +1855,7 @@ body.platform-app[data-route="player"] .ride-actions {
     margin-top: 18px;
     padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
     border: 0;
-    background: linear-gradient(180deg, transparent, var(--tmw-paper) 28%);
+    background: linear-gradient(180deg, transparent, var(--platform-bg) 28%);
     box-shadow: none;
     backdrop-filter: none;
 }
@@ -1864,9 +1866,9 @@ body.platform-app[data-route="player"] #platform .ride-actions button {
     font-size: 13px;
 }
 body.platform-app[data-route="player"] #platform .ride-actions [data-action="ride-finish"] {
-    border-color: var(--tmw-strong);
-    background: var(--tmw-navy);
-    color: #fff;
+    border-color: var(--platform-text);
+    background: var(--platform-text);
+    color: var(--platform-panel);
     box-shadow: none;
 }
 body.platform-app[data-route="player"] #platform .ride-panel button.secondary {
@@ -1884,7 +1886,7 @@ body.platform-app[data-route="player"] .ride-train-now summary { color: var(--ri
 body.platform-app[data-route="player"] .ride-train-now p { color: var(--ride-muted); }
 body.platform-app[data-route="player"] .ride-panel .device-connect {
     border-color: var(--ride-border);
-    background: var(--tmw-paper);
+    background: var(--platform-surface);
     color: var(--ride-text);
 }
 body.platform-app[data-route="player"] .ride-panel .device-connect--name { color: var(--ride-text); }
@@ -1892,18 +1894,18 @@ body.platform-app[data-route="player"] .ride-panel .device-connect > [data-senso
 body.platform-app[data-route="player"] #platform .ride-panel select,
 body.platform-app[data-route="player"] #platform .ride-panel input {
     border-color: var(--ride-border);
-    background: var(--tmw-white);
+    background: var(--platform-surface);
     color: var(--ride-text);
 }
 body.platform-app[data-route="player"] #ride-adjust-value { color: var(--ride-text); }
 body.platform-app[data-route="player"] #ride-recovery { color: var(--ride-muted); }
 body.platform-app[data-route="player"] #ride-unsaved {
     padding: 14px 16px;
-    border: 1px solid rgba(255, 102, 58, .5);
+    border: 1px solid var(--ride-danger-border);
     border-radius: 12px;
-    background: #fff3ee;
+    background: var(--ride-danger-bg);
 }
-body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
+body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-danger-text); }
 
 @media (max-width: 700px) {
     /* The ride is a full-screen, ride-first cockpit: no tab bar, no page header, only the ride. */

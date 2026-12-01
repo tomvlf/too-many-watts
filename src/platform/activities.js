@@ -361,7 +361,7 @@ function renderActivityRoute(map, options) {
         };
         return html`<figure class="activity-route activity-route--interactive">
             <figcaption>Activity route <span>${points.length.toLocaleString()} GPS points</span></figcaption>
-            <div class="activity-route-map" role="img" aria-label="Interactive map of the recorded activity route"
+            <div class="activity-route-map" aria-label="Interactive map of the recorded activity route"
                  data-interactive-map="${JSON.stringify(payload)}"></div>
         </figure>`;
     }

@@ -16,6 +16,7 @@ import { coachingData, coachingService } from '../../src/coaching/service.js';
 import { normalizeActivity } from '../../src/coaching/normalizer.js';
 import { models } from '../../src/models/models.js';
 import { idb } from '../../src/storage/idb.js';
+import { getAllSegments, removeSegment } from '../../src/storage/segments.js';
 import { profile as coachingProfile } from '../coaching/fixtures.js';
 import { today } from '../../src/platform/format.js';
 
@@ -47,6 +48,11 @@ jest.mock('../../src/coaching/service.js', () => ({
     coachingData: jest.fn(), coachingService: jest.fn(() => ({data: {}, revision: 1})),
 }));
 jest.mock('../../src/storage/idb.js', () => ({idb: {getChecked: jest.fn(), removeChecked: jest.fn()}}));
+jest.mock('../../src/storage/segments.js', () => ({
+    getAllSegments: jest.fn().mockRejectedValue(new Error('no segments store')),
+    putSegment: jest.fn(),
+    removeSegment: jest.fn(),
+}));
 jest.mock('../../src/models/models.js', () => ({models: {
     ftp: {toAbsolute: (value, ftp) => value < 9 ? Math.round(value * ftp) : value},
     activity: {},
@@ -583,4 +589,74 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(dispatch.mock.calls.map(([event]) => event)).toEqual(['ui:coaching:select', 'ui:watchStart', 'ui:workoutStart']);
     expect(window.location.hash).toBe('#/player');
     expect(db.workout.coachingWorkoutId).toBe('coach-today');
+});
+
+test('progress route shows an explicit error state when analysis storage fails', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
+        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    // The index.js mock fired app:ready once for the first test in this file; fire it again.
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    await go('progress');
+    await settle();
+    // The idb double in this file has no getAllChecked, so the segment read rejects; the page must
+    // flag the segments card with a role=alert note instead of silently showing "No segments yet".
+    const container = root.querySelector('#progress-analysis');
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(container.textContent).toContain('Segments could not be loaded');
+});
+
+test('segment delete asks for confirmation and never reports a failed delete as success', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
+        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    getAllSegments.mockResolvedValue([{id: 'seg-1', name: 'Loop', latlngs: [[52, 4], [52.01, 4]], createdAt: null}]);
+    await go('progress');
+    await settle();
+    const button = root.querySelector('[data-action="segment-delete"]');
+    expect(button).not.toBeNull();
+    // Cancelled confirmation: no storage call at all.
+    window.confirm = jest.fn(() => false);
+    button.click();
+    await settle();
+    expect(window.confirm).toHaveBeenCalled();
+    expect(removeSegment).not.toHaveBeenCalled();
+    // Confirmed but the delete fails: the error is reported, not "Segment deleted."
+    window.confirm = jest.fn(() => true);
+    removeSegment.mockRejectedValueOnce(new Error('delete failed'));
+    button.click();
+    await settle();
+    expect(removeSegment).toHaveBeenCalledWith('seg-1');
+    expect(root.querySelector('#platform-message').textContent).toContain('delete failed');
+    expect(root.querySelector('#platform-message').textContent).not.toContain('Segment deleted');
+    // Confirmed and committed: success is reported.
+    removeSegment.mockResolvedValueOnce(undefined);
+    button.click();
+    await settle();
+    expect(root.querySelector('#platform-message').textContent).toContain('Segment deleted.');
 });

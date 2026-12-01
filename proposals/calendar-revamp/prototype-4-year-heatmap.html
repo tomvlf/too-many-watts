@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMW calendar prototype 4 — year heatmap</title>
+<!--
+  Prototype 4: "Year heatmap". The whole year as a 53×7 grid of day cells colored by total
+  load (GitHub-contribution style, brand cyan scale). Clicking a cell selects the day and
+  shows a month strip plus a day detail below. Month labels on top, weekday labels on the
+  left. Inspiration: GitHub contributions graph, Garmin Connect year view, Apple Fitness
+  awards-style summaries.
+-->
+<style>
+:root { --navy: #071827; --ink: #0B1F33; --steel: #53687A; --blue: #1265FF; --cyan: #00C8F8;
+    --bg: #F4F7FA; --surface: #FFFFFF; --border: #D7E1E9; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, ui-sans-serif, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: baseline; gap: 12px; padding: 16px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+header h1 { font-size: 18px; margin: 0; color: var(--navy); }
+header p { margin: 0; color: var(--steel); font-size: 13px; }
+main { padding: 16px 20px 60px; max-width: 1100px; margin: 0 auto; }
+.heatmap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; overflow-x: auto; }
+.heatmap svg { display: block; min-width: 760px; }
+.cell { cursor: pointer; }
+.cell:hover { stroke: var(--navy); stroke-width: 1.4; }
+.cell.selected { stroke: var(--blue); stroke-width: 2; }
+.cell.future { fill: #F0F3F7; }
+.legend { display: flex; align-items: center; gap: 4px; justify-content: flex-end; color: var(--steel); font-size: 11px; margin-top: 8px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.detail { display: grid; grid-template-columns: 300px 1fr; gap: 16px; margin-top: 16px; }
+.mini-month { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+.mini-month h2 { margin: 0 0 10px; font-size: 14px; color: var(--navy); }
+.mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.mini-grid .dow { font-size: 9px; color: var(--steel); text-align: center; }
+.mini-grid button { aspect-ratio: 1; border: 0; border-radius: 4px; background: #EDF1F5; font-size: 10px; color: var(--ink); }
+.mini-grid button.sel { background: var(--blue); color: #fff; }
+.mini-grid button.has { background: var(--cyan); }
+.day-detail { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+.day-detail h2 { margin: 0 0 4px; font-size: 16px; color: var(--navy); }
+.day-detail .meta { color: var(--steel); font-size: 13px; margin-bottom: 10px; }
+.day-detail .entry { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; font-size: 13px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (max-width: 700px) { .detail { grid-template-columns: 1fr; } main { padding: 12px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+    <h1>Year heatmap</h1>
+    <p>One cell per day, colored by training load.</p>
+</header>
+<main>
+    <section class="heatmap" aria-label="Year load heatmap">
+        <svg id="heat" role="grid" aria-label="Days of the year colored by load"></svg>
+        <div class="legend" aria-hidden="true">Less <i style="background:#EDF1F5"></i><i style="background:#BDEFFB"></i><i style="background:#6FE0F9"></i><i style="background:#00C8F8"></i><i style="background:#1265FF"></i> More</div>
+    </section>
+    <div class="detail">
+        <section class="mini-month" aria-label="Month navigator">
+            <h2 id="mini-label"></h2>
+            <div class="mini-grid" id="mini-grid"></div>
+        </section>
+        <section class="day-detail" aria-live="polite">
+            <h2 id="dd-title">Select a day</h2>
+            <p class="meta" id="dd-meta"></p>
+            <div id="dd-entries"></div>
+        </section>
+    </div>
+</main>
+<script src="mock-data.js"></script>
+<script>
+(function () {
+    const {days, today} = window.TMW_MOCK;
+    const U = window.TMW_UTILS;
+    const byDate = new Map(days.map(d => [d.date, d]));
+    const year = +today.slice(0, 4);
+    const yearStart = `${year}-01-01`;
+    // Monday-first column layout for the whole year
+    const startDow = (new Date(`${yearStart}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const daysInYear = (new Date(Date.UTC(year, 11, 31)) - new Date(Date.UTC(year, 0, 1))) / 86400000 + 1;
+    const cellDates = [];
+    for(let i = 0; i < startDow; i++) cellDates.push(null);
+    for(let d = 0; d < daysInYear; d++) cellDates.push(U.addDays(yearStart, d));
+    const weeks = Math.ceil(cellDates.length / 7);
+    const maxLoad = Math.max(1, ...days.map(U.dayLoad));
+
+    let selected = today;
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.getElementById('heat');
+    svg.setAttribute('viewBox', `0 0 ${weeks * 14 + 30} ${7 * 14 + 20}`);
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    monthNames.forEach((m, i) => {
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', 30 + i * 60);
+        t.setAttribute('y', 10);
+        t.setAttribute('font-size', '10');
+        t.setAttribute('fill', 'var(--steel)');
+        t.textContent = m;
+        svg.append(t);
+    });
+    ['Mon', 'Wed', 'Fri'].forEach((w, i) => {
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', 0);
+        t.setAttribute('y', 20 + (i * 2 + 1) * 14 - 4);
+        t.setAttribute('font-size', '10');
+        t.setAttribute('fill', 'var(--steel)');
+        t.textContent = w;
+        svg.append(t);
+    });
+
+    function loadColor(load, future) {
+        if(future || !load) return '#EDF1F5';
+        const t = load / maxLoad;
+        if(t < 0.25) return '#BDEFFB';
+        if(t < 0.5) return '#6FE0F9';
+        if(t < 0.75) return '#00C8F8';
+        return '#1265FF';
+    }
+
+    const cellEls = new Map();
+    cellDates.forEach((date, idx) => {
+        const col = Math.floor(idx / 7);
+        const row = idx % 7;
+        const r = document.createElementNS(NS, 'rect');
+        r.setAttribute('x', 30 + col * 14);
+        r.setAttribute('y', 16 + row * 14);
+        r.setAttribute('width', 11);
+        r.setAttribute('height', 11);
+        r.setAttribute('rx', 3);
+        if(date) {
+            const day = byDate.get(date);
+            const load = day ? U.dayLoad(day) : 0;
+            r.setAttribute('fill', loadColor(load, date > today));
+            r.classList.add('cell');
+            if(date === selected) r.classList.add('selected');
+            else if(date > today) r.classList.add('future');
+            r.dataset.day = date;
+            const title = document.createElementNS(NS, 'title');
+            title.textContent = `${date}: load ${load}`;
+            r.append(title);
+            r.addEventListener('click', () => { selected = date; renderAll(); });
+            cellEls.set(date, r);
+        } else {
+            r.setAttribute('fill', 'transparent');
+        }
+        svg.append(r);
+    });
+
+    function renderAll() {
+        for(const [date, el] of cellEls) el.classList.toggle('selected', date === selected);
+        renderMini();
+        renderDetail();
+    }
+
+    function renderMini() {
+        const month = selected.slice(0, 8) + '01';
+        document.getElementById('mini-label').textContent = U.monthLabel(month);
+        const grid = document.getElementById('mini-grid');
+        grid.textContent = '';
+        for(const name of ['M', 'T', 'W', 'T', 'F', 'S', 'S']) {
+            const d = document.createElement('div');
+            d.className = 'dow';
+            d.textContent = name;
+            grid.append(d);
+        }
+        const first = new Date(`${month}T00:00:00Z`);
+        const startDow = (first.getUTCDay() + 6) % 7;
+        for(let i = 0; i < startDow; i++) grid.append(document.createElement('span'));
+        const dim = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate();
+        for(let d = 1; d <= dim; d++) {
+            const date = `${month.slice(0, 8)}${String(d).padStart(2, '0')}`;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = d;
+            if(byDate.get(date)?.entries.length) b.classList.add('has');
+            if(date === selected) b.classList.add('sel');
+            b.addEventListener('click', () => { selected = date; renderAll(); });
+            grid.append(b);
+        }
+    }
+
+    function renderDetail() {
+        const day = byDate.get(selected);
+        document.getElementById('dd-title').textContent = U.dayLabel(selected);
+        const load = day ? U.dayLoad(day) : 0;
+        document.getElementById('dd-meta').textContent = load ? `Total load ${load}` : 'Rest day';
+        const box = document.getElementById('dd-entries');
+        box.textContent = '';
+        for(const e of day?.entries || []) {
+            const div = document.createElement('div');
+            div.className = 'entry';
+            div.textContent = `${e.name} — ${e.status}, ${U.fmtDuration(e.durationMin)}${e.distanceKm ? ', ' + U.fmtDistance(e.distanceKm) : ''}${e.load ? ', load ' + e.load : ''}`;
+            box.append(div);
+        }
+        if(!day?.entries.length) box.textContent = 'Nothing planned or recorded.';
+    }
+
+    renderAll();
+})();
+</script>
+</body>
+</html>

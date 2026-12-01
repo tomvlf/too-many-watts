@@ -30,11 +30,25 @@ function firstHit(series, threshold) {
 }
 
 function cumulativeByDay(list, days, key) {
+    // Sum per day once, then walk the day list: one pass instead of days × activities.
+    const perDay = new Map();
+    for(const a of list) {
+        if(!Number.isFinite(a[key])) continue;
+        perDay.set(a.day, (perDay.get(a.day) ?? 0) + a[key]);
+    }
     let total = 0;
     return days.map(day => {
-        total += sum(list.filter(a => a.day === day).map(a => Number.isFinite(a[key]) ? a[key] : 0));
+        total += perDay.get(day) ?? 0;
         return {day, total};
     });
+}
+
+/** Fun comparison as a multiple of the landmark (e.g. "3 × a marathon"), when reached at all. */
+function comparisonFor(total, comparisons) {
+    const hit = comparisons.find(c => total >= c.meters);
+    if(!hit) return undefined;
+    const times = Math.floor(total / hit.meters);
+    return times > 1 ? `${times} × ${hit.label}` : hit.label;
 }
 
 /**
@@ -44,8 +58,10 @@ function cumulativeByDay(list, days, key) {
  * no single date.
  */
 export function milestones(activities, {eddingtonNumber = null} = {}) {
+    // Keep every dated activity: per-key aggregates guard non-finite values themselves, so a
+    // malformed record degrades one metric instead of vanishing from all of them.
     const list = (Array.isArray(activities) ? activities : [])
-        .filter(a => a?.day && /^\d{4}-\d{2}-\d{2}$/.test(a.day) && Number.isFinite(a.duration))
+        .filter(a => a?.day && /^\d{4}-\d{2}-\d{2}$/.test(a.day))
         .sort((a, b) => a.day.localeCompare(b.day) || String(a.id).localeCompare(String(b.id)));
     if(!list.length) return [];
     const days = [...new Set(list.map(a => a.day))];
@@ -57,8 +73,7 @@ export function milestones(activities, {eddingtonNumber = null} = {}) {
         const hit = firstHit(distanceSeries, km * 1000);
         if(!hit) continue;
         const isTop = km === DISTANCE_STEPS_KM[DISTANCE_STEPS_KM.length - 1];
-        const comparison = isTop
-            ? FUN_COMPARISONS.distance.find(c => totalDistance >= c.meters * 10)?.label : undefined;
+        const comparison = isTop ? comparisonFor(totalDistance, FUN_COMPARISONS.distance) : undefined;
         out.push({id: `distance-${km}`, label: `${km.toLocaleString('en')} km ridden`,
             display: `${km.toLocaleString('en')} km`, date: hit.day, comparison});
     }
@@ -68,8 +83,7 @@ export function milestones(activities, {eddingtonNumber = null} = {}) {
         const hit = firstHit(elevationSeries, m);
         if(!hit) continue;
         const isTop = m === ELEVATION_STEPS_M[ELEVATION_STEPS_M.length - 1];
-        const comparison = isTop
-            ? FUN_COMPARISONS.elevation.find(c => totalElevation >= c.meters * 10)?.label : undefined;
+        const comparison = isTop ? comparisonFor(totalElevation, FUN_COMPARISONS.elevation) : undefined;
         out.push({id: `elevation-${m}`, label: `${m.toLocaleString('en')} m climbed`,
             display: `${m.toLocaleString('en')} m`, date: hit.day, comparison});
     }
@@ -79,9 +93,11 @@ export function milestones(activities, {eddingtonNumber = null} = {}) {
         if(hit) out.push({id: `time-${s}`, label: `${Math.round(s / 3600).toLocaleString('en')} hours in the saddle`,
             display: `${Math.round(s / 3600)} h`, date: hit.day});
     }
+    const countsPerDay = new Map();
+    for(const a of list) countsPerDay.set(a.day, (countsPerDay.get(a.day) ?? 0) + 1);
     let acc = 0;
     const countByDay = days.map(day => {
-        acc += list.filter(a => a.day === day).length;
+        acc += countsPerDay.get(day) ?? 0;
         return {day, total: acc};
     });
     for(const n of COUNT_STEPS) {

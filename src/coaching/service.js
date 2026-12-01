@@ -23,6 +23,15 @@ const empty = () => ({version: VERSION, profile: null, goal: null, activities: [
 // A plain object is a data record (not a list or function), the only shape accepted in saved state.
 const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
+/** Plan history is capped so a long-lived install cannot grow its saved state without bound. */
+const MAX_REVISIONS = 50;
+
+/** Append a deep copy of a plan to the revision history, keeping at most MAX_REVISIONS entries. */
+function pushRevision(next, plan) {
+    next.revisions.push(JSON.parse(JSON.stringify(plan)));
+    if(next.revisions.length > MAX_REVISIONS) next.revisions.splice(0, next.revisions.length - MAX_REVISIONS);
+}
+
 /** Validate the Coach state shape before it reaches rendering or planning logic. */
 export function validateCoachingState(state) {
     if(!isPlainObject(state) || state.version !== VERSION) {
@@ -209,6 +218,8 @@ export class CoachingService {
             return Boolean(this.replanOn(next, trigger, asOf));
         } catch(error) {
             console.warn('Automatic plan recalculation failed; keeping the adapted plan:', error.message);
+            // Let the UI tell the rider the recalculation was skipped (db.js wires this to coaching:error).
+            this.onReplanFailure?.(`Automatic plan recalculation failed; keeping the previous plan. ${error.message}`);
             return false;
         }
     }
@@ -254,7 +265,8 @@ export class CoachingService {
     }
     async applyDeviceFtp(ftp) {
         if(!this.data.profile || sportOf(this.data.profile) !== 'cycling') return this.data;
-        if(!Number.isInteger(ftp) || ftp < 1 || ftp > 1500) return this.data;
+        // A malformed value must be an explicit error, never a silent no-op that looks handled.
+        if(!Number.isInteger(ftp) || ftp < 1 || ftp > 1500) throw new Error(`Invalid FTP value: ${ftp}`);
         if(this.data.profile.ftp === ftp) return this.data;
         const next = JSON.parse(JSON.stringify(this.data));
         next.profile.ftp = ftp;
@@ -414,7 +426,7 @@ export class CoachingService {
         }, next.profile));
         if(next.plan) {
             next.plan.status = 'archived';
-            next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+            pushRevision(next, next.plan);
         }
         const startDate = next.plan?.startDate || date(localDay(this.clock(), next.profile.timeZone));
         const state = this.snapshot(next, startDate);
@@ -424,7 +436,7 @@ export class CoachingService {
         candidate.revision = preview.candidate.revision;
         candidate.sourceSnapshot = state.id;
         next.plan = candidate;
-        next.revisions.push(JSON.parse(JSON.stringify(candidate)));
+        pushRevision(next, candidate);
         next.microcycleReviews = [];
         await this.commit(next);
         return {plan: this.data.plan, state, preview: rebuilt};
@@ -461,7 +473,7 @@ export class CoachingService {
         const state = this.snapshot(next, date(startDate));
         next.plan = generatePlan({profile: next.profile, goal: next.goal, state,
             startDate, generatedAt: this.clock()});
-        next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+        pushRevision(next, next.plan);
         next.microcycleReviews = [];
         return (await this.commit(next)).plan;
     }
@@ -474,7 +486,7 @@ export class CoachingService {
         if(!this.data.plan) throw new Error('No plan to archive.');
         const next = JSON.parse(JSON.stringify(this.data));
         next.plan.status = 'archived';
-        next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+        pushRevision(next, next.plan);
         next.microcycleReviews = [];
         return this.commit(next);
     }
@@ -565,7 +577,7 @@ export class CoachingService {
                 // Any new information recalculates the remaining plan from current state; the
                 // intermediate adapted plan is only kept as a revision when no replan happened.
                 if(touched && !this.replanActive(next, 'import', today)) {
-                    next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+                    pushRevision(next, next.plan);
                 }
             }
         }
@@ -622,7 +634,7 @@ export class CoachingService {
             if(asOf >= next.plan.startDate && asOf <= next.plan.endDate) {
                 this.applyActivity(next, activity, asOf, explicitId);
                 if(!this.replanActive(next, 'activity', asOf)) {
-                    next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+                    pushRevision(next, next.plan);
                 }
             }
         }
@@ -681,7 +693,7 @@ export class CoachingService {
         next.plan = adaptPlan({plan: next.plan, profile: next.profile, state, trigger, date: today,
             timestamp: this.clock(), workoutId, activity, match});
         if(!this.replanActive(next, trigger, today)) {
-            next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+            pushRevision(next, next.plan);
         }
         return (await this.commit(next)).plan;
     }
@@ -708,20 +720,20 @@ export class CoachingService {
             next.plan = adaptPlan({plan: next.plan, profile: next.profile, state, trigger: 'feedback',
                 date: today, timestamp: this.clock(), activity});
             if(!this.replanActive(next, 'feedback', today)) {
-                next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+                pushRevision(next, next.plan);
             }
         }
         return this.commit(next);
     }
     /**
-     * Review unresolved sessions before today as missed, preserving a revision per outcome but
+     * Review unresolved sessions before today as missed, recording a snapshot per outcome but
      * saving once. A plan at its end date is marked finished.
      */
     async advance(asOf) {
         if(this.data.plan?.status !== 'active') return this.data.plan;
         const today = date(asOf || localDay(this.clock(), this.data.profile.timeZone));
         const due = this.data.plan.workouts.filter(w => w.status === 'scheduled' && w.date < today);
-        // Resolve overdue sessions in one persistent transaction, with one revision per outcome.
+        // Resolve overdue sessions in one persistent transaction, with one snapshot per outcome.
         const next = JSON.parse(JSON.stringify(this.data));
         for(const workout of due) {
             const current = next.plan.workouts.find(item => item.id === workout.id);
@@ -731,7 +743,7 @@ export class CoachingService {
                 trigger: 'missed', date: workout.date, timestamp: this.clock(), workoutId: workout.id});
         }
         if(due.length && !this.replanActive(next, 'missed', today)) {
-            next.revisions.push(JSON.parse(JSON.stringify(next.plan)));
+            pushRevision(next, next.plan);
         }
         if(today >= next.plan.endDate) next.plan.status = 'finished';
         await this.commit(next);

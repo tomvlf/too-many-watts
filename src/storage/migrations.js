@@ -32,6 +32,13 @@ export const mainDatabaseMigrations = Object.freeze([
 ]);
 
 /**
+ * Current schema version of the main database. Every opener (app startup in db.js, backup/restore
+ * in backup.js) must use this constant: opening an existing database at a lower version fails with
+ * a VersionError, so a second hardcoded version silently breaks backup on upgraded installs.
+ */
+export const MAIN_DB_VERSION = mainDatabaseMigrations[mainDatabaseMigrations.length - 1].version;
+
+/**
  * Apply every named migration the current database has not received yet, in version order. The
  * browser's upgrade event supplies the old and new versions.
  */

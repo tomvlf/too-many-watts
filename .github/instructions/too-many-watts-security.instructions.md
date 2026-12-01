@@ -12,7 +12,7 @@ The app is browser-only. Protect browser state, IndexedDB, backups, local Interv
 ## Browser Security
 
 - Route provider/user data through `html`, `textOf`, `setHTML`, `insertHTML`, and `trustedScriptURL`.
-- Preserve the generated CSP and Trusted Types policy. Never add unsafe inline script allowances or arbitrary innerHTML sinks. These bans are enforced by `npm run lint` (`no-restricted-syntax`, `no-eval`, `no-new-func`, `no-implied-eval`; only `src/html.js` is exempt) and by the source-level contract test `test/platform/html-sinks.test.js`.
+- Preserve the generated CSP and Trusted Types policy. Never add unsafe inline script allowances or arbitrary innerHTML sinks. These bans are enforced by `npm run lint` (`no-restricted-syntax`, `no-eval`, `no-new-func`, `no-implied-eval`; only `src/html.js` is exempt) and by the source-level contract test `test/platform/html-sinks.test.js`. The only additional exemption is `src/vendor/` (the pinned, patched Leaflet build — see the AGENTS.md routing-table vendor rule): its one module-scope sink is removed by the documented patch, and the remaining runtime sinks are unreachable because `src/views/interactive-map.js` disables the built-in controls that use them; Trusted Types fails closed if one is ever reached.
 - Re-run `scripts/write-security-headers.mjs` after built HTML or import-map changes.
 - Never publish source maps; the build strips `.map` files and `sourceMappingURL` comments.
 - Keep no secrets in backup exports or bundled application code.

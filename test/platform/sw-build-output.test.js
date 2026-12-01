@@ -26,8 +26,16 @@ test('production build serves a service worker at the registered URL', () => {
 
         // Run the real build chain exactly as package.json defines it, so removing or
         // reordering a build step fails here instead of shipping a missing worker file.
-        const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-        execFileSync(npm, ['run', 'build'], {cwd: workspace, timeout: 180000});
+        // Prefer the running npm's cli through the node binary; fall back to the platform shim
+        // (shell:true on Windows, where npm.cmd cannot be spawned directly without a shell).
+        if(process.env.npm_execpath) {
+            execFileSync(process.execPath, [process.env.npm_execpath, 'run', 'build'],
+                {cwd: workspace, timeout: 180000});
+        } else {
+            const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+            execFileSync(npm, ['run', 'build'],
+                {cwd: workspace, timeout: 180000, shell: process.platform === 'win32'});
+        }
 
         const dist = path.join(workspace, 'dist');
         const worker = readFileSync(path.join(root, 'src', 'sw.js'), 'utf8');

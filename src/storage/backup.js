@@ -37,7 +37,10 @@ function decodeActivity(record) {
  */
 async function openDatabase() {
     return new Promise((resolve, reject) => {
-        const request = window.indexedDB.open(accountDatabase(), 4);
+        // Open at the app's current schema version: opening an existing database below its real
+        // version fails with a VersionError, which would make every backup/restore fail on any
+        // install that has already booted once.
+        const request = window.indexedDB.open(accountDatabase(), MAIN_DB_VERSION);
         request.onsuccess = () => {
             const database = request.result;
             if(!['workouts', 'activity'].every(name => database.objectStoreNames.contains(name))) {
@@ -80,8 +83,9 @@ function base64(bytes) {
 export async function createBackup(library = []) {
     const database = await openDatabase();
     try {
-        const [workouts, activityRecords] = await Promise.all([
+        const [workouts, activityRecords, segmentRecords] = await Promise.all([
             records(database, 'workouts'), records(database, 'activity'),
+            database.objectStoreNames.contains('segments') ? records(database, 'segments') : Promise.resolve([]),
         ]);
         const activities = await Promise.all(activityRecords.map(async record => ({
             ...record, blob: base64(new Uint8Array(await record.blob.arrayBuffer())),
@@ -98,9 +102,9 @@ export async function createBackup(library = []) {
         let coaching;
         try { coaching = new CoachingService(storage).data; }
         finally { storage.close(); }
-        return {version: 2, savedAt: new Date().toISOString(), workouts, activities, coaching,
+        return {version: 2, savedAt: new Date().toISOString(), workouts, activities, segments: segmentRecords, coaching,
             microcycleAudit: microcycleAuditTrail(coaching),
-            settings: Object.fromEntries(SETTINGS.map(key => [key, accountStorage.getItem(key)])),
+            settings: Object.fromEntries(SETTINGS.map(key => [key, sanitizeSetting(key, accountStorage.getItem(key))])),
             calendar, planned};
     } finally { database.close(); }
 }
@@ -119,7 +123,11 @@ export function prepareBackupRestore(backup) {
        Object.entries(backup.settings).some(([key, value]) => !SETTINGS.includes(key) ||
            (value !== null && typeof value !== 'string')) ||
        backup.workouts.some(w => !w?.id || !isPlainObject(w.meta) || !Array.isArray(w.intervals)) ||
-       backup.calendar.some(e => !e?.id || !e.workoutId || !/^\d{4}-\d{2}-\d{2}$/.test(e.date))) {
+       backup.calendar.some(e => !e?.id || !e.workoutId || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) ||
+       (backup.segments != null && (!Array.isArray(backup.segments) ||
+           backup.segments.length > MAX_RECORDS ||
+           backup.segments.some(s => !isPlainObject(s) || typeof s.id !== 'string' || !s.id ||
+               typeof s.name !== 'string' || typeof s.latlngs !== 'string')))) {
         throw new Error('Invalid local backup. No data was restored.');
     }
     if(backup.version === 2) {
@@ -152,6 +160,7 @@ export function prepareBackupRestore(backup) {
         settings: backup.settings,
         calendar: backup.calendar,
         planned: backup.planned ?? null,
+        segments: Array.isArray(backup.segments) ? backup.segments : null,
         coaching: backup.coaching ?? null,
         microcycleAudit: backup.microcycleAudit ?? null,
     };
@@ -170,22 +179,29 @@ export async function commitBackupRestore(prepared) {
         activityCount: prepared.activities.length,
         settingsRestored: false,
         calendarRestored: false,
+        segmentsRestored: false,
         coachingRestored: prepared.version === 1,
         plannedRestored: prepared.planned !== null,
     };
     try {
+        // Only name stores that exist in this database, so a restore never fails on a missing store.
+        const stores = ['workouts', 'activity'];
+        const restoreSegments = prepared.segments !== null && database.objectStoreNames.contains('segments');
+        if(restoreSegments) stores.push('segments');
         await new Promise((resolve, reject) => {
-            const transaction = database.transaction(['workouts', 'activity'], 'readwrite');
+            const transaction = database.transaction(stores, 'readwrite');
             transaction.oncomplete = resolve;
             transaction.onabort = () => reject(transaction.error || new Error('Restore failed.'));
             try {
                 for(const workout of prepared.workouts) transaction.objectStore('workouts').put(workout);
                 for(const activity of prepared.activities) transaction.objectStore('activity').put(activity);
+                if(restoreSegments) for(const segment of prepared.segments) transaction.objectStore('segments').put(segment);
             } catch(error) {
                 transaction.abort();
                 reject(error);
             }
         });
+        if(restoreSegments) report.segmentsRestored = true;
         for(const [key, value] of Object.entries(prepared.settings)) {
             if(value === null) accountStorage.removeItem(key);
             else accountStorage.setItem(key, value);
@@ -216,3 +232,23 @@ export async function restoreBackup(backup) {
     return commitBackupRestore(prepared);
 }
 import { accountDatabase, accountStorage } from '../storage/account.js';
+import { MAIN_DB_VERSION } from './migrations.js';
+
+/**
+ * Strip query string and fragment from a stored map tile URL so a token embedded in the URL can
+ * never ride along inside a backup export. The URL is re-validated before every use; a value that
+ * does not parse is copied unchanged.
+ */
+function sanitizeSetting(key, value) {
+
+    if(key !== 'maps' || typeof value !== 'string') return value;
+    try {
+        const maps = JSON.parse(value);
+        if(maps && typeof maps.tileLayerUrl === 'string' && maps.tileLayerUrl) {
+            // Strip textually: new URL() would percent-encode the {z}/{x}/{y} tile placeholders.
+            maps.tileLayerUrl = maps.tileLayerUrl.replace(/[?#][\s\S]*$/, '');
+            return JSON.stringify(maps);
+        }
+    } catch { /* not JSON: copied as-is and re-validated before use */ }
+    return value;
+}

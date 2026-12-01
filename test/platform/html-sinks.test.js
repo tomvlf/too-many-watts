@@ -5,7 +5,7 @@
  * Content Security Policy then rejects any direct string assignment at runtime.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 const root = join(process.cwd(), 'src');
 const allowed = new Set(['src/html.js']);
@@ -23,7 +23,10 @@ function javascriptFiles(directory) {
     });
 }
 
-const files = javascriptFiles(root).map(path => ({path, relative: relative(process.cwd(), path)}));
+const files = javascriptFiles(root).map(path => ({
+    path,
+    relative: relative(process.cwd(), path).split(sep).join('/'),
+}));
 
 test('no application module bypasses the shared HTML and XML sinks', () => {
     const sinks = /(?:\.innerHTML\s*=|insertAdjacentHTML\s*\(|\.outerHTML\s*=|document\.write\s*\(|\.parseFromString\s*\()/;

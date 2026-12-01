@@ -183,7 +183,7 @@ describe('initInteractiveMaps', () => {
         expect(node.querySelector('svg.activity-route-svg')).not.toBeNull();
     });
 
-    test('skips containers whose payload is not valid JSON', async () => {
+    test('renders a note instead of an empty box when the payload is not valid JSON', async () => {
         const root = document.createElement('div');
         const node = document.createElement('div');
         node.setAttribute('data-interactive-map', '{not json');
@@ -191,6 +191,6 @@ describe('initInteractiveMaps', () => {
         initInteractiveMaps(root);
         await settle();
         expect(mockMap).not.toHaveBeenCalled();
-        expect(node.innerHTML).toBe('');
+        expect(node.textContent).toContain('Map unavailable');
     });
 });

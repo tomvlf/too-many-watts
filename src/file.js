@@ -13,7 +13,7 @@ import { dateToDashString } from './utils.js';
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
 /** Keep a download name inside one filename: no path separators, control characters or dotfiles. */
-function safeDownloadName(name) {
+export function safeDownloadName(name) {
     const cleaned = String(name ?? 'download')
         .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
         .replace(/^\.+/, '')

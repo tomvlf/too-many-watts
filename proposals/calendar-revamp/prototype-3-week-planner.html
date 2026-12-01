@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMW calendar prototype 3 — week planner</title>
+<!--
+  Prototype 3: "Week planner". Seven day columns (Mon–Sun). Each column stacks workout
+  blocks whose height encodes duration and whose color encodes the target zone/family;
+  a load bar at the bottom of each column shows the day's total. Today is highlighted.
+  Click a block to open a detail drawer below. Inspiration: TrainingPeaks week view,
+  Google Calendar week view, Intervals.icu week planner.
+-->
+<style>
+:root { --navy: #071827; --ink: #0B1F33; --steel: #53687A; --blue: #1265FF; --cyan: #00C8F8;
+    --bg: #F4F7FA; --surface: #FFFFFF; --border: #D7E1E9; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, ui-sans-serif, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+header h1 { font-size: 18px; margin: 0; color: var(--navy); }
+header .spacer { flex: 1; }
+button { font: inherit; cursor: pointer; }
+.nav-btn { min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+main { padding: 14px 20px; max-width: 1200px; margin: 0 auto; }
+.week-head, .week-body { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.week-head div { text-align: center; font-size: 12px; font-weight: 700; color: var(--steel); padding: 6px 0; text-transform: uppercase; letter-spacing: .05em; }
+.week-head div.today { color: var(--blue); }
+.col { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; min-height: 320px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.col.today { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.col .date { text-align: center; font-size: 12px; color: var(--steel); font-weight: 650; }
+.block { border: 0; border-radius: 8px; padding: 6px 8px; text-align: left; color: #fff; min-height: 24px; display: block; width: 100%; }
+.block .t { font-size: 12px; font-weight: 700; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.block .d { font-size: 10px; opacity: .85; }
+.block.missed { background: repeating-linear-gradient(45deg, #FFF1EA, #FFF1EA 6px, #FFE0D2 6px, #FFE0D2 12px); color: #B43A12; border: 1px dashed #D72A1C; }
+.block.planned { background: var(--surface); color: var(--ink); border: 1.5px solid var(--blue); }
+.block.selected { outline: 2px solid var(--navy); outline-offset: 1px; }
+.loadbar-wrap { margin-top: auto; }
+.loadbar { height: 6px; border-radius: 3px; background: #EDF1F5; overflow: hidden; }
+.loadbar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--blue)); }
+.load-label { font-size: 10px; color: var(--steel); text-align: center; margin-top: 2px; }
+#drawer { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+#drawer h2 { margin: 0 0 6px; font-size: 16px; color: var(--navy); }
+#drawer .meta { color: var(--steel); font-size: 13px; }
+#drawer .actions { display: flex; gap: 8px; margin-top: 12px; }
+.primary { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font-weight: 650; }
+.secondary { min-height: 40px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+@media (max-width: 700px) {
+    .week-head, .week-body { grid-template-columns: repeat(7, minmax(64px, 1fr)); overflow-x: auto; }
+    main { padding: 10px; }
+    .col { min-height: 220px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+    <h1>Week planner</h1>
+    <div class="spacer"></div>
+    <button class="nav-btn" id="prev" type="button">‹ Week</button>
+    <button class="nav-btn" id="today" type="button">This week</button>
+    <button class="nav-btn" id="next" type="button">Week ›</button>
+</header>
+<main>
+    <div class="week-head" id="week-head"></div>
+    <div class="week-body" id="week-body"></div>
+    <section id="drawer" aria-live="polite">
+        <h2 id="drawer-title">Select a workout</h2>
+        <p class="meta" id="drawer-meta">Blocks are sized by duration and colored by target zone.</p>
+        <div class="actions" id="drawer-actions" hidden>
+            <button class="primary" type="button">Start</button>
+            <button class="secondary" type="button">Reschedule</button>
+            <button class="secondary" type="button">Remove</button>
+        </div>
+    </section>
+</main>
+<script src="mock-data.js"></script>
+<script>
+(function () {
+    const {days, today, zoneColors} = window.TMW_MOCK;
+    const U = window.TMW_UTILS;
+    const byDate = new Map(days.map(d => [d.date, d]));
+    // Monday of the current week
+    const monday = date => {
+        const d = new Date(`${date}T00:00:00Z`);
+        d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+        return d.toISOString().slice(0, 10);
+    };
+    let weekStart = monday(today);
+    let selectedId = null;
+
+    const head = document.getElementById('week-head');
+    const body = document.getElementById('week-body');
+    const drawerTitle = document.getElementById('drawer-title');
+    const drawerMeta = document.getElementById('drawer-meta');
+    const drawerActions = document.getElementById('drawer-actions');
+
+    function render() {
+        head.textContent = '';
+        body.textContent = '';
+        const maxLoad = Math.max(1, ...days.map(U.dayLoad));
+        for(let i = 0; i < 7; i++) {
+            const date = U.addDays(weekStart, i);
+            const h = document.createElement('div');
+            h.textContent = `${U.weekday(date)} ${date.slice(8)}`;
+            if(date === today) h.className = 'today';
+            head.append(h);
+            const col = document.createElement('div');
+            col.className = 'col' + (date === today ? ' today' : '');
+            const day = byDate.get(date);
+            col.innerHTML = `<div class="date">${date.slice(8)}</div>`;
+            for(const e of day?.entries || []) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'block ' + (e.kind === 'activity' ? 'done' : e.kind) + (e.id === selectedId ? ' selected' : '');
+                if(e.kind === 'activity') b.style.background = zoneColors[e.zone - 1];
+                b.style.minHeight = `${24 + Math.min(90, e.durationMin)}px`;
+                b.innerHTML = `<span class="t"></span><span class="d">${U.fmtDuration(e.durationMin)}</span>`;
+                b.querySelector('.t').textContent = e.name;
+                b.setAttribute('aria-label', `${e.name}, ${e.status}, ${U.fmtDuration(e.durationMin)}`);
+                b.addEventListener('click', () => {
+                    selectedId = e.id;
+                    drawerTitle.textContent = e.name;
+                    drawerMeta.textContent = `${U.dayLabel(date)} · ${e.sport} · ${U.fmtDuration(e.durationMin)}${e.distanceKm ? ' · ' + U.fmtDistance(e.distanceKm) : ''}${e.load ? ' · load ' + e.load : ''} · ${e.status} · ${e.source}`;
+                    drawerActions.hidden = e.status !== 'scheduled';
+                    render();
+                });
+                col.append(b);
+            }
+            const load = day ? U.dayLoad(day) : 0;
+            col.insertAdjacentHTML('beforeend',
+                `<div class="loadbar-wrap"><div class="loadbar" role="img" aria-label="Day load ${load}"><i style="width:${Math.round(load / maxLoad * 100)}%"></i></div><div class="load-label">${load || 'rest'}</div></div>`);
+            body.append(col);
+        }
+    }
+
+    document.getElementById('prev').addEventListener('click', () => { weekStart = U.addDays(weekStart, -7); render(); });
+    document.getElementById('next').addEventListener('click', () => { weekStart = U.addDays(weekStart, 7); render(); });
+    document.getElementById('today').addEventListener('click', () => { weekStart = monday(today); render(); });
+    render();
+})();
+</script>
+</body>
+</html>

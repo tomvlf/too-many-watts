@@ -9,6 +9,7 @@ import { print,  xf, exists, equals } from './functions.js';
 import { models } from './models/models.js';
 import { Sound } from './sound.js';
 import { idb } from './storage/idb.js';
+import { MAIN_DB_VERSION } from './storage/migrations.js';
 import { ControlMode, } from './ble/enums.js';
 import { TimerStatus, } from './activity/enums.js';
 import { coachingService, initializeCoaching } from './coaching/service.js';
@@ -573,12 +574,18 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
 
     db.sources = models.sources.set(models.sources.restore());
 
-    // IndexedDB Schema Version 5 (v4 adds the activity-data store, v5 adds the segments store)
-    await idb.start(accountDatabase(), 5, ['session', 'workouts', 'activity']);
+    // Open the main database at the shared schema version (v4 adds the activity-data store,
+    // v5 adds the segments store); backup.js opens the same database at MAIN_DB_VERSION.
+    await idb.start(accountDatabase(), MAIN_DB_VERSION, ['session', 'workouts', 'activity']);
     db.workouts = await models.workouts.restore();
     db.activity = await models.activity.restore();
     try {
         await initializeCoaching();
+        // Surface an automatic-replan failure to the rider instead of only logging it.
+        coachingService().onReplanFailure = message => xf.dispatch('coaching:error', message);
+        // A device/provider FTP restored from settings must reach the Coach profile even when no
+        // FTP change event fired this session; the removed mismatch guard relied on this sync.
+        followDeviceFtp(db.ftp);
         const sync = await syncRecordedRides(coachingService());
         coachingService().syncPending = intervals.status().connected;
         if(!coachingService().syncPending && sync.planReviewRequired) await coachingService().advance();

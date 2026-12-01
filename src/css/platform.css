@@ -291,9 +291,9 @@ body[data-route="devices"] #platform-content > .devices-source-heading { grid-co
 .ride-target-row b { color: var(--platform-text); font-size: 20px; font-variant-numeric: tabular-nums; }
 .ride-target-row small { margin: 0; }
 .ride-power-state { display: inline-flex; align-self: center; min-height: 26px; align-items: center; padding: 3px 10px; border: 1px solid var(--platform-border); border-radius: 999px; background: var(--tmw-card); color: var(--platform-muted) !important; font-weight: 700; white-space: nowrap; }
-.ride-metric.primary[data-target-state="on-target"] .ride-power-state { border-color: rgba(87, 192, 87, .6); background: #e9f8ee; color: #1d6b38 !important; }
-.ride-metric.primary[data-target-state="low"] .ride-power-state { border-color: rgba(50, 138, 255, .55); background: #e9f2ff; color: #1a5bb8 !important; }
-.ride-metric.primary[data-target-state="high"] .ride-power-state { border-color: rgba(255, 102, 58, .55); background: #fff1ea; color: #b43a12 !important; }
+.ride-metric.primary[data-target-state="on-target"] .ride-power-state { border-color: var(--ride-ok-border, rgba(87, 192, 87, .6)); background: var(--ride-ok-bg, #e9f8ee); color: var(--ride-ok-text, #1d6b38) !important; }
+.ride-metric.primary[data-target-state="low"] .ride-power-state { border-color: var(--ride-info-border, rgba(50, 138, 255, .55)); background: var(--ride-info-bg, #e9f2ff); color: var(--ride-info-text, #1a5bb8) !important; }
+.ride-metric.primary[data-target-state="high"] .ride-power-state { border-color: var(--ride-warn-border, rgba(255, 102, 58, .55)); background: var(--ride-warn-bg, #fff1ea); color: var(--ride-warn-text, #b43a12) !important; }
 .ride-metric .ride-reading { margin-top: 8px; }
 .ride-reading { display: flex; align-items: baseline; justify-content: center; gap: 4px; color: var(--platform-muted); font-size: 12px; }
 .ride-reading b { color: var(--platform-text); font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -310,21 +310,21 @@ body[data-route="devices"] #platform-content > .devices-source-heading { grid-co
 .ride-profile-plot svg { display: block; width: 100%; height: 100%; }
 .ride-profile-grid { stroke: var(--platform-border); stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
 .ride-profile-active { fill: var(--platform-accent); fill-opacity: .14; stroke: var(--platform-accent); stroke-opacity: .7; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.ride-profile-completed { fill: #071827; fill-opacity: .07; }
+.ride-profile-completed { fill: var(--platform-text); fill-opacity: .07; }
 .ride-profile-cursor { position: absolute; top: -6px; bottom: 0; width: 2px; background: var(--platform-accent); pointer-events: none; }
-.ride-profile-cursor span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: var(--platform-accent); color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 10px; font-weight: 750; }
+.ride-profile-cursor span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: var(--platform-accent); color: var(--platform-panel); border-radius: 4px; padding: 1px 6px; font-size: 10px; font-weight: 750; }
 .ride-profile-times { display: flex; justify-content: space-between; position: absolute; top: 100%; left: 0; right: 0; padding-top: 4px; color: var(--platform-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
 .interval-context { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; font-size: 12px; color: var(--platform-muted); }
 #ride-position-label { color: var(--platform-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 #ride-next { font-weight: 650; color: var(--platform-text); }
 #ride-progress { width: 100%; height: 6px; border-radius: 999px; accent-color: var(--platform-accent); display: block; }
 #ride-progress[hidden] { display: none; }
-.ride-instruction { margin-top: 14px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--platform-accent) 35%, var(--platform-border)); border-radius: 10px; background: color-mix(in srgb, var(--platform-accent) 7%, #fff); }
+.ride-instruction { margin-top: 14px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--platform-accent) 35%, var(--platform-border)); border-radius: 10px; background: color-mix(in srgb, var(--platform-accent) 7%, var(--platform-panel)); }
 .ride-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .ride-actions button { flex: none; min-height: 38px; padding: 7px 14px; font-size: 13px; }
-#ride-unsaved { margin-top: 14px; padding: 14px 16px; border: 1px solid rgba(255, 102, 58, .5); border-radius: 12px; background: #fff3ee; }
+#ride-unsaved { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--ride-danger-border, rgba(255, 102, 58, .5)); border-radius: 12px; background: var(--ride-danger-bg, #fff3ee); }
 #ride-unsaved[hidden] { display: none; }
-#ride-unsaved h3 { color: #b43a12; }
+#ride-unsaved h3 { color: var(--ride-danger-text, #b43a12); }
 .ride-settings { margin-top: 20px; border-top: 1px solid var(--platform-border); padding-top: 14px; }
 .ride-settings summary { cursor: pointer; color: var(--platform-muted); font-size: 13px; }
 .ride-train-now { margin: 0 0 18px; padding: 12px 14px; border: 1px solid rgba(18, 101, 255, .22); border-radius: 10px; background: var(--tmw-card); }
@@ -1052,7 +1052,7 @@ body.mobile-app[data-route="devices"] #legacy-slot .device-card--cont { padding:
 #platform .analysis-chart svg { display: block; width: 100%; height: auto; }
 #platform .analysis-period { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--platform-muted); font-size: 12px; font-weight: 600; }
 #platform .zone-bar { display: flex; height: 14px; margin: 8px 0 4px; border-radius: 7px; overflow: hidden; background: var(--platform-surface); }
-#platform .zone-segment { display: block; height: 100%; }
+#platform .zone-segment { display: block; height: 100%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .3); }
 #platform .zone-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; }
 #platform .zone-legend span { white-space: nowrap; }
 #platform .zone-swatch { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; }
