@@ -64,9 +64,14 @@
             thesis: 'Give one date room. Keep the whole week in sight.',
             description: 'One date opens into the week. Its neighbours retain compact, separate plan and recording summaries.',
             caption: 'Select a date to open its entries without leaving the week. Summaries distinguish planned and recorded time; no entry is not a rest-day judgement.'},
+        {id: 17, slug: 'view-modes', name: 'View modes', level: 'Combined prototype',
+            thesis: 'One calendar, three lenses.',
+            description: 'A view switcher moves between the calendar month grid, the year heatmap and the carbon-copy ledger. Plans and recordings are always shown together.',
+            caption: 'There is no plans/recordings filter: every view always shows both. Switch views to change the lens, not the data. Calendar-view markers carry a sport icon (ride/run); Intervals.icu plans keep a distinct cyan marker. Day selection, week navigation and the detail panel stay shared across all three views.'},
     ];
     const data = window.TMW_COMPARISON;
-    const state = {week: 1, selected: data.today, filter: 'both'};
+    // Concept 17 never changes filter, so plans and recordings are always shown together.
+    const state = {week: 1, selected: data.today, filter: 'both', view: 'calendar'};
     const number = Number(document.body.dataset.concept);
     const concept = concepts.find(item => item.id === number);
     const svgNS = 'http://www.w3.org/2000/svg';
@@ -91,9 +96,17 @@
             check: 'm5 12 4 4L19 6', plan: 'M6 4v4m12-4v4M4 10h16M4 6h16v14H4z',
             missed: 'm7 7 10 10M17 7 7 17',
         };
+        // Multi-part glyphs: sport icons for the calendar markers and the Intervals.icu bolt.
+        const shapes = {
+            bike: [svg('circle', {cx: '6.5', cy: '16.5', r: '3.2'}), svg('circle', {cx: '17.5', cy: '16.5', r: '3.2'}),
+                svg('path', {d: 'M6.5 16.5 10 9h4.5l3 7.5M10 9l3.5 7.5M9.5 6.5h3'})],
+            run: [svg('circle', {cx: '13.5', cy: '4.8', r: '1.7'}),
+                svg('path', {d: 'M13 8l-3.2 3.6 3 2.9-1.2 5M9.8 11.6 6.5 13M13 8l4 1.8 2.5-1.2'})],
+            intervals: [svg('path', {d: 'M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z'})],
+        };
         return svg('svg', {viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
             'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'},
-        svg('path', {d: paths[name]}));
+        shapes[name] ?? [svg('path', {d: paths[name]})]);
     }
 
     const fmt = date => new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', timeZone: 'UTC'})
@@ -176,7 +189,7 @@
     function gallery() {
         const main = el('main', {id: 'main', class: 'workspace'},
             el('h1', {}, 'More than a calendar.'),
-            el('p', {class: 'gallery-intro'}, 'Sixteen interactive alternatives connect what you planned with what you actually did. '
+            el('p', {class: 'gallery-intro'}, 'Seventeen interactive alternatives connect what you planned with what you actually did. '
                 + 'The same sample week, from practical to experimental. Open a concept, select a day, '
                 + 'filter plans and recordings, or move between three weeks. The six upgraded originals come first.'));
         const cards = el('div', {class: 'gallery'});
@@ -543,11 +556,15 @@
         return {level: load >= 80 ? 3 : load >= 40 ? 2 : 1, text: `Recorded load ${load}`};
     }
 
+    // One marker per entry: a sport icon (ride/run) inside the plan/record/missed state
+    // styling; Intervals.icu-sourced entries keep a distinct cyan intervals marker.
     function eventMarkers(day) {
         const entries = visibleEvents(day);
         return el('span', {class: 'calendar-markers', 'aria-hidden': 'true'}, entries.map(entry =>
-            el('i', {class: `calendar-marker ${entry.kind} ${entry.status === 'missed' ? 'missed' : ''}`,
-                'data-kind': entry.kind})));
+            el('i', {class: `calendar-marker ${entry.kind}${entry.status === 'missed' ? ' missed' : ''}${entry.source === 'Intervals.icu' ? ' intervals' : ''}`,
+                'data-kind': entry.kind, 'data-sport': entry.sport,
+                title: `${entry.name} — ${entry.sport === 'running' ? 'Run' : 'Ride'}, ${entry.source}`},
+                icon(entry.sport === 'running' ? 'run' : 'bike'))));
     }
 
     function monthGrid() {
@@ -580,8 +597,9 @@
                     ? load.level === 'unknown' ? '?' : load.level ? String(events(day, 'record').reduce((sum, entry) => sum + entry.load, 0)) : ''
                     : ''));
             cell.setAttribute('data-load', showLoad ? load.level : 0);
+            const sports = [...new Set(visibleEvents(day).map(entry => entry.sport))].join(' and ');
             cell.setAttribute('aria-label', `Inspect ${label(day)}. ${showLoad ? load.text : 'Plans only'}. `
-                + `${visibleEvents(day).length} visible entries.`);
+                + `${visibleEvents(day).length} visible entries${sports ? ` (${sports})` : ''}.`);
             grid.append(cell);
         }
         return el('section', {class: 'month-navigator', 'aria-label': 'Sample month navigator'},
@@ -648,9 +666,17 @@
                 continue;
             }
             const load = loadState(day);
-            const cell = dayButton(day, 'year-cell', state.filter !== 'plan' && load.level === 'unknown' ? '?' : '');
+            // Same sport-icon markers as the month grid, scaled down to the year cell.
+            const markers = el('span', {class: 'year-markers', 'aria-hidden': 'true'}, visibleEvents(day).map(entry =>
+                el('i', {class: `calendar-marker ${entry.kind}${entry.status === 'missed' ? ' missed' : ''}${entry.source === 'Intervals.icu' ? ' intervals' : ''}`,
+                    'data-kind': entry.kind, 'data-sport': entry.sport},
+                    icon(entry.sport === 'running' ? 'run' : 'bike'))));
+            const cell = dayButton(day, 'year-cell', markers,
+                state.filter !== 'plan' && load.level === 'unknown' ? '?' : '');
             cell.setAttribute('data-load', state.filter === 'plan' ? 0 : load.level);
-            cell.setAttribute('aria-label', `Inspect ${label(day)}. ${state.filter === 'plan' ? 'Plans only' : load.text}`);
+            const sports = [...new Set(visibleEvents(day).map(entry => entry.sport))].join(' and ');
+            cell.setAttribute('aria-label', `Inspect ${label(day)}. ${state.filter === 'plan' ? 'Plans only' : load.text}`
+                + `${sports ? ` (${sports})` : ''}`);
             if(visibleEvents(day).some(entry => entry.kind === 'plan')) cell.classList.add('has-plan');
             if(visibleEvents(day).some(entry => entry.status === 'missed')) cell.classList.add('has-missed');
             matrix.append(cell);
@@ -697,7 +723,14 @@
         const views = {1: monthHeatmap, 2: journalFeed, 3: weekPlanner, 4: yearHeatmap,
             5: planTimeline, 6: splitRail, 7: ledger, 8: journey, 9: mirror, 10: score, 11: orbit,
             12: matchBoard, 13: minuteTiles, 14: weekClimb, 15: outcomeShelves, 16: focusStrip};
-        document.getElementById('visualization').replaceChildren(views[number]());
+        // Concept 17 switches between three lenses of the same data instead of filtering it.
+        const modeViews = {calendar: monthHeatmap, year: yearHeatmap, copy: ledger};
+        const headings = {calendar: 'Month overview', year: '2026 sample coverage', copy: 'Intention and reality'};
+        document.getElementById('visualization').replaceChildren(
+            (number === 17 ? modeViews[state.view] : views[number])());
+        if(number === 17) {
+            document.querySelector('.panel-heading h2').textContent = headings[state.view];
+        }
         revealYearSample();
         const days = weekDays();
         const planned = days.reduce((sum, day) => sum + total(day, 'plan'), 0);
@@ -745,10 +778,27 @@
             });
             filters.append(button);
         }
+        // Concept 17 drops the both/plans/recordings filter and switches views instead;
+        // plans and recordings are always shown together in every view.
+        const viewSwitcher = el('div', {class: 'filters', role: 'group', 'aria-label': 'Calendar view'},
+            [['copy', 'Journal'], ['calendar', 'Calendar view'], ['year', 'Year heatmap']].map(([value, text]) => {
+                const button = el('button', {type: 'button', 'data-view': value,
+                    'aria-pressed': String(value === state.view)}, text);
+                button.addEventListener('click', () => {
+                    state.view = value;
+                    viewSwitcher.querySelectorAll('button').forEach(item =>
+                        item.setAttribute('aria-pressed', String(item === button)));
+                    renderView();
+                });
+                return button;
+            }));
         const legend = el('div', {class: 'legend', 'aria-label': 'Event legend'},
             el('span', {}, el('i', {class: 'swatch plan', 'aria-hidden': 'true'}), 'Plan'),
             el('span', {}, el('i', {class: 'swatch', 'aria-hidden': 'true'}), 'Recording'),
-            el('span', {}, el('i', {class: 'swatch missed', 'aria-hidden': 'true'}), 'Missed plan'));
+            el('span', {}, el('i', {class: 'swatch missed', 'aria-hidden': 'true'}), 'Missed plan'),
+            el('span', {}, el('i', {class: 'swatch intervals', 'aria-hidden': 'true'}), 'Intervals.icu'),
+            el('span', {}, icon('bike'), 'Ride'),
+            el('span', {}, icon('run'), 'Run'));
         document.body.replaceChildren(
             el('a', {href: '#main', class: 'skip'}, 'Skip to calendar'),
             header(),
@@ -757,7 +807,8 @@
                 el('div', {class: 'page-heading'}, el('div', {}, el('h1', {}, concept.name), el('p', {}, concept.thesis)),
                     el('label', {class: 'concept-select', for: 'concept-select'}, 'Explore another concept', select)),
                 el('div', {class: 'toolbar'},
-                    el('div', {class: 'week-nav'}, previous, el('strong', {id: 'range', 'aria-live': 'polite'}), next), today, filters),
+                    el('div', {class: 'week-nav'}, previous, el('strong', {id: 'range', 'aria-live': 'polite'}), next), today,
+                    number === 17 ? viewSwitcher : filters),
                 el('div', {class: 'content-grid'},
                     el('section', {class: 'visual-panel', 'aria-label': concept.name},
                         el('div', {class: 'panel-heading'}, el('h2', {}, number === 1 ? 'Month overview'
@@ -769,7 +820,7 @@
         renderView();
     }
 
-    if(number === 4) window.addEventListener('resize', revealYearSample);
+    if(number === 4 || number === 17) window.addEventListener('resize', revealYearSample);
     if(document.body.dataset.concept === 'gallery') gallery();
     else build();
 })();

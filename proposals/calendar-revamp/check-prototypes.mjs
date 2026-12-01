@@ -93,13 +93,48 @@ for(const file of files) {
         firstControl.focus();
         firstControl.click();
         check('day selection preserves keyboard focus', document.activeElement === firstControl);
-        document.querySelector('[data-filter="plan"]').click();
-        check('plan filter changes visible detail', detail.textContent.includes('The intention')
-            && !detail.textContent.includes('What happened') && !detail.textContent.includes('Lunch run'));
-        document.querySelector('[data-filter="record"]').click();
-        check('recording filter changes visible detail', !detail.textContent.includes('The intention')
-            && detail.textContent.includes('Lunch run') && !detail.textContent.includes('Plan with linked recording'));
-        document.querySelector('[data-filter="both"]').click();
+        if(document.querySelector('[data-filter]')) {
+            document.querySelector('[data-filter="plan"]').click();
+            check('plan filter changes visible detail', detail.textContent.includes('The intention')
+                && !detail.textContent.includes('What happened') && !detail.textContent.includes('Lunch run'));
+            document.querySelector('[data-filter="record"]').click();
+            check('recording filter changes visible detail', !detail.textContent.includes('The intention')
+                && detail.textContent.includes('Lunch run') && !detail.textContent.includes('Plan with linked recording'));
+            document.querySelector('[data-filter="both"]').click();
+        } else {
+            // Concept 17 removes the both/plans/recordings filter; a view switcher replaces it.
+            check('no both/plans/recordings filter present', !document.querySelector('[data-filter]'));
+            check('view switcher orders journal, calendar view, year heatmap',
+                JSON.stringify([...document.querySelectorAll('[data-view]')].map(button => button.dataset.view))
+                    === JSON.stringify(['copy', 'calendar', 'year']));
+            clickDay('2026-12-02');
+            check('mixed day always shows plans and recordings', detail.textContent.includes('The intention')
+                && detail.textContent.includes('What happened') && detail.textContent.includes('Lunch run')
+                && detail.textContent.includes('Load unavailable'));
+            document.querySelector('[data-view="year"]').click();
+            check('year heatmap view renders 365 cells, 21 covered', document.querySelectorAll('.year-cell').length === 365
+                && document.querySelectorAll('button.year-cell').length === 21);
+            check('year cells carry sport icons and intervals markers',
+                document.querySelectorAll('.year-cell .calendar-marker').length === 23
+                && document.querySelectorAll('.year-cell .calendar-marker[data-sport="running"]').length === 2
+                && document.querySelectorAll('.year-cell .calendar-marker.intervals').length === 2
+                && [...document.querySelectorAll('.year-cell .calendar-marker')].every(marker => marker.querySelector('svg')));
+            check('year view still shows plans and recordings', detail.textContent.includes('The intention')
+                && detail.textContent.includes('What happened') && detail.textContent.includes('Lunch run'));
+            document.querySelector('[data-view="copy"]').click();
+            check('carbon copy view pairs intentions with recordings', document.querySelectorAll('.ledger-row').length === 7
+                && document.querySelectorAll('.ledger .status.plan, .ledger .status.missed').length > 0
+                && document.querySelectorAll('.ledger .status.record').length > 0);
+            document.querySelector('[data-view="calendar"]').click();
+            check('calendar view restores the month grid', document.querySelectorAll('.calendar-grid > button').length === 42
+                && detail.textContent.includes('Lunch run'));
+            check('calendar markers carry sport icons', document.querySelectorAll('.calendar-grid .calendar-marker svg').length > 0
+                && document.querySelectorAll('.calendar-grid .calendar-marker').length === 15
+                && document.querySelector('.calendar-marker[data-sport="running"]') !== null
+                && [...document.querySelectorAll('.calendar-marker')].every(marker => marker.querySelector('svg')));
+            check('intervals.icu entries keep a distinct marker', document.querySelectorAll('.calendar-marker.intervals').length === 2
+                && [...document.querySelectorAll('.calendar-marker.intervals')].every(marker => marker.dataset.sport === 'cycling'));
+        }
         clickDay('2026-12-06');
         check('empty day does not infer rest or missed training', detail.textContent.includes('Nothing scheduled.')
             && detail.textContent.includes('This does not prove rest or a missed workout'));

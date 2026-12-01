@@ -170,7 +170,7 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
-| `feat/run-trainer` | Workout library / ride cockpit / Coach sessions | Run trainer mode: play run workouts in the app with pace guidance (library run ZWOs + Coach run sessions), keep run workouts startable in the library | in progress |
+| `feat/run-trainer` | Workout library / ride cockpit / Coach sessions | Run trainer mode: play run workouts in the app with pace guidance (library run ZWOs + Coach run sessions), keep run workouts startable in the library; competitive gaps recorded in [runreps-running-comparison](../proposals/runreps-running-comparison/README.md). Also carries the Coach goal-setup revamp: one-question-at-a-time wizard in `src/views/coaching-panel.js` per [coach-goal-setup](../proposals/coach-goal-setup/README.md) concept 3 | in progress |
 | `master` (uncommitted) | Documentation / proposal records | Restore referenced proposal READMEs as retired records so the internal-link quality gate remains valid after cleanup | in progress |
 | `feat/workout-library-expansion` | Workout library (`src/workouts/workouts.js`) | Append 40 license-cleared workouts (25 cycling ZWOs from MIT / free-to-share sources with author attribution, 15 originally authored running workouts, sportType run) | integrated locally into master |
 | `docs/calendar-five-more-concepts` | Training calendar and activity history (proposals only) | Upgrade originals 1–6 to the same shared fixtures, interactions and screenshot gallery as additions 7–16 in [calendar-revamp](../proposals/calendar-revamp/README.md); no application changes | integrated locally into master |

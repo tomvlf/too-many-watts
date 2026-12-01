@@ -14,7 +14,7 @@ import { xf } from '../functions.js';
 import { db } from '../db.js';
 import intervals from '../models/intervals.js';
 import { coachingService, coachingData } from '../coaching/service.js';
-import { GOALS, RUN_GOALS, DEFAULTS, localDay, addDays, sportOf, sportForGoalType } from '../coaching/domain.js';
+import { GOALS, RUN_GOALS, DEFAULTS, localDay, addDays, sportOf, sportForGoalType, goalRegistry } from '../coaching/domain.js';
 import { parsePace, thresholdPaceFromRace, formatPace } from '../coaching/running.js';
 import { fileHandler } from '../file.js';
 import { renderPlanSchedule } from './plan-schedule.js';
@@ -66,6 +66,10 @@ const parseClock = text => {
 };
 const TERRAIN = ['', 'flat', 'rolling', 'hilly', 'mountainous'];
 const HORIZONS = [[42, 'In about 6 weeks'], [91, 'Within 3 months'], [182, 'Within 6 months'], [365, 'Within a year']];
+// The setup wizard asks one question per screen; these map each step to its rail phase.
+const WIZARD_PHASES = ['Your goal', 'Your profile', 'Your week', 'Review'];
+const WIZARD_STEP_PHASE = [0, 0, 0, 0, 0, 1, 2, 2, 3];
+const WIZARD_STEP_COUNT = WIZARD_STEP_PHASE.length;
 
 // Treat a calendar day as a date, not an instant that could shift in another time zone.
 const dayLabel = (day, options = {weekday: 'short', day: 'numeric', month: 'short'}) =>
@@ -83,6 +87,7 @@ class CoachingPanel extends HTMLElement {
         this.addEventListener('submit', event => this.submit(event), options);
         this.addEventListener('click', event => this.click(event), options);
         this.addEventListener('change', event => { if(event.target.name === 'type') this.syncSport(); }, options);
+        this.addEventListener('input', () => this.clearWizardError(), options);
         xf.sub('coaching:changed', () => this.render(), options);
         xf.sub('db:ftp', () => this.render(), options);
         xf.sub('db:weight', () => this.render(), options);
@@ -94,8 +99,10 @@ class CoachingPanel extends HTMLElement {
     // Preserve expanded sections and, on errors, field values while rebuilding the page.
     // Render failures become a readable message rather than leaving a broken panel.
     render({keepInput = false} = {}) {
-        const fields = keepInput ? [...this.querySelectorAll('[data-coach-form] [name]')]
-            .map(el => [el.form?.dataset.coachForm, el.name, el.value]) : [];
+        // While the setup wizard is open, keep its unsubmitted answers across re-renders.
+        const fields = (keepInput || this.querySelector('[data-coach-form=setup]'))
+            ? [...this.querySelectorAll('[data-coach-form] [name]')]
+                .map(el => [el.form?.dataset.coachForm, el.name, el.value, el.type === 'checkbox' ? el.checked : null]) : [];
         const open = new Set([...this.querySelectorAll('details[open] > summary')].map(el => el.textContent));
         try {
             const data = coachingData();
@@ -111,14 +118,17 @@ class CoachingPanel extends HTMLElement {
                 <p class="coach-disclaimer">Training decision support, not medical advice. Recommendations are
                     conservative, deterministic rules, not guarantees.</p>`);
             this.notice = '';
-            for(const [form, name, value] of fields) {
+            for(const [form, name, value, checked] of fields) {
                 const el = this.querySelector(`[data-coach-form="${form}"] [name="${name}"]`);
-                if(el && el.type !== 'submit') el.value = value;
+                if(!el || el.type === 'submit') continue;
+                if(el.type === 'checkbox') el.checked = checked ?? el.checked;
+                else el.value = value;
             }
             for(const summary of this.querySelectorAll('details > summary')) {
                 if(open.has(summary.textContent)) summary.parentElement.open = true;
             }
             this.syncSport();
+            this.showStep(this.setupStep || 0);
         } catch(error) {
             console.error('Unable to render coaching:', error);
             setHTML(this, html`<p role="alert">Coaching unavailable: ${error.message}</p>`);
@@ -281,7 +291,9 @@ class CoachingPanel extends HTMLElement {
                     : 'Every workout target is a percentage of this number. The plan uses it when you create it.'}</p>
         </div>`;
     }
-    // Build a four-step form, prefilled from any earlier profile/goal and current settings.
+    // Build the one-question-at-a-time setup wizard, prefilled from any earlier profile/goal
+    // and current settings. Every field stays in the single form (hidden steps included), so
+    // FormData and the submit path are unchanged; showStep reveals one question at a time.
     // Sport-specific fields are present but hidden when they do not match the chosen goal.
     setupForm(data) {
         const profile = data.profile, goal = data.goal;
@@ -290,15 +302,19 @@ class CoachingPanel extends HTMLElement {
         const limits = profile?.maxSessionMinutes || DEFAULT_LIMITS;
         const hasHistory = data.plan && data.plan.status !== 'active';
         const ready = db.weight > 0;
-        const sport = sportForGoalType(goal?.type || 'general_fitness');
+        const type = goal?.type || 'general_fitness';
+        const sport = sportForGoalType(type);
         const unit = db.measurement === 'imperial' ? 'imperial' : 'metric';
         const pace = profile?.thresholdPace ? formatPace(profile.thresholdPace, unit).split('/')[0] : '';
+        const step = this.setupStep || 0;
+        const phase = WIZARD_STEP_PHASE[step];
+        const hidden = index => index === step ? '' : 'hidden';
         return `
             <header class="coach-intro">
                 <div class="coach-intro-copy">
                     <h2>${hasHistory ? 'Set up your next plan' : 'Build a plan that fits your life'}</h2>
-                    <p>Tell the Coach your goal and training rhythm. It creates a day-by-day cycling or running plan,
-                        then adapts it as your sessions and feedback come in.</p>
+                    <p>Tell the Coach your goal and training rhythm, one question at a time. It creates a day-by-day
+                        cycling or running plan, then adapts it as your sessions and feedback come in.</p>
                     ${hasHistory ? `<p class="coach-intro-note">Your previous plan ended (${escape(data.plan.status)}). Its history is kept.</p>` : ''}
                 </div>
                 <div class="coach-intro-points" aria-label="Coach setup highlights">
@@ -307,111 +323,308 @@ class CoachingPanel extends HTMLElement {
                     <span><strong>Adaptive</strong>week by week</span>
                 </div>
             </header>
-            <form data-coach-form="setup" class="coach-setup">
-                <section class="coach-step">
-                    <h3><span class="coach-step-number">1</span>What are you training for?</h3>
-                    <div class="coach-fields">
-                        <label>Goal name<input name="name" value="${escape(goal?.name || 'My training goal')}" required
-                            placeholder="e.g. Marmotte, first 5 km, half marathon, higher FTP"></label>
-                        <label>Goal type<select name="type">${SPORT_GOALS.map(([group, goals]) => `<optgroup label="${group}">${
-                            Object.keys(goals).map(v => `<option value="${v}" ${selected(v === (goal?.type || 'general_fitness'))}>${
-                                escape(goalLabel(v))}</option>`).join('')}</optgroup>`).join('')}</select></label>
-                        <label>When do you want to reach it?<select name="horizon">${HORIZONS.map(([days, text]) =>
-                            `<option value="${days}" ${selected(days === 91)}>${text}</option>`).join('')}</select>
-                            <small>The plan builds up to the end of this period.</small></label>
-                        <label>How important is it?<select name="priority">${Object.entries(PRIORITIES).map(([v, text]) =>
-                            `<option value="${v}" ${selected(v === (goal?.priority || 'A'))}>${text}</option>`).join('')}</select></label>
-                    </div>
-                    <details><summary>Event details (optional)</summary>
-                        <p class="muted">Adding the event's demands makes the plan more specific.</p>
-                        <div class="coach-fields">
-                            <label>Event date<input type="date" name="date" min="${today}">
-                                <small>Have a fixed event day? It replaces the time frame above.</small></label>
-                            ${GOAL_NUMBERS.map(([name, text, unit, step, only]) => `<label ${only ? `data-sport="${only}"` : ''}>${text} (${unit})<input type="number" name="${name}"
-                                min="0" step="${step}" value="${escape(goal?.[name] ?? '')}"></label>`).join('')}
-                            <label>Terrain<select name="terrain">${TERRAIN.map(v =>
-                                `<option value="${v}" ${selected(v === (goal?.terrain || ''))}>${v ? label(v) : 'Not specified'}</option>`).join('')}</select></label>
-                            <label>Objective<input name="completionObjective" value="${escape(goal?.completionObjective || '')}"
-                                placeholder="e.g. finish comfortably"></label>
+            <form data-coach-form="setup" class="coach-setup coach-wizard">
+                <div class="coach-wizard-layout">
+                    <aside class="coach-wizard-rail" aria-label="Setup sections">
+                        <ol class="coach-wizard-rail-list">${WIZARD_PHASES.map((name, i) =>
+                            `<li data-wizard-phase="${i}" class="${i === phase ? 'current' : i < phase ? 'done' : ''}"${i === phase ? ' aria-current="step"' : ''}>${name}</li>`).join('')}</ol>
+                    </aside>
+                    <div class="coach-wizard-main">
+                        <div class="coach-wizard-meta"><span data-wizard-phase-label>${WIZARD_PHASES[phase]}</span>
+                            <span data-wizard-count>Question ${step + 1} of ${WIZARD_STEP_COUNT}</span></div>
+                        <div class="coach-wizard-bar" data-wizard-bar role="progressbar" aria-label="Setup progress"
+                            aria-valuemin="1" aria-valuemax="${WIZARD_STEP_COUNT}" aria-valuenow="${step + 1}">
+                            <span data-wizard-bar-fill style="width:${(step + 1) / WIZARD_STEP_COUNT * 100}%"></span></div>
+
+                        <section class="coach-step" data-wizard-step="0" ${hidden(0)}>
+                            <h3 tabindex="-1"><span class="coach-step-number">1</span>What are you training for?</h3>
+                            <p class="muted">Choose the sport for this goal. You can set up another goal separately later.</p>
+                            <div class="coach-choice-grid">
+                                <button type="button" class="coach-choice" data-wizard-sport="cycling"
+                                    aria-pressed="${sport === 'cycling'}"><strong>Cycling</strong><small>Indoor or outdoor riding</small></button>
+                                <button type="button" class="coach-choice" data-wizard-sport="running"
+                                    aria-pressed="${sport === 'running'}"><strong>Running</strong><small>Road, trail or treadmill</small></button>
+                            </div>
+                        </section>
+
+                        <section class="coach-step" data-wizard-step="1" ${hidden(1)}>
+                            <h3 tabindex="-1"><span class="coach-step-number">2</span>What would you like to work towards?</h3>
+                            <p class="muted">Pick the closest fit. You can give it a more personal name in the next step.</p>
+                            <select name="type" hidden>${SPORT_GOALS.map(([group, goals]) => `<optgroup label="${group}">${
+                                Object.keys(goals).map(v => `<option value="${v}" ${selected(v === type)}>${escape(goalLabel(v))}</option>`).join('')}</optgroup>`).join('')}</select>
+                            <div class="coach-choice-grid">${SPORT_GOALS.flatMap(([group, goals]) =>
+                                Object.keys(goals).map(v => `<button type="button" class="coach-choice" data-wizard-goal="${v}"
+                                    data-sport="${sportForGoalType(v)}" aria-pressed="${v === type}" ${sportForGoalType(v) === sport ? '' : 'hidden'}>
+                                    <strong>${escape(goalLabel(v))}</strong></button>`)).join('')}</div>
+                        </section>
+
+                        <section class="coach-step" data-wizard-step="2" ${hidden(2)}>
+                            <h3 tabindex="-1"><span class="coach-step-number">3</span>What should we call your goal?</h3>
+                            <div class="coach-fields">
+                                <label>Goal name<input name="name" value="${escape(goal?.name || 'My training goal')}" required
+                                    placeholder="e.g. Marmotte, first 5 km, half marathon, higher FTP">
+                                    <small>Use a name you will recognize in your training calendar.</small></label>
+                            </div>
+                        </section>
+
+                        <section class="coach-step" data-wizard-step="3" ${hidden(3)}>
+                            <h3 tabindex="-1"><span class="coach-step-number">4</span>When would you like to be ready?</h3>
+                            <div class="coach-fields">
+                                <label>Time frame<select name="horizon">${HORIZONS.map(([days, text]) =>
+                                    `<option value="${days}" ${selected(days === 91)}>${text}</option>`).join('')}</select>
+                                    <small>The plan builds up to the end of this period.</small></label>
+                                <label>Event date (optional)<input type="date" name="date" min="${today}">
+                                    <small>Have a fixed event day? It replaces the time frame above.</small></label>
+                            </div>
+                        </section>
+
+                        <section class="coach-step" data-wizard-step="4" ${hidden(4)}>
+                            <h3 tabindex="-1"><span class="coach-step-number">5</span>How important is this goal?</h3>
+                            <p class="muted">Priority helps distinguish your main goal from other events. Event details are optional.</p>
+                            <select name="priority" hidden>${Object.entries(PRIORITIES).map(([v, text]) =>
+                                `<option value="${v}" ${selected(v === (goal?.priority || 'A'))}>${text}</option>`).join('')}</select>
+                            <div class="coach-choice-grid">${Object.entries(PRIORITIES).map(([v, text]) =>
+                                `<button type="button" class="coach-choice" data-wizard-priority="${v}"
+                                    aria-pressed="${v === (goal?.priority || 'A')}"><strong>${v} - ${v === 'A' ? 'main goal' : v === 'B' ? 'important' : 'secondary'}</strong><small>${text}</small></button>`).join('')}</div>
+                            <details><summary>Event details (optional)</summary>
+                                <p class="muted">Adding the event's demands makes the plan more specific.</p>
+                                <div class="coach-fields">
+                                    ${GOAL_NUMBERS.map(([name, text, unit, step, only]) => `<label ${only ? `data-sport="${only}"` : ''}>${text} (${unit})<input type="number" name="${name}"
+                                        min="0" step="${step}" value="${escape(goal?.[name] ?? '')}"></label>`).join('')}
+                                    <label>Terrain<select name="terrain">${TERRAIN.map(v =>
+                                        `<option value="${v}" ${selected(v === (goal?.terrain || ''))}>${v ? label(v) : 'Not specified'}</option>`).join('')}</select></label>
+                                    <label>Objective<input name="completionObjective" value="${escape(goal?.completionObjective || '')}"
+                                        placeholder="e.g. finish comfortably"></label>
+                                </div>
+                            </details>
+                        </section>
+
+                        <section class="coach-step" data-wizard-step="5" ${hidden(5)}>
+                            <h3 tabindex="-1"><span class="coach-step-number">6</span>Check your athlete profile</h3>
+                            <ul class="coach-checklist">
+                                <li data-sport="cycling" class="${db.ftp ? 'ok' : 'warn'}">FTP: <strong>${db.ftp ? `${escape(db.ftp)} W` : 'not set'}</strong>
+                                    ${db.ftp ? '' : '<span class="muted">- sessions will use effort (RPE) guidance instead of watts</span>'}</li>
+                                <li class="${ready ? 'ok' : 'warn'}">Body weight: <strong>${ready ? `${escape(db.weight)} kg` : 'not set (required)'}</strong>
+                                    ${ready ? '' : '<span class="muted">- set it in Settings first</span>'}</li>
+                            </ul>
+                            ${this.ftpEditor({cycling: true})}
+                            <div class="coach-fields" data-sport="running" ${sport === 'running' ? '' : 'hidden'}>
+                                <label>Threshold pace (min:sec per ${unit === 'imperial' ? 'mile' : 'km'})<input name="thresholdPace"
+                                    value="${escape(pace)}" placeholder="e.g. 5:00" inputmode="numeric">
+                                    <small>The pace you could hold for about an hour. Leave blank if you are unsure.</small></label>
+                                <label>Or a recent race distance (km)<input type="number" name="raceDistanceKm" min="1" max="100" step="0.1"
+                                    placeholder="e.g. 5"></label>
+                                <label>and its finish time (h:mm:ss or mm:ss)<input name="raceTime" placeholder="e.g. 27:30"
+                                    inputmode="numeric"><small>An all-out effort from the last 2 months gives the best estimate.</small></label>
+                                <label>Date of threshold estimate / race result<input type="date" name="thresholdPaceDate"
+                                    value="${escape(profile?.thresholdPaceDate || '')}" max="${today}">
+                                    <small>Optional; helps flag when pace may need recalibration.</small></label>
+                            </div>
+                            <div class="coach-fields" data-sport="cycling" ${sport === 'cycling' ? '' : 'hidden'}>
+                                <label>When was FTP last tested or updated?<input type="date" name="ftpTestDate"
+                                    value="${escape(profile?.ftpTestDate || '')}" max="${today}">
+                                    <small>Optional; an undated FTP will be flagged for review.</small></label>
+                            </div>
+                        </section>
+
+                        <section class="coach-step" data-wizard-step="6" ${hidden(6)}>
+                            <h3 tabindex="-1"><span class="coach-step-number">7</span>What does your week look like?</h3>
+                            <p class="muted">Enter the longest session you can do on each day, in minutes. Use 0 for rest days.</p>
+                            <div class="coach-days">${DAYS.map((day, index) => `
+                                <div class="coach-day ${limits[index] ? 'coach-day--active' : ''}">
+                                    <label>${day.slice(0, 3)}<span class="coach-day-input"><input name="day${index}" type="number" min="0" max="1440" step="5"
+                                        value="${escape(limits[index] || 0)}" aria-label="${day} minutes" required><span aria-hidden="true">min</span></span></label>
+                                    <select name="env${index}" aria-label="${day} indoor or outdoor">${['either', 'indoor', 'outdoor'].map(v =>
+                                        `<option value="${v}" ${selected(v === (profile?.dayPreferences?.[index] || 'either'))}>${label(v)}</option>`).join('')}</select>
+                                </div>`).join('')}</div>
+                        </section>
+
+                        <section class="coach-step" data-wizard-step="7" ${hidden(7)}>
+                            <h3 tabindex="-1"><span class="coach-step-number">8</span>How much time is sustainable?</h3>
+                            <div class="coach-fields">
+                                <label>Hours you usually train per week<input type="number" name="hours" min="0.5" step="0.5"
+                                    value="${escape(profile?.typicalWeeklyHours || 3)}" required></label>
+                                <label>Most hours you could train in a week<input type="number" name="maxHours" min="0.5" step="0.5"
+                                    value="${escape(profile?.maxWeeklyHours || 4)}" required></label>
+                                <label>Long ride / long run day<select name="longDay"><option value="">No preference</option>${DAYS.map((day, index) =>
+                                    `<option value="${index}" ${selected(index === (profile ? profile.longRideDay : 6))}>${day}</option>`).join('')}</select>
+                                    <small>If selected, this day must have available minutes.</small></label>
+                                <label>Experience in this sport<select name="experience">${Object.entries(EXPERIENCE).map(([v, text]) =>
+                                    `<option value="${v}" ${selected(v === (profile?.experience || 'beginner'))}>${text}</option>`).join('')}</select>
+                                    <small data-sport="running">New to running? Beginners start with run-walk sessions.</small></label>
+                            </div>
+                        </section>
+
+                        <section class="coach-step coach-step--finish" data-wizard-step="8" ${hidden(8)}>
+                            <h3 tabindex="-1"><span class="coach-step-number">9</span>Review your answers</h3>
+                            <p class="muted">Check your answers before creating the plan. Nothing is sent anywhere; it all stays on this device.</p>
+                            <div data-wizard-review></div>
+                            <p class="muted">Rides recorded in Too Many Watts are included automatically. For runs and better targets, connect
+                                Intervals.icu in <a href="#/settings">Settings</a> before creating the plan; you can also import activities later.</p>
+                            <details><summary>More options</summary>
+                                <div class="coach-fields">
+                                    <label>Plan start date<input type="date" name="start" value="${today}" required></label>
+                                    <label>Time zone<input name="timeZone" value="${escape(timeZone)}" required></label>
+                                    ${HEART_RATE.map(([name, text]) => `<label>${text} (bpm)<input type="number" name="${name}" min="1" max="255"
+                                        value="${escape(profile?.[name] ?? '')}"></label>`).join('')}
+                                    ${EQUIPMENT.map(([name, text]) => `<label>${text}<select name="${name}">${[['', 'Not specified'], ['yes', 'Yes'], ['no', 'No']]
+                                        .map(([v, t]) => `<option value="${v}" ${selected(v === (profile?.[name] == null ? '' : profile[name] ? 'yes' : 'no'))}>${t}</option>`).join('')}
+                                        </select></label>`).join('')}
+                                </div>
+                            </details>
+                            <div class="coach-submit">
+                                <label><input type="checkbox" name="adultAthleteConfirmed"
+                                    ${profile?.adultAthleteConfirmed === true ? 'checked' : ''} required>
+                                    I confirm that the athlete is an adult (18 or older).</label>
+                                <button type="submit" name="operation" value="generate" ${ready ? '' : 'disabled'}>Create my plan</button>
+                                <p class="muted">Your answers are saved with the plan. You can change them later by archiving the plan and starting over.</p>
+                            </div>
+                        </section>
+
+                        <p class="coach-wizard-error" data-wizard-error hidden></p>
+                        <div class="coach-wizard-actions">
+                            <button type="button" class="secondary" data-coach="wizard-prev" ${step === 0 ? 'hidden' : ''}>Back</button>
+                            <button type="button" data-coach="wizard-next" ${step === WIZARD_STEP_COUNT - 1 ? 'hidden' : ''}>${step === WIZARD_STEP_COUNT - 2 ? 'Review answers' : 'Continue'}</button>
                         </div>
-                    </details>
-                </section>
-
-                <section class="coach-step">
-                    <h3><span class="coach-step-number">2</span>Check your athlete profile</h3>
-                    <ul class="coach-checklist">
-                        <li data-sport="cycling" class="${db.ftp ? 'ok' : 'warn'}">FTP: <strong>${db.ftp ? `${escape(db.ftp)} W` : 'not set'}</strong>
-                            ${db.ftp ? '' : '<span class="muted">- sessions will use effort (RPE) guidance instead of watts</span>'}</li>
-                        <li class="${ready ? 'ok' : 'warn'}">Body weight: <strong>${ready ? `${escape(db.weight)} kg` : 'not set (required)'}</strong></li>
-                    </ul>
-                    ${this.ftpEditor({cycling: true})}
-                    <div class="coach-fields" data-sport="running" ${sport === 'running' ? '' : 'hidden'}>
-                        <label>Threshold pace (min:sec per ${unit === 'imperial' ? 'mile' : 'km'})<input name="thresholdPace"
-                            value="${escape(pace)}" placeholder="e.g. 5:00" inputmode="numeric">
-                            <small>The pace you could hold for about an hour. Leave blank if you are unsure.</small></label>
-                        <label>Or a recent race distance (km)<input type="number" name="raceDistanceKm" min="1" max="100" step="0.1"
-                            placeholder="e.g. 5"></label>
-                        <label>and its finish time (h:mm:ss or mm:ss)<input name="raceTime" placeholder="e.g. 27:30"
-                            inputmode="numeric"><small>An all-out effort from the last 2 months gives the best estimate.</small></label>
-                        <label>Date of threshold estimate / race result<input type="date" name="thresholdPaceDate"
-                            value="${escape(profile?.thresholdPaceDate || '')}" max="${today}">
-                            <small>Optional; helps flag when pace may need recalibration.</small></label>
                     </div>
-                    <div class="coach-fields" data-sport="cycling" ${sport === 'cycling' ? '' : 'hidden'}>
-                        <label>When was FTP last tested or updated?<input type="date" name="ftpTestDate"
-                            value="${escape(profile?.ftpTestDate || '')}" max="${today}">
-                            <small>Optional; an undated FTP will be flagged for review.</small></label>
-                    </div>
-                </section>
-
-                <section class="coach-step">
-                    <h3><span class="coach-step-number">3</span>When can you train?</h3>
-                    <p class="muted">Enter the longest session you can do on each day, in minutes. Use 0 for rest days.</p>
-                    <div class="coach-days">${DAYS.map((day, index) => `
-                        <div class="coach-day ${limits[index] ? 'coach-day--active' : ''}">
-                            <label>${day.slice(0, 3)}<span class="coach-day-input"><input name="day${index}" type="number" min="0" max="1440" step="5"
-                                value="${escape(limits[index] || 0)}" aria-label="${day} minutes" required><span aria-hidden="true">min</span></span></label>
-                            <select name="env${index}" aria-label="${day} indoor or outdoor">${['either', 'indoor', 'outdoor'].map(v =>
-                                `<option value="${v}" ${selected(v === (profile?.dayPreferences?.[index] || 'either'))}>${label(v)}</option>`).join('')}</select>
-                        </div>`).join('')}</div>
-                    <div class="coach-fields">
-                        <label>Long ride / long run day<select name="longDay"><option value="">No preference</option>${DAYS.map((day, index) =>
-                            `<option value="${index}" ${selected(index === (profile ? profile.longRideDay : 6))}>${day}</option>`).join('')}</select></label>
-                        <label>Hours you usually train per week<input type="number" name="hours" min="0.5" step="0.5"
-                            value="${escape(profile?.typicalWeeklyHours || 3)}" required></label>
-                        <label>Most hours you could train in a week<input type="number" name="maxHours" min="0.5" step="0.5"
-                            value="${escape(profile?.maxWeeklyHours || 4)}" required></label>
-                        <label>Experience in this sport<select name="experience">${Object.entries(EXPERIENCE).map(([v, text]) =>
-                            `<option value="${v}" ${selected(v === (profile?.experience || 'beginner'))}>${text}</option>`).join('')}</select>
-                            <small data-sport="running">New to running? Beginners start with run-walk sessions.</small></label>
-                    </div>
-                </section>
-
-                <section class="coach-step coach-step--finish">
-                    <h3><span class="coach-step-number">4</span>Create your plan</h3>
-                    <p class="muted">Rides recorded in Too Many Watts are included automatically. For runs and better targets, connect
-                        Intervals.icu in <a href="#/settings">Settings</a> before creating the plan; you can also import activities later.</p>
-                    <details><summary>More options</summary>
-                        <div class="coach-fields">
-                            <label>Plan start date<input type="date" name="start" value="${today}" required></label>
-                            <label>Time zone<input name="timeZone" value="${escape(timeZone)}" required></label>
-                            ${HEART_RATE.map(([name, text]) => `<label>${text} (bpm)<input type="number" name="${name}" min="1" max="255"
-                                value="${escape(profile?.[name] ?? '')}"></label>`).join('')}
-                            ${EQUIPMENT.map(([name, text]) => `<label>${text}<select name="${name}">${[['', 'Not specified'], ['yes', 'Yes'], ['no', 'No']]
-                                .map(([v, t]) => `<option value="${v}" ${selected(v === (profile?.[name] == null ? '' : profile[name] ? 'yes' : 'no'))}>${t}</option>`).join('')}
-                                </select></label>`).join('')}
-                        </div>
-                    </details>
-                    <div class="coach-submit">
-                        <label><input type="checkbox" name="adultAthleteConfirmed"
-                            ${profile?.adultAthleteConfirmed === true ? 'checked' : ''} required>
-                            I confirm that the athlete is an adult (18 or older).</label>
-                        <button type="submit" name="operation" value="generate" ${ready ? '' : 'disabled'}>Create my plan</button>
-                        <p class="muted">Your answers are saved with the plan. You can change them later by archiving the plan and starting over.</p>
-                    </div>
-                </section>
+                </div>
             </form>
             ${profile ? this.historyTools() : ''}`;
+    }
+    // Reveal one wizard step: toggle sections, rail, progress bar and navigation buttons.
+    showStep(step, {focus = false} = {}) {
+        const form = this.querySelector('[data-coach-form=setup]');
+        if(!form) return;
+        this.setupStep = step;
+        const phase = WIZARD_STEP_PHASE[step];
+        for(const section of form.querySelectorAll('[data-wizard-step]'))
+            section.hidden = Number(section.dataset.wizardStep) !== step;
+        for(const item of form.querySelectorAll('[data-wizard-phase]')) {
+            const index = Number(item.dataset.wizardPhase);
+            item.classList.toggle('current', index === phase);
+            item.classList.toggle('done', index < phase);
+            if(index === phase) item.setAttribute('aria-current', 'step');
+            else item.removeAttribute('aria-current');
+        }
+        form.querySelector('[data-wizard-bar]')?.setAttribute('aria-valuenow', String(step + 1));
+        const fill = form.querySelector('[data-wizard-bar-fill]');
+        if(fill) fill.style.width = `${(step + 1) / WIZARD_STEP_COUNT * 100}%`;
+        const phaseLabel = form.querySelector('[data-wizard-phase-label]');
+        if(phaseLabel) phaseLabel.textContent = WIZARD_PHASES[phase];
+        const count = form.querySelector('[data-wizard-count]');
+        if(count) count.textContent = `Question ${step + 1} of ${WIZARD_STEP_COUNT}`;
+        const prev = form.querySelector('[data-coach="wizard-prev"]');
+        if(prev) prev.hidden = step === 0;
+        const next = form.querySelector('[data-coach="wizard-next"]');
+        if(next) {
+            next.hidden = step === WIZARD_STEP_COUNT - 1;
+            next.textContent = step === WIZARD_STEP_COUNT - 2 ? 'Review answers' : 'Continue';
+        }
+        this.clearWizardError();
+        if(step === WIZARD_STEP_COUNT - 1) this.renderWizardReview();
+        if(focus) form.querySelector('[data-wizard-step]:not([hidden]) h3')?.focus();
+    }
+    showWizardError(message) {
+        const el = this.querySelector('[data-wizard-error]');
+        if(!el) return;
+        el.textContent = message;
+        el.hidden = false;
+        el.setAttribute('role', 'alert');
+        el.tabIndex = -1;
+        el.focus();
+        el.scrollIntoView?.({block: 'nearest'});
+    }
+    clearWizardError() {
+        const el = this.querySelector('[data-wizard-error]');
+        if(!el || el.hidden) return;
+        el.textContent = '';
+        el.hidden = true;
+        el.removeAttribute('role');
+    }
+    // Validate one wizard step with the same rules the submit path applies later.
+    wizardStepError(step, values) {
+        const get = key => values.get(key) ?? '';
+        if(step === 2 && !String(get('name')).trim()) return 'Enter a name for your goal.';
+        if(step === 3) {
+            try { this.goalFrom(values); } catch(error) { return error.message; }
+        }
+        if(step === 4) {
+            for(const [name, text] of GOAL_NUMBERS) {
+                const value = get(name);
+                if(value !== '' && (!Number.isFinite(Number(value)) || Number(value) <= 0))
+                    return `${text} must be greater than zero, or leave it blank.`;
+            }
+        }
+        if(step === 5) {
+            if(!(db.weight > 0)) return 'Set your body weight in Settings first; the Coach needs it to scale training load.';
+            if(sportForGoalType(get('type')) === 'running') {
+                try { this.thresholdPaceFrom(values); } catch(error) { return error.message; }
+            }
+        }
+        if(step === 6) {
+            const days = Array.from({length: 7}, (_, i) => get(`day${i}`));
+            if(days.some(value => value === '' || !Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 1440))
+                return 'Enter whole minutes from 0 to 1440 for each day.';
+            if(!days.some(value => Number(value) > 0)) return 'Enter minutes for at least one day you can train.';
+        }
+        if(step === 7) {
+            const hours = Number(get('hours')), maxHours = Number(get('maxHours'));
+            if(!(hours > 0) || !(maxHours > 0)) return 'Enter usual and maximum weekly hours greater than zero.';
+            if(hours > maxHours) return 'Usual weekly hours cannot be more than the most hours you could train.';
+            const longDay = get('longDay');
+            if(longDay !== '' && longDay != null && !(Number(get(`day${longDay}`)) > 0))
+                return `You chose ${DAYS[Number(longDay)]} as long-session day but entered 0 minutes for it.`;
+        }
+        return '';
+    }
+    // Fill the review step from the current form values; edit buttons jump back to a step.
+    renderWizardReview() {
+        const container = this.querySelector('[data-wizard-review]');
+        const form = this.querySelector('[data-coach-form=setup]');
+        if(!container || !form) return;
+        const values = new FormData(form);
+        const get = key => String(values.get(key) ?? '');
+        const type = get('type') || 'general_fitness';
+        const sport = sportForGoalType(type);
+        const horizon = HORIZONS.find(([days]) => String(days) === get('horizon'))?.[1] || get('horizon');
+        const priority = get('priority') || 'A';
+        const numbers = GOAL_NUMBERS
+            .filter(([name]) => get(name) !== '')
+            .map(([name, text, unit]) => `${text.toLowerCase()} ${get(name)} ${unit}`);
+        if(get('terrain')) numbers.push(`terrain ${get('terrain')}`);
+        if(get('completionObjective')) numbers.push(`objective: ${get('completionObjective')}`);
+        const available = DAYS.map((day, i) => ({day, minutes: Number(get(`day${i}`)), env: get(`env${i}`)}))
+            .filter(({minutes}) => minutes > 0)
+            .map(({day, minutes, env}) => `${day}: ${minutes} min${env === 'either' ? '' : `, ${env}`}`);
+        const longDay = get('longDay');
+        const reviewSection = (title, target, pairs) => html`
+            <section class="coach-review-section">
+                <div class="coach-review-head"><h3>${title}</h3>
+                    <button type="button" class="secondary" data-coach="wizard-goto" data-step="${target}">Edit</button></div>
+                <dl>${pairs.map(([term, value]) => html`<dt>${term}</dt><dd>${value}</dd>`)}</dl>
+            </section>`;
+        setHTML(container, html`
+            ${reviewSection('Your goal', 0, [
+                ['Sport', sport === 'running' ? 'Running' : 'Cycling'],
+                ['Goal', goalLabel(type)],
+                ['Name', get('name') || 'My training goal'],
+                ['Ready', get('date') ? `${get('date')} (exact date)` : horizon],
+                ['Priority', PRIORITIES[priority]],
+                ['Event details', numbers.join('; ') || 'None added'],
+            ])}
+            ${reviewSection('Your profile', 5, [
+                ['Body weight', db.weight > 0 ? `${db.weight} kg (from Settings)` : 'not set (required in Settings)'],
+                [sport === 'running' ? 'Threshold pace' : 'FTP',
+                    sport === 'running'
+                        ? (get('thresholdPace') || (get('raceDistanceKm') && get('raceTime') ? 'estimated from race' : 'not set (effort guidance)'))
+                        : (db.ftp ? `${db.ftp} W` : 'not set (effort guidance)')],
+            ])}
+            ${reviewSection('Your week', 6, [
+                ['Available days', available.join('; ') || 'None'],
+                ['Weekly hours', `${get('hours')} usual / ${get('maxHours')} maximum`],
+                ['Long-session day', longDay === '' ? 'No preference' : DAYS[Number(longDay)]],
+                ['Experience', EXPERIENCE[get('experience')] || get('experience')],
+            ])}`);
     }
     // Convert browser FormData into an athlete profile without saving it yet.
     // Cross-check available days, long-session day, and weekly hours before proceeding.
@@ -547,12 +760,49 @@ class CoachingPanel extends HTMLElement {
     // Route dashboard buttons: confirm/archive a plan, review missed sessions, ease future
     // training, or download a JSON backup. Confirmation clicks alone do not archive data.
     async click(event) {
+        // Sport/goal/priority choice buttons write through to the hidden form fields they mirror.
+        const choice = event.target.closest('[data-wizard-sport],[data-wizard-goal],[data-wizard-priority]');
+        if(choice) {
+            const form = this.querySelector('[data-coach-form=setup]');
+            if(!form) return;
+            const type = form.querySelector('[name=type]');
+            if(choice.hasAttribute('data-wizard-sport')) type.value = Object.keys(goalRegistry(choice.dataset.wizardSport))[0];
+            else if(choice.hasAttribute('data-wizard-goal')) type.value = choice.dataset.wizardGoal;
+            else form.querySelector('[name=priority]').value = choice.dataset.wizardPriority;
+            for(const item of form.querySelectorAll('[data-wizard-sport],[data-wizard-goal],[data-wizard-priority]')) {
+                if(item.hasAttribute('data-wizard-sport'))
+                    item.setAttribute('aria-pressed', String(sportForGoalType(type.value) === item.dataset.wizardSport));
+                else if(item.hasAttribute('data-wizard-goal'))
+                    item.setAttribute('aria-pressed', String(item.dataset.wizardGoal === type.value));
+                else item.setAttribute('aria-pressed', String(item.dataset.wizardPriority === form.querySelector('[name=priority]').value));
+            }
+            this.syncSport();
+            return;
+        }
         const button = event.target.closest('[data-coach]');
         if(!button) return;
         const action = button.dataset.coach;
         if(['confirm-archive', 'cancel-archive'].includes(action)) {
             this.confirmArchive = action === 'confirm-archive';
             this.render();
+            return;
+        }
+        // Wizard navigation: Back/Continue validate the current question, edit links jump to a step.
+        if(['wizard-prev', 'wizard-next', 'wizard-goto'].includes(action)) {
+            const form = this.querySelector('[data-coach-form=setup]');
+            if(!form) return;
+            let target = this.setupStep || 0;
+            if(action === 'wizard-prev') target = Math.max(0, target - 1);
+            else if(action === 'wizard-goto') target = Number(button.dataset.step) || 0;
+            else {
+                const error = this.wizardStepError(target, new FormData(form));
+                if(error) {
+                    this.showWizardError(error);
+                    return;
+                }
+                target = Math.min(WIZARD_STEP_COUNT - 1, target + 1);
+            }
+            this.showStep(target, {focus: true});
             return;
         }
         if(action === 'ftp') {

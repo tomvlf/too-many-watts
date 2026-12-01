@@ -434,6 +434,31 @@ coaching-panel [hidden] { display: none !important; }
 #platform .coach-submit label { display: flex; flex: 1 1 100%; align-items: flex-start; gap: 10px; margin: 0; font-size: 14px; }
 #platform .coach-submit button[value="generate"] { font-size: 17px; padding: 12px 28px; }
 #platform .coach-submit p { margin: 0; flex: 1 1 250px; }
+/* One-question-at-a-time setup wizard: rail, progress, choice cards and review summary. */
+.coach-wizard-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: start; }
+.coach-wizard-rail-list { list-style: none; margin: 0; padding: 0; }
+.coach-wizard-rail-list li { padding: 9px 12px; border-left: 2px solid var(--platform-border); color: var(--platform-muted); font-size: 14px; }
+.coach-wizard-rail-list li.current { color: var(--platform-text); border-color: var(--platform-accent); font-weight: 700; }
+.coach-wizard-rail-list li.done { color: var(--platform-accent); }
+.coach-wizard-main { min-width: 0; }
+.coach-wizard-main .coach-step { margin-bottom: 0; }
+.coach-wizard-meta { display: flex; justify-content: space-between; gap: 12px; color: var(--platform-muted); font-size: 13px; }
+.coach-wizard-bar { height: 6px; margin: 10px 0 18px; border-radius: 4px; background: var(--platform-surface); overflow: hidden; }
+.coach-wizard-bar span { display: block; height: 100%; border-radius: 4px; background: var(--platform-accent); }
+.coach-choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 14px; }
+.coach-choice { display: block; width: 100%; min-height: 0; padding: 12px 14px; text-align: left; border: 1px solid var(--platform-border); border-radius: 12px; background: var(--platform-surface); cursor: pointer; }
+.coach-choice strong { display: block; }
+.coach-choice small { display: block; margin-top: 3px; color: var(--platform-muted); }
+.coach-choice[aria-pressed="true"] { border-color: var(--platform-accent); box-shadow: 0 0 0 1px var(--platform-accent); background: var(--platform-panel); }
+.coach-wizard-error { margin: 12px 0 0; color: var(--tmw-error-text, #ff9d8f); font-weight: 650; }
+.coach-wizard-error:focus { outline: 2px solid var(--tmw-focus-ring); outline-offset: 2px; }
+.coach-wizard-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; }
+.coach-review-section { border-top: 1px solid var(--platform-border); padding: 14px 0; }
+.coach-review-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.coach-review-head h3 { margin: 0; }
+.coach-review-section dl { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr); gap: 6px 16px; margin: 10px 0 0; }
+.coach-review-section dt { color: var(--platform-muted); }
+.coach-review-section dd { margin: 0; overflow-wrap: anywhere; }
 .coach-alert, .coach-notice, .coach-callout { padding: 14px 20px; border-radius: 10px; margin: 0 0 20px !important; }
 .coach-alert { background: #4a2d32; border: 1px solid #a35b64; }
 .coach-notice { background: #213b3a; border: 1px solid #3b6962; }
@@ -547,6 +572,14 @@ coaching-panel [hidden] { display: none !important; }
 @media (max-width: 900px) {
     .coach-days { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
     .coach-grid, .coach-hero { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+    .coach-wizard-layout { grid-template-columns: minmax(0, 1fr); }
+    .coach-wizard-rail-list { display: flex; gap: 4px; }
+    .coach-wizard-rail-list li { flex: 1; padding: 6px 4px; border-left: 0; border-bottom: 3px solid var(--platform-border); font-size: 11px; text-align: center; }
+    .coach-wizard-rail-list li.current { border-color: var(--platform-accent); }
+    .coach-review-section dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .coach-review-section dd { margin-bottom: 8px; }
 }
 #platform .phase-assessment, #platform .phase-preparation { --phase: #87cfff; }
 #platform .phase-base { --phase: #52d9b2; }

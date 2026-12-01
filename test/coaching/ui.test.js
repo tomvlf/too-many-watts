@@ -200,6 +200,117 @@ test('running setup derives threshold pace from a typed pace or a race and drops
     expect(goal.targetPower).toBeUndefined();
 });
 
+/**
+ * The setup wizard shows one question at a time: sport and goal are choice buttons that write
+ * through to the hidden selects, each Continue validates its step, and the last step reviews
+ * the answers with edit links back to earlier questions.
+ */
+test('setup wizard walks one question at a time with validation and a review step', async () => {
+    const service = await initializeCoaching(new IDBFactory());
+    const panel = new CoachingPanel();
+    document.body.append(panel);
+    const visibleStep = () => Number(panel.querySelector('[data-wizard-step]:not([hidden])').dataset.wizardStep);
+    const next = () => panel.querySelector('[data-coach="wizard-next"]');
+    const click = target => panel.click({target});
+    try {
+        // Only the first question is visible; the rail lists the four phases.
+        expect(panel.querySelector('[data-coach-form=setup]')).not.toBeNull();
+        expect(visibleStep()).toBe(0);
+        expect(panel.querySelectorAll('[data-wizard-step][hidden]').length).toBe(8);
+        expect(panel.querySelector('[data-wizard-count]').textContent).toBe('Question 1 of 9');
+        expect([...panel.querySelectorAll('[data-wizard-phase]')].map(li => li.textContent))
+            .toEqual(['Your goal', 'Your profile', 'Your week', 'Review']);
+        expect(panel.querySelector('[data-coach="wizard-prev"]').hidden).toBe(true);
+
+        // Sport and goal choices write through to the goal-type select and toggle sport fields.
+        await click(panel.querySelector('[data-wizard-sport="running"]'));
+        expect(panel.querySelector('[name=type]').value).toBe('general_running');
+        expect(panel.querySelector('[data-wizard-sport="running"]').getAttribute('aria-pressed')).toBe('true');
+        await click(next());
+        expect(visibleStep()).toBe(1);
+        expect(panel.querySelector('[data-wizard-goal="run_10k"]:not([hidden])')).not.toBeNull();
+        expect(panel.querySelector('[data-wizard-goal="gran_fondo"]').hidden).toBe(true);
+        await click(panel.querySelector('[data-wizard-goal="run_10k"]'));
+        expect(panel.querySelector('[name=type]').value).toBe('run_10k');
+        await click(next());
+
+        // The goal name is required before continuing.
+        expect(visibleStep()).toBe(2);
+        panel.querySelector('[name=name]').value = '';
+        await click(next());
+        expect(visibleStep()).toBe(2);
+        expect(panel.querySelector('[data-wizard-error]').getAttribute('role')).toBe('alert');
+        expect(panel.querySelector('[data-wizard-error]').textContent).toContain('name');
+        panel.querySelector('[name=name]').value = 'City 10 km';
+        await click(next());
+        expect(panel.querySelector('[data-wizard-error]').hidden).toBe(true);
+
+        // An event date outside the planning window is rejected; a blank date is fine.
+        expect(visibleStep()).toBe(3);
+        const start = panel.querySelector('[name=start]').value;
+        panel.querySelector('[name=date]').value = addDays(start, 400);
+        await click(next());
+        expect(visibleStep()).toBe(3);
+        expect(panel.querySelector('[data-wizard-error]').textContent).toContain('within a year');
+        panel.querySelector('[name=date]').value = '';
+        await click(next());
+        expect(visibleStep()).toBe(4);
+
+        // Priority choice buttons mirror the hidden select.
+        await click(panel.querySelector('[data-wizard-priority="B"]'));
+        expect(panel.querySelector('[name=priority]').value).toBe('B');
+        await click(next());
+        expect(visibleStep()).toBe(5);
+        // Running profile: an invalid threshold pace blocks continuing.
+        panel.querySelector('[name=thresholdPace]').value = '1:00';
+        await click(next());
+        expect(visibleStep()).toBe(5);
+        expect(panel.querySelector('[data-wizard-error]').textContent).toContain('Threshold pace');
+        panel.querySelector('[name=thresholdPace]').value = '';
+        await click(next());
+        expect(visibleStep()).toBe(6);
+
+        // Zeroing every day is rejected; defaults pass.
+        for(let day = 0; day < 7; day++) panel.querySelector(`[name=day${day}]`).value = '0';
+        await click(next());
+        expect(visibleStep()).toBe(6);
+        expect(panel.querySelector('[data-wizard-error]').textContent).toContain('at least one day');
+        panel.querySelector('[name=day6]').value = '120';
+        await click(next());
+        expect(visibleStep()).toBe(7);
+
+        // Usual hours above the maximum are rejected.
+        panel.querySelector('[name=hours]').value = '9';
+        await click(next());
+        expect(visibleStep()).toBe(7);
+        expect(panel.querySelector('[data-wizard-error]').textContent).toContain('cannot be more');
+        panel.querySelector('[name=hours]').value = '4';
+        await click(next());
+
+        // The review step summarises the answers and offers edit links and the submit button.
+        expect(visibleStep()).toBe(8);
+        expect(next().hidden).toBe(true);
+        const review = panel.querySelector('[data-wizard-review]').textContent;
+        expect(review).toContain('City 10 km');
+        expect(review).toContain('Running');
+        expect(review).toContain('10 km race');
+        expect(review).toContain('Within 3 months');
+        expect(review).toContain('B - important');
+        expect(review).toContain('Saturday: 120 min');
+        expect(panel.querySelector('[name=operation][value=generate]:not([hidden])')).not.toBeNull();
+        expect(panel.querySelector('[data-wizard-bar]').getAttribute('aria-valuenow')).toBe('9');
+
+        // Edit links jump back; Back returns one step.
+        await click(panel.querySelector('[data-coach="wizard-goto"][data-step="0"]'));
+        expect(visibleStep()).toBe(0);
+        await click(next());
+        await click(panel.querySelector('[data-coach="wizard-prev"]'));
+        expect(visibleStep()).toBe(0);
+    } finally {
+        panel.remove();
+    }
+});
+
 test('coach view offers an inline FTP editor in setup and plan views that saves through the profile lock', async () => {
     const service = await initializeCoaching(new IDBFactory());
     const panel = new CoachingPanel();

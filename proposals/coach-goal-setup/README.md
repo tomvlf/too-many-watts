@@ -1,6 +1,7 @@
 # Coach goal setup: design exploration
 
-Status: proposed
+Status: concept 3 (one question at a time) implemented in the app's Coach setup
+(`src/views/coaching-panel.js`); the other concepts remain proposed
 
 ## Context and problem
 

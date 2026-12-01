@@ -89,25 +89,29 @@ and event details remain in the full Coach and are not replaced by partial
 updates. A goal change is previewed before it can rebuild the active plan.
 Accepting is explicit and atomic; cancelling leaves the active plan unchanged.
 
-**Coach** guides you through four numbered steps. Setup requires confirmation
-that the athlete is an adult (18 or older); it does not collect a date of birth.
+**Coach** guides you through setup one question at a time, grouped into the four
+phases *Your goal*, *Your profile*, *Your week* and *Review* shown in the side
+rail. Each question is validated before you continue, and the review step
+summarizes every answer with edit links back to the individual questions.
+Setup requires confirmation that the athlete is an adult (18 or older); it does
+not collect a date of birth.
 
-1. **What are you training for?** Goal name, type (grouped into *Cycling* and
-   *Running*; the goal type selects the sport), priority and a time frame
-   (about 6 weeks, 3 months, 6 months or a year). Event details such as an exact
-   event date, distance, climbing and targets are optional; an event date
-   replaces the time frame. Power targets are only shown for cycling goals.
-2. **Check your athlete profile.** Body weight comes from **Settings** and is
+1. **Your goal.** Sport (cycling or running), then the goal type (the goal type
+   selects the sport), a goal name, priority and a time frame (about 6 weeks,
+   3 months, 6 months or a year). Event details such as an exact event date,
+   distance, climbing and targets are optional; an event date replaces the time
+   frame. Power targets are only shown for cycling goals.
+2. **Your profile.** Body weight comes from **Settings** and is
    required. Cycling uses FTP from **Settings**; without FTP, sessions use effort
    (RPE) guidance. Its optional last-tested date lets the plan flag an undated
    or older FTP for review. Running asks for a threshold pace (min:sec per km or
    mile), or a recent race distance and finish time from which threshold pace is
    estimated; without either, runs use effort guidance. Its optional performance
    date is used for the same reminder.
-3. **When can you train?** The longest session per weekday in minutes (0 for
-   rest days), an indoor/outdoor preference per day, a long ride / long run day,
-   weekly hours and experience in this sport.
-4. **Create your plan.** Recorded Too Many Watts rides are included automatically; for
+3. **Your week.** The longest session per weekday in minutes (0 for
+   rest days) with an indoor/outdoor preference per day, then a long ride /
+   long run day, weekly hours and experience in this sport.
+4. **Review and create your plan.** Recorded Too Many Watts rides are included automatically; for
    runs and better targets connect **Settings > Intervals.icu** first, or import
    activities later under **Training history and backup**. Current Too Many Watts
    summaries retain available duration, distance, power, heart rate, cadence,

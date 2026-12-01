@@ -58,6 +58,8 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .swatch { display: inline-block; width: 19px; height: 10px; background: var(--blue); border-radius: 3px; }
 .swatch.plan { background: transparent; border: 1.5px dashed var(--blue); }
 .swatch.missed { background: repeating-linear-gradient(135deg, transparent, transparent 3px, #b76851 3px, #b76851 4px); border: 1px solid var(--missed); }
+.swatch.intervals { background: var(--cyan); }
+.legend svg { width: 16px; height: 16px; }
 .view-caption { margin: 16px 24px 22px; font-size: 13px; color: var(--muted); max-width: 75ch; }
 .day-detail { position: sticky; top: 20px; min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: white; }
 .detail-date { color: var(--muted); margin: 8px 0 22px; }
@@ -164,9 +166,13 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .calendar-number { font-weight: 750; font-variant-numeric: tabular-nums; }
 .calendar-today { color: #0b52d1; font-size: 11px; }
 .calendar-markers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: 100%; }
-.calendar-marker { width: 8px; height: 8px; border: 1px dashed var(--blue); border-radius: 2px; }
-.calendar-marker.record { border-style: solid; background: var(--blue); }
-.calendar-marker.missed { border-color: var(--missed); background: repeating-linear-gradient(135deg, white, white 2px, #b76851 2px, #b76851 3px); }
+.calendar-marker { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border: 1px dashed var(--blue); border-radius: 4px; color: var(--blue); }
+.calendar-marker svg { width: 11px; height: 11px; }
+.calendar-marker.record { border-style: solid; background: var(--blue); color: white; }
+.calendar-marker.missed { border-color: var(--missed); color: var(--missed); background: repeating-linear-gradient(135deg, white, white 2px, #b76851 2px, #b76851 3px); }
+.calendar-marker.intervals { border-color: var(--cyan); color: #0369a1; }
+.calendar-marker.record.intervals { background: var(--cyan); border-color: var(--cyan); color: var(--navy); }
+.calendar-marker.missed.intervals { color: var(--missed); }
 .calendar-load { font-size: 11px; }
 [data-load="1"] { background: #e4efff; }
 [data-load="2"] { background: #c4dcff; }
@@ -194,7 +200,10 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .planner-descriptions .event-name { font-size: 13px; }
 .year-scroll { overflow: auto; margin: 0 24px 20px; padding: 5px; }
 .year-matrix { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 18px); grid-auto-columns: minmax(14px, 1fr); gap: 3px; width: 100%; min-width: 900px; }
-.year-cell { width: 100%; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 3px; font-size: 11px; line-height: 16px; }
+.year-cell { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 1px; width: 100%; height: 18px; padding: 0 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 3px; font-size: 11px; line-height: 16px; }
+.year-markers { display: flex; flex-wrap: wrap; gap: 1px; }
+.year-cell .calendar-marker { width: 9px; height: 9px; border-radius: 2px; }
+.year-cell .calendar-marker svg { width: 7px; height: 7px; }
 .year-cell.has-plan { border: 1.5px dashed #0b52d1; }
 .year-cell.has-missed { border-color: var(--missed); background: repeating-linear-gradient(135deg, white, white 3px, #f1d8ce 3px, #f1d8ce 5px); }
 .year-months { display: grid; grid-template-columns: repeat(12, 1fr); width: 100%; min-width: 900px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
@@ -217,7 +226,8 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .split-rail .month-navigator { padding-inline: 16px; }
 .split-rail .calendar-cell { min-height: 44px; padding: 5px 2px; justify-content: center; gap: 3px; font-size: 12px; }
 .split-rail .calendar-markers { justify-content: center; gap: 2px; }
-.split-rail .calendar-marker { width: 5px; height: 5px; }
+.split-rail .calendar-marker { width: 11px; height: 11px; border-radius: 3px; }
+.split-rail .calendar-marker svg { width: 8px; height: 8px; }
 .split-rail .calendar-load, .split-rail .calendar-today { display: none; }
 .split-rail .calendar-weekday { font-size: 10px; }
 .rail-agenda { padding: 4px 24px 20px 16px; min-width: 0; }
@@ -348,7 +358,8 @@ button:disabled { opacity: .4; cursor: not-allowed; }
     .calendar-grid { gap: 3px; }
     .calendar-cell { padding: 6px 3px; min-height: 68px; gap: 4px; }
     .calendar-today { font-size: 9px; }
-    .calendar-marker { width: 6px; height: 6px; }
+    .calendar-marker { width: 12px; height: 12px; }
+    .calendar-marker svg { width: 9px; height: 9px; }
     .calendar-weekday { font-size: 10px; }
     .journal-feed { padding-inline: 12px; }
     .journal-day { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; }

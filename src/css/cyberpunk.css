@@ -910,6 +910,120 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     flex: none;
 }
 
+/* One-question-at-a-time setup wizard */
+#legacy-slot coaching-panel .coach-wizard-rail-list li {
+    border-color: var(--tmw-line);
+    color: var(--tmw-slate);
+}
+
+#legacy-slot coaching-panel .coach-wizard-rail-list li.current {
+    color: var(--tmw-strong);
+    border-color: var(--tmw-blue);
+}
+
+#legacy-slot coaching-panel .coach-wizard-rail-list li.done {
+    color: var(--tmw-cyan-ink);
+}
+
+#legacy-slot coaching-panel .coach-wizard-meta {
+    color: var(--tmw-slate);
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+#legacy-slot coaching-panel .coach-wizard-bar {
+    background: var(--tmw-tint-soft);
+}
+
+#legacy-slot coaching-panel .coach-wizard-bar span {
+    background: var(--tmw-blue);
+}
+
+#legacy-slot coaching-panel .coach-choice {
+    display: block;
+    min-height: 0;
+    padding: 13px 15px;
+    border-color: var(--tmw-goal-border);
+    border-radius: 14px;
+    background: var(--tmw-card-soft);
+    color: var(--tmw-strong);
+    font-weight: 600;
+    transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+
+#legacy-slot coaching-panel .coach-choice:hover {
+    border-color: var(--tmw-blue);
+}
+
+#legacy-slot coaching-panel .coach-choice strong {
+    font-size: 14px;
+    font-weight: 720;
+}
+
+#legacy-slot coaching-panel .coach-choice small {
+    color: var(--tmw-slate);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+#legacy-slot coaching-panel .coach-choice[aria-pressed="true"] {
+    border-color: var(--tmw-blue);
+    background: var(--tmw-tint);
+    box-shadow: 0 0 0 1px var(--tmw-blue);
+}
+
+#legacy-slot coaching-panel .coach-wizard-error {
+    color: var(--tmw-error-text);
+}
+
+#legacy-slot coaching-panel .coach-wizard-actions button {
+    min-height: 46px;
+    padding: 11px 22px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--tmw-navy);
+    color: var(--tmw-on-navy);
+    font-weight: 720;
+}
+
+#legacy-slot coaching-panel .coach-wizard-actions button.secondary,
+#legacy-slot coaching-panel .coach-wizard-actions button[data-coach="wizard-prev"] {
+    border: 1px solid var(--platform-border);
+    background: var(--tmw-white);
+    color: var(--tmw-strong);
+}
+
+#legacy-slot coaching-panel .coach-review-section {
+    border-color: var(--tmw-line);
+}
+
+#legacy-slot coaching-panel .coach-review-head h3 {
+    color: var(--tmw-strong);
+    font-size: 15px;
+}
+
+#legacy-slot coaching-panel .coach-review-head button {
+    min-height: 36px;
+    padding: 7px 14px;
+    border: 1px solid var(--platform-border);
+    border-radius: 9px;
+    background: var(--tmw-white);
+    color: var(--tmw-strong);
+    font-size: 13px;
+}
+
+#legacy-slot coaching-panel .coach-review-section dt {
+    color: var(--tmw-slate);
+    font-size: 13px;
+}
+
+#legacy-slot coaching-panel .coach-review-section dd {
+    color: var(--tmw-strong);
+    font-size: 14px;
+}
+
 #legacy-slot coaching-panel .coach-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px 24px;
@@ -2201,6 +2315,21 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
     }
+    .mobile-app #legacy-slot coaching-panel .coach-wizard-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+    .mobile-app #legacy-slot coaching-panel .coach-wizard-rail-list { display: flex; gap: 4px; }
+    .mobile-app #legacy-slot coaching-panel .coach-wizard-rail-list li {
+        flex: 1;
+        padding: 6px 4px;
+        border-left: 0;
+        border-bottom: 3px solid var(--tmw-line);
+        font-size: 10px;
+        text-align: center;
+    }
+    .mobile-app #legacy-slot coaching-panel .coach-wizard-rail-list li.current { border-color: var(--tmw-blue); }
+    .mobile-app #legacy-slot coaching-panel .coach-choice-grid { grid-template-columns: minmax(0, 1fr); }
     .mobile-app #legacy-slot coaching-panel .coach-day { padding: 10px 8px 8px; }
     .mobile-app #legacy-slot coaching-panel .coach-day input { font-size: 21px; }
     .mobile-app #legacy-slot coaching-panel .coach-submit {

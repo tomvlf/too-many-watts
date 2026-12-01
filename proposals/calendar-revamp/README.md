@@ -33,8 +33,8 @@ electric blue `#1265FF`, cyan `#00C8F8`, background `#F4F7FA`, surface `#FFFFFF`
 
 ## Options (prototypes in this folder)
 
-**Start with the [visual gallery](index.html)** to browse all sixteen alternatives.
-All sixteen now use the explicit comparison fixtures in `comparison-data.js`,
+**Start with the [visual gallery](index.html)** to browse all seventeen alternatives.
+All seventeen now use the explicit comparison fixtures in `comparison-data.js`,
 shared controls and the same visual system. The original `mock-data.js` is retained
 as a historical fixture, but no current prototype loads it. Validate them all with
 `node proposals/calendar-revamp/check-prototypes.mjs`
@@ -72,6 +72,31 @@ as a historical fixture, but no current prototype loads it. Validate them all wi
     for linked pairs, unmatched plans, explicit misses and additional training. Practical.
 16. [Focus strip](prototype-16-focus-strip.html) — the selected day expands,
     keeping neighbouring dates and their plan/record summaries visible. Novel.
+17. [View modes](prototype-17-view-modes.html) — one page that switches between
+    the calendar month grid, the year heatmap and the carbon-copy ledger. Unlike the
+    other concepts, it has **no both/plans/recordings filter**: plans and recordings
+    are always shown together, and the switcher changes the view, not the data.
+
+### Concept 17: view modes instead of filters
+
+The other sixteen concepts keep a Both/Plans/Recordings filter in the toolbar.
+Concept 17 removes that option and replaces it with a three-way view switcher —
+**Journal**, **Calendar view**, **Year heatmap** — reusing the paired ledger (7),
+the month grid (1) and the full-year matrix (4) on the same shared week
+navigation, day selection and detail panel. Because there is no filter, every view
+always shows both the intention and the recording; mixed days such as Wednesday
+keep their linked plan, additional run and unavailable-load label in all three
+views. This records the requested prototype direction: filter less, switch lenses.
+
+In the Calendar view (the month grid shared with concepts 1, 4 and 6), every day
+cell now carries one marker per entry with a **sport icon** — a bike for cycling,
+a runner for running — inside the plan/record/missed state styling. Entries
+sourced from **Intervals.icu** (all such possibilities in the fixture: the
+Over-under intervals and the Tempo progression) keep a distinct cyan
+`intervals` marker, and the legend gained Intervals.icu, Ride and Run entries.
+Cell aria-labels name the sports present, so the icons are not the only encoding.
+The **Year heatmap** (concept 4, and the Year view of concept 17) carries the
+same sport-icon markers inside each covered year cell, scaled down to 9 px.
 
 ## Second exploration: intention versus reality
 
@@ -93,14 +118,14 @@ upgraded to the same comparison contract, as recorded below.
   panel beside it on desktop and below it on mobile. No marketing hero or fictional
   readiness/compliance score.
 - **Interactions:** select a date, filter event types, navigate three bounded sample
-  weeks, return to sample today, and switch between all sixteen comparison concepts. No pretend
+  weeks, return to sample today, and switch between all seventeen comparison concepts. No pretend
   Start/Save/Move buttons: production actions are intentionally absent.
 - **Verification:** compare actual desktop/mobile renders, keyboard selection, empty
   dates, multiple recordings, explicit missed status, unknown load and date navigation.
 
 ### Data and meaning
 
-All sixteen comparison concepts show the same synthetic week, **30 November–6 December 2026**,
+All seventeen comparison concepts show the same synthetic week, **30 November–6 December 2026**,
 with **3 December as sample today**, plus the preceding and following weeks.
 The demonstration clock is fixed rather than coupled to the viewer's current date.
 
@@ -175,10 +200,10 @@ string sinks. No app storage, application modules, accounts, provider calls or
 service worker are involved.
 
 Open [index.html](index.html) with a local static server, or open any of the new
-HTML files directly. The gallery includes full screenshot cards for all sixteen
-comparison concepts, with the six upgraded originals first, followed by 12–16 and 7–11.
+HTML files directly. The gallery includes full screenshot cards for all seventeen
+comparison concepts, with the six upgraded originals first, followed by 12–17 and 7–11.
 
-Run the browser checks and regenerate all thirty-two desktop/mobile screenshots:
+Run the browser checks and regenerate all thirty-four desktop/mobile screenshots:
 
 ```sh
 node proposals/calendar-revamp/check-browser.mjs
@@ -259,15 +284,15 @@ follows the selected scheme, so the calendar must too). Add jsdom tests in
 
 ## Validation
 
-`node proposals/calendar-revamp/check-prototypes.mjs` checks all 16 prototypes (script
+`node proposals/calendar-revamp/check-prototypes.mjs` checks all 17 prototypes (script
 errors, a11y basics, click interaction, reduced-motion + 700px rules), with additional
-behaviour checks for all sixteen. Open any
+behaviour checks for all seventeen. Open any
 `prototype-*.html` in a browser for a manual pass at desktop and 390 px widths.
 
 Verified for this addition:
 
-- All 16 prototypes pass the jsdom harness.
-- All sixteen comparison concepts pass real Chromium 159 checks at 320, 390, 700, 701 and
+- All 17 prototypes pass the jsdom harness.
+- All seventeen comparison concepts pass real Chromium 159 checks at 320, 390, 700, 701 and
   1440 px, with no page overflow or browser errors.
 - Keyboard selection preserves focus; filters remove the opposite event kind;
   navigation boundaries, sample-today reset, mixed-event details and gallery links work.
@@ -278,8 +303,11 @@ Verified for this addition:
   missed-state labels. Planner heights and timeline widths use common duration
   scales. The full-year matrix has exactly 365 dates and reveals the sample window
   at every tested width. Month/year/timeline cross-week navigation and rail/agenda
-  selection stay synchronized. All sixteen gallery images load and all sixteen
-  concepts appear in the switcher.
+  selection stay synchronized. All seventeen gallery images load and all seventeen
+  concepts appear in the switcher. Concept 17 keeps plans and recordings visible in
+  every view and offers the Journal / Calendar view / Year heatmap switcher
+  instead of a filter. (The switcher's "Journal" entry is the concept-7 carbon-copy
+  ledger under a shorter name; concept 7's own page keeps the name Carbon copy.)
 - Match-board connectors do not join Thursday's unrelated events. Minute tiles
   retain exact durations, including a half tile for a 25-minute run. Week climb
   shares one cumulative time scale, supports keyboard scrolling and draws no

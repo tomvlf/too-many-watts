@@ -15,6 +15,7 @@ const files = [
     'prototype-9-effort-mirror.html', 'prototype-10-training-score.html', 'prototype-11-week-orbit.html',
     'prototype-12-match-board.html', 'prototype-13-minute-tiles.html', 'prototype-14-week-climb.html',
     'prototype-15-outcome-shelves.html', 'prototype-16-focus-strip.html',
+    'prototype-17-view-modes.html',
 ];
 const types = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png'};
 async function checkYearSampleVisible(page) {
@@ -80,13 +81,38 @@ try {
             await page.locator('[data-day="2026-11-30"]').first().click();
         }
         assert.match(await page.locator('#detail').innerText(), /\+4 min versus its linked plan/);
-        await page.getByRole('button', {name: 'Plans', exact: true}).click();
-        assert(!await page.locator('#detail').innerText().then(text => text.includes('What happened')));
-        assert.equal(await page.locator('#visualization .status.record, #visualization .duration-bar.record, #visualization .score-note.record, #visualization .orbit-record, #visualization [data-kind="record"]').count(), 0);
-        await page.getByRole('button', {name: 'Recordings', exact: true}).click();
-        assert.match(await page.locator('#detail').innerText(), /Sunset endurance/);
-        assert.equal(await page.locator('#visualization .status.plan, #visualization .status.missed, #visualization .duration-bar.plan, #visualization .score-note.plan, #visualization .orbit-plan, #visualization [data-kind="plan"]').count(), 0);
-        await page.getByRole('button', {name: 'Both', exact: true}).click();
+        if(id === 17) {
+            // Concept 17 replaces the both/plans/recordings filter with a three-way view switcher.
+            assert.equal(await page.locator('[data-filter]').count(), 0,
+                'Concept 17 must not offer a both/plans/recordings filter');
+            await page.getByRole('button', {name: 'Year heatmap', exact: true}).click();
+            assert.equal(await page.locator('.year-cell').count(), 365);
+            assert.equal(await page.locator('button.year-cell').count(), 21);
+            assert.equal(await page.locator('.year-cell[data-day="2026-12-02"] .calendar-marker').count(), 3);
+            assert.equal(await page.locator('.year-cell[data-day="2026-12-02"] .calendar-marker[data-sport="running"]').count(), 1);
+            assert.equal(await page.locator('.year-cell[data-day="2026-12-03"] .calendar-marker.intervals').count(), 1);
+            assert(await page.locator('button.year-cell .calendar-marker').evaluateAll(markers =>
+                markers.length > 0 && markers.every(marker => marker.querySelector('svg'))),
+                'Every covered year cell renders sport-icon markers');
+            await checkYearSampleVisible(page);
+            assert.match(await page.locator('#detail').innerText(), /Sunset endurance/);
+            assert.match(await page.locator('#detail').innerText(), /Aerobic foundation/);
+            await page.getByRole('button', {name: 'Journal', exact: true}).click();
+            assert.equal(await page.locator('.ledger-row').count(), 7);
+            assert(await page.locator('.ledger .status.record').count() > 0);
+            assert(await page.locator('.ledger .status.plan, .ledger .status.missed').count() > 0);
+            await page.getByRole('button', {name: 'Calendar view', exact: true}).click();
+            assert.equal(await page.locator('.calendar-grid > button').count(), 42);
+            assert.equal(await page.locator('button[data-view="calendar"]').getAttribute('aria-pressed'), 'true');
+        } else {
+            await page.getByRole('button', {name: 'Plans', exact: true}).click();
+            assert(!await page.locator('#detail').innerText().then(text => text.includes('What happened')));
+            assert.equal(await page.locator('#visualization .status.record, #visualization .duration-bar.record, #visualization .score-note.record, #visualization .orbit-record, #visualization [data-kind="record"]').count(), 0);
+            await page.getByRole('button', {name: 'Recordings', exact: true}).click();
+            assert.match(await page.locator('#detail').innerText(), /Sunset endurance/);
+            assert.equal(await page.locator('#visualization .status.plan, #visualization .status.missed, #visualization .duration-bar.plan, #visualization .score-note.plan, #visualization .orbit-plan, #visualization [data-kind="plan"]').count(), 0);
+            await page.getByRole('button', {name: 'Both', exact: true}).click();
+        }
         await page.locator('button[data-day="2026-12-02"]').first().click();
         assert.match(await page.locator('#detail').innerText(), /Lunch run/);
         assert.match(await page.locator('#detail').innerText(), /Load unavailable/);
@@ -96,7 +122,7 @@ try {
         await page.getByRole('button', {name: 'Sample today'}).click();
         assert.match(await page.locator('#detail').innerText(), /Over-under intervals/);
         assert.match(await page.locator('#detail').innerText(), /Morning commute/);
-        if([1, 4, 6].includes(id)) {
+        if([1, 4, 6, 17].includes(id)) {
             const month = page.locator('.calendar-grid');
             assert.equal(await month.locator('button').count(), 42, 'Month must retain a real seven-column date grid');
             assert.equal(await month.locator('button[data-day]').count(), 14, 'Only covered dates within the displayed month grid are selectable');
@@ -109,6 +135,14 @@ try {
             assert(await page.locator('button[data-day="2026-12-07"]').first()
                 .evaluate(element => element === document.activeElement), 'Cross-week date navigation must retain focus');
             await page.getByRole('button', {name: 'Sample today'}).click();
+            assert.equal(await month.locator('[data-day="2026-12-02"] .calendar-marker').count(), 3,
+                'Wednesday keeps its plan and both recordings as markers');
+            assert.equal(await month.locator('[data-day="2026-12-02"] .calendar-marker[data-sport="running"]').count(), 1,
+                'The lunch run marker carries the running sport');
+            assert.equal(await month.locator('[data-day="2026-12-03"] .calendar-marker.intervals').count(), 1,
+                'The Intervals.icu plan keeps a distinct intervals marker');
+            assert(await month.locator('.calendar-marker').evaluateAll(markers =>
+                markers.every(marker => marker.querySelector('svg'))), 'Every calendar marker renders a sport icon');
         }
         if(id === 2) {
             assert.deepEqual(await page.locator('.journal-day').evaluateAll(days => days.map(day => day.dataset.day)),
@@ -141,6 +175,11 @@ try {
             assert.equal(await page.locator('button.year-cell').count(), 21);
             assert.equal(await page.locator('.year-cell.unavailable').count(), 344);
             assert.equal(await page.locator('.year-cell[data-day="2026-12-03"]').innerText(), '?');
+            assert.equal(await page.locator('.year-cell[data-day="2026-12-02"] .calendar-marker').count(), 3,
+                'Year cell keeps one sport-icon marker per entry');
+            assert.equal(await page.locator('.year-cell[data-day="2026-12-02"] .calendar-marker[data-sport="running"]').count(), 1);
+            assert.equal(await page.locator('.year-cell[data-day="2026-12-03"] .calendar-marker.intervals').count(), 1,
+                'Intervals.icu plan keeps a distinct marker in the year heatmap');
             await page.setViewportSize({width: 390, height: 844});
             await checkYearSampleVisible(page);
         }
@@ -251,12 +290,12 @@ try {
             assert((await saturday.boundingBox()).width > (await thursday.boundingBox()).width * 2);
         }
         assert.deepEqual(errors, [], `${file}: browser errors`);
-        console.log(`PASS ${file}: five widths, keyboard, filters, date navigation and details`);
+        console.log(`PASS ${file}: five widths, keyboard, ${id === 17 ? 'view switching' : 'filters'}, date navigation and details`);
         await page.close();
     }
     const gallery = await browser.newPage();
     await gallery.goto(base + 'index.html');
-    assert.equal(await gallery.locator('.gallery-link').count(), 16);
+    assert.equal(await gallery.locator('.gallery-link').count(), 17);
     for(const href of await gallery.locator('.gallery-link').evaluateAll(links => links.map(link => link.href))) {
         assert((await gallery.request.get(href)).ok(), `Gallery destination failed: ${href}`);
     }
@@ -269,8 +308,8 @@ try {
     assert.match(await gallery.title(), /Month heatmap/);
     await gallery.selectOption('#concept-select', 'prototype-16-focus-strip.html');
     await gallery.waitForURL('**/prototype-16-focus-strip.html');
-    assert.equal(await gallery.locator('#concept-select option').count(), 16);
-    console.log(`PASS gallery: 16 working destinations, 16 screenshot previews and concept switching. ${browser.version()}`);
+    assert.equal(await gallery.locator('#concept-select option').count(), 17);
+    console.log(`PASS gallery: 17 working destinations, 17 screenshot previews and concept switching. ${browser.version()}`);
 } finally {
     if(browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
