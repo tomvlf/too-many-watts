@@ -163,7 +163,7 @@ describe('training calendar', () => {
         expect(container.querySelector('.calendar-day--select[data-date="2024-02-29"]')).not.toBeNull();
         expect(container.querySelector('.calendar-day--select[data-date="2024-03-03"]')
             .closest('td').classList.contains('outside-month')).toBe(true);
-        expect(container.querySelector('[aria-pressed="true"]').dataset.date)
+        expect(container.querySelector('.calendar-day--select[aria-pressed="true"]').dataset.date)
             .toBe('2024-02-29');
     });
 
@@ -627,6 +627,52 @@ describe('training calendar', () => {
         calendar.onClick({target: calendar.querySelector('[data-action="next"]')});
         expect(calendar.selectedDate).toBe('2027-01-01');
         expect(calendar.plannedRange()).toEqual({oldest: '2026-12-28', newest: '2027-01-31'});
+    });
+
+    test('offers the Activities / Week / Month / Year view switcher with the active view pressed', () => {
+        const calendar = createCalendar();
+
+        const switcher = calendar.querySelector('.training-calendar--view-switcher');
+        expect([...switcher.querySelectorAll('button')].map(button => button.textContent.trim()))
+            .toEqual(['Activities', 'Week', 'Month', 'Year']);
+        expect(switcher.querySelector('[data-action="month"]').getAttribute('aria-pressed')).toBe('true');
+        expect(switcher.querySelector('[data-action="list"]').getAttribute('aria-pressed')).toBe('false');
+
+        calendar.onClick({target: calendar.querySelector('[data-action="list"]')});
+        expect(calendar.view).toBe('list');
+        expect(calendar.querySelector('[data-action="list"]').getAttribute('aria-pressed')).toBe('true');
+
+        calendar.onClick({target: calendar.querySelector('[data-action="month"]')});
+        expect(calendar.querySelector('[data-action="month"]').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    test('year view renders a full-year heatmap with sport-icon markers and selects days', () => {
+        const calendar = createCalendar();
+        db.activity = [{id: 'run-1', timestamp: new Date(2026, 10, 3, 12).getTime(),
+            sport: 'running', duration: 1800, load: 50}];
+        calendar.entries = [{id: 'plan-1', date: '2026-11-05', name: 'Workout', workoutId: 'w-1'}];
+
+        calendar.onClick({target: calendar.querySelector('[data-action="year"]')});
+
+        expect(calendar.view).toBe('year');
+        expect(calendar.plannedRange()).toEqual({oldest: '2026-01-01', newest: '2026-12-31'});
+        expect(calendar.querySelectorAll('.year-cell')).toHaveLength(365);
+        expect(calendar.querySelector('.training-calendar--year-grid').getAttribute('aria-label')).toBe('2026');
+        const runDay = calendar.querySelector('.year-cell[data-date="2026-11-03"]');
+        expect(runDay.getAttribute('data-load')).toBe('2');
+        expect(runDay.querySelector('.year-marker.record[data-sport="running"] .activity-icon')).not.toBeNull();
+        expect(runDay.getAttribute('aria-label')).toContain('running');
+        expect(calendar.querySelector('.year-cell[data-date="2026-11-05"] .year-marker.plan')).not.toBeNull();
+
+        calendar.onClick({target: calendar.querySelector('.year-cell[data-date="2026-11-05"]')});
+        expect(calendar.selectedDate).toBe('2026-11-05');
+        expect(calendar.querySelector('.year-cell[data-date="2026-11-05"]').getAttribute('aria-pressed')).toBe('true');
+
+        calendar.onClick({target: calendar.querySelector('[data-action="year-next"]')});
+        expect(calendar.displayMonth.getFullYear()).toBe(2027);
+        expect(calendar.querySelectorAll('.year-cell')).toHaveLength(365);
+        calendar.onClick({target: calendar.querySelector('[data-action="year-previous"]')});
+        expect(calendar.displayMonth.getFullYear()).toBe(2026);
     });
 
     test('selects a day from a workout preview and schedules to the selected date', () => {

@@ -249,8 +249,22 @@ class TrainingCalendar extends HTMLElement {
 
     // Include every displayed day, including adjacent-month cells in a full calendar week.
     plannedRange() {
+        if(this.view === 'year') {
+            const year = this.displayMonth.getFullYear();
+            return {oldest: `${year}-01-01`, newest: `${year}-12-31`};
+        }
         const dates = this.view === 'week' ? this.weekDates() : this.monthDates();
         return {oldest: dates[0], newest: dates[dates.length - 1]};
+    }
+
+    // Prototype-17 view switcher: Activities / Week / Month / Year. Plans and recordings
+    // are always shown together in every view; the switcher changes the lens, not the data.
+    renderViewSwitcher() {
+        const views = [['list', 'Activities'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']];
+        return `<div class="training-calendar--view-switcher" role="group" aria-label="Calendar view">
+            ${views.map(([action, label]) => `<button type="button" data-action="${action}"
+                aria-pressed="${this.view === action}">${label}</button>`).join('')}
+        </div>`;
     }
 
     /**
@@ -417,9 +431,8 @@ class TrainingCalendar extends HTMLElement {
                     <button type="button" data-action="next" aria-label="Next month">
                         ${navigationIcon('next')}
                     </button>
-                    <button type="button" data-action="week">Week</button>
-                    <button type="button" data-action="list">List</button>
                 </div>
+                ${this.renderViewSwitcher()}
             </header>
             <details class="mobile-details" data-mobile-details="calendar-month"
                 ${(this.querySelector('[data-mobile-details="calendar-month"]')?.open ?? true) ? 'open' : ''}>
@@ -763,11 +776,92 @@ class TrainingCalendar extends HTMLElement {
                     <button type="button" data-action="week-next" aria-label="Next week">
                         ${navigationIcon('next')}
                     </button>
-                    <button type="button" data-action="month">Month</button>
-                    <button type="button" data-action="list">List</button>
                 </div>
+                ${this.renderViewSwitcher()}
             </header>
             ${this.renderCalendarTable([dates], heading)}`;
+    }
+
+    // All local dates of one year, in chronological order.
+    yearDates(year) {
+        const dayCount = new Date(year, 1, 29).getMonth() === 1 ? 366 : 365;
+        return Array.from({length: dayCount}, (_, index) => localDate(year, 0, 1 + index));
+    }
+
+    // Recorded-load density for one day: unknown when any recording lacks a load value,
+    // never a partial sum of only the known rides.
+    dayLoad(entries) {
+        const activities = entries.filter(entry => entry.source === 'activity').map(entry => entry.activity);
+        if(!activities.length) return 0;
+        const loads = activities.map(activity => activity?.loadMetrics?.power?.value ?? activity?.load);
+        if(loads.some(load => !Number.isFinite(load))) return 'unknown';
+        const total = loads.reduce((sum, load) => sum + load, 0);
+        return total >= 80 ? 3 : total >= 40 ? 2 : 1;
+    }
+
+    // Full-year heatmap in the prototype-17 style: one Monday-first grid, recorded-load
+    // shading, and a sport-icon marker per entry. Selecting a day opens the shared detail.
+    renderYear() {
+        const year = this.displayMonth.getFullYear();
+        const dates = this.yearDates(year);
+        const leading = (new Date(year, 0, 1).getDay() + 6) % 7;
+        const today = isoDate();
+        const calendarEntries = this.calendarEntries();
+        const summary = this.periodSummary(dates);
+        const cells = [
+            ...Array.from({length: leading}, () => '<span class="year-blank" aria-hidden="true"></span>'),
+            ...dates.map(date => {
+                const day = new Date(`${date}T12:00:00`);
+                const entries = this.entriesForDate(date, calendarEntries);
+                const load = this.dayLoad(entries);
+                const classes = [
+                    'calendar-day--select', 'year-cell',
+                    date === this.selectedDate ? 'selected' : '',
+                    date === today ? 'today' : '',
+                ].filter(Boolean).join(' ');
+                const dateLabel = day.toLocaleDateString(undefined, {
+                    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+                });
+                const sports = [...new Set(entries.filter(entry => entry.source === 'activity')
+                    .map(entry => entry.activity?.sport || 'cycling'))].join(' and ');
+                const markers = entries.map(entry => entry.source === 'activity'
+                    ? `<span class="year-marker record" data-sport="${escapeHTML(entry.activity?.sport || 'cycling')}">${activityIcon(entry.activity)}</span>`
+                    : `<span class="year-marker ${entry.coaching?.status === 'missed' ? 'missed' : 'plan'}"></span>`
+                ).join('');
+                return `<button type="button" class="${classes}" data-date="${date}" data-load="${load}"
+                        aria-label="${escapeHTML(dateLabel)}, ${entries.length} ${entries.length === 1 ? 'session' : 'sessions'}${sports ? ` (${escapeHTML(sports)})` : ''}"
+                        aria-pressed="${date === this.selectedDate}"${date === today ? ' aria-current="date"' : ''}>
+                    <span class="calendar-day--number">${day.getDate()}</span>
+                    ${markers ? `<span class="year-markers" aria-hidden="true">${markers}</span>` : ''}
+                </button>`;
+            }),
+        ];
+        return `
+            <header class="training-calendar--header">
+                <div><h2 class="list--sub-heading">${year}</h2>
+                    <div class="training-calendar--period-summary" aria-label="${summary.total} calendar sessions">
+                        <span><strong>${summary.total}</strong> sessions</span>
+                        <span><strong>${summary.planned}</strong> planned</span>
+                        <span><strong>${summary.completed}</strong> completed</span>
+                    </div></div>
+                <div class="training-calendar--navigation">
+                    <button type="button" data-action="year-previous" aria-label="Previous year">
+                        ${navigationIcon('previous')}
+                    </button>
+                    <button type="button" data-action="year-today">Today</button>
+                    <button type="button" data-action="year-next" aria-label="Next year">
+                        ${navigationIcon('next')}
+                    </button>
+                </div>
+                ${this.renderViewSwitcher()}
+            </header>
+            <p class="training-calendar--scroll-hint">Scroll sideways to see the full week.</p>
+            <div class="training-calendar--year-wrap" role="region" aria-label="${year} calendar" tabindex="0">
+                <div class="training-calendar--year-grid" aria-label="${year}">
+                    ${weekdayNames.map(day => `<span class="year-weekday" aria-hidden="true">${day}</span>`).join('')}
+                    ${cells.join('')}
+                </div>
+            </div>`;
     }
 
     // Show the selected day's full cards, any error messages, and the library scheduling form.
@@ -869,11 +963,12 @@ class TrainingCalendar extends HTMLElement {
         this.render();
     }
 
-    // Compose the visible view: month/week grids keep the day detail; List shows the full
-    // activity history with its file actions instead of the grid.
+    // Compose the visible view: month/week/year grids keep the day detail; Activities shows
+    // the full activity history with its file actions instead of the grid.
     renderPage() {
         if(this.view === 'list') return this.renderListView();
-        return `${this.renderTotals()}${this.view === 'month' ? this.renderMonth() : this.renderWeek()}${this.renderSelectedDate()}`;
+        return `${this.renderTotals()}${this.view === 'year' ? this.renderYear()
+            : this.view === 'month' ? this.renderMonth() : this.renderWeek()}${this.renderSelectedDate()}`;
     }
 
     // Weekly and monthly totals above the grid, shared with the history List view. The grid's
@@ -892,11 +987,8 @@ class TrainingCalendar extends HTMLElement {
         const timeZone = data?.profile?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
         return `
             <header class="training-calendar--header">
-                <div><h2 class="list--sub-heading">Activity list</h2></div>
-                <div class="training-calendar--navigation">
-                    <button type="button" data-action="month">Month</button>
-                    <button type="button" data-action="week">Week</button>
-                </div>
+                <div><h2 class="list--sub-heading">Activities</h2></div>
+                ${this.renderViewSwitcher()}
             </header>
             ${renderActivityPage(data, lists, {
                 timeZone,
@@ -1013,6 +1105,27 @@ class TrainingCalendar extends HTMLElement {
         } else if(action.dataset.action === 'list') {
             this.view = 'list';
             this.render();
+        } else if(action.dataset.action === 'year') {
+            this.view = 'year';
+            this.displayMonth = new Date(`${this.selectedDate}T12:00:00`);
+            this.plannedWorkouts = [];
+            this.render();
+            this.loadPlannedMonth();
+        } else if(action.dataset.action === 'year-previous' || action.dataset.action === 'year-next') {
+            this.displayMonth = new Date(
+                this.displayMonth.getFullYear() + (action.dataset.action === 'year-next' ? 1 : -1),
+                0,
+                1,
+            );
+            this.plannedWorkouts = [];
+            this.render();
+            this.loadPlannedMonth();
+        } else if(action.dataset.action === 'year-today') {
+            this.displayMonth = new Date();
+            this.selectedDate = isoDate();
+            this.plannedWorkouts = [];
+            this.render();
+            this.loadPlannedMonth();
         } else if(action.dataset.action === 'previous') {
             this.displayMonth = new Date(
                 this.displayMonth.getFullYear(),

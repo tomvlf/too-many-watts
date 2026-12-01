@@ -81,6 +81,12 @@ as a historical fixture, but no current prototype loads it. Validate them all wi
 
 ### Concept 17: view modes instead of filters
 
+Status: implemented in the app — `src/views/training-calendar.js` now renders an
+Activities / Week / Month / Year switcher (no plans/recordings filter; plans and
+recordings always show together), a full-year heatmap view with recorded-load
+shading and per-entry sport-icon markers, and the existing history table as the
+Activities view. Covered by `test/views/training-calendar.test.js`.
+
 The other sixteen concepts keep a Both/Plans/Recordings filter in the toolbar.
 Concept 17 removes that option and replaces it with a four-way view switcher —
 **Activities**, **Week**, **Month**, **Year** — adding a Dreeve-style activities
