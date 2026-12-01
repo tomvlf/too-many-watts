@@ -56,7 +56,7 @@ test.each(['brand', 'slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graph
     } else {
         // pick the scheme's own blocks (token block + ::before backdrop rule),
         // not the shared dark-scheme selector group
-        const blocks = [...schemes.matchAll(new RegExp(`data-color-scheme="${scheme}"\\]:not\\(\\[data-route="player"\\]\\)(?:::before)?\\s*{[^}]*}`, 'g'))]
+        const blocks = [...schemes.matchAll(new RegExp(`data-color-scheme="${scheme}"\\][^{]*{[^}]*}`, 'g'))]
             .map(match => match[0]);
         block = blocks.find(candidate => candidate.includes('images/backgrounds/'));
         expect(block).toBeTruthy();
@@ -73,7 +73,7 @@ test.each(['slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graphite', 'pl
     'color scheme "%s" tints the menu chrome (sidebar and nav tokens)', scheme => {
     const schemes = css('css/schemes.css');
     // pick the scheme's own token block, not the shared dark-scheme selector group
-    const blocks = [...schemes.matchAll(new RegExp(`data-color-scheme="${scheme}"\\]:not\\(\\[data-route="player"\\]\\)(?:::before)?\\s*{[^}]*}`, 'g'))]
+    const blocks = [...schemes.matchAll(new RegExp(`data-color-scheme="${scheme}"\\][^{]*{[^}]*}`, 'g'))]
         .map(match => match[0]);
     const block = blocks.find(candidate => candidate.includes('--tmw-sidebar'));
     expect(block).toBeTruthy();
@@ -123,4 +123,27 @@ test('page panels carry a subtle per-scheme backdrop motif, never the logo mark'
         expect(rule).toBeTruthy();
         expect(rule[0]).toContain(`images/backgrounds/${file}.png`);
     }
+});
+
+test('ride cockpit follows the selected color scheme instead of a pinned light palette', () => {
+    const schemes = css('css/schemes.css');
+    const cyberpunk = css('css/cyberpunk.css');
+    // No scheme selector may exclude the player route any more.
+    expect(schemes).not.toContain(':not([data-route="player"])');
+    // The cockpit must not pin its own light surface tokens.
+    expect(cyberpunk).not.toMatch(/data-route="player"\]\s*{[^}]*--platform-panel:\s*#fff/i);
+    // Cockpit tokens derive from the shared platform tokens, so schemes re-tint them.
+    const panel = cyberpunk.match(/data-route="player"\] \.ride-panel\s*{[^}]*}/);
+    expect(panel).toBeTruthy();
+    expect(panel[0]).toContain('--ride-surface: var(--platform-panel)');
+    expect(panel[0]).toContain('--ride-border: var(--platform-border)');
+    expect(panel[0]).toContain('--ride-text: var(--platform-text)');
+    expect(panel[0]).toContain('--ride-zone: var(--platform-accent)');
+    // Dark schemes flip the ride target-state chips for contrast on dark surfaces.
+    const dark = schemes.match(/color-scheme:\s*dark;[^}]*}/);
+    expect(dark).toBeTruthy();
+    expect(dark[0]).toContain('--ride-ok-text');
+    expect(dark[0]).toContain('--ride-danger-text');
+    // The backdrop motif stays hidden on the cockpit in every scheme.
+    expect(cyberpunk).toMatch(/body\.platform-app\[data-route="player"\]::before[^{]*{\s*display:\s*none/);
 });
