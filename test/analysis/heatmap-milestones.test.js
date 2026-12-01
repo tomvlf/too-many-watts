@@ -60,7 +60,7 @@ test('milestones attaches a fun comparison only to the top distance milestone', 
         ({id: `r${i}`, day: `2026-02-${String(i + 1).padStart(2, '0')}`, duration: 3600, distance: 10_000_000}));
     const list = milestones(big, {});
     const top = list.find(m => m.id === 'distance-100000');
-    expect(top.comparison).toBe('a marathon');
+    expect(top.comparison).toBe(`${Math.floor(12 * 10_000_000 / 42_195)} × a marathon`);
     const mid = list.find(m => m.id === 'distance-1000');
     expect(mid.comparison).toBeUndefined();
     expect(milestones([], {})).toEqual([]);

@@ -1,7 +1,8 @@
 /**
  * User-defined segments: named stretches of a recorded GPS route, stored in the main IndexedDB
  * next to activity-data. Segments are small (name + quantized route points), so the activity-data
- * E7 packing is reused. All functions fail soft: a missing store reads as an empty list.
+ * E7 packing is reused. Reads and writes use the Checked helpers and reject on failure, so a
+ * storage problem never masquerades as an empty list or a successful delete.
  */
 
 import { idb } from './idb.js';
@@ -42,17 +43,16 @@ export function decodeSegment(record) {
 }
 
 export async function getAllSegments() {
-    try {
-        const records = await idb.getAllChecked(SEGMENTS_STORE) ?? [];
-        return records.map(decodeSegment).filter(Boolean);
-    } catch { return []; }
+    const records = await idb.getAllChecked(SEGMENTS_STORE) ?? [];
+    return records.map(decodeSegment).filter(Boolean);
 }
 
 export async function putSegment(raw) {
-    await idb.putChecked(SEGMENTS_STORE, encodeSegment(raw));
-    return decodeSegment(encodeSegment(raw));
+    const encoded = encodeSegment(raw);
+    await idb.putChecked(SEGMENTS_STORE, encoded);
+    return decodeSegment(encoded);
 }
 
 export async function removeSegment(id) {
-    try { await idb.removeChecked(SEGMENTS_STORE, String(id)); } catch { /* already gone */ }
+    await idb.removeChecked(SEGMENTS_STORE, String(id));
 }

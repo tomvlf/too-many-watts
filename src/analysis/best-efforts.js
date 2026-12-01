@@ -73,10 +73,9 @@ export function bestEffortForDuration(activities, seconds, weight = null) {
  * Power curve for one period: activities are pre-filtered by the caller (or via `since`);
  * every duration in POWER_DURATIONS gets its best observed effort.
  */
-export function bestEfforts(activities, {since = null, asOf = null, durations = POWER_DURATIONS, weight = null} = {}) {
+export function bestEfforts(activities, {since = null, durations = POWER_DURATIONS, weight = null} = {}) {
     const list = (Array.isArray(activities) ? activities : [])
         .filter(a => a && (!since || (a.day && a.day >= since)));
-    void asOf;
     return durations.map(seconds => bestEffortForDuration(list, seconds, weight));
 }
 

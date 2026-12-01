@@ -27,12 +27,40 @@ export function pointToSegmentDistanceMeters(p, a, b) {
     return Math.hypot(closest[0], closest[1]) * 6371000; // radians on the sphere to metres
 }
 
-/** Distance in metres from every route point to the nearest point of the segment polyline. */
+// Bucket size in degrees (~220 m in latitude, wider than the 60 m match threshold at any sane
+// latitude), so one cell plus its 8 neighbours provably contain every segment edge that can be
+// within the threshold of a route point.
+const MATCH_CELL_DEG = 0.002;
+
+const cellKey = (lat, lon) => `${Math.floor(lat / MATCH_CELL_DEG)}:${Math.floor(lon / MATCH_CELL_DEG)}`;
+
+/**
+ * Distance in metres from every route point to the nearest point of the segment polyline.
+ * Segment edges are bucketed by the cell of their midpoint, so each route point only checks the
+ * edges in its own and the 8 neighbouring cells: linear in route length instead of
+ * routePoints × segmentEdges (which reached ~1B distance computations for long routes).
+ */
 function distancesToSegment(segmentPoints, routePoints) {
+    const buckets = new Map();
+    for(let i = 1; i < segmentPoints.length; i++) {
+        const midLat = (segmentPoints[i - 1][0] + segmentPoints[i][0]) / 2;
+        const midLon = (segmentPoints[i - 1][1] + segmentPoints[i][1]) / 2;
+        const key = cellKey(midLat, midLon);
+        const list = buckets.get(key);
+        if(list) list.push(i); else buckets.set(key, [i]);
+    }
     return routePoints.map(p => {
+        const cx = Math.floor(p[0] / MATCH_CELL_DEG);
+        const cy = Math.floor(p[1] / MATCH_CELL_DEG);
         let best = Infinity;
-        for(let i = 1; i < segmentPoints.length; i++) {
-            best = Math.min(best, pointToSegmentDistanceMeters(p, segmentPoints[i - 1], segmentPoints[i]));
+        for(let dx = -1; dx <= 1; dx++) {
+            for(let dy = -1; dy <= 1; dy++) {
+                const edges = buckets.get(`${cx + dx}:${cy + dy}`);
+                if(!edges) continue;
+                for(const i of edges) {
+                    best = Math.min(best, pointToSegmentDistanceMeters(p, segmentPoints[i - 1], segmentPoints[i]));
+                }
+            }
         }
         return best;
     });

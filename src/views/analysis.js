@@ -56,14 +56,21 @@ export function pmcSvg(series, projected) {
         'Training load chart: chronic and acute load with form (TSB) and projection');
 }
 
+// Cap rendered cells (top by visits) so a multi-year history cannot create 100k+ DOM nodes.
+const MAX_HEATMAP_RECTS = 3000;
+
 /** Heatmap: one rect per visited route cell, opacity scaled by visit count. */
 export function heatmapSvg(view) {
     const rects = view?.rects || [];
     if(!rects.length) return '';
     const max = Math.max(view.max, 1);
+    const shown = rects.length > MAX_HEATMAP_RECTS
+        ? [...rects].sort((a, b) => b.count - a.count).slice(0, MAX_HEATMAP_RECTS)
+        : rects;
     return chartFrame(html`<g fill="var(--platform-accent)">
-        ${rects.map(r => html`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.size.toFixed(1)}" height="${r.size.toFixed(1)}" rx="1" opacity="${(0.15 + 0.85 * r.count / max).toFixed(2)}"></rect>`)}
-    </g>`, 'Heatmap of recorded routes');
+        ${shown.map(r => html`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.size.toFixed(1)}" height="${r.size.toFixed(1)}" rx="1" opacity="${(0.15 + 0.85 * r.count / max).toFixed(2)}"></rect>`)}
+    </g>`, `Heatmap of recorded routes: ${rects.length} cells covered, most-ridden cell ${max} times` +
+        (shown.length < rects.length ? `, showing the top ${shown.length}` : ''));
 }
 
 const ZONE_COLORS = ['#328AFF', '#44A5AB', '#57C057', '#F8C73A', '#FF663A', '#FE340B', '#B04AD4'];

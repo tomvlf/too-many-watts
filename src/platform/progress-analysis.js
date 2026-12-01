@@ -5,8 +5,7 @@
  * only gathers inputs and places the cards. Missing data renders placeholders, never zeros.
  */
 
-import { setHTML } from '../html.js';
-import { html } from '../html.js';
+import { html, setHTML } from '../html.js';
 import { addDays, sum } from '../coaching/domain.js';
 import { card, stat } from './markup.js';
 import { number, time, today } from './format.js';
@@ -62,11 +61,12 @@ export function progressAnalysisModel(data, state, {periodKey = 'allTime', recor
     const cells = aggregateCells(records.map(r => r.signature).filter(Boolean));
     const heat = heatmapView(cells);
     const routesById = new Map(records.map(r => [r.id, r]));
+    // Joined once for all segments: the route lookup does not depend on the segment.
+    const withRoutes = activities
+        .map(a => ({...a, latlngs: routesById.get(String(a.id))?.map?.latlngs,
+            streams: routesById.get(String(a.id))?.streams ?? a.streams}))
+        .filter(a => Array.isArray(a.latlngs) && a.latlngs.length >= 2);
     const segmentRows = segments.map(segment => {
-        const withRoutes = activities
-            .map(a => ({...a, latlngs: routesById.get(String(a.id))?.map?.latlngs,
-                streams: routesById.get(String(a.id))?.streams ?? a.streams}))
-            .filter(a => Array.isArray(a.latlngs) && a.latlngs.length >= 2);
         const efforts = segmentEfforts(segment, withRoutes);
         return {segment, efforts, best: efforts[0] ?? null};
     });
@@ -119,7 +119,7 @@ export function renderProgressAnalysis(model) {
             ${stat('Estimated (95% × 20 min)', m.ftpEstimate == null ? '--' : number(m.ftpEstimate.watts), 'W')}
         </div>
         ${ftpHistorySvg(m.history)}
-        ${m.ftpEstimate ? html`<div class="button-row"><button type="button" class="secondary" data-action="ftp-use-estimate" data-watts="${number(m.ftpEstimate.watts, 0)}">Use estimate as FTP</button></div>` : ''}
+        ${m.ftpEstimate ? html`<div class="button-row"><button type="button" class="secondary" data-action="ftp-use-estimate" data-watts="${Math.round(m.ftpEstimate.watts)}">Use estimate as FTP</button></div>` : ''}
         <p class="muted">Estimate is 95% of your best observed 20-minute power; it never changes your FTP by itself.</p>`, 'analysis-ftp', true));
 
     if(m.heat.rects.length) {
@@ -140,7 +140,7 @@ export function renderProgressAnalysis(model) {
             'analysis-rewind', true));
     }
 
-    cards.push(card('Segments', html`${m.segmentRows.length ? html`<ul class="segment-list">${m.segmentRows.map(row => html`<li>
+    cards.push(card('Segments', html`${m.segmentsUnavailable ? html`<p class="muted" role="alert">Segments could not be loaded from storage; the rest of the analysis is shown.</p>` : ''}${m.segmentRows.length ? html`<ul class="segment-list">${m.segmentRows.map(row => html`<li>
             <strong>${row.segment.name}</strong>
             ${row.best ? html`<span class="muted">Best: ${time(row.best.duration)} · ${row.best.averagePower == null ? '--' : number(row.best.averagePower) + ' W'} on ${row.best.day ?? '--'}</span>` : html`<span class="muted">No recorded effort yet</span>`}
             <button type="button" class="secondary" data-action="segment-delete" data-segment-id="${row.segment.id}">Delete</button>
@@ -155,9 +155,27 @@ export function renderProgressAnalysis(model) {
     return html`<div class="dashboard-grid">${cards}</div>`;
 }
 
-/** Load stored records + segments, compute the model and render into the container. */
+let fillToken = 0;
+
+/**
+ * Load stored records + segments, compute the model and render into the container. Shows a loading
+ * state immediately, renders an explicit error state on failure, and drops stale fills (a newer call
+ * or a re-rendered container) so rapid period changes never paint out of order.
+ */
 export async function fillProgressAnalysis(container, data, state, periodKey) {
     if(!container) return;
-    const [records, segments] = await Promise.all([activityRoutes(), getAllSegments()]);
-    setHTML(container, renderProgressAnalysis(progressAnalysisModel(data, state, {periodKey, records, segments})));
+    const token = ++fillToken;
+    setHTML(container, html`<p role="status" class="muted">Loading analysis…</p>`);
+    try {
+        const records = await activityRoutes();
+        // A failed segment read must not sink the whole page: render the rest and flag the card.
+        const segments = await getAllSegments().then(list => list ?? [], () => null);
+        if(token !== fillToken || !container.isConnected) return;
+        const model = progressAnalysisModel(data, state, {periodKey, records, segments: segments ?? []});
+        model.segmentsUnavailable = segments === null;
+        setHTML(container, renderProgressAnalysis(model));
+    } catch(error) {
+        if(token !== fillToken || !container.isConnected) return;
+        setHTML(container, html`<p role="alert">Analysis could not be loaded. ${error?.message || 'Reload the page to retry.'}</p>`);
+    }
 }

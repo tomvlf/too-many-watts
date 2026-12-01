@@ -266,12 +266,12 @@ body.platform-app[data-color-scheme="paper"]:not([data-route="player"]) {
     --platform-surface: #f1eadc;
     --platform-border: #e2d8c6;
     --platform-text: #33291f;
-    --platform-muted: #83766a;
+    --platform-muted: #6f5c50;
     --platform-accent: #c4704f;
     --tmw-navy-soft: #33291f;
     --tmw-blue: #c4704f;
     --tmw-cyan: #d99a78;
-    --tmw-slate: #83766a;
+    --tmw-slate: #6f5c50;
     --tmw-paper: #f6f1e7;
     --tmw-white: #fdfaf4;
     --tmw-line: #e2d8c6;
@@ -285,7 +285,7 @@ body.platform-app[data-color-scheme="paper"]:not([data-route="player"]) {
     --tmw-tint-plum: #f1ecf3;
     --tmw-tint-warn: #f6ecd3;
     --tmw-tint-red: #f7e5df;
-    --tmw-cyan-ink: #9c5b3f;
+    --tmw-cyan-ink: #7c422b;
     --tmw-info: #f2ecdf;
     --tmw-info-border: #ddd0b8;
     --tmw-input-border: #d5c8b2;
@@ -299,23 +299,23 @@ body.platform-app[data-color-scheme="paper"]:not([data-route="player"]) {
     --background-color: #f6f1e7;
     --background-color-2: #fdfaf4;
     --foreground-color: #33291f;
-    --foreground-color-inactive: #83766a;
+    --foreground-color-inactive: #6f5c50;
     --border-color: rgba(51, 41, 31, .14);
     --progress: rgba(196, 112, 79, .25);
     --input-color: #33291f;
-    --toogle-inactive-color: #83766a;
+    --toogle-inactive-color: #6f5c50;
     --toogle-active-color: #c4704f;
     --tmw-bg-art-opacity: .48;
     --tmw-panel-art-opacity: .06;
     --tmw-sidebar: #fdfaf4;
-    --tmw-nav-link: #83766a;
+    --tmw-nav-link: #6f5c50;
     --tmw-nav-active-bg: #f5e5da;
     --tmw-nav-active-text: #2e241a;
-    --tmw-nav-bottom: #83766a;
+    --tmw-nav-bottom: #6f5c50;
     --tmw-nav-line: #e2d8c6;
     --tmw-nav-strong: #2e241a;
     --tmw-brand-name: #2e241a;
-    --tmw-brand-tagline: #83766a;
+    --tmw-brand-tagline: #6f5c50;
 }
 /* Light menus swap the sidebar brand to the dark logo mark. */
 body.platform-app[data-color-scheme="paper"]:not([data-route="player"]) #platform .brand-mark {
@@ -329,12 +329,12 @@ body.platform-app[data-color-scheme="sage"]:not([data-route="player"]) {
     --platform-surface: #e7ece5;
     --platform-border: #d5ddd2;
     --platform-text: #25301f;
-    --platform-muted: #6f7d6d;
+    --platform-muted: #5c6a59;
     --platform-accent: #5f7d5c;
     --tmw-navy-soft: #25301f;
     --tmw-blue: #5f7d5c;
     --tmw-cyan: #86a582;
-    --tmw-slate: #6f7d6d;
+    --tmw-slate: #5c6a59;
     --tmw-paper: #eef1ec;
     --tmw-white: #f9fbf8;
     --tmw-line: #d5ddd2;
@@ -362,23 +362,23 @@ body.platform-app[data-color-scheme="sage"]:not([data-route="player"]) {
     --background-color: #eef1ec;
     --background-color-2: #f9fbf8;
     --foreground-color: #25301f;
-    --foreground-color-inactive: #6f7d6d;
+    --foreground-color-inactive: #5c6a59;
     --border-color: rgba(37, 48, 31, .13);
     --progress: rgba(95, 125, 92, .22);
     --input-color: #25301f;
-    --toogle-inactive-color: #6f7d6d;
+    --toogle-inactive-color: #5c6a59;
     --toogle-active-color: #5f7d5c;
     --tmw-bg-art-opacity: .45;
     --tmw-panel-art-opacity: .06;
     --tmw-sidebar: #f9fbf8;
-    --tmw-nav-link: #6f7d6d;
+    --tmw-nav-link: #5c6a59;
     --tmw-nav-active-bg: #e4ecdf;
     --tmw-nav-active-text: #25301f;
-    --tmw-nav-bottom: #6f7d6d;
+    --tmw-nav-bottom: #5c6a59;
     --tmw-nav-line: #d5ddd2;
     --tmw-nav-strong: #25301f;
     --tmw-brand-name: #25301f;
-    --tmw-brand-tagline: #6f7d6d;
+    --tmw-brand-tagline: #5c6a59;
 }
 body.platform-app[data-color-scheme="sage"]:not([data-route="player"]) #platform .brand-mark {
     background-image: url("../images/logo/too-many-watts-mark.png");

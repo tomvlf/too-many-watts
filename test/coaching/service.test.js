@@ -260,8 +260,8 @@ describe('persistent coaching loop', () => {
         // Idempotent: the same FTP does not replan again.
         await service.syncDeviceFtp(265);
         expect(service.data.plan.revision).toBe(before.revision + 1);
-        // Invalid values are ignored.
-        await service.syncDeviceFtp(0);
+        // Invalid values are an explicit error, never a silent no-op.
+        await expect(service.syncDeviceFtp(0)).rejects.toThrow(/Invalid FTP/);
         expect(service.data.profile.ftp).toBe(265);
     });
     test('requires an adult confirmation before a profile can be configured', async () => {

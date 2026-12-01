@@ -34,6 +34,7 @@ import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.j
 import { fillProgressAnalysis } from './progress-analysis.js';
 import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
 import { putSegment, removeSegment } from '../storage/segments.js';
+import { safeDownloadName } from '../file.js';
 import { uuid } from '../storage/uuid.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
 import { ridePowerZone, rideTimeline, ridePosition, rideProfile } from './ride.js';
@@ -1796,7 +1797,7 @@ export async function launchPlatform(root) {
             const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
             const anchor = document.createElement('a');
             anchor.href = url;
-            anchor.download = `activity-${activityId}-streams.csv`;
+            anchor.download = safeDownloadName(`activity-${activityId}-streams.csv`);
             anchor.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
             return;
@@ -1889,7 +1890,10 @@ export async function launchPlatform(root) {
         }
         if(action === 'segment-delete') {
             const id = event.target.closest('[data-segment-id]')?.dataset.segmentId || '';
-            void removeSegment(id).then(() => {
+            const name = event.target.closest('li')?.querySelector('strong')?.textContent?.trim() || 'this segment';
+            if(!confirm(`Delete segment "${name}"? This cannot be undone.`)) return;
+            void run(async () => {
+                await removeSegment(id);
                 report('Segment deleted.');
                 if(ready && route === 'progress') {
                     void fillProgressAnalysis(content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
@@ -1902,9 +1906,13 @@ export async function launchPlatform(root) {
             const input = event.target.closest('.segment-creator')?.querySelector('input');
             const name = String(input?.value || '').trim();
             if(!name) {
+                // Inline error semantics: mark the field invalid and move focus to it; the status
+                // region announces the message for screen readers.
+                if(input) { input.setAttribute('aria-invalid', 'true'); input.focus(); }
                 report('Give the segment a name first.', true);
                 return;
             }
+            if(input) input.removeAttribute('aria-invalid');
             void run(async () => {
                 const record = await getActivityData(activityId);
                 const latlngs = decodeActivityData(record)?.map?.latlngs;

@@ -37,17 +37,22 @@ export function heatmapView(counts, width = 320, height = 220) {
     const entries = [...(counts?.entries?.() ?? [])];
     if(!entries.length) return {rects: [], max: 0, width, height};
     const centers = entries.map(([cell, count]) => ({cell, count, center: cellCenter(cell)}));
-    const lats = centers.map(c => c.center[0]);
-    const lngs = centers.map(c => c.center[1]);
-    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    // Min/max in a loop: spreading 100k+ cells into Math.min/max overflows the call stack.
+    let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity, max = 0;
+    for(const c of centers) {
+        const [lat, lng] = c.center;
+        if(lat < minLat) minLat = lat;
+        if(lat > maxLat) maxLat = lat;
+        if(lng < minLng) minLng = lng;
+        if(lng > maxLng) maxLng = lng;
+        if(c.count > max) max = c.count;
+    }
     const latSpan = Math.max(maxLat - minLat, 1e-6);
     const lngSpan = Math.max(maxLng - minLng, 1e-6);
     // Scale degrees by cos(meanLat) so the x axis is not stretched at higher latitudes.
     const xScale = Math.cos((minLat + maxLat) / 2 * Math.PI / 180);
     const pad = 6;
     const scale = Math.min((width - 2 * pad) / (lngSpan * xScale), (height - 2 * pad) / latSpan);
-    const max = Math.max(...centers.map(c => c.count));
     const size = Math.min(Math.max(2, CELL_SIZE / 100_000 * scale), (width - 2 * pad) / 4, (height - 2 * pad) / 4);
     const rects = centers.map(({count, center}) => {
         const x = pad + (center[1] - minLng) * xScale * scale - size / 2 + (width - 2 * pad - lngSpan * xScale * scale) / 2;

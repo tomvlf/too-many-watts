@@ -10,6 +10,7 @@
 import { indexedDB } from 'fake-indexeddb';
 import { Blob as NodeBlob } from 'node:buffer';
 import { createBackup, prepareBackupRestore, commitBackupRestore, restoreBackup } from '../../src/storage/backup.js';
+import { MAIN_DB_VERSION } from '../../src/storage/migrations.js';
 import { openCoachingStorage } from '../../src/coaching/storage.js';
 import { CoachingService } from '../../src/coaching/service.js';
 import { profile, goal } from '../coaching/fixtures.js';
@@ -22,7 +23,7 @@ let database;
  * one individual request to succeed.
  */
 const transaction = (callback, mode = 'readwrite') => new Promise((resolve, reject) => {
-    const tx = database.transaction(['workouts', 'activity'], mode);
+    const tx = database.transaction(['workouts', 'activity', 'segments'], mode);
     callback(tx);
     tx.oncomplete = resolve;
     tx.onabort = () => reject(tx.error);
@@ -39,10 +40,13 @@ beforeAll(async () => {
     global.window = {indexedDB, localStorage: global.localStorage};
     global.Blob = NodeBlob;
     database = await new Promise((resolve, reject) => {
-        const request = indexedDB.open('store', 4);
+        // Open at the app's current schema version: backup.js opens the same database at
+        // MAIN_DB_VERSION, and opening it below the real version would fail with VersionError.
+        const request = indexedDB.open('store', MAIN_DB_VERSION);
         request.onupgradeneeded = () => {
             request.result.createObjectStore('workouts', {keyPath: 'id'});
             request.result.createObjectStore('activity', {keyPath: 'id'});
+            request.result.createObjectStore('segments', {keyPath: 'id'});
         };
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
@@ -61,6 +65,7 @@ beforeEach(async () => {
     await transaction(tx => {
         tx.objectStore('workouts').clear();
         tx.objectStore('activity').clear();
+        tx.objectStore('segments').clear();
     });
 });
 
@@ -92,6 +97,32 @@ test('backups round-trip workouts, raw settings, calendar and exact FIT bytes wi
     expect(restored.summary.id).toBe('ride');
     expect(new Uint8Array(await restored.blob.arrayBuffer())).toEqual(bytes);
     expect((await createBackup()).workouts).toEqual([workout]);
+});
+
+test('createBackup opens the main database at the app schema version, not a stale one', async () => {
+    // The fixture database above was created at MAIN_DB_VERSION. Opening an existing database at
+    // a lower version throws VersionError, so a green createBackup proves backup.js shares the
+    // version constant with db.js instead of hardcoding an old one.
+    await expect(createBackup()).resolves.toMatchObject({version: 2});
+});
+
+test('backups include segments and strip query strings from stored tile URLs', async () => {
+    const segment = {id: 'seg-1', name: 'Climb', latlngs: 'packed-e7', count: 2, createdAt: '2026-01-01T00:00:00Z'};
+    await transaction(tx => tx.objectStore('segments').put(segment));
+    localStorage.setItem('maps', JSON.stringify({interactive: true,
+        tileLayerUrl: 'https://tiles.example.com/{z}/{x}/{y}.png?token=secret#frag'}));
+    const backup = await createBackup();
+    expect(backup.segments).toEqual([segment]);
+    expect(JSON.parse(backup.settings.maps).tileLayerUrl).toBe('https://tiles.example.com/{z}/{x}/{y}.png');
+    await transaction(tx => tx.objectStore('segments').clear());
+    const report = await restoreBackup(backup);
+    expect(report.segmentsRestored).toBe(true);
+    let restored;
+    await transaction(tx => {
+        const request = tx.objectStore('segments').get('seg-1');
+        request.onsuccess = () => { restored = request.result; };
+    }, 'readonly');
+    expect(restored).toEqual(segment);
 });
 
 test('invalid backups fail before changing stored data', async () => {

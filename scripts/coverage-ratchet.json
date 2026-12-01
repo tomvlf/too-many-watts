@@ -9,6 +9,21 @@
         "src/functions.js": 66,
         "src/html.js": 92,
         "src/platform/ui.js": 78,
-        "src/coaching/service.js": 95
+        "src/coaching/service.js": 95,
+        "src/analysis/best-efforts.js": 100,
+        "src/analysis/eddington.js": 100,
+        "src/analysis/ftp.js": 100,
+        "src/analysis/heatmap.js": 100,
+        "src/analysis/hr-zones.js": 100,
+        "src/analysis/load-chart.js": 100,
+        "src/analysis/milestones.js": 95,
+        "src/analysis/rewind.js": 100,
+        "src/analysis/rolling.js": 100,
+        "src/analysis/segments.js": 100,
+        "src/views/interactive-map.js": 98,
+        "src/views/analysis.js": 98,
+        "src/platform/progress-analysis.js": 92,
+        "src/storage/segments.js": 100,
+        "src/storage/backup.js": 90
     }
 }

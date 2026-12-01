@@ -49,7 +49,7 @@
     --tmw-tint-plum: #f5f0ff;
     --tmw-tint-warn: #fff9e5;
     --tmw-tint-red: #fff3f2;
-    --tmw-cyan-ink: #008fb4;
+    --tmw-cyan-ink: #00677f;
     --tmw-error-text: #7a271a;
     --tmw-warn-text: #8a4b08;
     --tmw-info: #eef5ff;
@@ -1482,8 +1482,8 @@ body[data-route="coach"] #legacy-slot coaching-panel {
 }
 
 .calendar-event--source { color: var(--tmw-blue); }
-.calendar-event.is-activity .calendar-event--source { color: #008fb4; }
-#platform .training-calendar .activity-icon { color: #008fb4; }
+.calendar-event.is-activity .calendar-event--source { color: var(--tmw-cyan-ink); }
+#platform .training-calendar .activity-icon { color: var(--tmw-cyan-ink); }
 
 .training-calendar--day {
     padding-top: 22px;
