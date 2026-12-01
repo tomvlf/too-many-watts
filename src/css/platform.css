@@ -20,19 +20,21 @@ body.platform-app, body:has(.auth-screen) { margin: 0; background: var(--platfor
 #platform button.secondary, #platform .button.secondary { background: #223141; border-color: #3a4b5e; color: var(--platform-text); }
 #platform button.danger { background: #642c38; color: #fff; }
 #platform button:disabled { opacity: .5; cursor: wait; }
-#platform :focus-visible { outline: 3px solid #87cfff; outline-offset: 4px; }
+#platform :focus-visible { outline: 3px solid var(--tmw-focus-ring, #1265ff); outline-offset: 3px; }
 #platform input, #platform textarea, #platform select { width: 100%; margin-top: 6px; padding: 12px; min-height: 44px; border: 1px solid #526276; border-radius: 8px; background: #0e1925; color: var(--platform-text); font: inherit; }
 #platform label { display: block; margin: 14px 0; font-size: 13px; font-weight: 600; }
-#platform h1 { margin: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.04em; line-height: 1.2; }
-#platform h2 { margin: 0 0 14px; font-size: 19px; letter-spacing: -.02em; }
+#platform h1 { margin: 0; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.04em; line-height: 1.2; text-wrap: balance; }
+#platform h2 { margin: 0 0 14px; font-size: 19px; letter-spacing: -.02em; text-wrap: balance; }
 #platform p { margin: 10px 0 18px; }
 #platform .muted, #platform small { color: var(--platform-muted); font-size: 13px; }
 #platform .eyebrow { color: var(--platform-accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 10px; }
+/* The route eyebrow sits above the page title: sentence case, caps stay for in-card stat labels. */
+#platform #route-subtitle { text-transform: none; letter-spacing: .04em; font-size: 12px; }
 #platform .brand { display: block; padding-bottom: 20px; border-bottom: 1px solid var(--tmw-nav-line); text-decoration: none; }
 /* Default (dark) menu chrome uses the white mark; light schemes in schemes.css swap in the dark mark. */
 #platform .brand-mark { display: block; width: 64px; height: 20px; margin-bottom: 10px; background: url('../images/logo/too-many-watts-mark-white.png') center / contain no-repeat; }
 #platform .brand-name { display: block; font-size: 17px; font-weight: 800; letter-spacing: .01em; line-height: 1.2; color: var(--tmw-brand-name); }
-#platform .brand-tagline { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; color: var(--tmw-brand-tagline); text-transform: uppercase; letter-spacing: .22em; }
+#platform .brand-tagline { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; color: var(--tmw-brand-tagline); text-transform: none; letter-spacing: .06em; }
 #platform .platform-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
 #platform .mobile-brand-mark { display: none; }
 .sidebar { position: fixed; inset: 0 auto 0 0; width: 230px; padding: 30px 20px; background: var(--tmw-sidebar, #101923); border-right: 1px solid var(--platform-border); display: flex; flex-direction: column; z-index: 20; }
@@ -95,7 +97,7 @@ body.platform-app, body:has(.auth-screen) { margin: 0; background: var(--platfor
 .library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 #platform .library-import { position: relative; margin: 0; cursor: pointer; font-size: 14px; }
 #platform .library-import input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.library-import:focus-within { outline: 3px solid #87cfff; outline-offset: 4px; }
+.library-import:focus-within { outline: 3px solid var(--tmw-focus-ring, #1265ff); outline-offset: 3px; }
 .library-layout { display: grid; grid-template-columns: minmax(210px, 250px) minmax(0, 1fr); align-items: start; gap: 20px; }
 #platform .library-filters { margin: 0; padding: 24px; }
 #platform .library-filters h2 { margin-bottom: 18px; }

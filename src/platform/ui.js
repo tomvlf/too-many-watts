@@ -126,6 +126,19 @@ function workoutBlocks(workout) {
     }
     return blocks;
 }
+
+/**
+ * Applies a stored color scheme to the shell. Besides the body attribute that drives the
+ * schemes.css rules, dark schemes also flip the root color-scheme and the theme-color meta
+ * so browser chrome (scrollbars, toolbar) matches the page instead of staying light.
+ */
+export function applyColorScheme(scheme) {
+    document.body.dataset.colorScheme = scheme;
+    const dark = !['brand', 'paper', 'sage'].includes(scheme);
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#071827' : '#f4f7fa');
+}
+
 /**
  * Launches the main training platform shell and hosts the navigation routing logic.
  *
@@ -145,7 +158,7 @@ export async function launchPlatform(root) {
      * Apply the stored color scheme to the shell; the selector on the settings page and the
      * startup restore both dispatch db:colorScheme through the engine.
      */
-    xf.sub('db:colorScheme', scheme => { document.body.dataset.colorScheme = scheme; });
+    xf.sub('db:colorScheme', applyColorScheme);
     /**
      * Build either desktop page links or mobile tabs plus the More menu; resizing replaces only
      * this navigation, not the ride engine.
@@ -2241,7 +2254,7 @@ export async function launchPlatform(root) {
     ({db} = await import('../db.js'));
     ({models: engineModels} = await import('../models/models.js'));
     await started;
-    if(db.colorScheme) document.body.dataset.colorScheme = db.colorScheme;
+    if(db.colorScheme) applyColorScheme(db.colorScheme);
     try {
         if(intervals.status().connected) {
             setHTML(content, html`<p role="status">Syncing FTP and body mass from Intervals.icu...</p>`);

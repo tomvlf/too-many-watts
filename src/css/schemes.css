@@ -548,3 +548,19 @@ body.platform-app[data-color-scheme="plum"]:not([data-route="player"]) {
     --toogle-active-color: #c0a6d9;
     --tmw-bg-art-opacity: .85;
 }
+
+/*
+ * Dark-scheme overrides that must win over the per-scheme token blocks above. The focus
+ * ring switches to cyan on dark surfaces (electric blue stays the light-surface ring,
+ * where it holds >=3:1 against the paper background), and the today-hero becomes opaque
+ * so the page-backdrop mask edge cannot show through the translucent hero as a seam.
+ */
+body.platform-app[data-color-scheme="slate"]:not([data-route="player"]),
+body.platform-app[data-color-scheme="charcoal"]:not([data-route="player"]),
+body.platform-app[data-color-scheme="dusk"]:not([data-route="player"]),
+body.platform-app[data-color-scheme="volt"]:not([data-route="player"]),
+body.platform-app[data-color-scheme="graphite"]:not([data-route="player"]),
+body.platform-app[data-color-scheme="plum"]:not([data-route="player"]) {
+    --tmw-focus-ring: var(--tmw-cyan);
+    --tmw-hero-today: linear-gradient(112deg, var(--tmw-card) 0%, var(--tmw-card-soft) 100%);
+}
