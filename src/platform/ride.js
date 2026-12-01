@@ -1,10 +1,12 @@
 /**
- * Builds the timed power profile shown while riding. Convert workout-relative intensities to watts,
- * then use actual interval position rather than elapsed ride time, because riders can skip
- * intervals or free-ride. These helpers do not control the trainer.
+ * Builds the timed power profile shown while riding, plus the pace profile used for run
+ * workouts. Convert workout-relative intensities to watts (cycling) or keep them as fractions of
+ * threshold speed (running), then use actual interval position rather than elapsed ride time,
+ * because riders can skip intervals or free-ride. These helpers do not control the trainer.
  */
 import { time } from './format.js';
 import { html } from '../html.js';
+import { formatPace, paceForIntensity } from '../coaching/running.js';
 
 const powerZones = [
     {max: 0.54, name: 'Z1 · Recovery', color: '#636468'},
@@ -60,6 +62,63 @@ export function ridePosition(timeline, {intervalIndex = 0, lapTime, workoutStatu
     if(!interval) return timeline.duration;
     const left = Number.isFinite(lapTime) ? lapTime : interval.duration;
     return interval.start + Math.max(0, Math.min(interval.duration, interval.duration - left));
+}
+
+/**
+ * Flatten a run workout into cumulative starting seconds and speed fractions, attaching the pace
+ * label each step prescribes. Step power is a fraction of threshold speed, so a larger value means
+ * faster running. Return null when there is no usable timed profile; retain missing targets as
+ * missing, not zero.
+ */
+export function runTimeline(workout, thresholdPace) {
+    let duration = 0;
+    const intervals = [];
+    for(const interval of workout?.intervals || []) {
+        const start = duration;
+        const steps = [];
+        for(const step of interval.steps || []) {
+            if(!Number.isFinite(step.duration) || step.duration <= 0) return null;
+            const speed = Number.isFinite(step.power) ? step.power : null;
+            const pace = speed != null && thresholdPace > 0 ? paceForIntensity(thresholdPace, speed) : null;
+            steps.push({...step, speed, pace, start: duration});
+            duration += step.duration;
+        }
+        intervals.push({start, duration: duration - start, steps});
+    }
+    if(!duration) return null;
+    const peak = intervals.reduce((max, interval) =>
+        interval.steps.reduce((value, step) => Math.max(value, step.speed || 0), max), 0);
+    return {duration, intervals, thresholdPace: thresholdPace > 0 ? thresholdPace : null,
+        maximumSpeed: Math.max(peak, 0.5)};
+}
+
+/**
+ * Render duration-scaled pace bars (faster steps taller) and the moving marker placeholders. The
+ * platform updates those placeholders during the run; the viewBox stays 1000×180 so updates can
+ * position in profile units while CSS scales the rendered plot down.
+ */
+export function runProfile(timeline, unitSystem = 'metric') {
+    if(!timeline) return html`<p class="muted">No timed pace profile for this run. Run at your own effort.</p>`;
+    const {duration, intervals, maximumSpeed} = timeline;
+    const bars = intervals.flatMap(interval => interval.steps.map(step => {
+        const height = step.speed == null ? 3 : Math.max(3, step.speed / maximumSpeed * 180);
+        const paceLabel = step.pace != null ? formatPace(step.pace, unitSystem)
+            : step.speed != null ? `${Math.round(step.speed * 100)}% of threshold speed` : 'No pace target';
+        return html`<rect x="${step.start / duration * 1000}" y="${180 - height}"
+            width="${step.duration / duration * 1000}" height="${height}"
+            fill="#328AFF"><title>${time(step.start)} / ${paceLabel}</title></rect>`;
+    }));
+    return html`<div class="ride-profile-plot">
+        <svg viewBox="0 0 1000 180" preserveAspectRatio="none" aria-hidden="true">
+            <line class="ride-profile-grid" x1="0" x2="1000" y1="90" y2="90"/>
+            ${bars}
+            <rect id="ride-profile-active" class="ride-profile-active" x="0" y="0" width="0" height="180"/>
+            <rect id="ride-profile-completed" class="ride-profile-completed" x="0" y="0" width="0" height="180"/>
+        </svg>
+        <div id="ride-profile-cursor" class="ride-profile-cursor" style="left:0%"><span>Now</span></div>
+        <div class="ride-profile-times" aria-hidden="true">${[0, .25, .5, .75, 1]
+            .map(share => html`<span>${time(duration * share)}</span>`)}</div>
+    </div>`;
 }
 
 /**

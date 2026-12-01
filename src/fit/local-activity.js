@@ -311,6 +311,8 @@ function LocalActivity(args = {}) {
         const laps = args.laps ?? [];
         const events = args.events ?? [];
         const ftp = args.ftp ?? 200;
+        const sport = args.sport ?? 'cycling';
+        const subSport = args.subSport ?? 'virtual_activity';
 
         // printAppData(records, laps, events);
 
@@ -401,6 +403,8 @@ function LocalActivity(args = {}) {
                     total_timer_time,
                     stats,
                     threshold_power: ftp,
+                    sport,
+                    sub_sport: subSport,
                 })
             ),
 
@@ -517,8 +521,8 @@ function Session(args = {}) {
             'Session needs total_timer_time'
         ),
         message_index:      args.message_index ?? 0,
-        sport:              profiles.types.sport.values.cycling,
-        sub_sport:          profiles.types.sub_sport.values.virtual_activity,
+        sport:              profiles.types.sport.values[args.sport] ?? profiles.types.sport.values.cycling,
+        sub_sport:          profiles.types.sub_sport.values[args.sub_sport] ?? profiles.types.sub_sport.values.virtual_activity,
         ...args.stats,
         first_lap_index:    0,
         num_laps:           args.laps?.length ?? 1,

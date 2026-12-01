@@ -8,7 +8,7 @@ import { cadenceSummary, minutes, number, profileGraph, mobileDetails } from './
 import { html } from '../html.js';
 
 export const initialLibraryFilters = () => ({
-    search: '', category: '', type: 'all', duration: 'all', sort: 'original',
+    search: '', category: '', type: 'all', sport: 'all', duration: 'all', sort: 'original',
 });
 
 const workoutType = workout => Array.isArray(workout.points) ? 'course' : 'workout';
@@ -25,9 +25,12 @@ function compareMetric(left, right, key, descending = false) {
     return descending ? b - a : a - b;
 }
 
+/** A workout is a run when its ZWO metadata says so; missing metadata means bike. */
+export const isRun = workout => workout?.meta?.sportType === 'run';
+
 /**
- * Apply keyword, category, workout/course and duration filters, then sort the resulting copy. The
- * original library order is left untouched.
+ * Apply keyword, category, sport, workout/course and duration filters, then sort the resulting
+ * copy. The original library order is left untouched.
  */
 export function filterWorkouts(workouts, filters) {
     const query = filters.search.toLowerCase();
@@ -36,6 +39,7 @@ export function filterWorkouts(workouts, filters) {
         if(!`${name} ${category || ''}`.toLowerCase().includes(query)) return false;
         if(filters.category && category !== filters.category) return false;
         if(filters.type !== 'all' && workoutType(workout) !== filters.type) return false;
+        if(filters.sport !== 'all' && isRun(workout) !== (filters.sport === 'run')) return false;
         if(filters.duration !== 'all') {
             if(!hasMetric(duration)) return false;
             if(filters.duration === 'short' && duration > 1800) return false;
@@ -60,12 +64,14 @@ const option = (value, label, selected) =>
  */
 function workoutCard(workout) {
     const {name, category, duration, distance} = workout.meta;
-    const type = workoutType(workout) === 'course' ? 'Course' : 'Workout';
+    const type = workoutType(workout) === 'course' ? 'Course'
+        : isRun(workout) ? 'Run workout' : 'Ride workout';
     const metrics = [];
     if(hasMetric(duration)) metrics.push(['Duration', minutes(duration)]);
     if(hasMetric(distance)) metrics.push(['Distance', `${number(distance / 1000, 1)} km`]);
     if(workout.intervals?.length) metrics.push(['Intervals', number(workout.intervals.length)]);
-    if(type === 'Workout') metrics.push(['Cadence', cadenceSummary((workout.intervals || []).flatMap(interval => interval.steps || []))]);
+    if(type !== 'Course') metrics.push(['Cadence', type === 'Run workout' ? 'By effort'
+        : cadenceSummary((workout.intervals || []).flatMap(interval => interval.steps || []))]);
     metrics.push(['Type', type]);
 
     return html`<article class="workout-card">
@@ -115,6 +121,9 @@ export function renderLibrary(workouts, filters, {page = 0, pageSize = Infinity}
                     </select></label>
                     <label>Type<select id="workout-type" aria-controls="library-results">
                         ${option('all', 'All types', filters.type)}${option('workout', 'Workouts', filters.type)}${option('course', 'Courses', filters.type)}
+                    </select></label>
+                    <label>Sport<select id="workout-sport" aria-controls="library-results">
+                        ${option('all', 'All sports', filters.sport)}${option('bike', 'Cycling', filters.sport)}${option('run', 'Running', filters.sport)}
                     </select></label>
                     <label>Duration<select id="workout-duration" aria-controls="library-results">
                         ${option('all', 'Any duration', filters.duration)}${option('short', '30 min or less', filters.duration)}

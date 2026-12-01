@@ -214,6 +214,7 @@ export function fromRecordedRide(db, id, timestamp) {
     const complete = key => contiguous && valid(key) && records.every(r => Number.isFinite(r[key]));
     return {
         id, source: 'too-many-watts', name: db.workout?.meta?.name || 'Free ride',
+        sport: db.workout?.meta?.sportType === 'run' ? 'running' : 'cycling',
         trainNow: Boolean(db.workout?.trainNow),
         trainNowReasoning: db.workout?.trainNow?.reasoning ?? null,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

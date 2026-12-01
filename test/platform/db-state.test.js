@@ -176,3 +176,4 @@ test('page, data-tile, course and profile fields follow their ui events', () => 
     expect(db.ftp).toBe(300);
     xf.dispatch('ui:ftp-set', 250);
 });
+

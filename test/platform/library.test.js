@@ -92,3 +92,27 @@ test('shows cadence targets and explicitly marks unprescribed portions', () => {
     expect(cards[1].textContent).toContain('CadenceSelf-selected');
     expect(cards[2].textContent).not.toContain('Cadence');
 });
+
+test('sport filter keeps running workouts in the library and labels their cards', () => {
+    const runs = [
+        {id: 'run-tempo', meta: {name: 'Run Continuous Tempo', category: 'Tempo', duration: 2400, sportType: 'run'},
+            intervals: [{steps: [{duration: 2400, power: 1.0}]}]},
+        {id: 'ride-tempo', meta: {name: 'Tempo Block', category: 'Tempo', duration: 2400, sportType: 'bike'},
+            intervals: [{steps: [{duration: 2400, power: .9}]}]},
+        {id: 'legacy', meta: {name: 'Legacy ride', category: 'Base', duration: 3600},
+            intervals: [{steps: [{duration: 3600, power: .7}]}]},
+    ];
+    const all = filterWorkouts(runs, {...initialLibraryFilters(), sport: 'all'});
+    expect(all.map(w => w.id)).toEqual(['run-tempo', 'ride-tempo', 'legacy']);
+    expect(filterWorkouts(runs, {...initialLibraryFilters(), sport: 'run'}).map(w => w.id)).toEqual(['run-tempo']);
+    expect(filterWorkouts(runs, {...initialLibraryFilters(), sport: 'bike'}).map(w => w.id)).toEqual(['ride-tempo', 'legacy']);
+    const container = document.createElement('div');
+    container.innerHTML = renderLibrary(runs, {...initialLibraryFilters(), sport: 'run'});
+    const card = container.querySelector('.workout-card');
+    expect(card.textContent).toContain('Run workout');
+    expect(card.textContent).toContain('CadenceBy effort');
+    container.innerHTML = renderLibrary(runs, {...initialLibraryFilters(), sport: 'bike'});
+    expect(container.querySelector('.workout-card').textContent).toContain('Ride workout');
+    expect(container.querySelector('#workout-sport')).not.toBeNull();
+    expect([...container.querySelectorAll('#workout-sport option')].map(o => o.value)).toEqual(['all', 'bike', 'run']);
+});

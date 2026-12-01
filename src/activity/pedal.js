@@ -6,6 +6,13 @@
 export const AUTO_PAUSE_SECONDS = 5;
 
 /**
+ * Pick the 1-second reading that counts as movement. Run workouts have no trainer power, so a
+ * positive speed from a footpod or treadmill counts instead; bike workouts keep pedal power.
+ */
+export const movementReading = ({runMode = false, power, speed}) =>
+    runMode ? (Number.isFinite(speed) && speed > 0 ? 1 : 0) : power;
+
+/**
  * Decide the watch action for one second of riding: start when a stopped watch sees pedaling,
  * resume when a paused one does, and pause once the rest seconds reach the limit. The returned
  * idleSeconds carries the running rest count to the next call.

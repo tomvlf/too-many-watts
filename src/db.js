@@ -408,8 +408,8 @@ xf.reg('workout', (workout, db) => {
     db.workout = models.workout.set(workout);
 });
 /**
- * Recheck a coaching start at the final entry point: current plan, today's unresolved cycling
- * session and adult confirmation. A stale calendar selection must not bypass these checks.
+ * Recheck a coaching start at the final entry point: current plan, today's unresolved session
+ * and adult confirmation. A stale calendar selection must not bypass these checks.
  */
 xf.reg('ui:coaching:select', (workout, db) => {
     try {
@@ -422,10 +422,7 @@ xf.reg('ui:coaching:select', (workout, db) => {
            current.date !== localDay(new Date().toISOString(), profile.timeZone)) {
             throw new Error('Only unresolved workouts scheduled for today in the active coaching plan can be started.');
         }
-        if(current.sport === 'running') {
-            throw new Error('Runs are not played on the trainer. Follow the pace guide in the calendar or export the ZWO to your watch.');
-        }
-        if(profile.ftp == null) {
+        if(current.sport !== 'running' && profile.ftp == null) {
             throw new Error('FTP is unavailable. Use duration/RPE guidance, or set FTP and regenerate for power-based execution.');
         }
         db.workout = models.workout.set(toAppWorkout(current));

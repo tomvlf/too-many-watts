@@ -28,6 +28,12 @@ export const STRIDE = 1.15;
 // [run seconds, walk seconds]; each stage lasts runWalkStageWeeks plan weeks.
 export const RUN_WALK_STAGES = Object.freeze([[60, 90], [90, 60], [120, 60], [180, 60], [300, 60], [480, 60]]);
 
+/**
+ * A workout is a run when its ZWO metadata says so; missing metadata means bike. Both the player
+ * and the ride engine use this to switch between power and pace guidance.
+ */
+export const isRunWorkout = workout => workout?.meta?.sportType === 'run';
+
 const QUALITY = Object.freeze({
     threshold: {on: [300, 300, 480, 480, 600], reps: [3, 4, 3, 4, 3], rest: on => Math.max(60, Math.round(on / 5)),
         share: 'runThresholdWeeklyShare'},

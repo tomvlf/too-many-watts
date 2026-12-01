@@ -34,6 +34,14 @@ describe('Local activity export', () => {
         });
     });
 
+    test('run workouts encode the session as running on a treadmill, rides stay cycling', () => {
+        const sessionOf = args => fit.localActivity.toFITjs({...appData, ftp: 250, ...args})
+            .find(record => record.type === 'data' && record.name === 'session').fields;
+        expect(sessionOf({})).toMatchObject({sport: 2, sub_sport: 58});
+        expect(sessionOf({sport: 'cycling', subSport: 'virtual_activity'})).toMatchObject({sport: 2, sub_sport: 58});
+        expect(sessionOf({sport: 'running', subSport: 'treadmill'})).toMatchObject({sport: 1, sub_sport: 1});
+    });
+
     test('encodes a complete file with correct sizes and CRCs', () => {
         const encoded = fit.localActivity.encode(appData);
         const header = fit.fileHeader.decode(encoded);

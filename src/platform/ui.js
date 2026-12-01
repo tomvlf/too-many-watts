@@ -22,7 +22,7 @@ import { toAppWorkout } from '../coaching/workouts.js';
 import { GOALS, RUN_GOALS, DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
     addDays, localDay, positive, sportForGoalType, sportOf, heartRateZonesFor,
     zoneReferenceValue, heartRateZonesAutoFor } from '../coaching/domain.js';
-import { describeRunPaces, formatPace, paceForIntensity } from '../coaching/running.js';
+import { describeRunPaces, formatPace, isRunWorkout, paceForIntensity } from '../coaching/running.js';
 import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-summary.js';
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
 import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, mobileDetails,
@@ -37,7 +37,7 @@ import { putSegment, removeSegment } from '../storage/segments.js';
 import { safeDownloadName } from '../file.js';
 import { uuid } from '../storage/uuid.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
-import { ridePowerZone, rideTimeline, ridePosition, rideProfile } from './ride.js';
+import { ridePowerZone, rideTimeline, ridePosition, rideProfile, runTimeline, runProfile } from './ride.js';
 import { mountVersions, versionMarkup } from './version.js';
 import { requestPersistentStorage, storageStatus } from '../storage/persist.js';
 import { routes, mobileTabs, moreRoutes, openOnMobile, parsePlatformRoute } from './router.js';
@@ -677,53 +677,61 @@ export async function launchPlatform(root) {
         return '';
     }
     /**
-     * Describe the selected workout with targets and notes. Running shows pace/effort guidance
-     * rather than a trainer Start action.
+     * Describe the selected workout with targets and notes. Running workouts — Coach sessions and
+     * library run ZWOs alike — show pace/effort guidance and start on the run trainer.
      */
     function details(data) {
         const workout = selectedWorkout(data);
         if(!workout) return empty('This workout is not available on this device.');
         const planned = data?.plan?.workouts.find(w => w.id === selectedId);
-        const run = planned?.sport === 'running';
+        const run = planned?.sport === 'running' || isRunWorkout(workout);
+        const runSteps = planned?.steps || (workout.intervals || []).flatMap(interval => interval.steps || []);
         const blocked = run ? '' : startBlocker(data, planned);
-        const canStart = !run && !blocked;
-        const paces = run ? describeRunPaces(planned.steps, data.profile?.thresholdPace, data.profile?.unitSystem) : '';
-        const target = step => run ? paces ? formatPace(paceForIntensity(data.profile.thresholdPace, step.power), data.profile.unitSystem)
+        const canStart = !blocked;
+        const thresholdPace = data.profile?.thresholdPace;
+        const unitSystem = data.profile?.unitSystem;
+        const paces = run ? describeRunPaces(runSteps, thresholdPace, unitSystem) : '';
+        const target = step => run ? thresholdPace > 0 ? formatPace(paceForIntensity(thresholdPace, step.power), unitSystem)
             : `${number(step.power * 100)}% of threshold speed`
             : step.power == null ? `Slope ${number(step.slope, 1)}%` : `${number(targetPower(step.power, db.ftp))} W`;
         const steps = (workout.intervals || []).flatMap(interval => interval.steps || []);
         const powers = steps.map(step => targetPower(step.power, db.ftp))
             .filter(value => Number.isFinite(value));
+        const runIntensities = runSteps.map(step => step.power).filter(value => Number.isFinite(value));
         const blocks = workoutBlocks(workout);
         const metrics = [
             ['Duration', minutes(workout.meta.duration || 0)],
             ['Intervals', number(blocks.length)],
-            ['Target range', powers.length
-                ? `${number(Math.min(...powers))}–${number(Math.max(...powers))} W` : 'Free ride'],
+            ['Target range', run
+                ? thresholdPace > 0 && runIntensities.length
+                    ? `${formatPace(paceForIntensity(thresholdPace, Math.max(...runIntensities)), unitSystem)}–${formatPace(paceForIntensity(thresholdPace, Math.min(...runIntensities)), unitSystem)}`
+                    : runIntensities.length
+                        ? `${number(Math.min(...runIntensities) * 100)}–${number(Math.max(...runIntensities) * 100)}% of threshold speed`
+                        : 'Free run'
+                : powers.length
+                    ? `${number(Math.min(...powers))}–${number(Math.max(...powers))} W` : 'Free ride'],
             ['Cadence', run ? 'By effort' : cadenceSummary(steps)],
         ];
         const status = planned
             ? `${planned.date} · ${planned.status} · Expected RPE ${planned.expectedRpe}/10`
             : 'Ready from your local workout library';
         const action = canStart
-            ? html`<button class="workout-detail--start" data-action="start-workout">Start workout</button>`
-            : run
-                ? html`<p class="workout-detail--blocked">Run this session outdoors or on a treadmill, or export the ZWO from the calendar to your watch.</p>`
-                : html`<p class="workout-detail--blocked">${blocked}</p>`;
+            ? html`<button class="workout-detail--start" data-action="start-workout">${run ? 'Start run' : 'Start workout'}</button>`
+            : html`<p class="workout-detail--blocked">${blocked}</p>`;
         return html`<article class="workout-detail">
             <header class="workout-detail--hero">
                 <div class="workout-detail--hero-copy">
-                    <p class="eyebrow">${workout.meta.category || 'Workout'} · ${run ? 'Outdoor' : 'Indoor cycling'}</p>
+                    <p class="eyebrow">${workout.meta.category || 'Workout'} · ${run ? 'Run · treadmill' : 'Indoor cycling'}</p>
                     <h2>${workout.meta.name}</h2>
                     <p class="workout-detail--status">${status}</p>
                 </div>
                 <dl class="workout-detail--metrics">${metrics.map(([label, value]) =>
                     html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>
-                <div class="workout-detail--actions">${action}${run ? '' : link('settings', 'Connect devices', 'button secondary')}</div>
+                <div class="workout-detail--actions">${action}${link('settings', 'Connect devices', 'button secondary')}</div>
             </header>
             <section class="workout-detail--profile" aria-labelledby="workout-detail-profile-title">
                 <div class="workout-detail--section-head"><div><p class="eyebrow">Session shape</p>
-                    <h3 id="workout-detail-profile-title">Power profile</h3></div>
+                    <h3 id="workout-detail-profile-title">${run ? 'Pace profile' : 'Power profile'}</h3></div>
                     <span>${run ? 'Pace / effort prescription' : 'FTP-relative targets'}</span></div>
                 ${profileGraph(workout)}
                 ${run ? html`<p class="workout-detail--pace">${paces ? `Pace guide: ${paces}.` : 'Set a threshold pace in Coach to see pace targets; run by effort (RPE) until then.'}</p>` : ''}
@@ -738,7 +746,7 @@ export async function launchPlatform(root) {
                     <ol>${blocks.map((block, index) => {
                         const primary = block.steps[0];
                         const secondary = block.steps[1];
-                        const zone = ridePowerZone(targetPower(primary.power, db.ftp), db.ftp);
+                        const zone = run ? null : ridePowerZone(targetPower(primary.power, db.ftp), db.ftp);
                         return html`<li>
                             <span class="workout-detail--block-number">${String(index + 1).padStart(2, '0')}</span>
                             <span class="workout-detail--block-dot" style="--block-zone:${zone?.color || '#8b9aaa'}"></span>
@@ -778,7 +786,10 @@ export async function launchPlatform(root) {
      * when the rider leaves this page; updateRide fills the placeholders.
      */
     function player() {
-        timeline = rideTimeline(db.workout, db.ftp, targetPower);
+        const run = isRunWorkout(db.workout);
+        const profile = coachingData()?.profile;
+        const paceUnit = profile?.unitSystem === 'imperial' ? '/mi' : '/km';
+        timeline = run ? runTimeline(db.workout, profile?.thresholdPace) : rideTimeline(db.workout, db.ftp, targetPower);
         const workoutName = db.workout?.meta?.name || 'Free ride';
         return html`<section class="ride-panel" aria-label="Ride cockpit">
             <header class="ride-topbar">
@@ -795,16 +806,16 @@ export async function launchPlatform(root) {
             </header>
             <div class="ride-body">
                 ${db.workout?.trainNow ? html`<details class="ride-train-now"><summary>Why this workout?</summary><p>${db.workout.trainNow.reasoning}</p></details>` : ''}
-                <section class="ride-profile-wrap" aria-label="Workout target power profile">
-                    <div id="ride-profile" class="ride-profile" role="img" aria-label="Workout target power profile">${rideProfile(timeline)}</div>
+                <section class="ride-profile-wrap" aria-label="${run ? 'Workout target pace profile' : 'Workout target power profile'}">
+                    <div id="ride-profile" class="ride-profile" role="img" aria-label="${run ? 'Workout target pace profile' : 'Workout target power profile'}">${run ? runProfile(timeline, profile?.unitSystem) : rideProfile(timeline)}</div>
                     <progress id="ride-progress" max="1" value="0" aria-label="Workout progress" ${timeline ? '' : 'hidden'}></progress>
                     <div class="interval-context"><span id="ride-position-label"></span><strong id="ride-next"></strong></div>
                 </section>
                 <div class="ride-metrics">
-                    <div class="ride-metric primary"><span class="ride-metric-label">Live power</span>
-                        <div class="ride-live-value"><strong id="ride-power">--</strong><small>W</small></div>
-                        <div class="ride-target-row"><span>Target</span><b id="ride-target">--</b><small>W</small>
-                            <span id="ride-power-state" class="ride-power-state" role="status">Waiting for power</span></div></div>
+                    <div class="ride-metric primary"><span class="ride-metric-label">${run ? 'Live pace' : 'Live power'}</span>
+                        <div class="ride-live-value"><strong id="ride-power">--</strong><small>${run ? paceUnit : 'W'}</small></div>
+                        <div class="ride-target-row"><span>Target</span><b id="ride-target">--</b><small>${run ? paceUnit : 'W'}</small>
+                            <span id="ride-power-state" class="ride-power-state" role="status">${run ? 'Waiting for speed' : 'Waiting for power'}</span></div></div>
                     <div class="ride-metric countdown"><span class="ride-metric-label">Interval left</span>
                         <strong id="ride-countdown">--</strong><span id="ride-interval"></span></div>
                     <div class="ride-metric"><span id="ride-cadence-label" class="ride-metric-label">Cadence</span><div id="ride-cadence-prescription" hidden><strong id="ride-cadence-target"></strong><small id="ride-cadence-unit">rpm</small></div>
@@ -822,11 +833,13 @@ export async function launchPlatform(root) {
                     <div class="ride-devices--head"><h3>Devices &amp; trainer</h3>
                         <button type="button" class="secondary" data-ride-devices>Close</button></div>
                     <div class="ride-sensors">${deviceButtons()}</div>
-                    <div class="ride-adjust"><label>Trainer mode<select id="ride-mode"><option value="erg">ERG</option>
+                    <div class="ride-adjust" ${run ? 'hidden' : ''}><label>Trainer mode<select id="ride-mode"><option value="erg">ERG</option>
                         <option value="resistance">Resistance</option><option value="sim">Slope</option></select></label>
                         <button class="secondary" data-action="target-down" aria-label="Decrease current target">-</button>
                         <span id="ride-adjust-value"></span><button class="secondary" data-action="target-up" aria-label="Increase current target">+</button></div>
-                    <p class="muted" id="ride-recovery">${db.elapsed ? 'Ride recovered on this device. Reconnect sensors and pedal to resume.' : 'Connect a trainer and sensors, then pedal to start. Pauses after 5 seconds without pedaling.'}</p>
+                    <p class="muted" id="ride-recovery">${run
+                        ? 'Follow the pace target on your treadmill; the workout advances on time. Connect a speed sensor and run to start. Pauses after 5 seconds without movement.'
+                        : db.elapsed ? 'Ride recovered on this device. Reconnect sensors and pedal to resume.' : 'Connect a trainer and sensors, then pedal to start. Pauses after 5 seconds without pedaling.'}</p>
                 </div>
                 <p class="ride-library-link">${link('library', 'Choose a workout')}</p>
             </div>
@@ -1359,19 +1372,36 @@ export async function launchPlatform(root) {
         const cadence = finished ? null : running && db.cadenceTarget > 0 ? db.cadenceTarget : step?.cadence;
         const cadenceTarget = Number.isFinite(cadence) && cadence > 0 ? cadence : null;
         const connected = metric => !db.connectedDevices || db.connectedDevices[db.sources?.[metric]] === true;
+        const run = isRunWorkout(db.workout);
+        const profile = coachingData()?.profile;
+        const unitSystem = profile?.unitSystem || 'metric';
+        const thresholdPace = profile?.thresholdPace;
         const livePower = connected('power') && Number.isFinite(db.power1s) ? db.power1s : null;
+        const livePace = run && connected('speed') && Number.isFinite(db.speed) && db.speed > 0 ? 1000 / db.speed : null;
         const target = finished || step?.power == null ? null
-            : running ? db.powerTarget : targetPower(step.power, db.ftp);
+            : running && !run ? db.powerTarget : targetPower(step.power, db.ftp);
         const targetWatts = Number.isFinite(target) && target > 0 ? target : null;
+        const targetPace = !run || finished || step?.power == null || !(thresholdPace > 0) ? null
+            : paceForIntensity(thresholdPace, step.power);
         const targetZone = ridePowerZone(targetWatts, db.ftp);
         const delta = livePower != null && targetWatts != null ? Math.round(livePower - targetWatts) : null;
         const tolerance = targetWatts == null ? 0 : Math.max(5, targetWatts * 0.03);
         const powerState = delta == null ? 'Waiting for power' : Math.abs(delta) <= tolerance
             ? 'On target' : delta < 0 ? `${Math.abs(delta)} W low` : `${delta} W high`;
+        const paceDelta = livePace != null && targetPace != null ? Math.round(livePace - targetPace) : null;
+        const paceTolerance = targetPace == null ? 0 : Math.max(5, targetPace * 0.03);
+        const paceUnit = unitSystem === 'imperial' ? 'mi' : 'km';
+        const paceState = paceDelta == null ? 'Waiting for speed' : Math.abs(paceDelta) <= paceTolerance
+            ? 'On target' : paceDelta > 0 ? `${paceDelta} s/${paceUnit} slow` : `${-paceDelta} s/${paceUnit} fast`;
         const values = {
-            power: livePower == null ? '--' : number(livePower),
-            target: targetWatts == null ? '--' : number(targetWatts),
-            'power-state': powerState,
+            power: run ? (livePace == null ? '--' : formatPace(livePace, unitSystem))
+                : livePower == null ? '--' : number(livePower),
+            target: run
+                ? targetPace != null ? formatPace(targetPace, unitSystem)
+                    : !finished && step?.power != null ? `${Math.round(step.power * 100)}%`
+                    : '--'
+                : targetWatts == null ? '--' : number(targetWatts),
+            'power-state': run ? paceState : powerState,
             countdown: time(finished ? 0 : running || !timeline ? db.lapTime : timeline.intervals[db.intervalIndex]?.duration),
             cadence: connected('cadence') ? number(db.cadence) : '--',
             'cadence-label': cadenceTarget == null ? 'Cadence' : 'Cadence target',
@@ -1379,13 +1409,18 @@ export async function launchPlatform(root) {
             'cadence-unit': cadenceTarget == null ? '' : 'rpm',
             hr: connected('heartRate') && db.heartRate > 0 ? number(db.heartRate) : '--',
             interval: intervals.length ? `Interval ${Math.min(intervals.length, db.intervalIndex + 1)} / ${intervals.length}` : 'Free ride',
-            next: !finished && nextStep ? `Next: ${time(next.duration)} / ${nextStep.power == null ? 'No power target' : `${number(targetPower(nextStep.power, db.ftp))} W`}${nextStep.cadence > 0 ? ` / ${number(nextStep.cadence)} rpm` : ''}` : 'No next interval',
+            next: !finished && nextStep ? `Next: ${time(next.duration)} / ${run
+                ? nextStep.power == null ? 'No pace target'
+                    : thresholdPace > 0 ? formatPace(paceForIntensity(thresholdPace, nextStep.power), unitSystem)
+                    : `${Math.round(nextStep.power * 100)}% of threshold speed`
+                : nextStep.power == null ? 'No power target' : `${number(targetPower(nextStep.power, db.ftp))} W`}${nextStep.cadence > 0 ? ` / ${number(nextStep.cadence)} rpm` : ''}` : 'No next interval',
             remaining: duration ? time(remaining) : '--',
             'position-label': duration ? `${time(position)} / ${time(duration)}` : 'Free ride',
             status: db.workoutStatus === 'done' ? 'Workout complete - finish to save'
-                : db.watchStatus === 'started' ? 'Riding'
-                    : db.watchStatus === 'paused' ? 'Paused · pedal to resume' : 'Pedal to start',
-            'adjust-value': db.mode === 'erg' ? `${number(db.powerTarget)} W` : db.mode === 'resistance'
+                : db.watchStatus === 'started' ? run ? 'Running' : 'Riding'
+                    : db.watchStatus === 'paused' ? run ? 'Paused · run to resume' : 'Paused · pedal to resume'
+                        : run ? 'Run to start' : 'Pedal to start',
+            'adjust-value': run ? '' : db.mode === 'erg' ? `${number(db.powerTarget)} W` : db.mode === 'resistance'
                 ? `${number(db.resistanceTarget)}% resistance` : `${number(db.slopeTarget, 1)}% slope`,
         };
         Object.entries(values).forEach(([key, value]) => {
@@ -1416,7 +1451,7 @@ export async function launchPlatform(root) {
             active.setAttribute('x', interval ? interval.start / duration * 1000 : 0);
             active.setAttribute('width', interval && !finished ? interval.duration / duration * 1000 : 0);
             root.querySelector('#ride-profile').setAttribute('aria-label',
-                `Workout target power profile. Position ${time(position)} of ${time(duration)}.`);
+                `Workout target ${run ? 'pace' : 'power'} profile. Position ${time(position)} of ${time(duration)}.`);
         }
         const mode = root.querySelector('#ride-mode');
         if(mode && document.activeElement !== mode) mode.value = db.mode;
@@ -1459,7 +1494,7 @@ export async function launchPlatform(root) {
             return;
         }
         const libraryField = {
-            'workout-category': 'category', 'workout-type': 'type',
+            'workout-category': 'category', 'workout-type': 'type', 'workout-sport': 'sport',
             'workout-duration': 'duration', 'workout-sort': 'sort',
         }[event.target.id];
         if(libraryField) {
@@ -2075,9 +2110,7 @@ export async function launchPlatform(root) {
                 if(workout.coachingWorkoutId) {
                     const planned = data?.plan?.workouts.find(w => w.id === workout.coachingWorkoutId);
                     const blocked = !planned ? 'This coach session is no longer in your plan. Open the calendar to pick a current session.'
-                        : planned.sport === 'running'
-                            ? 'Runs are not played on the trainer. Follow the pace guide in the calendar or export the ZWO to your watch.'
-                            : startBlocker(data, planned);
+                        : startBlocker(data, planned);
                     if(blocked) throw new Error(blocked);
                     const previous = db.workout;
                     xf.dispatch('ui:coaching:select', workout);
@@ -2098,6 +2131,7 @@ export async function launchPlatform(root) {
                 if(db.watchStatus === 'started') xf.dispatch('ui:watchPause');
                 xf.dispatch('ui:watchStop');
             } else if(action === 'target-up' || action === 'target-down') {
+                if(isRunWorkout(db.workout)) return;
                 const target = db.mode === 'erg' ? 'power' : db.mode === 'resistance' ? 'resistance' : 'slope';
                 xf.dispatch(`ui:${target}-target-${action === 'target-up' ? 'inc' : 'dec'}`);
             } else if(action === 'test-connection') {
@@ -2229,7 +2263,7 @@ export async function launchPlatform(root) {
     });
     xf.sub('action:planned', () => { if(ready && route === 'dashboard') render(); });
     xf.sub('db:workouts', () => { if(ready && route === 'library') render(); });
-    for(const key of ['elapsed', 'lapTime', 'power1s', 'powerTarget', 'cadence', 'cadenceTarget', 'heartRate', 'watchStatus',
+    for(const key of ['elapsed', 'lapTime', 'power1s', 'powerTarget', 'cadence', 'cadenceTarget', 'heartRate', 'watchStatus', 'speed',
         'workoutStatus', 'intervalIndex', 'stepIndex', 'workoutTextEvent', 'mode', 'resistanceTarget', 'slopeTarget', 'sources']) xf.sub(`db:${key}`, updateRide);
     for(const key of ['elapsed', 'watchStatus', 'workout']) xf.sub(`db:${key}`, updateRideBanner);
     for(const key of ['workout', 'ftp']) xf.sub(`db:${key}`, () => { if(ready && route === 'player') render(); });
