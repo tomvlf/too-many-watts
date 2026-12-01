@@ -183,6 +183,7 @@ dirty master.
 | `master` (uncommitted) | Agent ecosystem (`.github/agents/`, `.github/skills/`, `scripts/agent-route.mjs`) | Automatic agent/skill picking: `dispatcher` agent, `routing.json`, 11 domain skills, `npm run route` | open |
 | `master` (uncommitted) | Documentation (AGENTS.md routing table, `doc/`, CODEOWNERS, HANDOVER.md) | 2026-11-30 documentation audit fixes: retired-alias note, backup settings list, audit inventory/registry, test counts | open |
 | `feat/agentic-auto-pick` | Docs/governance (Agent Ecosystem, llms.txt, pointer files) | Auto agent/skill picking: dispatcher agent, `.github/agents/routing.json` + `npm run route` (`scripts/agent-route.mjs`), 11 domain skills, `test/agentic/routing.test.js` contract test | open |
+| `fix/failed-deploy` | Docker/CI | Reproduce and repair the failed master image-build gate without weakening release checks | open |
 
 ## Architecture Implementation Status
 
