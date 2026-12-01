@@ -481,10 +481,6 @@ export async function launchPlatform(root) {
                     : html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start training</button>
                         ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View training', 'button secondary')}`, snapshot);
         }
-        if(daily.status === 'review') {
-            return todayCard('Check in before training', escape(title), escape(reason),
-                link('coach', 'Adapt your week', 'button'), snapshot);
-        }
         if(daily.status === 'rest') {
             return todayCard('Recovery today', escape(title), escape(reason),
                 daily.canTrainNow
@@ -494,8 +490,11 @@ export async function launchPlatform(root) {
         }
         if(!data?.goal && !data?.plan) return todayCard('Ready when you are', 'Make today count.',
             'Start a focused ride in one click, or give Coach a goal and let it build the path ahead.', unconfiguredActions);
-        return todayCard(daily.status === 'unknown' ? 'Evidence needed' : 'Your training', escape(title), escape(reason),
-            html`${link('library', 'Choose a workout', 'button')}${link('coach', 'Open Coach', 'button secondary')}`, snapshot);
+        const rideAction = data?.profile?.sport === 'running'
+            ? link('library', 'Choose a workout', 'button')
+            : html`<button type="button" data-action="train-now">Just ride</button>`;
+        return todayCard('Your training', escape(title), escape(reason),
+            html`${rideAction}${link('coach', 'Open Coach', 'button secondary')}`, snapshot);
     };
     function dashboard(data) {
         if(!data) return card('Training data unavailable', html`<p>${coachingError || 'Your local training data has not loaded.'}</p>
@@ -1095,8 +1094,8 @@ export async function launchPlatform(root) {
                     </select>`, {for: 'color-scheme', helpId: 'color-scheme-help'})}
                 ${settingsRow('Interactive maps', 'Opt-in. Activity routes then render on a pannable map. Off by default: no map code or tiles are loaded until you enable it. Saved and backed up with your other local settings.',
                     html`<input type="checkbox" id="maps-interactive" ${db.maps?.interactive ? 'checked' : ''}>`, {for: 'maps-interactive', helpId: 'maps-interactive-help'})}
-                ${settingsRow('Map tile URL', 'Optional tile URL served from this app’s own origin, for example /tiles/{z}/{x}/{y}.png (self-hosted tiles). Leave empty to draw routes without tiles and without any network request. Third-party tile hosts are blocked by the app’s Content-Security-Policy, so no outside server ever sees where you ride.',
-                    html`<input type="url" id="maps-tile-url" class="settings-text" inputmode="url" placeholder="https://…/{z}/{x}/{y}.png" value="${db.maps?.tileLayerUrl ?? ''}">`, {for: 'maps-tile-url', helpId: 'maps-tile-url-help'})}
+                ${settingsRow('Map tile URL', 'Defaults to the OpenStreetMap standard tiles (© OpenStreetMap contributors, linked on the map). You can also use tiles served from this app’s own origin, for example /tiles/{z}/{x}/{y}.png. Leave empty to draw routes without tiles and without any network request. Other third-party tile hosts are blocked by the app’s Content-Security-Policy.',
+                    html`<input type="url" id="maps-tile-url" class="settings-text" inputmode="url" placeholder="https://tile.openstreetmap.org/{z}/{x}/{y}.png" value="${db.maps?.tileLayerUrl ?? ''}">`, {for: 'maps-tile-url', helpId: 'maps-tile-url-help'})}
             `)}
             ${settingsGroup('settings-devices', 'Devices', 'devices', devicesGroup())}
             ${settingsGroup('settings-intervals', 'Intervals.icu', 'integration', integrationView())}

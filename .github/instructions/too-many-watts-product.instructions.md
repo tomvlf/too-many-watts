@@ -10,12 +10,11 @@ description: Too Many Watts product, domain, accessibility, and brand standards
 - The application is browser-only. No account server or server-side Coach is introduced.
 - A workout is a recipe. An activity is a record. A session is in-progress ride state.
 - A saved recording, Coach handoff, and provider upload are separate outcomes.
-- Missing evidence remains unavailable; it is not zero, rest, readiness clearance, or proof of completion.
+- Missing evidence remains unavailable; it is not zero, rest, or proof of completion.
 
 ## Training Semantics
 
 - Preserve cycling/running unit distinctions and Coach provenance/confidence.
-- Do not present heuristic readiness or load results as medical clearance.
 - Keep built-in workout IDs stable and append recipes.
 - Preserve zone, pace, duration, distance, FTP, threshold and RPE conversions.
 

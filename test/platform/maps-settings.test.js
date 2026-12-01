@@ -22,8 +22,8 @@ jest.mock('../../src/coaching/service.js', () => ({
 describe('maps settings handler', () => {
     beforeEach(() => window.localStorage.clear());
 
-    test('db starts with interactive maps off and no tile URL', () => {
-        expect(db.maps).toEqual({interactive: false, tileLayerUrl: ''});
+    test('db starts with interactive maps off and the OpenStreetMap default tile URL', () => {
+        expect(db.maps).toEqual({interactive: false, tileLayerUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'});
     });
 
     test('a full payload is accepted, applied to db and persisted', () => {

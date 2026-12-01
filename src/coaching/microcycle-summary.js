@@ -18,13 +18,14 @@ export const visibleCoachText = value => {
 };
 
 /**
- * Select today's existing planned session and explain whether it remains actionable.
+ * Select today's existing planned session and present it as startable. Readiness evidence is
+ * appended as context, never as a gate: the plan is already adapted to the recorded history.
  *
  * @param {object} [input] - Recommendation inputs.
  * @param {object} input.data - Current Coach data.
  * @param {object} [input.state] - Latest athlete-state snapshot.
  * @param {string} [input.now] - ISO timestamp used to resolve the local day.
- * @returns {object} Conservative action recommendation, including explicit setup or evidence fallbacks.
+ * @returns {object} Today recommendation, including explicit setup or evidence fallbacks.
  */
 export function todayRecommendation({data, state = data?.snapshots?.at(-1), now = new Date().toISOString()} = {}) {
     const day = localDay(now, data?.profile?.timeZone || 'UTC');
@@ -55,18 +56,9 @@ export function todayRecommendation({data, state = data?.snapshots?.at(-1), now 
             reason: visibleCoachText(`${recentLoad}. This rest is chosen from your recent training, current recovery signals and active goal; no missed work or catch-up is added.`),
             snapshotDate: state.date, canTrainNow: sportOf(data.profile) === 'cycling'};
     }
-    if(state.sufficiency !== 'supported' || readiness.status === 'monitor') {
-        return {day, status: 'review', session, title: 'Check in before training',
-            reason: `${readiness.reason} Evidence is limited; this is monitoring guidance, not training clearance.`,
-            snapshotDate: state.date};
-    }
-    if(readiness.status === 'caution' && session.role !== 'recovery' && session.family !== 'recovery') {
-        return {day, status: 'review', session, title: 'Check in before training',
-            reason: `${readiness.reason} Adapt the next seven days before starting this session.`,
-            snapshotDate: state.date};
-    }
+    const note = readiness.reason ? ` ${readiness.reason}` : '';
     return {day, status: 'planned', session, title: session.title,
-        reason: session.description || session.reason || 'This is today’s existing planned session.',
+        reason: `${session.description || session.reason || 'This is today’s existing planned session.'}${note}`,
         snapshotDate: state.date};
 }
 

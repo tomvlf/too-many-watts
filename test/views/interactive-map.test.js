@@ -4,11 +4,13 @@
  * Tests for the opt-in interactive Leaflet map (src/views/interactive-map.js). Leaflet is
  * mocked because jsdom has no layout engine; the invariants under test are which Leaflet calls
  * the module makes — above all that no tile layer (and so no network request) is created unless
- * the stored tile URL is a valid https: URL — plus the SVG fallback when the chunk cannot load.
+ * the stored tile URL is a valid https: URL on this origin or an OpenStreetMap tile host — plus
+ * the SVG fallback when the chunk cannot load.
  */
 import {
-    isValidTileLayerUrl, attributionForTileUrl, mapInitOptions, sanitizeRoutePoints,
-    mountInteractiveMap, renderRouteFallback, initInteractiveMaps,
+    isValidTileLayerUrl, isOpenStreetMapHost, attributionForTileUrl, mapInitOptions,
+    sanitizeRoutePoints, mountInteractiveMap, renderRouteFallback, initInteractiveMaps,
+    DEFAULT_TILE_LAYER_URL,
 } from '../../src/views/interactive-map.js';
 
 const mockMapInstance = {fitBounds: jest.fn(), zoomIn: jest.fn(), zoomOut: jest.fn()};
@@ -41,13 +43,15 @@ beforeEach(() => {
 });
 
 describe('isValidTileLayerUrl', () => {
-    test('accepts only same-origin URLs over https (or localhost in dev)', () => {
-        // The production CSP allows tiles only from this app's own origin.
+    test('accepts same-origin URLs and OpenStreetMap tile hosts over https (or localhost in dev)', () => {
+        // The production CSP allows img-src 'self' plus the openstreetmap.org tile hosts.
         expect(isValidTileLayerUrl(`${location.origin}/tiles/{z}/{x}/{y}.png`)).toBe(true);
         expect(isValidTileLayerUrl('/tiles/{z}/{x}/{y}.png')).toBe(true);
         expect(isValidTileLayerUrl('  /tiles/{z}/{x}/{y}.png  ')).toBe(true);
         expect(isValidTileLayerUrl('http://localhost:1234/tiles/{z}/{x}/{y}.png')).toBe(location.origin === 'http://localhost:1234');
-        expect(isValidTileLayerUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png')).toBe(false);
+        expect(isValidTileLayerUrl(DEFAULT_TILE_LAYER_URL)).toBe(true);
+        expect(isValidTileLayerUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png')).toBe(true);
+        expect(isValidTileLayerUrl('https://a.tile.openstreetmap.org/{z}/{x}/{y}.png')).toBe(true);
         expect(isValidTileLayerUrl('https://tiles.example.org/{z}/{x}/{y}.png')).toBe(false);
         expect(isValidTileLayerUrl('')).toBe(false);
         expect(isValidTileLayerUrl('   ')).toBe(false);
@@ -58,6 +62,19 @@ describe('isValidTileLayerUrl', () => {
         expect(isValidTileLayerUrl('not a url')).toBe(false);
         expect(isValidTileLayerUrl('/tiles/no-template.png')).toBe(false);
         expect(isValidTileLayerUrl('//tile.example.org/{z}/{x}/{y}.png')).toBe(false);
+        // Look-alike hosts must never pass the openstreetmap.org allowlist.
+        expect(isValidTileLayerUrl('https://evilopenstreetmap.org/{z}/{x}/{y}.png')).toBe(false);
+        expect(isValidTileLayerUrl('https://tile.openstreetmap.org.evil.example/{z}/{x}/{y}.png')).toBe(false);
+    });
+});
+
+describe('isOpenStreetMapHost', () => {
+    test('matches only exact openstreetmap.org hosts', () => {
+        expect(isOpenStreetMapHost('openstreetmap.org')).toBe(true);
+        expect(isOpenStreetMapHost('tile.openstreetmap.org')).toBe(true);
+        expect(isOpenStreetMapHost('TILE.OpenStreetMap.ORG')).toBe(true);
+        expect(isOpenStreetMapHost('evilopenstreetmap.org')).toBe(false);
+        expect(isOpenStreetMapHost('openstreetmap.org.evil.example')).toBe(false);
     });
 });
 
@@ -115,8 +132,19 @@ describe('mountInteractiveMap', () => {
         expect(container.querySelector('.interactive-map-attribution').textContent).toBe(`Map tiles: ${location.host}`);
     });
 
-    test('never creates a tile layer for third-party, http or malformed URLs', async () => {
-        for(const tileLayerUrl of ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', 'http://tiles.example.org/{z}/{x}/{y}.png', 'javascript:alert(1)', 'nope', '//cdn.example.org/{z}/{x}/{y}.png', '/tiles/missing-template.png']) {
+    test('adds an OpenStreetMap tile layer for the default OSM URL and links the OSM attribution', async () => {
+        const container = document.createElement('div');
+        await mountInteractiveMap(container, {...PAYLOAD, tileLayerUrl: DEFAULT_TILE_LAYER_URL});
+        expect(mockTileLayer).toHaveBeenCalledTimes(1);
+        expect(mockTileLayer.mock.calls[0][0]).toBe(DEFAULT_TILE_LAYER_URL);
+        expect(mockTileLayer.mock.calls[0][1]).toMatchObject({attribution: '© OpenStreetMap contributors'});
+        const attribution = container.querySelector('.interactive-map-attribution');
+        expect(attribution.textContent).toBe('© OpenStreetMap contributors');
+        expect(attribution.querySelector('a').getAttribute('href')).toBe('https://www.openstreetmap.org/copyright');
+    });
+
+    test('never creates a tile layer for other third-party, http or malformed URLs', async () => {
+        for(const tileLayerUrl of ['https://tiles.example.org/{z}/{x}/{y}.png', 'http://tile.openstreetmap.org/{z}/{x}/{y}.png', 'https://tile.openstreetmap.org.evil.example/{z}/{x}/{y}.png', 'http://tiles.example.org/{z}/{x}/{y}.png', 'javascript:alert(1)', 'nope', '//cdn.example.org/{z}/{x}/{y}.png', '/tiles/missing-template.png']) {
             jest.clearAllMocks();
             const container = document.createElement('div');
             await mountInteractiveMap(container, {...PAYLOAD, tileLayerUrl});
