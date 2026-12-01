@@ -15,6 +15,8 @@
     --tmw-navy-soft: #0b1f33;
     --tmw-blue: #1265ff;
     --tmw-cyan: #00c8f8;
+    /* Focus ring: electric blue on light surfaces (>=3:1), cyan on dark schemes (schemes.css). */
+    --tmw-focus-ring: var(--tmw-blue);
     --tmw-slate: #53687a;
     --tmw-paper: #f4f7fa;
     --tmw-white: #ffffff;
@@ -135,8 +137,18 @@ body.platform-app::before {
 
 #platform :focus-visible,
 .library-import:focus-within {
-    outline: 3px solid var(--tmw-cyan);
+    outline: 3px solid var(--tmw-focus-ring);
     outline-offset: 3px;
+}
+
+/*
+ * #route-title and #main-content carry tabindex="-1" and receive programmatic focus on
+ * route changes so screen readers announce the new page. They are not interactive, so
+ * the ring stays hidden for them; every real control above keeps the visible ring.
+ */
+#platform #route-title:focus,
+#platform #main-content:focus {
+    outline: none;
 }
 
 #platform input,
@@ -257,8 +269,8 @@ body.platform-app::before {
     color: var(--tmw-nav-bottom);
     padding: 20px 12px 0;
     border-top: 1px solid var(--tmw-nav-line);
-    letter-spacing: .08em;
-    text-transform: uppercase;
+    letter-spacing: .02em;
+    text-transform: none;
 }
 
 #platform .sidebar .app-versions {
@@ -388,6 +400,7 @@ body.platform-app::before {
     font-weight: 850;
     letter-spacing: -.05em;
     line-height: 1.05;
+    text-wrap: balance;
 }
 
 #platform .overview-today-copy {
@@ -598,6 +611,7 @@ body.platform-app::before {
     color: var(--tmw-strong);
     font-size: clamp(28px, 3.6vw, 44px);
     font-weight: 850;
+    text-wrap: balance;
     letter-spacing: -.05em;
 }
 
@@ -2081,6 +2095,10 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
         align-items: stretch;
         padding: 22px 20px;
     }
+    /* In the column layout the row-era 380px flex-basis becomes a vertical gap; size to content. */
+    .overview-today-main {
+        flex: 0 0 auto;
+    }
     #platform .overview-today .hero-title {
         max-width: none;
         margin-bottom: 8px;
@@ -2131,6 +2149,14 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: #b43a12; }
         border-color: var(--platform-border);
         border-radius: 14px;
         background: var(--tmw-card);
+    }
+    /* The calendar's month overview is a plain collapsible row on mobile, not another card. */
+    .mobile-app #legacy-slot .training-calendar .mobile-details {
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        padding: 0;
+        margin: 0 0 4px;
     }
     .mobile-app #legacy-slot .training-calendar--day {
         border-color: var(--platform-border);
@@ -2319,8 +2345,6 @@ body[data-route="settings"] #platform .settings-group--head {
     font-weight: 780;
     letter-spacing: -.03em;
 }
-
-body[data-route="settings"] #platform .settings-group--head:focus { outline: none; }
 
 body[data-route="settings"] #platform .settings-group--icon {
     display: grid;

@@ -83,6 +83,28 @@ input[type=number]::-webkit-outer-spin-button {
 }
 /* END Reset */
 
+/*
+ * Base focus fallback for legacy components outside #platform (which re-themes focus in
+ * platform.css/cyberpunk.css with higher specificity). The reset above removes outlines,
+ * so keyboard focus needs a replacement everywhere; tabindex="-1" targets are programmatic
+ * only and stay excluded.
+ */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 2px solid #87cfff;
+    outline-offset: 2px;
+}
+
+/* Remove the double-tap zoom delay on interactive elements without disabling page zoom. */
+a, button, input, select, textarea, summary {
+    touch-action: manipulation;
+}
+
 /* Defaults */
 html {
     font-size: 10px;
@@ -130,8 +152,8 @@ input[type="number"] {
 
     border: 1px solid var(--border-color);
     border-radius: 3px;
-    webkit-transition: all 0.2s ease-in-out 0s;
-    transition: all 0.2s ease-in-out 0s;
+    webkit-transition: background-color 0.2s ease-in-out 0s, border-color 0.2s ease-in-out 0s, color 0.2s ease-in-out 0s;
+    transition: background-color 0.2s ease-in-out 0s, border-color 0.2s ease-in-out 0s, color 0.2s ease-in-out 0s;
 }
 
 .btn:hover {
@@ -154,8 +176,8 @@ input[type="number"] {
 
     border: 1px solid var(--border-color);
     border-radius: 3px;
-    webkit-transition: all 0.2s ease-in-out 0s;
-    transition: all 0.2s ease-in-out 0s;
+    webkit-transition: background-color 0.2s ease-in-out 0s, border-color 0.2s ease-in-out 0s, color 0.2s ease-in-out 0s;
+    transition: background-color 0.2s ease-in-out 0s, border-color 0.2s ease-in-out 0s, color 0.2s ease-in-out 0s;
 }
 
 .file-btn {
@@ -510,8 +532,8 @@ svg {
     width: 100%;
     min-height: 110vh;
     padding-bottom: 12em;
-    -webkit-transition: all 0.2s ease-in-out 0s;
-    transition: all 0.2s ease-in-out 0s;
+    -webkit-transition: background-color 0.2s ease-in-out 0s, border-color 0.2s ease-in-out 0s, color 0.2s ease-in-out 0s;
+    transition: background-color 0.2s ease-in-out 0s, border-color 0.2s ease-in-out 0s, color 0.2s ease-in-out 0s;
 }
 
 .page {
