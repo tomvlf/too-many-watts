@@ -13,10 +13,8 @@ import { ControlMode, } from './ble/enums.js';
 import { TimerStatus, EventType, } from './activity/enums.js';
 import { stopRide } from './activity/stop.js';
 import { evaluatePedalState } from './activity/pedal.js';
-import { trustedScriptURL } from './html.js';
-
-// const timer = new Worker('./timer.js');
-const timer = new Worker(trustedScriptURL(new URL('./timer.js', import.meta.url)), {type: 'module'});
+import { isRunWorkout } from './coaching/running.js';
+import { timer } from './timer-worker.js';
 
 /**
  * Keep the current ride clock, interval position and automatic pause/start counters. Constructor
@@ -28,6 +26,8 @@ class Watch {
         this.elapsed          = 0;
         this.lapTime          = 0;
         this.stepTime         = 0;
+        this.elapsedBase      = 0;
+        this.startStamp       = 0;
 
         this.intervalIndex    = 0;
         this.stepIndex        = 0;
@@ -44,6 +44,8 @@ class Watch {
         this.intervals         = [];
         this.textEvents        = [];
         this.textEvent         = '';
+        this.runMode           = false;
+        this.speed             = 0;
         this.workoutType       = "workout";
         this.autoStartCounter  = 3;
         this.autoPauseCounter  = 0;
@@ -60,7 +62,12 @@ class Watch {
         const self = this;
 
         // Data subs
-        xf.sub('db:elapsed',       elapsed => { self.elapsed       = elapsed; });
+        xf.sub('db:elapsed',       elapsed => {
+            self.elapsed = elapsed;
+            // While the clock is not running (after a stop or a session restore) the announced
+            // value is the accumulated base the wall clock resumes from.
+            if(!self.isStarted()) self.elapsedBase = elapsed;
+        });
         xf.sub('db:lapTime',          time => { self.lapTime       = time; });
         xf.sub('db:stepTime',         time => { self.stepTime      = time; });
         xf.sub('db:intervalDuration', time => { self.lapDuration   = time; });
@@ -86,6 +93,7 @@ class Watch {
         xf.sub('db:workout',       workout => {
             self.intervals  = workout.intervals;
             self.textEvents = flattenMessages(self.intervals);
+            self.runMode    = isRunWorkout(workout);
             if(workout.meta.category?.toLowerCase().includes("test")) {
                 self.workoutType = "test";
                 // force turn off auto pausing for Test Category workouts
@@ -97,8 +105,21 @@ class Watch {
             self.dispatchTextEvent();
         });
         xf.sub('db:power1s', self.onPower1s.bind(this));
+        xf.sub('db:speed', speed => { self.speed = speed; });
         xf.sub('db:sources', self.onSources.bind(this));
-        timer.addEventListener('message', self.onTick.bind(self));
+        timer.addEventListener('message', e => {
+            // Ticks carry a wall-clock timestamp; fall back to now for a legacy plain tick.
+            const ts = (e.data && exists(e.data.ts)) ? e.data.ts : Date.now();
+            self.onTick(ts);
+        });
+        // Resync the wall clock as soon as the tab becomes visible again after throttling.
+        if(typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', () => {
+                if(document.visibilityState === 'visible' && self.isStarted()) {
+                    timer.postMessage('sync');
+                }
+            });
+        }
 
         // UI subs
         xf.sub('ui:workoutStart', e => { self.startWorkout();   });
@@ -149,8 +170,10 @@ class Watch {
      * after five consecutive zero-power seconds.
      */
     onPower1s(power) {
+        // Run workouts have no trainer power; movement comes from the speed sensor instead.
+        const movement = this.runMode ? (Number.isFinite(this.speed) && this.speed > 0 ? 1 : 0) : power;
         const next = evaluatePedalState({
-            power,
+            power: movement,
             watchStatus: this.state,
             autoStart: this.autoStart,
             autoPause: this.autoPause,
@@ -178,6 +201,7 @@ class Watch {
         if(self.isStarted() && !self.isWorkoutStarted()) {
             self.pause();
         } else {
+            self.startStamp = Date.now();
             timer.postMessage('start');
             xf.dispatch('watch:started');
 
@@ -254,6 +278,7 @@ class Watch {
     resume() {
         const self = this;
         if(!self.isStarted()) {
+            self.startStamp = Date.now();
             timer.postMessage('start');
             xf.dispatch('watch:started');
 
@@ -270,6 +295,8 @@ class Watch {
     pause() {
         const self = this;
         this.autoPauseCounter = 0;
+        // Fold the wall-clock elapsed into the base before the ticks stop.
+        this.elapsedBase = this.wallElapsed(Date.now());
         timer.postMessage('pause');
         xf.dispatch('watch:paused');
 
@@ -286,6 +313,8 @@ class Watch {
         const self = this;
         if(self.isStarted() || self.isPaused()) {
             timer.postMessage('stop');
+            this.elapsedBase = 0;
+            this.startStamp  = 0;
 
             xf.dispatch('watch:event', {
                 timestamp: Date.now(),
@@ -317,9 +346,33 @@ class Watch {
      * Advance elapsed time, update the interval countdown, request a warning beep near its end and
      * move to the next step when needed.
      */
-    onTick() {
+    /**
+     * Wall-clock elapsed seconds: the accumulated base plus the whole seconds since the clock
+     * (re)started. Ticks only trigger this calculation; they never add time themselves, so a
+     * throttled or hidden tab cannot make the ride clock lag behind real time.
+     */
+    wallElapsed(ts) {
+        if(!this.isStarted()) return this.elapsed;
+        return this.elapsedBase + Math.max(0, Math.floor((ts - this.startStamp) / 1000));
+    }
+    /**
+     * Replay every whole elapsed second up to the tick's wall-clock timestamp. Normally that is
+     * one second; after a throttled or hidden tab it is a burst, and each second runs the regular
+     * per-second update so records, countdowns and step transitions stay exact.
+     */
+    onTick(ts = Date.now()) {
+        const self = this;
+        const wall = self.wallElapsed(ts);
+        for(let elapsed = self.elapsed + 1; elapsed <= wall; elapsed++) {
+            self.advanceSecond(elapsed);
+        }
+    }
+    /**
+     * Advance one elapsed second: countdowns, the interval warning beep, the elapsed announcement
+     * and the step change when the current step's time is used up.
+     */
+    advanceSecond(elapsed) {
         const self   = this;
-        let elapsed  = self.elapsed + 1;
         let lapTime  = self.lapTime;
         let stepTime = self.stepTime;
 
@@ -530,6 +583,11 @@ xf.reg('watch:stepIndex',     (index, db) => {
     const cadenceTarget  = db.workout.intervals[intervalIndex].steps[index].cadence;
     const distanceTarget = db.workout.intervals[intervalIndex].steps[index].distance;
 
+    // A run workout is pace-guided: the treadmill is not ERG-controlled, so no trainer commands.
+    if(isRunWorkout(db.workout)) {
+        xf.dispatch('ui:cadence-target-set', exists(cadenceTarget) ? cadenceTarget : 0);
+        return;
+    }
     if(exists(slopeTarget)) {
         xf.dispatch('ui:slope-target-set', slopeTarget);
         if(!equals(db.mode, ControlMode.sim)) {

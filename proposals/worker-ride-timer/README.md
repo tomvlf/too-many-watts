@@ -1,11 +1,13 @@
 # Worker-timed ride player: throttling investigation and prototype
 
-- **Status:** research + prototype (not wired into `src/`)
+- **Status:** implemented on branch `feat/wall-clock-ride-timer` (see
+  `implementation-plan.md`); full suite, coverage ratchet and build green.
 - **Date:** 2026-06-24
 - **Motivation:** the polarized.cc comparison (`proposals/polarized-cc-comparison/`)
   flagged their "worker-timed player that holds intervals with the tab in the
   background" as worth checking against TMW's timer under tab throttling.
-- **Artifacts:** `probe/timer-probe.html` (side-by-side timer strategies),
+- **Artifacts:** `implementation-plan.md` (detailed change/test plan),
+  `probe/timer-probe.html` (side-by-side timer strategies),
   `probe/measure.mjs` (visible/hidden measurement, Playwright),
   `probe/measure-freeze.mjs` (CDP lifecycle-freeze worst case),
   `probe/timer-v2-worker.js` (prototype drift-corrected worker),
