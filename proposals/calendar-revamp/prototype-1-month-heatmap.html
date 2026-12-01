@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMW calendar prototype 1 — month heatmap + day drawer</title>
+<!--
+  Prototype 1: "Month heatmap". A month grid where each cell's background encodes the day's
+  total training load (density scale in brand cyan), with markers for planned (ring),
+  completed (zone-colored dot) and missed (red ring) entries. Clicking a day opens a drawer
+  on the right with that day's entries and actions. Inspiration: Strava training log month
+  view + GitHub contribution graph.
+-->
+<style>
+:root {
+    --navy: #071827; --ink: #0B1F33; --steel: #53687A; --blue: #1265FF; --cyan: #00C8F8;
+    --bg: #F4F7FA; --surface: #FFFFFF; --border: #D7E1E9;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 Inter, ui-sans-serif, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 16px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+header h1 { font-size: 18px; margin: 0; color: var(--navy); }
+header nav { margin-left: auto; display: flex; gap: 8px; }
+button { font: inherit; cursor: pointer; }
+.nav-btn { min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.nav-btn:hover { border-color: var(--blue); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px; max-width: 1100px; margin: 0 auto; }
+.calendar { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+.calendar h2 { margin: 0 0 12px; font-size: 16px; color: var(--navy); }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.dow { font-size: 11px; font-weight: 700; color: var(--steel); text-align: center; padding: 4px 0; text-transform: uppercase; letter-spacing: .06em; }
+.day { position: relative; aspect-ratio: 1; min-height: 56px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+    padding: 6px; text-align: left; display: flex; flex-direction: column; gap: 4px; }
+.day:hover { border-color: var(--blue); }
+.day.other-month { opacity: .38; }
+.day.today { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.day.selected { background: #EDF5FF; }
+.day .num { font-size: 12px; font-weight: 650; color: var(--ink); }
+.day .dots { display: flex; gap: 3px; margin-top: auto; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); }
+.dot.planned { background: transparent; border: 2px solid var(--blue); width: 6px; height: 6px; }
+.dot.missed { background: transparent; border: 2px solid #D72A1C; width: 6px; height: 6px; }
+.day .loadbar { height: 4px; border-radius: 2px; background: var(--cyan); }
+aside { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; align-self: start; position: sticky; top: 16px; }
+aside h2 { margin: 0 0 4px; font-size: 16px; color: var(--navy); }
+aside .sub { color: var(--steel); font-size: 13px; margin: 0 0 12px; }
+.entry { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; }
+.entry .name { font-weight: 650; color: var(--ink); }
+.entry .meta { color: var(--steel); font-size: 12px; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.badge.done { background: #E9F8EE; color: #1D6B38; }
+.badge.planned { background: #E9F2FF; color: #1A5BB8; }
+.badge.missed { background: #FFF1EA; color: #B43A12; }
+.actions { display: flex; gap: 8px; margin-top: 12px; }
+.primary { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font-weight: 650; }
+.secondary { min-height: 40px; padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); }
+.empty { color: var(--steel); padding: 18px 4px; }
+@media (max-width: 700px) {
+    main { grid-template-columns: 1fr; padding: 12px; }
+    aside { position: static; }
+    .day { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+    <h1>Calendar — month heatmap</h1>
+    <nav aria-label="Month navigation">
+        <button class="nav-btn" id="prev" type="button">‹ Previous</button>
+        <button class="nav-btn" id="today" type="button">Today</button>
+        <button class="nav-btn" id="next" type="button">Next ›</button>
+    </nav>
+</header>
+<main>
+    <section class="calendar" aria-label="Month grid">
+        <h2 id="month-label"></h2>
+        <div class="grid" id="dow"></div>
+        <div class="grid" id="grid" role="grid" aria-label="Days of the month"></div>
+    </section>
+    <aside aria-label="Selected day" aria-live="polite">
+        <h2 id="detail-title">Select a day</h2>
+        <p class="sub" id="detail-sub"></p>
+        <div id="detail-entries"></div>
+        <div class="actions" id="detail-actions" hidden>
+            <button class="primary" type="button" id="start-btn">Start workout</button>
+            <button class="secondary" type="button">Move</button>
+            <button class="secondary" type="button">Delete</button>
+        </div>
+    </aside>
+</main>
+<script src="mock-data.js"></script>
+<script>
+(function () {
+    const {days, today} = window.TMW_MOCK;
+    const U = window.TMW_UTILS;
+    const byDate = new Map(days.map(d => [d.date, d]));
+    let cursor = today.slice(0, 8) + '01';
+    let selected = today;
+
+    const grid = document.getElementById('grid');
+    const label = document.getElementById('month-label');
+    const detailTitle = document.getElementById('detail-title');
+    const detailSub = document.getElementById('detail-sub');
+    const detailEntries = document.getElementById('detail-entries');
+    const detailActions = document.getElementById('detail-actions');
+
+    for(const name of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+        const el = document.createElement('div');
+        el.className = 'dow';
+        el.textContent = name;
+        document.getElementById('dow').append(el);
+    }
+
+    function monthCells(month) {
+        const first = new Date(`${month}T00:00:00Z`);
+        const startDow = (first.getUTCDay() + 6) % 7; // Monday first
+        const cells = [];
+        for(let i = 0; i < startDow; i++) cells.push({date: U.addDays(month, i - startDow), other: true});
+        const daysInMonth = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate();
+        for(let d = 1; d <= daysInMonth; d++) cells.push({date: `${month.slice(0, 8)}${String(d).padStart(2, '0')}`, other: false});
+        while(cells.length % 7) cells.push({date: U.addDays(cells.at(-1).date, 1), other: true});
+        return cells;
+    }
+
+    function loadMax() {
+        return Math.max(1, ...days.map(U.dayLoad));
+    }
+
+    function render() {
+        label.textContent = U.monthLabel(cursor);
+        grid.textContent = '';
+        const max = loadMax();
+        for(const cell of monthCells(cursor)) {
+            const day = byDate.get(cell.date);
+            const load = day ? U.dayLoad(day) : 0;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'day' + (cell.other ? ' other-month' : '') + (cell.date === today ? ' today' : '') + (cell.date === selected ? ' selected' : '');
+            btn.dataset.day = cell.date;
+            btn.setAttribute('aria-label', `${U.dayLabel(cell.date)}, load ${load}` + (day && day.entries.length ? `, ${day.entries.length} entr${day.entries.length === 1 ? 'y' : 'ies'}` : ', rest'));
+            btn.innerHTML = `<span class="num">${+cell.date.slice(8)}</span>` +
+                (load ? `<span class="loadbar" style="width:${Math.round(load / max * 100)}%" aria-hidden="true"></span>` : '') +
+                `<span class="dots">${(day?.entries || []).map(e => `<span class="dot ${e.kind}" style="${e.kind === 'activity' ? `background:${window.TMW_MOCK.zoneColors[e.zone - 1] || 'var(--cyan)'}` : ''}" title="${e.name}"></span>`).join('')}</span>`;
+            btn.addEventListener('click', () => { selected = cell.date; render(); renderDetail(); });
+            grid.append(btn);
+        }
+    }
+
+    function renderDetail() {
+        const day = byDate.get(selected);
+        detailTitle.textContent = U.dayLabel(selected);
+        const load = day ? U.dayLoad(day) : 0;
+        detailSub.textContent = `${load ? `Load ${load}` : 'Rest day'}${day && day.entries.length ? ` · ${day.entries.length} entr${day.entries.length === 1 ? 'y' : 'ies'}` : ''}`;
+        detailEntries.textContent = '';
+        if(!day || !day.entries.length) {
+            const p = document.createElement('p');
+            p.className = 'empty';
+            p.textContent = selected > today ? 'Nothing planned. Schedule a workout from the library.' : 'No training recorded.';
+            detailEntries.append(p);
+        }
+        for(const e of day?.entries || []) {
+            const div = document.createElement('div');
+            div.className = 'entry';
+            const badge = e.kind === 'activity' ? 'done' : e.kind === 'missed' ? 'missed' : 'planned';
+            div.innerHTML = `<span class="badge ${badge}">${e.status === 'done' ? 'Completed' : e.status === 'missed' ? 'Missed' : 'Planned'}</span>
+                <span class="name"></span>
+                <span class="meta">${e.sport} · ${U.fmtDuration(e.durationMin)}${e.distanceKm ? ` · ${U.fmtDistance(e.distanceKm)}` : ''}${e.load ? ` · load ${e.load}` : ''} · ${e.source}</span>`;
+            div.querySelector('.name').textContent = e.name;
+            detailEntries.append(div);
+        }
+        detailActions.hidden = !(day && day.entries.some(e => e.status === 'scheduled'));
+    }
+
+    document.getElementById('prev').addEventListener('click', () => { cursor = U.addDays(cursor, -32).slice(0, 8) + '01'; render(); });
+    document.getElementById('next').addEventListener('click', () => { cursor = U.addDays(cursor, 32).slice(0, 8) + '01'; render(); });
+    document.getElementById('today').addEventListener('click', () => { cursor = today.slice(0, 8) + '01'; selected = today; render(); renderDetail(); });
+    document.getElementById('start-btn').addEventListener('click', () => { detailSub.textContent += ' — start would dispatch here'; });
+
+    render();
+    renderDetail();
+})();
+</script>
+</body>
+</html>

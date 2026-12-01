@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMW calendar prototype 6 — split rail (mini calendar + agenda + detail)</title>
+<!--
+  Prototype 6: "Split rail". A three-pane layout: slim month mini-calendar on the left for
+  navigation, a center agenda column (upcoming planned + recent history, grouped by day),
+  and a right-hand detail pane for the selected day. Closest to the current TMW layout, but
+  reorganized so planning and history each get a dedicated rail. Inspiration: Google
+  Calendar three-pane, Outlook calendar, Strava training log (calendar left, list right).
+-->
+<style>
+:root { --navy: #071827; --ink: #0B1F33; --steel: #53687A; --blue: #1265FF; --cyan: #00C8F8;
+    --bg: #F4F7FA; --surface: #FFFFFF; --border: #D7E1E9; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, ui-sans-serif, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+header h1 { font-size: 17px; margin: 0; color: var(--navy); }
+header nav { margin-left: auto; display: flex; gap: 6px; }
+.seg { display: flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 6px 12px; font-size: 13px; min-height: 34px; }
+.seg button[aria-pressed="true"] { background: var(--blue); color: #fff; font-weight: 650; }
+main { display: grid; grid-template-columns: 240px minmax(0, 1fr) 340px; gap: 14px; padding: 14px 20px; max-width: 1240px; margin: 0 auto; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+.panel h2 { margin: 0 0 10px; font-size: 13px; color: var(--steel); text-transform: uppercase; letter-spacing: .06em; }
+.mini-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.mini-nav strong { font-size: 14px; color: var(--navy); }
+.mini-nav button { border: 1px solid var(--border); background: none; border-radius: 7px; min-width: 30px; min-height: 30px; }
+.mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.mini-grid .dow { font-size: 9px; color: var(--steel); text-align: center; }
+.mini-grid button.day { aspect-ratio: 1; border: 0; border-radius: 6px; background: none; font-size: 11px; color: var(--ink); position: relative; }
+.mini-grid button.day:hover { background: #EDF3F8; }
+.mini-grid button.day.sel { background: var(--blue); color: #fff; }
+.mini-grid button.day.today { box-shadow: inset 0 0 0 1.5px var(--cyan); }
+.mini-grid button.day.has::after { content: ""; position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); width: 4px; height: 4px; border-radius: 50%; background: var(--cyan); }
+.mini-grid button.day.sel.has::after { background: #fff; }
+.agenda-group h3 { font-size: 12px; color: var(--steel); margin: 16px 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+.agenda-item { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; align-items: center; }
+.agenda-item:hover { border-color: var(--blue); }
+.agenda-item.sel { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.agenda-item .d { font-size: 12px; font-weight: 750; color: var(--navy); text-align: center; }
+.agenda-item .d small { display: block; font-weight: 500; color: var(--steel); font-size: 10px; }
+.agenda-item .n { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-item .m { font-size: 11px; color: var(--steel); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+.badge.done { background: #E9F8EE; color: #1D6B38; }
+.badge.planned { background: #E9F2FF; color: #1A5BB8; }
+.badge.missed { background: #FFF1EA; color: #B43A12; }
+.detail h2 { margin: 0 0 4px; font-size: 16px; color: var(--navy); text-transform: none; letter-spacing: 0; }
+.detail .sub { color: var(--steel); font-size: 13px; margin: 0 0 10px; }
+.detail .entry { border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; margin-bottom: 7px; font-size: 13px; }
+.detail .entry b { display: block; }
+.detail .entry span { color: var(--steel); font-size: 12px; }
+.actions { display: flex; gap: 8px; margin-top: 10px; }
+.primary { min-height: 40px; padding: 8px 16px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font-weight: 650; }
+.secondary { min-height: 40px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (max-width: 700px) {
+    main { grid-template-columns: 1fr; padding: 10px; }
+    .mini-rail { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+    <h1>Calendar</h1>
+    <nav aria-label="View">
+        <div class="seg" role="group" aria-label="View mode">
+            <button type="button" aria-pressed="true">Day</button>
+            <button type="button" aria-pressed="false">Week</button>
+            <button type="button" aria-pressed="false">Month</button>
+        </div>
+    </nav>
+</header>
+<main>
+    <section class="panel mini-rail" aria-label="Month navigator">
+        <div class="mini-nav">
+            <button type="button" id="prev" aria-label="Previous month">‹</button>
+            <strong id="mini-label"></strong>
+            <button type="button" id="next" aria-label="Next month">›</button>
+        </div>
+        <div class="mini-grid" id="mini-grid"></div>
+    </section>
+    <section class="panel" aria-label="Agenda">
+        <h2>Agenda</h2>
+        <div id="agenda"></div>
+    </section>
+    <aside class="panel detail" aria-live="polite" aria-label="Day detail">
+        <h2 id="dd-title">Select a day</h2>
+        <p class="sub" id="dd-sub"></p>
+        <div id="dd-entries"></div>
+        <div class="actions" id="dd-actions" hidden>
+            <button class="primary" type="button">Start</button>
+            <button class="secondary" type="button">Move</button>
+            <button class="secondary" type="button">Delete</button>
+        </div>
+    </aside>
+</main>
+<script src="mock-data.js"></script>
+<script>
+(function () {
+    const {days, today} = window.TMW_MOCK;
+    const U = window.TMW_UTILS;
+    const byDate = new Map(days.map(d => [d.date, d]));
+    let cursor = today.slice(0, 8) + '01';
+    let selected = today;
+
+    function renderMini() {
+        document.getElementById('mini-label').textContent = U.monthLabel(cursor).split(' ')[0];
+        const grid = document.getElementById('mini-grid');
+        grid.textContent = '';
+        for(const n of ['M', 'T', 'W', 'T', 'F', 'S', 'S']) {
+            const d = document.createElement('div');
+            d.className = 'dow';
+            d.textContent = n;
+            grid.append(d);
+        }
+        const first = new Date(`${cursor}T00:00:00Z`);
+        const startDow = (first.getUTCDay() + 6) % 7;
+        for(let i = 0; i < startDow; i++) grid.append(document.createElement('span'));
+        const dim = new Date(Date.UTC(+cursor.slice(0, 4), +cursor.slice(5, 7), 0)).getUTCDate();
+        for(let d = 1; d <= dim; d++) {
+            const date = `${cursor.slice(0, 8)}${String(d).padStart(2, '0')}`;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'day' + (byDate.get(date)?.entries.length ? ' has' : '') + (date === today ? ' today' : '') + (date === selected ? ' sel' : '');
+            b.textContent = d;
+            b.setAttribute('aria-label', `${U.dayLabel(date)}${byDate.get(date)?.entries.length ? ', has entries' : ''}`);
+            b.addEventListener('click', () => { selected = date; renderMini(); renderAgenda(); renderDetail(); });
+            grid.append(b);
+        }
+    }
+
+    function renderAgenda() {
+        const box = document.getElementById('agenda');
+        box.textContent = '';
+        const sorted = [...days].sort((a, b) => b.date.localeCompare(a.date));
+        const groups = [['Upcoming', sorted.filter(d => d.date >= today && d.entries.length)],
+            ['Recent', sorted.filter(d => d.date < today && d.entries.length)],
+            ['Rest days', sorted.filter(d => !d.entries.length)]];
+        for(const [title, list] of groups) {
+            if(!list.length) continue;
+            const g = document.createElement('div');
+            g.className = 'agenda-group';
+            const h = document.createElement('h3');
+            h.textContent = title;
+            g.append(h);
+            for(const day of list.slice(0, 14)) {
+                for(const e of day.entries) {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'agenda-item' + (day.date === selected ? ' sel' : '');
+                    const badge = e.kind === 'activity' ? 'done' : e.kind;
+                    item.innerHTML = `<span class="d">${day.date.slice(8)}<small>${U.weekday(day.date)}</small></span>
+                        <span><span class="n"></span><br><span class="m">${U.fmtDuration(e.durationMin)}${e.distanceKm ? ' · ' + U.fmtDistance(e.distanceKm) : ''}${e.load ? ' · load ' + e.load : ''}</span></span>
+                        <span class="badge ${badge}">${e.status === 'done' ? 'Done' : e.status === 'missed' ? 'Missed' : 'Planned'}</span>`;
+                    item.querySelector('.n').textContent = e.name;
+                    item.addEventListener('click', () => { selected = day.date; renderMini(); renderAgenda(); renderDetail(); });
+                    g.append(item);
+                }
+            }
+            box.append(g);
+        }
+    }
+
+    function renderDetail() {
+        const day = byDate.get(selected);
+        document.getElementById('dd-title').textContent = U.dayLabel(selected);
+        const load = day ? U.dayLoad(day) : 0;
+        document.getElementById('dd-sub').textContent = load ? `Load ${load}` : 'Rest day';
+        const box = document.getElementById('dd-entries');
+        box.textContent = '';
+        for(const e of day?.entries || []) {
+            const div = document.createElement('div');
+            div.className = 'entry';
+            div.innerHTML = '<b></b><span></span>';
+            div.querySelector('b').textContent = e.name;
+            div.querySelector('span').textContent = `${e.status} · ${e.sport} · ${U.fmtDuration(e.durationMin)} · ${e.source}`;
+            box.append(div);
+        }
+        if(!day?.entries.length) box.textContent = 'Nothing planned or recorded.';
+        document.getElementById('dd-actions').hidden = !(day && day.entries.some(e => e.status === 'scheduled'));
+    }
+
+    document.getElementById('prev').addEventListener('click', () => { cursor = U.addDays(cursor, -32).slice(0, 8) + '01'; renderMini(); });
+    document.getElementById('next').addEventListener('click', () => { cursor = U.addDays(cursor, 32).slice(0, 8) + '01'; renderMini(); });
+    renderMini();
+    renderAgenda();
+    renderDetail();
+})();
+</script>
+</body>
+</html>
