@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 · Single-focus giant readout — ride screen prototype</title>
+<style>
+  /* Bike-computer style: one giant number the eye can read mid-effort. */
+  :root { --bg:#0a0c10; --text:#fff; --muted:#7f8a99; --zone:#57c057; --track:#1b222c; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; background:radial-gradient(120% 90% at 50% 0%, #10151d 0%, var(--bg) 60%);
+         color:var(--text); font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .screen { min-height:100dvh; display:grid; grid-template-rows:auto 1fr auto auto; padding:14px 22px 20px; gap:8px; }
+  .topbar { display:flex; justify-content:space-between; font-size:13px; color:var(--muted); }
+  .topbar b { color:var(--text); }
+  .hero { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .hero .label { font-size:12px; letter-spacing:.22em; text-transform:uppercase; color:var(--muted); }
+  .hero .watts { font-size:clamp(120px,26vw,240px); font-weight:800; line-height:1; font-variant-numeric:tabular-nums;
+                 color:var(--zone); transition:color .4s; }
+  .hero .watts small { font-size:.22em; font-weight:600; color:var(--muted); margin-left:.08em; }
+  .gauge { width:min(520px,86vw); margin:18px auto 0; }
+  .gauge .bar { position:relative; height:10px; background:var(--track); border-radius:999px; overflow:visible; }
+  .gauge .target { position:absolute; top:-5px; bottom:-5px; width:3px; background:#fff; border-radius:2px; }
+  .gauge .fill { height:100%; border-radius:999px; background:var(--zone); transition:width .3s linear, background .4s; }
+  .gauge .legend { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:6px; font-variant-numeric:tabular-nums; }
+  .corners { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; max-width:900px; width:100%; margin:0 auto; }
+  .corner { border:1px solid var(--track); border-radius:10px; padding:8px 14px; background:rgba(255,255,255,.02); }
+  .corner .label { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .corner .value { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .corner .value small { font-size:12px; color:var(--muted); font-weight:500; }
+  .controls { display:flex; justify-content:center; gap:10px; }
+  .btn { background:#141a22; border:1px solid var(--track); color:var(--text); border-radius:8px;
+         padding:10px 20px; font:inherit; cursor:pointer; }
+  .btn.primary { background:var(--text); color:#0a0c10; font-weight:700; border-color:var(--text); }
+  .mini-profile { position:relative; height:34px; max-width:900px; width:100%; margin:0 auto; opacity:.9; }
+  .mini-profile [data-mock="profile"] { position:absolute; inset:0; }
+  .mini-profile svg { width:100%; height:100%; display:block; }
+  .mini-profile .cursor { position:absolute; top:0; bottom:0; width:2px; background:#fff; }
+  @media (max-width:700px){ .corners { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<div class="screen" data-mock-bg>
+  <div class="topbar">
+    <span><b>Over-Under Threshold</b> · <span data-mock="interval">—</span></span>
+    <span>Elapsed <span data-mock="elapsed">--</span></span>
+  </div>
+
+  <div class="hero">
+    <span class="label">Watts · target <span data-mock="target">--</span> W (<span data-mock="targetPct">--</span>)</span>
+    <div class="watts"><span data-mock="power">--</span><small>W</small></div>
+    <div class="gauge">
+      <div class="bar">
+        <div class="fill" data-mock="powerFill" style="width:0%"></div>
+        <div class="target" data-mock="targetFill" style="left:0%"></div>
+      </div>
+      <div class="legend"><span>0</span><span>100</span><span>200</span><span>300 W</span></div>
+    </div>
+  </div>
+
+  <div class="corners">
+    <div class="corner"><span class="label">Interval left</span><div class="value" data-mock="countdown">--</div></div>
+    <div class="corner"><span class="label">Cadence</span><div class="value"><span data-mock="cadence">--</span><small> rpm</small></div></div>
+    <div class="corner"><span class="label">Heart rate</span><div class="value"><span data-mock="hr">--</span><small> bpm</small></div></div>
+    <div class="corner"><span class="label">Zone</span><div class="value" style="font-size:18px;padding-top:4px" data-mock="zone">—</div></div>
+  </div>
+
+  <div class="mini-profile"><div data-mock="profile"></div><div class="cursor" data-mock="cursor"></div></div>
+
+  <div class="controls">
+    <button class="btn">Pause</button><button class="btn">Skip</button><button class="btn primary">Finish</button>
+  </div>
+</div>
+<script src="assets/ride-mock.js"></script>
+<script>RideMock.start();</script>
+</body>
+</html>

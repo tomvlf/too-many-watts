@@ -2767,18 +2767,23 @@ coaching-panel textarea {
     border-radius: 14px;
 }
 
-/* Prototype-17 view switcher (Activities / Week / Month / Year) and full-year heatmap. */
+/* Prototype-17 view modes: a segmented Activities / Week / Month / Year switcher in the
+   toolbar. Plans and recordings always show together; the switcher changes the lens. */
 .training-calendar--view-switcher {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    gap: 3px;
+    margin-left: auto;
+    padding: 3px;
+    border: 1px solid var(--white-opacity-01);
+    border-radius: 11px;
+    background: var(--background-color-2);
 }
 
 #platform .training-calendar--view-switcher button {
-    min-height: 34px;
-    padding: 6px 14px;
-    border: 1px solid var(--platform-border);
-    border-radius: 9px;
+    min-height: 32px;
+    padding: 5px 13px;
+    border: 0;
+    border-radius: 8px;
     background: transparent;
     color: var(--platform-text);
     font-size: 13px;
@@ -2786,70 +2791,81 @@ coaching-panel textarea {
 }
 
 #platform .training-calendar--view-switcher button[aria-pressed="true"] {
-    background: var(--platform-accent);
-    border-color: transparent;
-    color: #10251e;
+    background: var(--foreground-color);
+    color: var(--background-color-2);
 }
 
-.training-calendar--year-wrap {
+/* Full-year heatmap: a horizontally scrollable, Monday-first week-column matrix with a
+   month-label row above it; the render scrolls the selected day's week into view. */
+.training-calendar--year-scroll {
     max-width: 100%;
     margin-top: 1.2em;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 14px;
-    padding: 10px;
+}
+
+.training-calendar--year-months {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 3px;
+    min-width: 900px;
+    margin-bottom: 6px;
+    color: var(--foreground-color-inactive);
+    font-size: 10px;
 }
 
 .training-calendar--year-grid {
     display: grid;
-    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    grid-auto-flow: column;
+    grid-template-rows: repeat(7, 16px);
+    grid-auto-columns: minmax(14px, 1fr);
     gap: 3px;
-    min-width: 640px;
+    min-width: 900px;
 }
 
-.year-weekday {
-    color: var(--foreground-color-inactive);
-    font-size: 11px;
-    font-weight: 600;
-    text-align: center;
-    text-transform: uppercase;
+.year-blank {
+    display: block;
 }
 
 #platform .training-calendar .year-cell {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: 1px;
-    min-height: 40px;
-    padding: 2px;
-    border: 1px solid transparent;
-    border-radius: 6px;
+    height: 16px;
+    min-height: 0;
+    padding: 0 1px;
+    overflow: hidden;
+    border: 1px solid var(--white-opacity-01);
+    border-radius: 3px;
     background: transparent;
     color: var(--foreground-color);
-    font-size: 11px;
+    font-size: 0;
     cursor: pointer;
 }
 
-.year-cell .calendar-day--number {
-    font-size: 11px;
-}
-
-.year-cell.today .calendar-day--number {
-    color: #9eb4ff;
-    text-decoration: underline;
+.year-cell.today {
+    border-color: #7397ff;
 }
 
 .year-cell.selected {
     box-shadow: inset 0 0 0 2px #7397ff;
 }
 
+.year-cell.has-plan {
+    border: 1.5px dashed #7397ff;
+}
+
+.year-cell.has-missed {
+    border-color: #b43a12;
+    background: repeating-linear-gradient(135deg, transparent, transparent 2px, #b43a12 2px, #b43a12 3px);
+}
+
 .year-cell[data-load="1"] { background: rgba(115, 151, 255, 0.12); }
 .year-cell[data-load="2"] { background: rgba(115, 151, 255, 0.25); }
 .year-cell[data-load="3"] { background: rgba(115, 151, 255, 0.4); }
-.year-cell[data-load="unknown"]::after {
-    content: '?';
+.year-cell[data-load="unknown"] { background: rgba(255, 255, 255, 0.04); }
+
+.year-unknown {
     color: var(--foreground-color-inactive);
     font-size: 9px;
 }
@@ -2857,35 +2873,19 @@ coaching-panel textarea {
 .year-markers {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     gap: 1px;
 }
 
-.year-marker {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 11px;
-    height: 11px;
-    border: 1px dashed #7397ff;
-    border-radius: 3px;
-    color: #9eb4ff;
-}
-
-.year-marker.record {
-    border-style: solid;
-    background: #7397ff;
-    color: #10131c;
-}
-
-.year-marker.record .activity-icon {
+.year-cell .calendar-marker {
     width: 9px;
     height: 9px;
+    border-width: 1px;
+    border-radius: 2px;
 }
 
-.year-marker.missed {
-    border-color: #b43a12;
-    background: repeating-linear-gradient(135deg, transparent, transparent 2px, #b43a12 2px, #b43a12 3px);
+.year-cell .calendar-marker .activity-icon {
+    width: 7px;
+    height: 7px;
 }
 
 #platform .training-calendar--grid {
@@ -2935,10 +2935,15 @@ coaching-panel textarea {
 }
 
 #platform .training-calendar--grid .calendar-day {
-    height: 112px;
+    min-height: 96px;
     background: #171922;
     transition: background-color 150ms ease, box-shadow 150ms ease;
 }
+
+#platform .training-calendar--grid .calendar-day[data-load="1"] { background: rgba(115, 151, 255, 0.10); }
+#platform .training-calendar--grid .calendar-day[data-load="2"] { background: rgba(115, 151, 255, 0.20); }
+#platform .training-calendar--grid .calendar-day[data-load="3"] { background: rgba(115, 151, 255, 0.32); }
+#platform .training-calendar--grid .calendar-day[data-load="unknown"] { background: #1a1d27; }
 
 #platform .training-calendar--grid .calendar-day.outside-month {
     background: #14161e;
@@ -2949,13 +2954,17 @@ coaching-panel textarea {
     background: #1b2030;
 }
 
+/* Month cells are compact like prototype 17: day number, today tag, one marker per entry,
+   and the recorded-load total; the full cards live in the shared day detail. */
 #platform .training-calendar .calendar-day--select {
     display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
     align-items: center;
-    justify-content: flex-start;
-    gap: 0.45em;
+    gap: 4px;
     width: 100%;
-    padding: 4px;
+    min-height: 88px;
+    padding: 7px;
     border: 0;
     border-radius: 4px;
     background: transparent;
@@ -2963,6 +2972,65 @@ coaching-panel textarea {
     text-align: left;
     font-size: 12px;
     font-weight: 400;
+}
+
+.calendar-day--today {
+    color: #9eb4ff;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.calendar-markers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 100%;
+}
+
+.calendar-marker {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border: 1.5px dashed #7397ff;
+    border-radius: 4px;
+    color: #9eb4ff;
+}
+
+.calendar-marker .activity-icon {
+    width: 11px;
+    height: 11px;
+}
+
+.calendar-marker.record {
+    border-style: solid;
+    background: #7397ff;
+    color: #10131c;
+}
+
+.calendar-marker.missed {
+    border-color: #b43a12;
+    color: #e0724f;
+    background: repeating-linear-gradient(135deg, transparent, transparent 2px, #b43a12 2px, #b43a12 3px);
+}
+
+.calendar-marker.intervals {
+    border-color: #00c8f8;
+    color: #00c8f8;
+}
+
+.calendar-marker.record.intervals {
+    background: #00c8f8;
+    border-color: #00c8f8;
+    color: #071827;
+}
+
+.calendar-load {
+    width: 100%;
+    color: var(--foreground-color-inactive);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
 }
 
 .calendar-day--number {
@@ -2980,76 +3048,8 @@ coaching-panel textarea {
     text-decoration: underline;
 }
 
-.calendar-day--events {
-    display: grid;
-    gap: 6px;
-    padding: 0;
-    margin: 2px 0 0;
-    list-style: none;
-}
-
 .calendar-day--select:hover {
     background: rgba(115, 151, 255, 0.08);
-}
-
-.calendar-event {
-    position: relative;
-    min-width: 0;
-    overflow: hidden;
-    border: 1px solid rgba(115, 151, 255, 0.24);
-    border-radius: 5px;
-    background: #232b40;
-    transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
-}
-
-.calendar-event:hover {
-    border-color: rgba(115, 151, 255, 0.55);
-    background: #2a3550;
-    transform: translateY(-1px);
-}
-
-.calendar-event.is-activity {
-    border-color: rgba(101, 228, 190, 0.24);
-    background: #1c3032;
-}
-
-.calendar-event.is-coaching {
-    border-color: rgba(245, 173, 101, .28);
-    background: #302b25;
-}
-
-#platform .training-calendar .calendar-event--select {
-    display: grid;
-    align-items: start;
-    justify-content: stretch;
-    gap: 4px;
-    width: 100%;
-    padding: 7px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--foreground-color);
-    text-align: left;
-    font-size: 11px;
-    font-weight: 400;
-    line-height: 1.25;
-}
-
-.calendar-event--select::after {
-    position: absolute;
-    inset: 0;
-    content: "";
-}
-
-.calendar-event--source {
-    color: #aebffc;
-    font-size: 0.9em;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.calendar-event.is-activity .calendar-event--source {
-    color: #83dcc5;
 }
 
 .activity-type {
@@ -3066,7 +3066,6 @@ coaching-panel textarea {
     color: #83dcc5;
 }
 
-.calendar-event--source .activity-type,
 .training-calendar--eyebrow .activity-type {
     margin-right: 0.35em;
 }
@@ -3104,35 +3103,416 @@ coaching-panel textarea {
     white-space: pre-line;
 }
 
-.calendar-event--name {
-    overflow-wrap: anywhere;
-    color: var(--foreground-color);
-}
-
-.calendar-event--metrics {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px 7px;
-    color: var(--foreground-color-inactive);
-}
-
-.calendar-event .power-profile {
-    width: auto;
-    min-width: 0;
-    max-width: none;
-    margin: 0 7px 7px;
-}
-
-.calendar-event .power-profile figcaption {
-    display: none;
-}
-
-.calendar-event .power-profile svg {
-    height: 26px;
-}
-
 .training-calendar--source {
     color: var(--foreground-color-inactive);
+}
+
+/* Prototype-17 workspace: the visual panel beside a sticky shared day detail (stacked
+   below 1150px and on phones), like the proposal's content-grid. */
+.training-calendar--content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 24px;
+    align-items: start;
+    margin-top: 1.2em;
+}
+
+.training-calendar--panel {
+    min-width: 0;
+}
+
+.training-calendar--detail {
+    position: sticky;
+    top: 18px;
+    min-width: 0;
+}
+
+.training-calendar--heading {
+    min-width: 0;
+}
+
+.training-calendar--legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    color: var(--foreground-color-inactive);
+    font-size: 11px;
+}
+
+.training-calendar--legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.training-calendar--legend .activity-icon {
+    width: 15px;
+    height: 15px;
+}
+
+.legend-swatch {
+    display: inline-block;
+    width: 19px;
+    height: 10px;
+    border-radius: 3px;
+    background: #7397ff;
+}
+
+.legend-swatch.plan {
+    background: transparent;
+    border: 1.5px dashed #7397ff;
+}
+
+.legend-swatch.missed {
+    border: 1px solid #b43a12;
+    background: repeating-linear-gradient(135deg, transparent, transparent 3px, #b43a12 3px, #b43a12 4px);
+}
+
+.legend-swatch.intervals {
+    background: #00c8f8;
+}
+
+.training-calendar--toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 14px;
+}
+
+.training-calendar--week-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.training-calendar--range {
+    min-width: 140px;
+    text-align: center;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+#platform .training-calendar--week-nav button {
+    min-height: 36px;
+    padding: 6px 12px;
+}
+
+.training-calendar--note {
+    margin: 10px 0;
+    max-width: 78ch;
+    color: var(--foreground-color-inactive);
+    font-size: 11.5px;
+}
+
+/* Week view: the carbon-copy ledger pairing each day's intention with what happened. */
+.training-calendar--ledger {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.training-calendar--ledger-head,
+.training-calendar--ledger-row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+}
+
+.training-calendar--ledger-head {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--foreground-color-inactive);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.training-calendar--ledger-row {
+    width: 100%;
+    min-height: 76px;
+    padding: 14px 10px;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 0;
+    background: transparent;
+    color: var(--foreground-color);
+    text-align: left;
+}
+
+.training-calendar--ledger-row:last-child {
+    border-bottom: 0;
+}
+
+.training-calendar--ledger-row:hover {
+    background: rgba(115, 151, 255, 0.06);
+}
+
+#platform .training-calendar--ledger-row[aria-pressed="true"] {
+    background: rgba(115, 151, 255, 0.12);
+    box-shadow: inset 0 0 0 2px #7397ff;
+}
+
+.entry-list {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.entry-compact {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.entry-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--foreground-color-inactive);
+    font-size: 10px;
+    font-weight: 650;
+}
+
+.entry-status.plan,
+.entry-status.record {
+    color: #9eb4ff;
+}
+
+.entry-status.missed {
+    color: #e0724f;
+}
+
+.event-name {
+    overflow-wrap: anywhere;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.event-meta {
+    color: var(--foreground-color-inactive);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.empty {
+    color: var(--foreground-color-inactive);
+    font-size: 11px;
+}
+
+.day-label {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.day-label small {
+    display: block;
+    color: var(--foreground-color-inactive);
+    font-weight: 450;
+}
+
+.today-tag {
+    color: #9eb4ff;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.training-calendar--ledger-summary {
+    margin-top: 12px;
+}
+
+/* Seven day buttons for the selected week, shared by the Week, Month and Year views. */
+.training-calendar--day-strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 12px;
+}
+
+#platform .training-calendar--day-strip button {
+    min-height: 48px;
+    padding: 4px;
+    border: 1px solid var(--white-opacity-01);
+    border-radius: 9px;
+    background: transparent;
+    font-size: 11px;
+}
+
+#platform .training-calendar--day-strip button strong {
+    display: block;
+    font-size: 14px;
+}
+
+#platform .training-calendar--day-strip button[aria-pressed="true"] {
+    background: rgba(115, 151, 255, 0.12);
+    box-shadow: inset 0 0 0 1.5px #7397ff;
+}
+
+/* Activities view: the Dreeve-style newest-first recording list (prototype 17). */
+.training-calendar--activities-list {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.activity-row {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 10px;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 0;
+    background: transparent;
+    color: var(--foreground-color);
+    text-align: left;
+}
+
+.activity-row:last-child {
+    border-bottom: 0;
+}
+
+.activity-row:hover {
+    background: rgba(115, 151, 255, 0.06);
+}
+
+#platform .training-calendar .activity-row[aria-pressed="true"] {
+    background: rgba(115, 151, 255, 0.12);
+    box-shadow: inset 0 0 0 2px #7397ff;
+}
+
+.activity-date {
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.activity-date small {
+    display: block;
+    color: var(--foreground-color-inactive);
+    font-weight: 450;
+}
+
+.activity-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.activity-main strong {
+    overflow-wrap: anywhere;
+}
+
+.activity-meta,
+.activity-source {
+    color: var(--foreground-color-inactive);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Shared day detail: intention versus what happened, like the prototype's detail panel. */
+.training-calendar--detail-date {
+    margin-top: 2px;
+    color: var(--foreground-color-inactive);
+    font-size: 11px;
+}
+
+.training-calendar--detail-section + .training-calendar--detail-section {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.training-calendar--detail-section h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-size: 12px;
+}
+
+@media (max-width: 1150px) {
+    .training-calendar--content {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .training-calendar--detail {
+        position: static;
+    }
+}
+
+@media (max-width: 700px) {
+    .training-calendar--toolbar {
+        gap: 8px;
+    }
+
+    .training-calendar--week-nav {
+        flex: 1;
+    }
+
+    .training-calendar--range {
+        min-width: 0;
+        flex: 1;
+        font-size: 13px;
+    }
+
+    .training-calendar--view-switcher {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    #platform .training-calendar--view-switcher button {
+        flex: 1;
+    }
+
+    .training-calendar--legend {
+        gap: 4px 10px;
+        font-size: 10px;
+    }
+
+    .training-calendar--ledger-head {
+        display: none;
+    }
+
+    .training-calendar--ledger-row {
+        grid-template-columns: 54px minmax(0, 1fr);
+        gap: 12px;
+        min-height: 0;
+        padding: 12px 4px;
+    }
+
+    .training-calendar--ledger-row .day-label {
+        grid-row: span 2;
+    }
+
+    .training-calendar--ledger-row .entry-list:last-child {
+        grid-column: 2;
+    }
+
+    .activity-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+        padding: 12px 4px;
+    }
+
+    .activity-meta,
+    .activity-source {
+        white-space: normal;
+    }
+
+    .training-calendar--year-months,
+    .training-calendar--year-grid {
+        min-width: 560px;
+    }
+
+    #platform .training-calendar--day-strip button {
+        min-height: 42px;
+    }
 }
 
 .training-calendar--day {
@@ -3621,15 +4001,6 @@ activity-item {
 
     .training-calendar--view-switcher {
         width: 100%;
-    }
-
-    .training-calendar--year-grid {
-        grid-template-columns: repeat(7, minmax(34px, 1fr));
-        min-width: 560px;
-    }
-
-    #platform .training-calendar .year-cell {
-        min-height: 34px;
     }
 
     .training-calendar--navigation {

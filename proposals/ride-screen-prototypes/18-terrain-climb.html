@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18 · Terrain climb — alternative ride visualization</title>
+<style>
+  /* The workout profile is a mountain range you are climbing. The marker rides
+     the skyline; the sky tints with the current zone; watts float in the sky. */
+  :root { --zone:#57c057; --text:#f4f7fb; --muted:rgba(244,247,251,.6); }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; color:var(--text); overflow:hidden;
+         font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         background:linear-gradient(180deg, #0a1020 0%, #0a0d16 55%, #05070a 100%); }
+  .sky { position:fixed; inset:0; pointer-events:none; transition:background 1s;
+         background:radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--zone) 13%, transparent), transparent 70%); }
+  .screen { position:relative; min-height:100dvh; display:flex; flex-direction:column; padding:18px clamp(16px,4vw,44px) 0; }
+  header { display:flex; justify-content:space-between; font-size:13px; color:var(--muted); }
+  header b { color:var(--text); }
+  .mid { flex:1; display:flex; flex-direction:column; justify-content:flex-start; padding-top:6vh; }
+  .watts { font-size:clamp(90px,19vw,180px); font-weight:800; line-height:1; font-variant-numeric:tabular-nums;
+           text-shadow:0 4px 40px rgba(0,0,0,.6); }
+  .watts small { font-size:.2em; color:var(--muted); font-weight:600; }
+  .line { margin-top:10px; font-size:clamp(14px,2.4vw,20px); color:var(--muted); }
+  .line b { color:var(--text); font-variant-numeric:tabular-nums; }
+  .terrain { position:relative; height:clamp(160px,34vh,320px); }
+  .terrain svg { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .marker { position:absolute; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%;
+            background:#fff; box-shadow:0 0 18px var(--zone), 0 0 6px #fff; left:0; top:50%; }
+  .base { display:flex; justify-content:space-between; align-items:center; padding:10px 0 18px;
+          font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; flex-wrap:wrap; gap:8px; }
+  .base b { color:var(--text); font-size:16px; }
+  .btn { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.18); color:var(--text);
+         border-radius:999px; padding:8px 18px; font:inherit; font-size:13px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="sky" data-mock-bg></div>
+<div class="screen">
+  <header>
+    <span><b>Over-Under Threshold</b> · terrain</span>
+    <span><span data-mock="interval">—</span></span>
+  </header>
+
+  <div class="mid">
+    <div class="watts"><span data-mock="power">--</span><small> W</small></div>
+    <div class="line">target <b data-mock="target">--</b> W · <span data-mock="zone" style="color:var(--zone)">—</span> ·
+      <b data-mock="countdown">--</b> left · next <span data-mock="next">—</span></div>
+  </div>
+
+  <div class="terrain">
+    <svg id="terrainSvg" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="marker" id="marker" data-mock="cursor" style="left:0%"></div>
+  </div>
+
+  <div class="base">
+    <span>cadence <b><span data-mock="cadence">--</span> rpm</b> · heart <b><span data-mock="hr">--</span> bpm</b> ·
+      elapsed <b data-mock="elapsed">--</b> · left <b data-mock="remaining">--</b></span>
+    <span style="display:flex;gap:10px">
+      <button class="btn">Pause</button><button class="btn">Skip</button><button class="btn">Finish</button></span>
+  </div>
+</div>
+<script src="assets/ride-mock.js"></script>
+<script>
+(function () {
+    const svg = document.getElementById('terrainSvg');
+    const marker = document.getElementById('marker');
+    const cum = [];
+    RideMock.STEPS.reduce((a, s) => { cum.push(a); return a + s.dur; }, 0);
+    const H = 300, MAXW = 300;
+    // Mountain silhouette: each step is a plateau with sloped shoulders.
+    let d = 'M 0 ' + H;
+    const pts = [];
+    RideMock.STEPS.forEach((s, i) => {
+        const x0 = cum[i] / RideMock.DURATION * 1000;
+        const x1 = (cum[i] + s.dur) / RideMock.DURATION * 1000;
+        const y = H - Math.min(1, s.w / MAXW) * H * 0.92;
+        const slope = Math.min(26, (x1 - x0) * 0.3);
+        pts.push([x0 + slope, y], [x1 - slope, y]);
+    });
+    // Build a stepped path with slopes.
+    let path = `M 0 ${H} L ${pts[0][0]} ${H} `;
+    // simpler: polygon through plateau tops
+    const top = [];
+    RideMock.STEPS.forEach((s, i) => {
+        const x0 = cum[i] / RideMock.DURATION * 1000;
+        const x1 = (cum[i] + s.dur) / RideMock.DURATION * 1000;
+        const y = H - Math.min(1, s.w / MAXW) * H * 0.92;
+        const slope = Math.min(30, (x1 - x0) * 0.35);
+        top.push([x0, H], [x0 + slope, y], [x1 - slope, y], [x1, H]);
+    });
+    path = 'M ' + top.map(p => p.join(' ')).join(' L ') + ` L 1000 ${H} Z`;
+    svg.innerHTML = `<path d="${path}" fill="color-mix(in srgb, var(--zone) 30%, #0c1017)"/>
+        <path d="${path.replace(' Z', '')}" fill="none" stroke="var(--zone)" stroke-width="2.5"
+            vector-effect="non-scaling-stroke" opacity=".9"/>`;
+    // Marker follows the cursor x and sits on the surface.
+    RideMock.onTick((state) => {
+        const x = state.t / RideMock.DURATION * 1000;
+        const { step, start } = RideMock.stepAt(state.t);
+        const y = H - Math.min(1, step.w / MAXW) * H * 0.92;
+        marker.style.left = (x / 10) + '%';
+        marker.style.top = (y / 3) + '%';
+    });
+    RideMock.start();
+})();
+</script>
+</body>
+</html>

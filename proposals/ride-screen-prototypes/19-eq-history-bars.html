@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19 · EQ history bars — alternative ride visualization</title>
+<style>
+  /* The last minute of power as vertical EQ bars; the newest bar is the tall
+     highlighted one on the right. Target = dotted line across the bars. */
+  :root { --bg:#050608; --text:#eef3f8; --muted:#6f7a88; --zone:#57c057; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--text);
+         font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .screen { min-height:100dvh; display:flex; flex-direction:column; padding:16px 0 0; }
+  header { display:flex; justify-content:space-between; padding:0 clamp(16px,4vw,40px); font-size:13px; color:var(--muted); }
+  header b { color:var(--text); }
+  .eq-wrap { position:relative; flex:1; min-height:42vh; display:flex; align-items:flex-end;
+             gap:3px; padding:0 clamp(16px,4vw,40px); }
+  .eq-wrap .bar { flex:1; background:var(--zone); opacity:.45; border-radius:2px 2px 0 0; min-height:2px;
+                  transition:height .25s linear, background .5s; }
+  .eq-wrap .bar:last-child { opacity:1; background:#fff; }
+  .eq-wrap .target-line { position:absolute; left:clamp(16px,4vw,40px); right:clamp(16px,4vw,40px);
+                           border-top:2px dashed rgba(255,255,255,.75); pointer-events:none; }
+  .eq-wrap .target-line::after { content:"target " attr(data-target) " W"; position:absolute; right:0; top:-20px;
+                                  font-size:11px; color:var(--muted); }
+  .now { position:absolute; top:6px; right:clamp(16px,4vw,40px); font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .now b { color:var(--text); font-size:24px; }
+  .under { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:12px;
+           padding:12px clamp(16px,4vw,40px) 12px; }
+  .under .count { font-size:clamp(38px,7vw,64px); font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
+  .under .what { color:var(--muted); font-size:14px; }
+  .under .what b { color:var(--text); }
+  .under .vitals { display:flex; gap:clamp(12px,3vw,28px); color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+  .under .vitals b { color:var(--text); font-size:17px; }
+  .strip { position:relative; height:20px; }
+  .strip [data-mock="profile"] { position:absolute; inset:0; }
+  .strip svg { width:100%; height:100%; display:block; opacity:.8; }
+  .strip .cursor { position:absolute; top:0; bottom:0; width:2px; background:#fff; }
+  footer { display:flex; justify-content:center; gap:12px; padding:10px 0 20px; }
+  .btn { background:none; border:1px solid #262d37; color:var(--text); border-radius:999px;
+         padding:8px 20px; font:inherit; font-size:13px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="screen" data-mock-bg>
+  <header>
+    <span><b>Over-Under Threshold</b></span>
+    <span>last 60 s of power</span>
+  </header>
+
+  <div class="eq-wrap" id="eq">
+    <div class="target-line" id="targetLine" data-target="250"></div>
+    <div class="now"><b data-mock="power">--</b> W</div>
+  </div>
+
+  <div class="under">
+    <div>
+      <div class="count" data-mock="countdown">--</div>
+      <div class="what"><b data-mock="interval">—</b> · <span data-mock="next">—</span></div>
+    </div>
+    <div class="vitals">
+      <span>target <b data-mock="target">--</b> W</span>
+      <span>cadence <b><span data-mock="cadence">--</span></b> rpm</span>
+      <span>heart <b><span data-mock="hr">--</span></b> bpm</span>
+      <span>zone <b data-mock="zone" style="color:var(--zone)">—</b></span>
+      <span>left <b data-mock="remaining">--</b></span>
+    </div>
+  </div>
+
+  <div class="strip"><div data-mock="profile"></div><div class="cursor" data-mock="cursor"></div></div>
+
+  <footer>
+    <button class="btn">Pause</button><button class="btn">Skip</button><button class="btn">Finish</button>
+  </footer>
+</div>
+<script src="assets/ride-mock.js"></script>
+<script>
+(function () {
+    const eq = document.getElementById('eq');
+    const targetLine = document.getElementById('targetLine');
+    const N = 60;
+    const samples = Array.from({ length: N }, () => 246);
+    // Build bars once; update heights in place.
+    for (let i = 0; i < N; i++) {
+        const b = document.createElement('div');
+        b.className = 'bar';
+        eq.insertBefore(b, targetLine);
+    }
+    const bars = Array.from(eq.querySelectorAll('.bar'));
+    let target = 250;
+
+    function render() {
+        const h = eq.clientHeight || 300;
+        bars.forEach((b, i) => {
+            b.style.height = Math.max(2, Math.min(1, samples[i] / 300) * 100) + '%';
+        });
+        targetLine.style.bottom = (target / 300 * 100) + '%';
+        targetLine.dataset.target = target;
+    }
+
+    RideMock.onTick((state, info) => { target = info.target; });
+    if (!RideMock.reduced) setInterval(() => {
+        samples.push(RideMock.state.power);
+        samples.shift();
+        render();
+    }, 500);
+    render();
+    RideMock.start();
+})();
+</script>
+</body>
+</html>

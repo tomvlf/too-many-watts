@@ -402,12 +402,12 @@ export function renderActivityStreamData(data, options) {
  * and device-only recordings with their recovery actions, and the normalized history table.
  * The calendar's List view renders this; unavailable history stays distinct from empty history.
  */
-export function renderActivityPage(data, lists, {timeZone, connected = false, state = null, lastRide = null} = {}) {
+export function renderActivityPage(data, lists, {timeZone, connected = false, state = null, lastRide = null, overview = true} = {}) {
     return html`${lastRide ? card('Ride saved', html`<div class="stats">${stat('Duration', time(lastRide.duration))}
         ${stat('Average power', number(lastRide.averagePower), 'W')}${stat('Average HR', number(lastRide.averageHeartRate), 'bpm')}</div>
         <p>Saved on this device. No account or upload is required.
         Add session feedback in Coach to inform your next session.</p>${link('coach', 'Add feedback', 'button secondary')}`) : ''}
-        ${renderActivityOverview(data, lists, state)}
+        ${overview ? renderActivityOverview(data, lists, state) : ''}
         ${lists.pending.length ? card('Awaiting local coaching update', html`<p>Your recordings are safely stored on this device.</p>
             <ul class="session-list">${lists.pending.map(activity => localActivityRow(activity, timeZone))}</ul><button data-action="retry-rides">Retry synchronization</button>`) : ''}
         ${lists.cached.length ? card('Device recordings', html`<p>Earlier recordings are still available on this device.</p>

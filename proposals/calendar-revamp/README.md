@@ -81,11 +81,18 @@ as a historical fixture, but no current prototype loads it. Validate them all wi
 
 ### Concept 17: view modes instead of filters
 
-Status: implemented in the app — `src/views/training-calendar.js` now renders an
-Activities / Week / Month / Year switcher (no plans/recordings filter; plans and
-recordings always show together), a full-year heatmap view with recorded-load
-shading and per-entry sport-icon markers, and the existing history table as the
-Activities view. Covered by `test/views/training-calendar.test.js`.
+Status: implemented in the app — `src/views/training-calendar.js` renders the
+prototype-17 workspace: a segmented Activities / Week / Month / Year switcher in a
+shared toolbar (no plans/recordings filter; plans and recordings always show
+together), a legend (plan / recording / missed / Intervals.icu / ride / run), and a
+two-column layout with the visual panel beside the sticky shared day detail that
+splits "The intention" from "What happened". The Week view is the carbon-copy
+ledger (7), Month cells carry one sport-icon marker per entry with recorded-load
+shading and a `?` for unavailable load, the Year view is the Monday-first week-column
+heatmap with a month-label row, per-entry markers, plan/missed cell states and the
+month grid plus day strip below, and the Activities view lists every recording
+newest first (Dreeve-style) above the existing history table with ride file
+actions. Covered by `test/views/training-calendar.test.js`.
 
 The other sixteen concepts keep a Both/Plans/Recordings filter in the toolbar.
 Concept 17 removes that option and replaces it with a four-way view switcher —

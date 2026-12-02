@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20 · Ticker line — alternative ride visualization</title>
+<style>
+  /* One monospace line carries everything, like a teleprompter or GPS instruction bar.
+     Ultra-low stimulus; the line flashes briefly when the interval changes. */
+  :root { --bg:#000; --text:#e8f0e8; --muted:#5f6f63; --zone:#57c057; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--text);
+         font:15px/1.5 ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace; }
+  .screen { min-height:100dvh; display:flex; flex-direction:column; justify-content:center;
+            padding:0 clamp(16px,5vw,64px); }
+  .ticker { font-size:clamp(15px,3.2vw,26px); font-variant-numeric:tabular-nums; white-space:nowrap;
+            overflow:hidden; text-overflow:ellipsis; }
+  .ticker .sep { color:var(--muted); padding:0 .5em; }
+  .ticker .w { color:var(--zone); font-weight:700; transition:color .5s; }
+  .ticker .dim { color:var(--muted); }
+  .ticker.flash { animation:flash .5s ease; }
+  @media (prefers-reduced-motion: reduce){ .ticker.flash { animation:none; } }
+  @keyframes flash { 0%{background:color-mix(in srgb, var(--zone) 25%, transparent);} 100%{background:transparent;} }
+  .sub { margin-top:18px; font-size:clamp(12px,2.2vw,17px); color:var(--muted); font-variant-numeric:tabular-nums; }
+  footer { position:fixed; bottom:18px; right:clamp(16px,5vw,64px); display:flex; gap:10px; }
+  .btn { background:none; border:1px solid #233026; color:var(--text); border-radius:6px;
+         padding:8px 16px; font:inherit; font-size:12px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="screen" data-mock-bg>
+  <div class="ticker" id="ticker" role="status">
+    <span class="dim">▶</span>
+    <span class="w"><span data-mock="power">--</span>W</span><span class="sep">/</span>
+    <span><span data-mock="target">--</span>W</span><span class="sep">·</span>
+    <span data-mock="countdown">--</span><span class="sep">·</span>
+    <span class="dim" data-mock="interval">—</span><span class="sep">·</span>
+    <span><span data-mock="cadence">--</span>rpm</span><span class="sep">·</span>
+    <span><span data-mock="hr">--</span>bpm</span><span class="sep">·</span>
+    <span class="dim">left</span> <span data-mock="remaining">--</span>
+  </div>
+  <div class="sub"><span data-mock="zone">—</span> · next <span data-mock="next">—</span> · elapsed <span data-mock="elapsed">--</span></div>
+</div>
+<footer>
+  <button class="btn">pause</button><button class="btn">skip</button><button class="btn">finish</button>
+</footer>
+<script src="assets/ride-mock.js"></script>
+<script>
+(function () {
+    const ticker = document.getElementById('ticker');
+    let lastInterval = '';
+    RideMock.onTick((state, info) => {
+        const label = RideMock.stepAt(state.t).step.label;
+        if (label !== lastInterval) {
+            lastInterval = label;
+            ticker.classList.remove('flash');
+            void ticker.offsetWidth; // restart animation
+            ticker.classList.add('flash');
+        }
+    });
+    RideMock.start();
+})();
+</script>
+</body>
+</html>
