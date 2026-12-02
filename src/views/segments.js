@@ -12,8 +12,9 @@ import { number, time, mobileDetails } from '../platform/format.js';
 import { link, stat } from '../platform/markup.js';
 import { segmentMetrics, segmentEfforts } from '../analysis/segments.js';
 import { activityRoutes } from '../platform/progress-analysis.js';
-import { getAllSegments } from '../storage/segments.js';
-import { automaticSegmentDiscoveryEnabled, segmentDiscoveryState } from '../storage/segment-discovery.js';
+import { getActivityDataRevision } from '../storage/activity-data.js';
+import { getAllSegments, getSegmentsRevision } from '../storage/segments.js';
+import { automaticSegmentDiscoveryEnabled } from '../storage/segment-discovery.js';
 import { projectRoutes, routePath, sampleRoute } from '../platform/activities.js';
 import { initInteractiveMaps } from '../views/interactive-map.js';
 
@@ -70,9 +71,10 @@ export function lightSegmentRows(segments) {
  * Compute full overview rows cooperatively, yielding between segments so the already-painted
  * list stays responsive on a phone while efforts are matched in the background.
  */
-async function computeOverviewRowsAsync(segments, activities) {
+async function computeOverviewRowsAsync(segments, activities, {isCurrent = () => true} = {}) {
     const rows = [];
     for(const segment of Array.isArray(segments) ? segments : []) {
+        if(!isCurrent()) break;
         rows.push(...segmentRows([segment], activities));
         await new Promise(resolve => setTimeout(resolve, 0));
     }
@@ -161,7 +163,6 @@ const sortHeader = (key, label, filters) => {
  */
 export function renderSegmentsPage(rows, filters, {discovery = {}} = {}) {
     const filtered = sortSegmentRows(filterSegmentRows(rows, filters), filters.sort, filters.sortDir);
-    const suggestions = Array.isArray(discovery.suggestions) ? discovery.suggestions : [];
     const body = !rows.length
         ? html`<p class="muted">No segments yet. Open a recorded ride with a GPS route on the ${link('calendar', 'calendar')} and choose "Save route as segment".</p>`
         : !filtered.length
@@ -192,28 +193,21 @@ export function renderSegmentsPage(rows, filters, {discovery = {}} = {}) {
             <label class="library-keywords">Search<input type="search" id="segment-search" aria-controls="segments-results" placeholder="Segment name" value="${filters.search}"></label>
         </div>
         <div class="panel segments-discovery">
-            <div>
-                <h2>Automatic segments</h2>
-                <p class="muted">${automaticSegmentDiscoveryEnabled()
-                    ? 'Repeated flat and climb routes are checked automatically after Intervals.icu sync.'
-                    : 'Automatic checks are disabled. Existing segments remain available.'}</p>
-            </div>
-            <div class="button-row">
-                <button type="button" data-action="segment-discover" ${discovery.running ? 'disabled' : ''}>
-                    ${discovery.running ? 'Discovering segments…' : 'Discover segments now'}
-                </button>
-                ${discovery.running ? html`<button type="button" class="secondary" data-action="segment-discover-cancel">Cancel</button>` : ''}
+            <div class="segments-discovery-head">
+                <div>
+                    <h2>Automatic segments</h2>
+                    <p class="muted">${automaticSegmentDiscoveryEnabled()
+                        ? 'Repeated flat and climb routes are checked automatically after Intervals.icu sync.'
+                        : 'Automatic checks are disabled. Existing segments remain available.'}</p>
+                </div>
+                <div class="button-row">
+                    <button type="button" data-action="segment-discover" ${discovery.running ? 'disabled' : ''}>
+                        ${discovery.running ? 'Discovering segments…' : 'Discover segments now'}
+                    </button>
+                    ${discovery.running ? html`<button type="button" class="secondary" data-action="segment-discover-cancel">Cancel</button>` : ''}
+                </div>
             </div>
             ${discovery.message ? html`<p class="muted" role="${discovery.error ? 'alert' : 'status'}">${discovery.message}</p>` : ''}
-            ${suggestions.length ? html`<section class="segments-suggestions" aria-labelledby="segment-suggestions-heading">
-                <h3 id="segment-suggestions-heading">Suggestions awaiting another activity</h3>
-                <ul>${suggestions.map(item => html`<li>
-                    <strong>${item.sport === 'running' ? 'Run' : 'Ride'} ${item.classification}</strong>
-                    <span class="muted">${number(item.distance / 1000, 1)} km · ${number(item.evidenceCount)} activities</span>
-                    <button type="button" class="secondary" data-action="segment-suggestion-dismiss"
-                        data-segment-fingerprint="${item.fingerprint}">Dismiss</button>
-                </li>`)}</ul>
-            </section>` : ''}
         </div>
         <div class="library-layout">
             <aside class="panel library-filters" aria-labelledby="segment-filters-heading">
@@ -322,8 +316,7 @@ const renderSegmentMissing = id => html`<section class="segments-page"><div clas
 </div></section>`;
 
 let fillToken = 0;
-// Last fully computed overview, keyed by input references: a coaching update re-renders the
-// page, and without this cache every re-render re-ran segments x activities route matching.
+// Last fully computed overview, keyed by derived storage revisions and stable activity metadata.
 let overviewCache = null;
 
 /**
@@ -362,14 +355,14 @@ export async function fillSegments(container, data, {
             if(row) initInteractiveMaps(container);
             return;
         }
-        const cached = overviewCache && overviewCache.segments === segments &&
-            overviewCache.records === records && overviewCache.activities === activities
+        const activityKey = activities.map(activity =>
+            `${activity.id}:${activity.day ?? ''}:${activity.sport ?? ''}`).join('|');
+        const cacheKey = `${getActivityDataRevision()}:${getSegmentsRevision()}:${activityKey}`;
+        const cached = overviewCache?.key === cacheKey
             ? overviewCache.rows : null;
         const rows = cached ?? lightSegmentRows(segments ?? []);
-        const state = segmentDiscoveryState();
         setHTML(container, renderSegmentsPage(rows, filters, {
             discovery: {
-                suggestions: state.suggestions,
                 enabled: automaticSegmentDiscoveryEnabled(),
                 ...discovery,
             },
@@ -377,9 +370,11 @@ export async function fillSegments(container, data, {
         if(cached) return;
         // Background pass (fire-and-forget, so fillSegments resolves as soon as the list is
         // painted): full effort matching per segment, then fill the painted cells in place.
-        void computeOverviewRowsAsync(segments ?? [], withRoutes).then(fullRows => {
+        void computeOverviewRowsAsync(segments ?? [], withRoutes, {
+            isCurrent: () => token === fillToken && container.isConnected,
+        }).then(fullRows => {
             if(token !== fillToken || !container.isConnected) return;
-            overviewCache = {segments, records, activities, rows: fullRows};
+            overviewCache = {key: cacheKey, rows: fullRows};
             applyEffortCells(container, fullRows);
         });
     } catch(error) {

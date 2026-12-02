@@ -28,6 +28,10 @@ export function segmentDiscoveryState() {
     return readState();
 }
 
+export function segmentDiscoveryIsCurrent() {
+    return readState().discoveryVersion === SEGMENT_DISCOVERY_VERSION;
+}
+
 export function dismissSegmentSuggestion(fingerprint) {
     const state = readState();
     state.dismissed = [...new Set([...state.dismissed, String(fingerprint)])].slice(-500);
@@ -43,7 +47,7 @@ function eligibleActivities(activities, records) {
         .map(activity => [String(activity.id), activity]));
     return records.flatMap(record => {
         const activity = byId.get(String(record.id));
-        const decoded = decodeActivityData(record);
+        const decoded = decodeActivityData(record, {streams: ['altitude']});
         if(!activity || !decoded?.map?.latlngs) return [];
         return [{
             ...activity,
@@ -114,6 +118,8 @@ export async function runAutomaticSegmentDiscovery(activities, {
         if(previous) updated++; else created++;
     }
     state.suggestions = suggestions.slice(0, 200);
+    state.discoveryVersion = SEGMENT_DISCOVERY_VERSION;
+    state.lastCompletedAt = new Date().toISOString();
     window.localStorage.setItem(DISCOVERY_STATE_KEY, JSON.stringify(state));
     const result = {
         activitiesScanned: eligible.length,

@@ -50,6 +50,11 @@ function localDate(year, month, day) {
     return isoDate(new Date(year, month, day));
 }
 
+function monthYearLabel(date) {
+    const label = date.toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
+    return label.charAt(0).toLocaleUpperCase() + label.slice(1);
+}
+
 // ISO week numbers use the week containing Thursday, including across New Year.
 function weekNumber(date) {
     const thursday = new Date(`${date}T00:00:00Z`);
@@ -562,10 +567,7 @@ class TrainingCalendar extends HTMLElement {
         for(let index = 0; index < dates.length; index += 7) {
             weeks.push(dates.slice(index, index + 7));
         }
-        const heading = this.displayMonth.toLocaleDateString(undefined, {
-            month: 'long',
-            year: 'numeric',
-        });
+        const heading = monthYearLabel(this.displayMonth);
         const summary = this.periodSummary(dates);
         return `
             ${this.renderViewHeader(heading, summary, {
@@ -1031,7 +1033,7 @@ class TrainingCalendar extends HTMLElement {
         for(let index = 0; index < monthDates.length; index += 7) {
             monthWeeks.push(monthDates.slice(index, index + 7));
         }
-        const monthHeading = anchor.toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
+        const monthHeading = monthYearLabel(anchor);
         return `
             ${this.renderViewHeader(String(year), summary, {
                 previous: 'year-previous', next: 'year-next', today: 'year-today',

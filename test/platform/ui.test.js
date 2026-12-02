@@ -17,7 +17,7 @@ import { normalizeActivity } from '../../src/coaching/normalizer.js';
 import { models } from '../../src/models/models.js';
 import { idb } from '../../src/storage/idb.js';
 import { getAllSegments, removeSegment, updateSegment } from '../../src/storage/segments.js';
-import { dismissSegmentSuggestion, runAutomaticSegmentDiscovery,
+import { runAutomaticSegmentDiscovery,
     setAutomaticSegmentDiscovery } from '../../src/storage/segment-discovery.js';
 import { profile as coachingProfile } from '../coaching/fixtures.js';
 import { today } from '../../src/platform/format.js';
@@ -52,6 +52,7 @@ jest.mock('../../src/coaching/service.js', () => ({
 }));
 jest.mock('../../src/storage/idb.js', () => ({idb: {getChecked: jest.fn(), removeChecked: jest.fn()}}));
 jest.mock('../../src/storage/segments.js', () => ({
+    getSegmentsRevision: jest.fn(() => 0),
     getAllSegments: jest.fn().mockRejectedValue(new Error('no segments store')),
     putSegment: jest.fn(),
     removeSegment: jest.fn(),
@@ -59,8 +60,8 @@ jest.mock('../../src/storage/segments.js', () => ({
 }));
 jest.mock('../../src/storage/segment-discovery.js', () => ({
     automaticSegmentDiscoveryEnabled: jest.fn(() => true),
+    segmentDiscoveryIsCurrent: jest.fn(() => false),
     setAutomaticSegmentDiscovery: jest.fn(),
-    dismissSegmentSuggestion: jest.fn(),
     segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),
     runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
         activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutRoute: 0,
@@ -809,14 +810,6 @@ test('segments route applies and resets filters and supports keyboard-focusable 
     await settle();
     expect(root.querySelector('#platform-message').getAttribute('role')).toBe('alert');
     expect(root.querySelector('#platform-message').textContent).toContain('Automatic segment scan failed');
-
-    const dismiss = document.createElement('button');
-    dismiss.dataset.action = 'segment-suggestion-dismiss';
-    dismiss.dataset.segmentFingerprint = 'fingerprint-1';
-    root.querySelector('#segments-panel').append(dismiss);
-    dismiss.click();
-    await settle();
-    expect(dismissSegmentSuggestion).toHaveBeenCalledWith('fingerprint-1');
 
     let discoverySignal;
     let cancelDiscovery;

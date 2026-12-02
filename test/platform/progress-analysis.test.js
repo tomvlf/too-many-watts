@@ -148,3 +148,17 @@ test('fillProgressAnalysis shows a loading state and drops stale fills', async (
     expect(container.querySelector('[data-action="power-curve-period"]').value).toBe('fourWeeks');
     container.remove();
 });
+
+test('fillProgressAnalysis paints before segment matching and fills segment rows cooperatively', async () => {
+    getAllActivityData.mockResolvedValue(records);
+    getAllSegments.mockResolvedValue(segments);
+    const container = document.createElement('div');
+    document.body.append(container);
+    await fillProgressAnalysis(container, {activities, profile}, state, 'allTime');
+    expect(container.textContent).toContain('Calculating efforts');
+    expect(container.querySelector('[data-progress-segment-id="seg-1"]')).not.toBeNull();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(container.querySelector('[data-progress-segment-effort]').textContent)
+        .toContain('Best:');
+    container.remove();
+});

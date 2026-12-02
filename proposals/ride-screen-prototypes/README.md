@@ -85,6 +85,14 @@ itself becomes the shape:
 | 19 | `19-eq-history-bars.html` | Last 60 s as EQ bars, newest highlighted, target dotted line | Rhythm of effort like an audio meter | 60 s window only; bars at 500 ms updates cost a little CPU |
 | 20 | `20-ticker-line.html` | One monospace line with everything, teleprompter-style | Ultra-low stimulus; fits any width; trivially accessible | Dense; no shape or trend; long line clips on narrow screens |
 
+## Round 3 — combinations (21+)
+
+Hybrids that merge the strongest elements of earlier rounds:
+
+| # | File | Combines | What it encodes | Trade-offs |
+|---|---|---|---|---|
+| 21 | `21-cinematic-delta.html` | 10 (cinematic layout) + 14 (delta balance) + the app's mobile ride cockpit | Dark layout with huge gradient watts, the signed delta as a bar left/right of the target line at the centre, and the mobile cockpit structure (interval bar with countdown, next strip, TARGET/REMAINING row, zone chip, profile strip); responsive — phone column on narrow screens, full-width cockpit on desktop; flat, no particles, no glow | Clearest "am I on target?" reading on a bold layout; flatter than 10 so it loses the ambient energy field; delta clamps at ±30 W |
+
 ## Recommendation
 
 Adopt **04 (single-focus giant readout) as the default ride screen** — it best matches the
@@ -104,4 +112,4 @@ screen. **12 (workout clock)** and **18 (terrain)** are memorable but sacrifice 
 ## Status
 
 Proposed. Not implemented; no `src/` changes. Re-runnable artifacts: `index.html` +
-`01..10-*.html` + `assets/ride-mock.js` in this folder.
+`01..21-*.html` + `assets/ride-mock.js` in this folder.

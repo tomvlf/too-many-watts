@@ -6,7 +6,7 @@ import { idb } from '../../src/storage/idb.js';
 import { encodeActivityData, putActivityData } from '../../src/storage/activity-data.js';
 import { getAllSegments } from '../../src/storage/segments.js';
 import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
-    runAutomaticSegmentDiscovery, segmentDiscoveryState,
+    runAutomaticSegmentDiscovery, segmentDiscoveryIsCurrent, segmentDiscoveryState,
     setAutomaticSegmentDiscovery } from '../../src/storage/segment-discovery.js';
 
 window.indexedDB = indexedDB;
@@ -49,6 +49,7 @@ async function storeActivities(count) {
 }
 
 test('manual discovery persists automatic segments idempotently', async () => {
+    expect(segmentDiscoveryIsCurrent()).toBe(false);
     await storeActivities(3);
     const first = await runAutomaticSegmentDiscovery(activities(3));
     expect(first).toMatchObject({activitiesScanned: 3, created: 1, updated: 0});
@@ -56,6 +57,7 @@ test('manual discovery persists automatic segments idempotently', async () => {
     expect(segments).toHaveLength(1);
     expect(segments[0]).toMatchObject({source: 'auto', sport: 'cycling',
         classification: 'flat', evidenceCount: 3, directional: true});
+    expect(segmentDiscoveryIsCurrent()).toBe(true);
     const {updateSegment} = await import('../../src/storage/segments.js');
     await updateSegment(segments[0].id, {enabled: false});
     const second = await runAutomaticSegmentDiscovery(activities(3));

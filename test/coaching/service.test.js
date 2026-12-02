@@ -113,6 +113,14 @@ describe('persistent coaching loop', () => {
         expect(() => validatePlan(service.data.plan, profile)).not.toThrow();
         expect(new Set(service.data.snapshots.map(s => s.id)).size).toBe(service.data.snapshots.length);
     });
+    test('advance does not clone or persist an active plan with no overdue sessions', async () => {
+        const {service, storage} = await setup();
+        const plan = service.data.plan;
+        const persist = jest.spyOn(storage, 'setItem');
+        expect(await service.advance(plan.startDate)).toBe(plan);
+        expect(service.data.plan).toBe(plan);
+        expect(persist).not.toHaveBeenCalled();
+    });
     test('identical feedback is idempotent and invalid feedback is rejected explicitly', async () => {
         const {service, setDate} = await setup();
         const workout = service.data.plan.workouts[0];

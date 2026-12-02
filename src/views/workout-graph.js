@@ -187,6 +187,7 @@ class WorkoutGraph extends HTMLElement {
         }
     }
     onWindowResize(e) {
+        if(this.closest('.wrapper')?.hidden) return;
         const viewPort = this.getViewPort();
         if(equals(viewPort.width, 0)) return;
         this.viewPort = viewPort;
@@ -244,6 +245,7 @@ class WorkoutGraph extends HTMLElement {
     }
     // Move the route marker by metres travelled; wrapping supports repeated route laps.
     onDistance(distance) {
+        if(this.closest('.wrapper')?.hidden) return;
         const self = this;
         if(exists(this.workout?.points) && this.dom.active) {
             const totalDistance = this.workout.meta.distance;
@@ -265,6 +267,7 @@ class WorkoutGraph extends HTMLElement {
     onLapTime(lapTime) {
         const self = this;
         this.lapTime = lapTime;
+        if(this.closest('.wrapper')?.hidden) return;
         if(equals(this.type, 'workout')) {
             this.progress({index: self.index, dom: self.dom, parent: self, lapTime: self.lapTime});
         }

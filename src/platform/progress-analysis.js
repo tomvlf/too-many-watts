@@ -39,11 +39,19 @@ export function distancePerDay(activities) {
  */
 export async function activityRoutes(decodeOptions = undefined) {
     const records = await getAllActivityData();
-    return records.map(record => ({id: String(record.id), ...decodeActivityData(record, decodeOptions)}));
+    return records.map(record => ({
+        id: String(record.id),
+        packedBytes: Number.isFinite(record.bytes) ? record.bytes : 0,
+        recordStart: typeof record.start === 'string' ? record.start : '',
+        signatureChecksum: record.signature?.checksum ?? '',
+        ...decodeActivityData(record, decodeOptions),
+    }));
 }
 
 /** Compute every analysis section's model in one pass. Pure given its inputs. */
-export function progressAnalysisModel(data, state, {periodKey = 'allTime', records = [], segments = []} = {}) {
+export function progressAnalysisModel(data, state, {
+    periodKey = 'allTime', records = [], segments = [], segmentRows: suppliedSegmentRows,
+} = {}) {
     const activities = data?.activities || [];
     const profile = data?.profile || {};
     const day = today(data);
@@ -64,16 +72,15 @@ export function progressAnalysisModel(data, state, {periodKey = 'allTime', recor
     const review = yearReview(activities, day.slice(0, 4));
     const cells = aggregateCells(records.map(r => r.signature).filter(Boolean));
     const heat = heatmapView(cells);
-    const routesById = new Map(records.map(r => [r.id, r]));
-    // Joined once for all segments: the route lookup does not depend on the segment.
-    const withRoutes = activities
-        .map(a => ({...a, latlngs: routesById.get(String(a.id))?.map?.latlngs,
-            streams: routesById.get(String(a.id))?.streams ?? a.streams}))
-        .filter(a => Array.isArray(a.latlngs) && a.latlngs.length >= 2);
-    const segmentRows = segments.map(segment => {
-        const efforts = segmentEfforts(segment, withRoutes);
-        return {segment, efforts, best: efforts[0] ?? null};
-    });
+    let segmentRows = suppliedSegmentRows;
+    if(segmentRows === undefined) {
+        const routesById = new Map(records.map(record => [record.id, record]));
+        const withRoutes = progressRowsWithRoutes(activities, routesById);
+        segmentRows = segments.map(segment => {
+            const efforts = segmentEfforts(segment, withRoutes);
+            return {segment, efforts, best: efforts[0] ?? null};
+        });
+    }
     const polarisation = state?.intensityDistribution?.power?.threeZoneSeconds ?? null;
     const hrPolarisation = state?.intensityDistribution?.heartRate?.threeZoneSeconds ?? null;
     return {day, period, curve, eddy, series, projected, rest28, rolling, ftpEstimate, history,
@@ -145,9 +152,11 @@ export function renderProgressAnalysis(model) {
             'analysis-rewind', true));
     }
 
-    cards.push(card('Segments', html`${m.segmentsUnavailable ? html`<p class="muted" role="alert">Segments could not be loaded from storage; the rest of the analysis is shown.</p>` : ''}${m.segmentRows.length ? html`<ul class="segment-list">${m.segmentRows.map(row => html`<li>
+    cards.push(card('Segments', html`${m.segmentsUnavailable ? html`<p class="muted" role="alert">Segments could not be loaded from storage; the rest of the analysis is shown.</p>` : ''}${m.segmentRows.length ? html`<ul class="segment-list">${m.segmentRows.map(row => html`<li data-progress-segment-id="${row.segment.id}">
             <strong>${row.segment.name}</strong>
-            ${row.best ? html`<span class="muted">Best: ${time(row.best.duration)} · ${row.best.averagePower == null ? '--' : number(row.best.averagePower) + ' W'} on ${row.best.day ?? '--'}</span>` : html`<span class="muted">No recorded effort yet</span>`}
+            <span class="muted" data-progress-segment-effort>${row.pending ? 'Calculating efforts…' : row.best
+                ? `Best: ${time(row.best.duration)} · ${row.best.averagePower == null ? '--' : number(row.best.averagePower) + ' W'} on ${row.best.day ?? '--'}`
+                : 'No recorded effort yet'}</span>
             <button type="button" class="secondary" data-action="segment-delete" data-segment-id="${row.segment.id}">Delete</button>
         </li>`)}</ul>` : html`<p class="muted">No segments yet. Open a recorded ride with a GPS route and choose "Save route as segment".</p>`}`,
         'analysis-segments', true));
@@ -161,6 +170,40 @@ export function renderProgressAnalysis(model) {
 }
 
 let fillToken = 0;
+
+const progressRowsWithRoutes = (activities, recordsOrById) => {
+    const routesById = recordsOrById instanceof Map
+        ? recordsOrById : new Map(recordsOrById.map(record => [record.id, record]));
+    return activities.map(activity => ({
+        ...activity,
+        latlngs: routesById.get(String(activity.id))?.map?.latlngs,
+        streams: routesById.get(String(activity.id))?.streams ?? activity.streams,
+    })).filter(activity => Array.isArray(activity.latlngs) && activity.latlngs.length >= 2);
+};
+
+export async function fillProgressSegmentRows(container, segments, activities, {
+    isCurrent = () => true, onProgress = () => {},
+} = {}) {
+    const rows = [];
+    await new Promise(resolve => setTimeout(resolve, 0));
+    for(const segment of Array.isArray(segments) ? segments : []) {
+        if(!isCurrent()) break;
+        const efforts = segmentEfforts(segment, activities);
+        const row = {segment, efforts, best: efforts[0] ?? null, pending: false};
+        rows.push(row);
+        const item = [...(container?.querySelectorAll('[data-progress-segment-id]') ?? [])]
+            .find(element => element.dataset.progressSegmentId === String(segment.id));
+        const target = item?.querySelector('[data-progress-segment-effort]');
+        if(target) {
+            target.textContent = row.best
+                ? `Best: ${time(row.best.duration)} · ${row.best.averagePower == null ? '--' : number(row.best.averagePower) + ' W'} on ${row.best.day ?? '--'}`
+                : 'No recorded effort yet';
+            onProgress(row);
+        }
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    return rows;
+}
 
 /**
  * Load stored records + segments, compute the model and render into the container. Shows a loading
@@ -176,9 +219,19 @@ export async function fillProgressAnalysis(container, data, state, periodKey) {
         // A failed segment read must not sink the whole page: render the rest and flag the card.
         const segments = await getAllSegments().then(list => list ?? [], () => null);
         if(token !== fillToken || !container.isConnected) return;
-        const model = progressAnalysisModel(data, state, {periodKey, records, segments: segments ?? []});
+        const pendingRows = (segments ?? []).map(segment =>
+            ({segment, efforts: [], best: null, pending: true}));
+        const model = progressAnalysisModel(data, state, {
+            periodKey, records, segments: [], segmentRows: pendingRows,
+        });
         model.segmentsUnavailable = segments === null;
         setHTML(container, renderProgressAnalysis(model));
+        if(segments?.length) {
+            const routedActivities = progressRowsWithRoutes(data?.activities || [], records);
+            void fillProgressSegmentRows(container, segments, routedActivities, {
+                isCurrent: () => token === fillToken && container.isConnected,
+            });
+        }
     } catch(error) {
         if(token !== fillToken || !container.isConnected) return;
         setHTML(container, html`<p role="alert">Analysis could not be loaded. ${error?.message || 'Reload the page to retry.'}</p>`);

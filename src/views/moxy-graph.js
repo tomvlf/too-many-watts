@@ -114,6 +114,7 @@ class MoxyGraph extends HTMLElement {
         return this.$cont.getBoundingClientRect()?.width ?? window.innerWidth;
     }
     onResize() {
+        if(this.closest('.wrapper')?.hidden) return;
         // TODO: debounce
         this.width = this.calcWidth();
     }
@@ -133,6 +134,7 @@ class MoxyGraph extends HTMLElement {
     }
     // Sample all four latest readings at the same timer tick before advancing time.
     onElapsed() {
+        if(this.closest('.wrapper')?.hidden) return;
         // first calculate
         for(let key in this.path) {
             this.calcStep(key);

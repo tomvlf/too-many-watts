@@ -10,7 +10,7 @@ import { addDays, date } from '../coaching/domain.js';
 import { normalizeActivity } from '../coaching/normalizer.js';
 import { intervalsActivity, compactProfile } from './intervals-data.js';
 import { ACTIVITY_DATA_FORMAT_VERSION, encodeActivityData, decodeActivityData,
-    getActivityData, putActivityData } from '../storage/activity-data.js';
+    evictActivityData, getActivityData, putActivityData } from '../storage/activity-data.js';
 import { signatureFor } from '../activity/route-signature.js';
 import { alignGpxAltitude } from './gpx.js';
 
@@ -276,7 +276,7 @@ async function syncFullActivityData(item, activity, connection) {
             unavailableResources,
             route: latlngs ? {latlngs} : undefined,
             signature: latlngs ? signatureFor(latlngs) : undefined,
-        }));
+        }), {evict: false});
     } catch(error) {
         storageError = error.message;
     }
@@ -479,6 +479,7 @@ async function sync(service, onProgress = () => {}, options = {}) {
     const result = {mode: resync ? 'resync' : 'sync', oldest: cursor, newest: through,
         activitiesFound: 0, summariesUpdated: 0, fullDataFetched: 0, fullDataUpdated: 0,
         optionalResourcesUnavailable: 0, failures: 0};
+    let activityDataStored = false;
     syncing = true;
     try {
         while(cursor <= through) {
@@ -547,7 +548,10 @@ async function sync(service, onProgress = () => {}, options = {}) {
                             result.failures++;
                             connection.skipped = [...(connection.skipped || []),
                                 `${item?.start_date || 'undated'} ${item?.name || item?.id || 'activity'} (full data not cached: ${full.storageError})`].slice(-50);
-                        } else result.fullDataUpdated++;
+                        } else {
+                            result.fullDataUpdated++;
+                            activityDataStored = true;
+                        }
                         result.optionalResourcesUnavailable += full.unavailableResources.length;
                         activity.powerProfile ??= compactProfile(full.streams.watts) ?? undefined;
                         activity.heartRateProfile ??= compactProfile(full.streams.heartrate) ?? undefined;
@@ -594,7 +598,16 @@ async function sync(service, onProgress = () => {}, options = {}) {
         connection.error = error.message;
         if(store.getItem(KEY) === persisted) saveProgress();
         throw error;
-    } finally { syncing = false; }
+    } finally {
+        if(activityDataStored) {
+            try {
+                await evictActivityData();
+            } catch(error) {
+                console.warn('Activity data budget cleanup failed:', error.message);
+            }
+        }
+        syncing = false;
+    }
     return {...status(), lastSyncResult: result};
 }
 

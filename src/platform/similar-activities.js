@@ -71,29 +71,33 @@ export async function loadSimilarEfforts(activity) {
         }
         record = await getActivityData(id);
     }
-    const subject = decodeActivityData(record);
+    const subject = decodeActivityData(record, {streams: [], includeRoute: false});
     if(!subject?.signature) return {matches: [], routes: [], reason: 'no-route'};
     const metaById = new Map();
     for(const a of [...(coachingData()?.activities || []), ...(db.activity || [])]) {
         metaById.set(String(a.id), a);
     }
     const candidates = [];
-    const decodedById = new Map();
+    const storedById = new Map();
     for(const stored of await getAllActivityData()) {
-        const decoded = decodeActivityData(stored);
+        const decoded = decodeActivityData(stored, {streams: [], includeRoute: false});
         if(!decoded?.signature) continue;
         const meta = metaById.get(String(stored.id)) ?? (String(stored.id) === id ? activity : null);
         if(!meta) continue;
         const m = matchMeta(meta);
         if(!(m.distance > 0) || !(m.movingTime > 0)) continue;
         candidates.push({signature: decoded.signature, activity: m});
-        decodedById.set(String(stored.id), decoded);
+        storedById.set(String(stored.id), stored);
     }
     const matches = findRouteMatches({signature: subject.signature, activity: matchMeta(metaById.get(id) ?? activity)}, candidates);
     // Overlay only the subject's and the matched routes, not every stored route.
     const routes = matches
-        .map(match => ({id: match.activity.id, latlngs: decodedById.get(match.activity.id)?.map?.latlngs,
-            isCurrent: match.isCurrentActivity}))
+        .map(match => {
+            const decoded = decodeActivityData(storedById.get(match.activity.id),
+                {streams: [], includeRoute: true});
+            return {id: match.activity.id, latlngs: decoded?.map?.latlngs,
+                isCurrent: match.isCurrentActivity};
+        })
         .filter(route => route.latlngs?.length >= 2);
     return {matches, routes, reason: matches.length > 1 ? null : 'no-matches'};
 }

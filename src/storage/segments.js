@@ -11,6 +11,11 @@ import { packTypedArray, unpackTypedArray } from './activity-data.js';
 export const SEGMENTS_STORE = 'segments';
 export const MAX_SEGMENT_POINTS = 5000;
 export const MAX_SEGMENT_NAME = 80;
+let revision = 0;
+
+export function getSegmentsRevision() {
+    return revision;
+}
 
 /** Validate and pack one segment. */
 export function encodeSegment(raw) {
@@ -84,11 +89,13 @@ export async function getAllSegments() {
 export async function putSegment(raw) {
     const encoded = encodeSegment(raw);
     await idb.putChecked(SEGMENTS_STORE, encoded);
+    revision++;
     return decodeSegment(encoded);
 }
 
 export async function removeSegment(id) {
     await idb.removeChecked(SEGMENTS_STORE, String(id));
+    revision++;
 }
 
 export async function updateSegment(id, changes) {

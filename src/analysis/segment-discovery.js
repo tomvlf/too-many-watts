@@ -4,12 +4,17 @@ export const SEGMENT_DISCOVERY_VERSION = 1;
 export const DISCOVERY_LIMITS = Object.freeze({
     maxActivities: 500,
     sampleMeters: 20,
-    seedCells: 5,
+    cellMeters: 100,
+    seedCells: 3,
+    smoothSamples: 10, // altitude moving-average half-window in samples; ~200 m at 20 m sampling
     corridorMeters: 30,
     endpointMeters: 50,
     minAltitudeCoverage: 0.95,
     maxSeedOccurrences: 25,   // cap per seed window; bounds the pairwise comparisons per window
     maxPairEvaluations: 6000, // hard budget on pairCandidate calls, in deterministic seed order
+    maxFinalizeClusters: 1500,
+    maxCandidates: 200,
+    finalizeYieldEvery: 25,
 });
 
 const CLASS_RULES = Object.freeze({
@@ -180,7 +185,8 @@ export function classifyCandidate(points, sport) {
     return null;
 }
 
-const cellFor = point => `${Math.floor(point[0] * 100000 / 50)}:${Math.floor(point[1] * 100000 / 50)}`;
+const cellFor = point => `${Math.floor(point[0] * 100000 / DISCOVERY_LIMITS.cellMeters)}` +
+    `:${Math.floor(point[1] * 100000 / DISCOVERY_LIMITS.cellMeters)}`;
 
 function prepareActivity(activity) {
     if(activity?.indoor || !CLASS_RULES[activity?.sport]) return null;
@@ -216,12 +222,8 @@ function pairCandidate(a, ai, b, bi) {
     }
     const routeA = a.sampled.points.slice(startA, endA + 1);
     const routeB = b.sampled.points.slice(startB, endB + 1);
-    const classA = classifyCandidate(routeA, a.sport);
-    const classB = classifyCandidate(routeB, b.sport);
-    if(!classA || !classB || classA.classification !== classB.classification) return null;
     return {
         sport: a.sport,
-        classification: classA.classification,
         evidence: new Map([[String(a.id), {
             activityId: String(a.id), day: a.day ?? null, points: routeA,
             altitudeSource: a.altitudeSource ?? null,
@@ -229,14 +231,13 @@ function pairCandidate(a, ai, b, bi) {
             activityId: String(b.id), day: b.day ?? null, points: routeB,
             altitudeSource: b.altitudeSource ?? null,
         }]]),
-        geometry: classA.geometry,
-        elevation: classA.elevation,
+        geometry: routeGeometry(routeA),
         points: routeA.map(entry => entry.point),
     };
 }
 
 function sameCluster(a, b) {
-    return a.sport === b.sport && a.classification === b.classification &&
+    return a.sport === b.sport &&
         haversineDistance(...a.points[0], ...b.points[0]) <= DISCOVERY_LIMITS.endpointMeters &&
         haversineDistance(...a.points.at(-1), ...b.points.at(-1)) <= DISCOVERY_LIMITS.endpointMeters;
 }
@@ -270,6 +271,14 @@ function clusterIndex() {
     };
 }
 
+// Cheap reject before the full pairCandidate walk: seed windows sharing a coarse cell key can
+// still start far apart, and those pairs can never grow a corridor.
+function seedsCompatible(left, right) {
+    const a = left.activity.sampled.points[left.activity.cells[left.index].index].point;
+    const b = right.activity.sampled.points[right.activity.cells[right.index].index].point;
+    return haversineDistance(...a, ...b) <= DISCOVERY_LIMITS.cellMeters + DISCOVERY_LIMITS.corridorMeters;
+}
+
 /**
  * Pair every seed window's occurrences, bounded by DISCOVERY_LIMITS.maxPairEvaluations so a
  * large history cannot turn discovery into minutes of main-thread work on a phone. Iteration
@@ -286,6 +295,7 @@ function clustersFromSeeds(seeds) {
                 const left = occurrences[a];
                 const right = occurrences[b];
                 if(left.activity.id === right.activity.id || left.activity.sport !== right.activity.sport) continue;
+                if(!seedsCompatible(left, right)) continue;
                 pairs++;
                 const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
                 if(!candidate) continue;
@@ -325,6 +335,18 @@ function representative(cluster) {
         altitude.push(median(samples.map(sample => sample.altitude)));
     }
     return {points, altitude};
+}
+
+// Moving average over ~2*smoothSamples+1 samples (~200 m each way at 20 m sampling) so ordinary
+// altitude noise cannot trip the per-sample grade thresholds in classifyCandidate.
+function smoothAltitude(values, window = DISCOVERY_LIMITS.smoothSamples) {
+    return values.map((_, index) => {
+        const from = Math.max(0, index - window);
+        const to = Math.min(values.length - 1, index + window);
+        let sum = 0;
+        for(let i = from; i <= to; i++) sum += values[i];
+        return sum / (to - from + 1);
+    });
 }
 
 function fingerprint(candidate) {
@@ -382,7 +404,7 @@ function corridorCoverage(shorter, longer) {
 }
 
 function duplicateGeometry(a, b) {
-    if(a.sport !== b.sport || a.classification !== b.classification) return false;
+    if(a.sport !== b.sport) return false;
     const aLength = a.geometry.distance;
     const bLength = b.geometry.distance;
     const shorter = aLength <= bLength ? a : b;
@@ -391,27 +413,99 @@ function duplicateGeometry(a, b) {
         corridorCoverage(shorter.points, longer.points) >= 0.85;
 }
 
-function finalizeCandidates(clusters) {
-    const days = candidate => new Set([...candidate.evidence.values()]
+function prioritizeClusters(clusters) {
+    return [...clusters].sort((a, b) => b.evidence.size - a.evidence.size ||
+        b.geometry.distance - a.geometry.distance ||
+        String(a.points[0]).localeCompare(String(b.points[0])))
+        .slice(0, DISCOVERY_LIMITS.maxFinalizeClusters);
+}
+
+function materializeCandidate(cluster) {
+    const sample = representative(cluster);
+    const altitude = smoothAltitude(sample.altitude);
+    const distance = cumulativeRoute(sample.points);
+    // Classify the merged representative once, on smoothed altitude, instead of requiring
+    // every evidence ride to classify independently — one noisy ride no longer kills a cluster.
+    const classified = classifyCandidate(sample.points.map((point, index) => ({
+        point, altitude: altitude[index], distance: distance[index],
+    })), cluster.sport);
+    if(!classified || cluster.evidence.size < 2) return null;
+    const evidenceDays = new Set([...cluster.evidence.values()]
         .map(support => support.day).filter(Boolean)).size;
-    const candidates = clusters.map(cluster => {
-        const sample = representative(cluster);
-        return {
-            ...cluster,
-            ...sample,
-            latlngs: sample.points,
-            fingerprint: fingerprint({...cluster, points: sample.points}),
-            evidenceCount: cluster.evidence.size,
-            evidenceDays: days(cluster),
-            activityIds: [...cluster.evidence.keys()],
-            confidence: cluster.evidence.size >= 3 && days(cluster) >= 2 ? 'automatic' : 'suggestion',
-        };
-    }).filter(candidate => candidate.evidenceCount >= 2)
-        .sort((a, b) => b.geometry.distance - a.geometry.distance ||
-            b.evidenceCount - a.evidenceCount || a.fingerprint.localeCompare(b.fingerprint));
-    return candidates.filter((candidate, index) =>
-        !candidates.slice(0, index).some(existing => duplicateGeometry(candidate, existing)))
-        .sort((a, b) => b.evidenceCount - a.evidenceCount || a.fingerprint.localeCompare(b.fingerprint));
+    return {
+        ...cluster,
+        ...sample,
+        classification: classified.classification,
+        geometry: classified.geometry,
+        elevation: classified.elevation,
+        altitude,
+        latlngs: sample.points,
+        fingerprint: fingerprint({...cluster, classification: classified.classification,
+            points: sample.points}),
+        evidenceCount: cluster.evidence.size,
+        evidenceDays,
+        activityIds: [...cluster.evidence.keys()],
+        confidence: cluster.evidence.size >= 3 && evidenceDays >= 2 ? 'automatic' : 'suggestion',
+    };
+}
+
+function selectCandidates(materialized) {
+    const sorted = materialized.sort((a, b) => b.geometry.distance - a.geometry.distance ||
+        b.evidenceCount - a.evidenceCount || a.fingerprint.localeCompare(b.fingerprint));
+    const selected = [];
+    for(const candidate of sorted) {
+        if(selected.some(existing => duplicateGeometry(candidate, existing))) continue;
+        selected.push(candidate);
+        if(selected.length >= DISCOVERY_LIMITS.maxCandidates) break;
+    }
+    return selected.sort((a, b) => b.evidenceCount - a.evidenceCount ||
+        a.fingerprint.localeCompare(b.fingerprint));
+}
+
+async function selectCandidatesAsync(materialized, {
+    yieldControl, checkCancelled, onProgress,
+} = {}) {
+    const sorted = materialized.sort((a, b) => b.geometry.distance - a.geometry.distance ||
+        b.evidenceCount - a.evidenceCount || a.fingerprint.localeCompare(b.fingerprint));
+    const selected = [];
+    for(let index = 0; index < sorted.length; index++) {
+        checkCancelled();
+        const candidate = sorted[index];
+        if(!selected.some(existing => duplicateGeometry(candidate, existing))) {
+            selected.push(candidate);
+            if(selected.length >= DISCOVERY_LIMITS.maxCandidates) break;
+        }
+        if(index % DISCOVERY_LIMITS.finalizeYieldEvery === DISCOVERY_LIMITS.finalizeYieldEvery - 1) {
+            onProgress({phase: 'deduplicating', total: sorted.length, processed: index + 1});
+            await yieldControl();
+        }
+    }
+    checkCancelled();
+    return selected.sort((a, b) => b.evidenceCount - a.evidenceCount ||
+        a.fingerprint.localeCompare(b.fingerprint));
+}
+
+function finalizeCandidates(clusters) {
+    return selectCandidates(prioritizeClusters(clusters)
+        .map(materializeCandidate)
+        .filter(Boolean));
+}
+
+async function finalizeCandidatesAsync(clusters, {
+    yieldControl, checkCancelled, onProgress,
+} = {}) {
+    const prioritized = prioritizeClusters(clusters);
+    const candidates = [];
+    for(let index = 0; index < prioritized.length; index++) {
+        checkCancelled();
+        const candidate = materializeCandidate(prioritized[index]);
+        if(candidate) candidates.push(candidate);
+        if(index % DISCOVERY_LIMITS.finalizeYieldEvery === DISCOVERY_LIMITS.finalizeYieldEvery - 1) {
+            onProgress({phase: 'classifying', total: prioritized.length, processed: index + 1});
+            await yieldControl();
+        }
+    }
+    return selectCandidatesAsync(candidates, {yieldControl, checkCancelled, onProgress});
 }
 
 export function discoverSegments(activities, {now = new Date()} = {}) {
@@ -472,12 +566,13 @@ export async function discoverSegmentsAsync(activities, {
             for(let b = a + 1; b < occurrences.length; b++) {
                 if(pairs >= DISCOVERY_LIMITS.maxPairEvaluations) {
                     checkCancelled();
-                    return finalizeCandidates(clusters);
+                    return finalizeCandidatesAsync(clusters, {yieldControl, checkCancelled, onProgress});
                 }
                 const left = occurrences[a];
                 const right = occurrences[b];
                 if(left.activity.id === right.activity.id ||
                     left.activity.sport !== right.activity.sport) continue;
+                if(!seedsCompatible(left, right)) continue;
                 pairs++;
                 const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
                 if(!candidate) continue;
@@ -495,5 +590,5 @@ export async function discoverSegmentsAsync(activities, {
         }
     }
     checkCancelled();
-    return finalizeCandidates(clusters);
+    return finalizeCandidatesAsync(clusters, {yieldControl, checkCancelled, onProgress});
 }

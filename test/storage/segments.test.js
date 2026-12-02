@@ -13,7 +13,7 @@ import { serialize, deserialize } from 'node:v8';
 import { idb } from '../../src/storage/idb.js';
 import { mainDatabaseMigrations } from '../../src/storage/migrations.js';
 import { SEGMENTS_STORE, encodeSegment, decodeSegment, getAllSegments, putSegment, removeSegment,
-    MAX_SEGMENT_POINTS, MAX_SEGMENT_NAME } from '../../src/storage/segments.js';
+    getSegmentsRevision, MAX_SEGMENT_POINTS, MAX_SEGMENT_NAME } from '../../src/storage/segments.js';
 
 window.indexedDB = indexedDB;
 if(!globalThis.structuredClone) {
@@ -38,6 +38,7 @@ test('encode/decode round-trips a quantized route', () => {
     expect(decoded.latlngs[0][0]).toBeCloseTo(52.370403, 6);
     expect(decoded.latlngs[1]).toEqual([52.371, 4.9]);
     expect(decoded.createdAt).toBe('2026-11-30T10:00:00Z');
+    expect(decodeSegment(null)).toBeNull();
 });
 
 test('automatic segment metadata and altitude round-trip compatibly', () => {
@@ -67,14 +68,18 @@ test('encodeSegment rejects invalid input', () => {
 });
 
 test('put/get/remove round-trip through the store', async () => {
+    const revision = getSegmentsRevision();
     const saved = await putSegment({id: 'seg-2', name: 'Hill', latlngs: [[52.0, 4.0], [52.01, 4.0]]});
+    expect(getSegmentsRevision()).toBe(revision + 1);
     expect(saved.name).toBe('Hill');
     let all = await getAllSegments();
     expect(all.map(s => s.id)).toEqual(['seg-2']);
     await removeSegment('seg-2');
     all = await getAllSegments();
     expect(all).toEqual([]);
+    expect(getSegmentsRevision()).toBe(revision + 2);
     await removeSegment('missing'); // does not throw
+    expect(getSegmentsRevision()).toBe(revision + 3);
 });
 
 test('segment updates preserve route data and can disable or rename a segment', async () => {
@@ -84,5 +89,7 @@ test('segment updates preserve route data and can disable or rename a segment', 
     const disabled = await updateSegment(saved.id, {name: 'Renamed', enabled: false});
     expect(disabled).toMatchObject({name: 'Renamed', enabled: false, fingerprint: '1-managed'});
     expect(disabled.latlngs).toHaveLength(2);
+    await expect(updateSegment('missing', {name: 'Missing'}))
+        .rejects.toThrow('Segment no longer exists');
     await removeSegment(saved.id);
 });

@@ -36,8 +36,8 @@ import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.j
 import { fillProgressAnalysis } from './progress-analysis.js';
 import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
 import { putSegment, removeSegment, updateSegment } from '../storage/segments.js';
-import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
-    runAutomaticSegmentDiscovery, setAutomaticSegmentDiscovery } from '../storage/segment-discovery.js';
+import { automaticSegmentDiscoveryEnabled, runAutomaticSegmentDiscovery,
+    segmentDiscoveryIsCurrent, setAutomaticSegmentDiscovery } from '../storage/segment-discovery.js';
 import { safeDownloadName } from '../file.js';
 import { uuid } from '../storage/uuid.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
@@ -299,6 +299,7 @@ export async function launchPlatform(root) {
     let heatmapSport = 'all';
     let segmentFilters = initialSegmentFilters();
     let segmentDiscovery = {running: false, controller: null, message: '', error: false};
+    let rideDom;
     const sensorStatus = {};
     const requestedDevices = new Set();
     /**
@@ -1297,7 +1298,9 @@ export async function launchPlatform(root) {
                 coachingService().syncPending = false;
                 activityDataCache.clear();
                 await refresh();
-                if(automaticSegmentDiscoveryEnabled() && !segmentDiscovery.running) {
+                const fullDataChanged = Number(providerSync?.lastSyncResult?.fullDataUpdated ?? 0) > 0;
+                if(automaticSegmentDiscoveryEnabled() && !segmentDiscovery.running &&
+                    (fullDataChanged || !segmentDiscoveryIsCurrent())) {
                     try {
                         segmentDiscovery = {...segmentDiscovery, running: true, error: false,
                             message: 'Discovering automatic segments…'};
@@ -1401,7 +1404,8 @@ export async function launchPlatform(root) {
         root.querySelector('#route-subtitle').textContent = subtitle;
         markNavigation();
         document.body.dataset.route = route;
-        legacy.hidden = !['calendar', 'coach', 'editor'].includes(route);
+        const showLegacy = ['calendar', 'coach', 'editor'].includes(route);
+        legacy.hidden = !showLegacy;
         setHTML(content, route === 'player' ? player() : route === 'dashboard' ? dashboard(data) : route === 'library' ? renderLibrary(db.workouts, libraryFilters,
             {page: libraryPage, pageSize: mobile ? 6 : Infinity})
             : route === 'pace-guide' ? renderRunningPaceGuide(data)
@@ -1410,6 +1414,7 @@ export async function launchPlatform(root) {
             : route === 'segments' ? segments(data)
                     : route === 'settings' ? settings()
                         : html``);
+        rideDom = undefined;
         updateRideBanner();
         updateMobileSections();
         if(route === 'settings') void refreshStorageStatus();
@@ -1452,6 +1457,27 @@ export async function launchPlatform(root) {
      */
     function updateRide() {
         if(!ready || route !== 'player') return;
+        if(!rideDom) {
+            const valueKeys = ['power', 'target', 'power-state', 'countdown', 'cadence',
+                'cadence-label', 'cadence-target', 'cadence-unit', 'hr', 'interval', 'next',
+                'remaining', 'position-label', 'status', 'adjust-value'];
+            rideDom = {
+                values: Object.fromEntries(valueKeys.map(key => [key, root.querySelector(`#ride-${key}`)])),
+                powerMetric: root.querySelector('.ride-metric.primary'),
+                progress: root.querySelector('#ride-progress'),
+                cadencePrescription: root.querySelector('#ride-cadence-prescription'),
+                instruction: root.querySelector('#ride-instruction'),
+                cursor: root.querySelector('#ride-profile-cursor'),
+                cursorLabel: root.querySelector('#ride-profile-cursor span'),
+                completed: root.querySelector('#ride-profile-completed'),
+                active: root.querySelector('#ride-profile-active'),
+                profile: root.querySelector('#ride-profile'),
+                mode: root.querySelector('#ride-mode'),
+                skip: root.querySelector('[data-action="ride-skip"]'),
+                finish: root.querySelector('[data-action="ride-finish"]'),
+                unsaved: root.querySelector('#ride-unsaved'),
+            };
+        }
         const intervals = db.workout?.intervals || [];
         const current = intervals[db.intervalIndex];
         const step = current?.steps?.[db.stepIndex];
@@ -1517,43 +1543,56 @@ export async function launchPlatform(root) {
                 ? `${number(db.resistanceTarget)}% resistance` : `${number(db.slopeTarget, 1)}% slope`,
         };
         Object.entries(values).forEach(([key, value]) => {
-            const element = root.querySelector(`#ride-${key}`);
-            if(element) element.textContent = value;
+            const element = rideDom.values[key];
+            const next = String(value);
+            if(element && element.textContent !== next) element.textContent = next;
         });
-        const powerMetric = root.querySelector('.ride-metric.primary');
-        powerMetric.dataset.targetState = delta == null ? 'waiting' : Math.abs(delta) <= tolerance
+        const powerMetric = rideDom.powerMetric;
+        const targetState = delta == null ? 'waiting' : Math.abs(delta) <= tolerance
             ? 'on-target' : delta < 0 ? 'low' : 'high';
+        if(powerMetric.dataset.targetState !== targetState) powerMetric.dataset.targetState = targetState;
         const cockpit = powerMetric.closest('.ride-panel');
         if(cockpit) {
-            cockpit.style.setProperty('--ride-zone', targetZone?.color || '#00c8f8');
-            cockpit.dataset.zone = targetZone?.name || '';
+            const zoneColor = targetZone?.color || '#00c8f8';
+            const zoneName = targetZone?.name || '';
+            if(cockpit.style.getPropertyValue('--ride-zone') !== zoneColor) {
+                cockpit.style.setProperty('--ride-zone', zoneColor);
+            }
+            if(cockpit.dataset.zone !== zoneName) cockpit.dataset.zone = zoneName;
         }
-        const progress = root.querySelector('#ride-progress');
-        if(progress) progress.value = duration ? position / duration : 0;
-        root.querySelector('#ride-cadence-prescription').hidden = cadenceTarget == null;
-        const instruction = root.querySelector('#ride-instruction');
-        instruction.textContent = db.workoutTextEvent || '';
-        instruction.hidden = !instruction.textContent;
+        const progress = rideDom.progress;
+        if(progress) {
+            const nextProgress = duration ? position / duration : 0;
+            if(progress.value !== nextProgress) progress.value = nextProgress;
+        }
+        rideDom.cadencePrescription.hidden = cadenceTarget == null;
+        const instruction = rideDom.instruction;
+        const instructionText = db.workoutTextEvent || '';
+        if(instruction.textContent !== instructionText) instruction.textContent = instructionText;
+        instruction.hidden = !instructionText;
         if(timeline) {
             const fraction = position / duration;
-            root.querySelector('#ride-profile-cursor').style.left = `${fraction * 100}%`;
-            root.querySelector('#ride-profile-cursor span').textContent = finished ? 'Done' : 'Now';
-            root.querySelector('#ride-profile-completed').setAttribute('width', fraction * 1000);
+            rideDom.cursor.style.left = `${fraction * 100}%`;
+            const cursorText = finished ? 'Done' : 'Now';
+            if(rideDom.cursorLabel.textContent !== cursorText) {
+                rideDom.cursorLabel.textContent = cursorText;
+            }
+            rideDom.completed.setAttribute('width', fraction * 1000);
             const interval = timeline.intervals[db.intervalIndex];
-            const active = root.querySelector('#ride-profile-active');
+            const active = rideDom.active;
             active.setAttribute('x', interval ? interval.start / duration * 1000 : 0);
             active.setAttribute('width', interval && !finished ? interval.duration / duration * 1000 : 0);
-            root.querySelector('#ride-profile').setAttribute('aria-label',
+            rideDom.profile.setAttribute('aria-label',
                 `Workout target ${run ? 'pace' : 'power'} profile. Position ${time(position)} of ${time(duration)}.`);
         }
-        const mode = root.querySelector('#ride-mode');
+        const mode = rideDom.mode;
         if(mode && document.activeElement !== mode) mode.value = db.mode;
-        root.querySelector('[data-action="ride-skip"]').disabled = db.watchStatus !== 'started' || !intervals.length;
+        rideDom.skip.disabled = db.watchStatus !== 'started' || !intervals.length;
         // A session counts as active once the clock ran or a workout is playing, so an
         // accidentally started workout can be finished and discarded even at zero elapsed.
         const rideActive = db.elapsed > 0 || db.watchStatus !== 'stopped' || db.workoutStatus !== 'stopped';
-        root.querySelector('[data-action="ride-finish"]').disabled = !rideActive || savingRide;
-        root.querySelector('#ride-unsaved').hidden = !engineModels.activity?.pendingRecording;
+        rideDom.finish.disabled = !rideActive || savingRide;
+        rideDom.unsaved.hidden = !engineModels.activity?.pendingRecording;
     }
 
     root.addEventListener('input', event => {
@@ -2178,15 +2217,6 @@ export async function launchPlatform(root) {
             segmentDiscovery.controller?.abort();
             return;
         }
-        if(action === 'segment-suggestion-dismiss') {
-            void run(async () => {
-                dismissSegmentSuggestion(event.target.closest('[data-segment-fingerprint]')
-                    ?.dataset.segmentFingerprint || '');
-                if(ready && route === 'segments') void fillSegments(content.querySelector('#segments-panel'),
-                    coachingData(), {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
-            });
-            return;
-        }
         if(action === 'segment-create') {
             const activityId = event.target.closest('[data-activity-id]')?.dataset.activityId || '';
             const input = event.target.closest('.segment-creator')?.querySelector('input');
@@ -2493,6 +2523,7 @@ export async function launchPlatform(root) {
         const version = ++stateVersion;
         coachingError = '';
         state = undefined;
+        const deferEstimateRender = data?.profile && ['dashboard', 'progress'].includes(route);
         if(data?.profile) {
             import('../coaching/state.js').then(({estimateState}) => {
                 if(version !== stateVersion) return;
@@ -2500,10 +2531,12 @@ export async function launchPlatform(root) {
                 catch(error) { report(`Training load could not be calculated: ${error.message}`, true); }
                 if(['dashboard', 'progress'].includes(route)) render();
             }, error => {
-                if(version === stateVersion) report(`Training load could not be calculated: ${error.message}`, true);
+                if(version !== stateVersion) return;
+                report(`Training load could not be calculated: ${error.message}`, true);
+                if(['dashboard', 'progress'].includes(route)) render();
             });
         }
-        if(!['player', 'settings', 'coach'].includes(route)) render();
+        if(!['player', 'settings', 'coach'].includes(route) && !deferEstimateRender) render();
     });
     xf.sub(ACTIVITY_EVENTS.saving, () => { savingRide = true; updateRide(); });
     xf.sub(ACTIVITY_EVENTS.discarded, () => {

@@ -278,6 +278,27 @@ function IDB(args = {}) {
         });
     }
 
+    /** Delete related records in one transaction and resolve only after the whole batch commits. */
+    function removeManyChecked(storeName, ids) {
+        return new Promise((resolve, reject) => {
+            if(!ids.length) {
+                resolve();
+                return;
+            }
+            const write = db.transaction(storeName, 'readwrite');
+            write.oncomplete = () => resolve();
+            write.onabort = () => reject(write.error || new Error('Unable to delete device data.'));
+            write.onerror = () => reject(write.error || new Error('Unable to delete device data.'));
+            try {
+                const store = write.objectStore(storeName);
+                for(const id of ids) store.delete(id);
+            } catch(error) {
+                write.abort();
+                reject(error);
+            }
+        });
+    }
+
     function clear(storeName) {
         return transaction(storeName, 'clear', undefined, 'readwrite');
     }
@@ -312,6 +333,7 @@ function IDB(args = {}) {
         getAllChecked,
         remove,
         removeChecked,
+        removeManyChecked,
         clear,
         setId,
     });

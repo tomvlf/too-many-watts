@@ -71,6 +71,40 @@ test('routes without an altitude stream are sampled flat and can form flat segme
     expect(found[0].confidence).toBe('automatic');
 });
 
+test('altitude noise no longer kills a true flat segment (smoothed merged classification)', () => {
+    // Alternating +/-1.5 m barometric noise: raw per-sample grades far exceed the flat limits,
+    // but the ~200 m moving average on the merged representative is flat.
+    const noisy = Array.from({length: 180}, (_, index) => 10 + (index % 2 ? 1.5 : -1.5));
+    const activities = [1, 2, 3].map(index => ({
+        id: `noisy${index}`, day: `2026-11-0${index}`,
+        start: `2026-11-0${index}T08:00:00Z`, sport: 'cycling', indoor: false,
+        ...route(noisy, 4 + index * 0.0000001),
+    }));
+    const found = discoverSegments(activities, {now: new Date('2026-11-10T00:00:00Z')});
+    expect(found).toHaveLength(1);
+    expect(found[0].classification).toBe('flat');
+    expect(found[0].confidence).toBe('automatic');
+});
+
+test('gps jitter of a few metres still pairs rides on the same route (coarse 3-cell seeds)', () => {
+    const values = Array.from({length: 180}, (_, index) => 20 + index * 0.01);
+    const jittered = index => {
+        const points = values.map((_, i) =>
+            [52 + ((i % 5) - 2) * 0.00002 + index * 0.00001,
+                4 + i * 0.0004 + ((i % 3) - 1) * 0.00003]);
+        return {
+            id: `j${index}`, day: `2026-11-0${index + 1}`,
+            start: `2026-11-0${index + 1}T08:00:00Z`, sport: 'cycling', indoor: false,
+            latlngs: points, streams: {altitude: values},
+        };
+    };
+    const found = discoverSegments([jittered(1), jittered(2), jittered(3)],
+        {now: new Date('2026-11-10T00:00:00Z')});
+    expect(found).toHaveLength(1);
+    expect(found[0].confidence).toBe('automatic');
+    expect(found[0].evidenceCount).toBe(3);
+});
+
 test('discovery rejects reverse, different-sport and insufficient-altitude evidence', () => {
     const values = Array.from({length: 120}, (_, index) => 10);
     const base = route(values);

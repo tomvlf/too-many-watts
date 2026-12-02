@@ -21,6 +21,12 @@ const MAX_STREAM_SAMPLES = 200_000;
 // Sentinel values that decode back to null, so missing samples stay unavailable, never zero.
 const NULL_INT = -1;
 const NULL_BYTE = 255;
+let revision = 0;
+
+/** Revision of packed-record writes/removals in this page, used to invalidate derived caches. */
+export function getActivityDataRevision() {
+    return revision;
+}
 
 /** Encode a typed array as base64, chunked so large rides do not blow the argument limit. */
 export function packTypedArray(typed) {
@@ -233,15 +239,16 @@ export async function evictActivityData(budgetBytes = TOTAL_BUDGET_BYTES) {
     let total = records.reduce((sum, record) => sum + (record.bytes || 0), 0);
     if(total <= budgetBytes) return 0;
     const oldestFirst = [...records].sort((a, b) => String(a.start ?? '').localeCompare(String(b.start ?? '')));
-    let evicted = 0;
+    const evicted = [];
     for(const record of oldestFirst) {
         if(total <= budgetBytes) break;
-        await idb.removeChecked(ACTIVITY_DATA_STORE, record.id);
-        heatmapCacheRemove(record.id);
+        evicted.push(record);
         total -= record.bytes || 0;
-        evicted++;
     }
-    return evicted;
+    await idb.removeManyChecked(ACTIVITY_DATA_STORE, evicted.map(record => record.id));
+    for(const record of evicted) heatmapCacheRemove(record.id);
+    revision++;
+    return evicted.length;
 }
 
 /** Signature cell keys of a packed record, already unpacked; null when it has no signature. */
@@ -258,8 +265,9 @@ function signatureCellsOf(record) {
  * Store one packed record, update the route-heatmap cache incrementally (so heatmap pages never
  * have to re-read the store), then evict if the budget was exceeded.
  */
-export async function putActivityData(record) {
+export async function putActivityData(record, {evict = true} = {}) {
     await idb.putChecked(ACTIVITY_DATA_STORE, record);
     await heatmapCacheAdd(String(record.id), signatureCellsOf(record));
-    return evictActivityData();
+    revision++;
+    return evict ? evictActivityData() : 0;
 }

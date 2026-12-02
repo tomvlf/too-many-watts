@@ -97,3 +97,17 @@ test('put/get round-trip and eviction removes oldest records first under the bud
     expect(await getActivityData('missing')).toBeNull();
     await idb.clear(ACTIVITY_DATA_STORE);
 });
+
+test('bulk writes can defer one eviction pass until the import batch completes', async () => {
+    await idb.clear(ACTIVITY_DATA_STORE);
+    const chunk = 60 * 1024 * 1024;
+    await putActivityData({id: 'intervals:bulk-old', start: '2026-01-01T00:00:00Z',
+        bytes: chunk, streams: {}}, {evict: false});
+    await putActivityData({id: 'intervals:bulk-new', start: '2026-02-01T00:00:00Z',
+        bytes: chunk, streams: {}}, {evict: false});
+    expect((await getAllActivityData()).map(record => record.id).sort())
+        .toEqual(['intervals:bulk-new', 'intervals:bulk-old']);
+    expect(await evictActivityData()).toBe(1);
+    expect((await getAllActivityData()).map(record => record.id)).toEqual(['intervals:bulk-new']);
+    await idb.clear(ACTIVITY_DATA_STORE);
+});

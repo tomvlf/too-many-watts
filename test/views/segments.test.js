@@ -10,11 +10,15 @@ import { segmentMetrics } from '../../src/analysis/segments.js';
 import { initialSegmentFilters, SEGMENT_SORTS, segmentRows, lightSegmentRows, applyEffortCells,
     filterSegmentRows, sortSegmentRows,
     renderSegmentsPage, renderSegmentDetail, fillSegments } from '../../src/views/segments.js';
-import { getAllSegments } from '../../src/storage/segments.js';
-import { getAllActivityData } from '../../src/storage/activity-data.js';
+import { getAllSegments, getSegmentsRevision } from '../../src/storage/segments.js';
+import { getActivityDataRevision, getAllActivityData } from '../../src/storage/activity-data.js';
 
-jest.mock('../../src/storage/segments.js', () => ({getAllSegments: jest.fn()}));
+jest.mock('../../src/storage/segments.js', () => ({
+    getAllSegments: jest.fn(),
+    getSegmentsRevision: jest.fn(() => 0),
+}));
 jest.mock('../../src/storage/activity-data.js', () => ({
+    getActivityDataRevision: jest.fn(() => 0),
     getAllActivityData: jest.fn(),
     decodeActivityData: jest.fn(record => record),
 }));
@@ -119,7 +123,7 @@ test('renderSegmentsPage renders the sortable table, links and delete actions', 
     expect(host.querySelector('.segments-table').textContent).toContain('--');
 });
 
-test('renderSegmentsPage shows automatic discovery progress and suggestions', () => {
+test('renderSegmentsPage shows automatic discovery progress and keeps the discover action', () => {
     const rows = segmentRows(segments, activities);
     document.body.innerHTML = '<div id="host"></div>';
     const host = document.querySelector('#host');
@@ -132,7 +136,10 @@ test('renderSegmentsPage shows automatic discovery progress and suggestions', ()
     expect(host.querySelector('[data-action="segment-discover"]').disabled).toBe(true);
     expect(host.querySelector('[data-action="segment-discover-cancel"]')).not.toBeNull();
     expect(host.textContent).toContain('Comparing 8 routes');
-    expect(host.querySelector('[data-segment-fingerprint="1-a"]')).not.toBeNull();
+    // The suggestions list is no longer rendered, even when suggestions exist.
+    expect(host.querySelector('.segments-suggestions')).toBeNull();
+    expect(host.querySelector('[data-segment-fingerprint="1-a"]')).toBeNull();
+    expect(host.querySelector('.segments-discovery-head [data-action="segment-discover"]')).not.toBeNull();
 });
 
 test('renderSegmentsPage shows distinct empty states for no segments and no matches', () => {
@@ -214,4 +221,23 @@ test('overview paints immediately with placeholder effort cells, then fills them
     ]);
     applyEffortCells(host, full);
     expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('1');
+});
+
+test('overview cache survives fresh storage clones with unchanged semantic revisions', async () => {
+    document.body.innerHTML = '<div id="host"></div>';
+    const host = document.querySelector('#host');
+    const mkRecord = id => ({id, map: {latlngs: segmentLatlngs},
+        streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(250)}});
+    getActivityDataRevision.mockReturnValue(101);
+    getSegmentsRevision.mockReturnValue(202);
+    getAllSegments.mockImplementation(async () => structuredClone(segments));
+    getAllActivityData.mockImplementation(async () => [mkRecord('cache-a1'), mkRecord('cache-a2')]);
+    const data = {activities: [{id: 'cache-a1', day: '2026-11-01'}, {id: 'cache-a2', day: '2026-11-20'}]};
+
+    await fillSegments(host, data, {filters: initialSegmentFilters()});
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('2');
+
+    await fillSegments(host, structuredClone(data), {filters: initialSegmentFilters()});
+    expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('2');
 });

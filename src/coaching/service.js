@@ -733,6 +733,7 @@ export class CoachingService {
         if(this.data.plan?.status !== 'active') return this.data.plan;
         const today = date(asOf || localDay(this.clock(), this.data.profile.timeZone));
         const due = this.data.plan.workouts.filter(w => w.status === 'scheduled' && w.date < today);
+        if(!due.length && today < this.data.plan.endDate) return this.data.plan;
         // Resolve overdue sessions in one persistent transaction, with one snapshot per outcome.
         const next = JSON.parse(JSON.stringify(this.data));
         for(const workout of due) {
