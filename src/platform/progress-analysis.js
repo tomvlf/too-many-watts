@@ -32,10 +32,14 @@ export function distancePerDay(activities) {
     return [...byDay.entries()].map(([day, meters]) => ({day, meters})).sort((a, b) => a.day.localeCompare(b.day));
 }
 
-/** Join Coach activities with stored routes/streams for segment efforts and the heatmap. */
-export async function activityRoutes() {
+/**
+ * Join Coach activities with stored routes/streams for segment efforts and the heatmap.
+ * Pass {streams: [...], includeRoute: false} to decode only what the caller needs; full decode
+ * of every stream of every ride is too heavy for page loads on a phone.
+ */
+export async function activityRoutes(decodeOptions = undefined) {
     const records = await getAllActivityData();
-    return records.map(record => ({id: String(record.id), ...decodeActivityData(record)}));
+    return records.map(record => ({id: String(record.id), ...decodeActivityData(record, decodeOptions)}));
 }
 
 /** Compute every analysis section's model in one pass. Pure given its inputs. */
@@ -168,7 +172,7 @@ export async function fillProgressAnalysis(container, data, state, periodKey) {
     const token = ++fillToken;
     setHTML(container, html`<p role="status" class="muted">Loading analysis…</p>`);
     try {
-        const records = await activityRoutes();
+        const records = await activityRoutes({streams: ['time', 'watts']});
         // A failed segment read must not sink the whole page: render the rest and flag the card.
         const segments = await getAllSegments().then(list => list ?? [], () => null);
         if(token !== fillToken || !container.isConnected) return;

@@ -9,6 +9,7 @@
  */
 
 import { idb } from './idb.js';
+import { heatmapCacheAdd, heatmapCacheRemove } from './heatmap-cache.js';
 
 export const ACTIVITY_DATA_STORE = 'activity-data';
 export const ACTIVITY_DATA_FORMAT_VERSION = 2;
@@ -167,20 +168,26 @@ export function encodeActivityData(raw) {
 /**
  * Unpack a stored record into the shape activityData() consumers expect:
  * {streams, map: {latlngs} | null, signature | null}.
+ * options.streams limits which streams are unpacked (null = all); options.includeRoute=false
+ * skips the GPS route. Page-level readers that only need the signature or two streams use the
+ * narrow form: unpacking every 200k-sample stream of every ride froze mobile page loads.
  */
-export function decodeActivityData(record) {
+export function decodeActivityData(record, {streams: streamFilter = null, includeRoute = true} = {}) {
     if(!record) return null;
+    const wanted = streamFilter ? new Set(streamFilter) : null;
     const streams = {};
-    if(record.streams?.time) streams.time = unpackStream(record.streams.time, Int32Array, NULL_INT);
-    if(record.streams?.watts) streams.watts = unpackStream(record.streams.watts, Int16Array, NULL_INT);
-    if(record.streams?.heartrate) streams.heartrate = unpackStream(record.streams.heartrate, Uint8Array, NULL_BYTE);
-    if(record.streams?.cadence) streams.cadence = unpackStream(record.streams.cadence, Uint8Array, NULL_BYTE);
-    if(record.streams?.altitude) streams.altitude = unpackFloatStream(record.streams.altitude);
+    if(record.streams?.time && (!wanted || wanted.has('time'))) streams.time = unpackStream(record.streams.time, Int32Array, NULL_INT);
+    if(record.streams?.watts && (!wanted || wanted.has('watts'))) streams.watts = unpackStream(record.streams.watts, Int16Array, NULL_INT);
+    if(record.streams?.heartrate && (!wanted || wanted.has('heartrate'))) streams.heartrate = unpackStream(record.streams.heartrate, Uint8Array, NULL_BYTE);
+    if(record.streams?.cadence && (!wanted || wanted.has('cadence'))) streams.cadence = unpackStream(record.streams.cadence, Uint8Array, NULL_BYTE);
+    if(record.streams?.altitude && (!wanted || wanted.has('altitude'))) streams.altitude = unpackFloatStream(record.streams.altitude);
     for(const [name, encoding] of Object.entries(record.streamTypes ?? {})) {
-        if(encoding === 'float32' && record.streams?.[name]) streams[name] = unpackFloatStream(record.streams[name]);
+        if(encoding === 'float32' && record.streams?.[name] && (!wanted || wanted.has(name))) {
+            streams[name] = unpackFloatStream(record.streams[name]);
+        }
     }
     let map = null;
-    if(record.route?.latlngs) {
+    if(includeRoute && record.route?.latlngs) {
         const packed = unpackTypedArray(record.route.latlngs, Int32Array);
         const latlngs = [];
         for(let i = 0; i + 1 < packed.length; i += 2) latlngs.push([packed[i] / 1e7, packed[i + 1] / 1e7]);
@@ -230,14 +237,29 @@ export async function evictActivityData(budgetBytes = TOTAL_BUDGET_BYTES) {
     for(const record of oldestFirst) {
         if(total <= budgetBytes) break;
         await idb.removeChecked(ACTIVITY_DATA_STORE, record.id);
+        heatmapCacheRemove(record.id);
         total -= record.bytes || 0;
         evicted++;
     }
     return evicted;
 }
 
-/** Store one packed record, then evict if the budget was exceeded. */
+/** Signature cell keys of a packed record, already unpacked; null when it has no signature. */
+function signatureCellsOf(record) {
+    if(!record?.signature?.cells) return null;
+    try {
+        return [...unpackTypedArray(record.signature.cells, Float64Array)];
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Store one packed record, update the route-heatmap cache incrementally (so heatmap pages never
+ * have to re-read the store), then evict if the budget was exceeded.
+ */
 export async function putActivityData(record) {
     await idb.putChecked(ACTIVITY_DATA_STORE, record);
+    await heatmapCacheAdd(String(record.id), signatureCellsOf(record));
     return evictActivityData();
 }

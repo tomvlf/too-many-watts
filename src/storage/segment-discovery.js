@@ -44,7 +44,7 @@ function eligibleActivities(activities, records) {
     return records.flatMap(record => {
         const activity = byId.get(String(record.id));
         const decoded = decodeActivityData(record);
-        if(!activity || !decoded?.map?.latlngs || !Array.isArray(decoded.streams?.altitude)) return [];
+        if(!activity || !decoded?.map?.latlngs) return [];
         return [{
             ...activity,
             latlngs: decoded.map.latlngs,
@@ -118,7 +118,7 @@ export async function runAutomaticSegmentDiscovery(activities, {
     const result = {
         activitiesScanned: eligible.length,
         created, updated, suggestions: suggestions.length,
-        skippedWithoutAltitude: records.length - eligible.length,
+        skippedWithoutRoute: records.length - eligible.length,
     };
     onProgress({phase: 'done', result});
     return result;

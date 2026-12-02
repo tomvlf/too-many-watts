@@ -25,7 +25,7 @@ import { estimateState } from '../coaching/state.js';
 import { fileHandler } from '../file.js';
 import { accountStorage, accountKey } from '../storage/account.js';
 import intervals from '../models/intervals.js';
-import { activityLists, renderActivityOverview, renderActivityPage } from '../platform/activities.js';
+import { activityLists, renderActivityPage } from '../platform/activities.js';
 import { renderPowerProfile } from './power-profile.js';
 import { activityIcon, activityTypeLabel } from './activity-icon.js';
 import { renderActivityDetails } from './activity-details.js';
@@ -91,6 +91,22 @@ function statusIcon(state) {
     </svg>`;
 }
 
+// Stable identity tokens for memoizing the year heatmap: each distinct object or array gets one
+// number, so re-renders caused by unrelated events (FTP, watch status, page visits) can reuse the
+// cached year HTML instead of rebuilding 365 cells. Array lengths join the key because sources
+// such as db.activity are mutated in place.
+const identityTokens = new WeakMap();
+let nextIdentityToken = 1;
+function identityToken(value) {
+    if(value === null || (typeof value !== 'object' && typeof value !== 'function')) return String(value);
+    let token = identityTokens.get(value);
+    if(token === undefined) {
+        token = nextIdentityToken++;
+        identityTokens.set(value, token);
+    }
+    return token;
+}
+
 // Read saved JSON text into lightweight date/workout-ID references.
 // Accept older embedded-workout entries, but reject malformed data instead of overwriting it.
 function parseEntries(value) {
@@ -139,6 +155,7 @@ class TrainingCalendar extends HTMLElement {
         this.weekStates = new Map();
         this.weekStateError = '';
         this.lastRide = null;
+        this.yearViewCache = {key: null, html: ''};
     }
 
     /**
@@ -528,8 +545,8 @@ class TrainingCalendar extends HTMLElement {
         );
     }
 
-    periodSummary(dates) {
-        const entries = dates.flatMap(date => this.entriesForDate(date));
+    periodSummary(dates, calendarEntries = this.calendarEntries()) {
+        const entries = dates.flatMap(date => this.entriesForDate(date, calendarEntries));
         const completed = entries.filter(entry => entry.source === 'activity').length;
         return {
             total: entries.length,
@@ -746,28 +763,44 @@ class TrainingCalendar extends HTMLElement {
     }
 
     // Prefer coaching/imported activity details; add local rides only when their ID is absent.
+    // Recorded activities indexed by local date, rebuilt only when the underlying activity
+    // arrays change identity. The year view asks for 365 dates per render and must not rescan
+    // the full history (with a Date parse per local ride) once per date.
+    activityEntriesByDate() {
+        const activities = coachingData()?.activities || [];
+        const local = db.activity;
+        const cache = this._activityIndexCache;
+        // Lengths join the identity check: db.activity is unshifted in place when a ride is
+        // saved, so identity alone would serve a stale index and hide the new activity.
+        if(cache && cache.activities === activities && cache.local === local &&
+            cache.activitiesLength === activities.length && cache.localLength === local.length) {
+            return cache.index;
+        }
+        const index = new Map();
+        const add = (activity, date, fallbackName) => {
+            const entry = {
+                id: activity.id,
+                date,
+                name: activity.name || activity.original?.name || fallbackName,
+                source: 'activity',
+                activity,
+            };
+            const list = index.get(date);
+            if(list) list.push(entry); else index.set(date, [entry]);
+        };
+        for(const activity of activities) if(activity.day) add(activity, activity.day, 'Activity');
+        const externalIds = new Set(activities.map(activity => String(activity.id)));
+        for(const activity of local) {
+            if(externalIds.has(String(activity.id))) continue;
+            add(activity, isoDate(new Date(activity.start ?? activity.timestamp)), 'Ride');
+        }
+        this._activityIndexCache = {activities, local, index,
+            activitiesLength: activities.length, localLength: local.length};
+        return index;
+    }
+
     activityEntriesForDate(date) {
-        const externalActivities = (coachingData()?.activities || [])
-            .filter(activity => activity.day === date)
-            .map(activity => ({
-                id: activity.id,
-                date,
-                name: activity.name || activity.original?.name || 'Activity',
-                source: 'activity',
-                activity,
-            }));
-        const externalIds = new Set(externalActivities.map(entry => String(entry.id)));
-        const localActivities = db.activity
-            .filter(activity => isoDate(new Date(activity.start ?? activity.timestamp)) === date &&
-                !externalIds.has(String(activity.id)))
-            .map(activity => ({
-                id: activity.id,
-                date,
-                name: activity.name || 'Ride',
-                source: 'activity',
-                activity,
-            }));
-        return [...externalActivities, ...localActivities];
+        return this.activityEntriesByDate().get(date) ?? [];
     }
 
     // Return the selected day's Monday-to-Sunday week as local date strings.
@@ -930,16 +963,41 @@ class TrainingCalendar extends HTMLElement {
         return {level: total >= 80 ? 3 : total >= 40 ? 2 : 1, total};
     }
 
+    // Cache key covering every input the year heatmap reads: the shown year, selection, today,
+    // and the identities/lengths of the calendar, planned, coaching and recorded-activity sources.
+    // Re-renders that change none of these (page visits, unrelated db events) reuse the cached HTML.
+    yearViewKey() {
+        const data = coachingData();
+        return [
+            this.displayMonth.getFullYear(), this.selectedDate, isoDate(),
+            identityToken(data), identityToken(data?.activities), data?.activities?.length,
+            identityToken(db.activity), db.activity.length,
+            identityToken(this.entries), this.entries.length,
+            identityToken(this.plannedWorkouts), this.plannedWorkouts.length,
+            identityToken(this.workouts), identityToken(models.planned.list()),
+        ].join('|');
+    }
+
+    // Full-year heatmap, memoized: building 365 day cells is paid only when an input changes,
+    // so visiting the page or unrelated redraws render instantly from the cached markup.
+    renderYear() {
+        const key = this.yearViewKey();
+        if(this.yearViewCache.key === key) return this.yearViewCache.html;
+        const built = this.buildYearView();
+        this.yearViewCache = {key, html: built};
+        return built;
+    }
+
     // Full-year heatmap in the prototype-17 style: a Monday-first, week-column matrix with a
     // month-label row, recorded-load shading, and one sport-icon marker per entry. The month
     // grid and day strip below give larger date targets; selecting a day opens the shared detail.
-    renderYear() {
+    buildYearView() {
         const year = this.displayMonth.getFullYear();
         const dates = this.yearDates(year);
         const leading = (new Date(year, 0, 1).getDay() + 6) % 7;
         const today = isoDate();
         const calendarEntries = this.calendarEntries();
-        const summary = this.periodSummary(dates);
+        const summary = this.periodSummary(dates, calendarEntries);
         const cells = [
             ...Array.from({length: leading}, () => '<span class="year-blank" aria-hidden="true"></span>'),
             ...dates.map(date => {
@@ -1113,19 +1171,10 @@ class TrainingCalendar extends HTMLElement {
         if(this.view === 'list') return this.renderListView();
         const body = this.view === 'year' ? this.renderYear()
             : this.view === 'month' ? this.renderMonth() : this.renderWeek();
-        return `${this.renderTotals()}
-            <div class="training-calendar--content">
+        return `<div class="training-calendar--content">
                 <section class="training-calendar--panel" aria-label="Calendar">${body}</section>
                 <aside class="training-calendar--detail">${this.renderSelectedDate()}</aside>
             </div>`;
-    }
-
-    // Weekly and monthly totals above the grid, shared with the history List view. The grid's
-    // per-week summaries remain the compact form; no separate model estimate is added here.
-    renderTotals() {
-        const data = coachingData();
-        const lists = activityLists(data, db.activity, false);
-        return renderActivityOverview(data, lists, null).toString();
     }
 
     // Dreeve-style activities list (prototype 17): every recording, newest first. Selecting a
@@ -1185,7 +1234,6 @@ class TrainingCalendar extends HTMLElement {
                 ${this.renderLegend()}
             </header>
             <div class="training-calendar--toolbar">${this.renderViewSwitcher()}</div>
-            ${this.renderTotals()}
             <div class="training-calendar--content">
                 <section class="training-calendar--panel" aria-label="Recorded activities">
                     ${this.renderActivitiesList(lists)}

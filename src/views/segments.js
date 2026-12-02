@@ -55,6 +55,46 @@ export function segmentRows(segments, activities) {
     });
 }
 
+/**
+ * Metrics-only rows for the first paint of the overview: listing segments must not wait for
+ * effort matching (segments x activities route matching). The effort columns render as "--"
+ * and are filled in place once the background pass finishes.
+ */
+export function lightSegmentRows(segments) {
+    return (Array.isArray(segments) ? segments : []).map(segment => ({
+        segment, metrics: segmentMetrics(segment), efforts: [], best: null, lastDay: null, count: 0,
+    }));
+}
+
+/**
+ * Compute full overview rows cooperatively, yielding between segments so the already-painted
+ * list stays responsive on a phone while efforts are matched in the background.
+ */
+async function computeOverviewRowsAsync(segments, activities) {
+    const rows = [];
+    for(const segment of Array.isArray(segments) ? segments : []) {
+        rows.push(...segmentRows([segment], activities));
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    return rows;
+}
+
+/** Fill the effort cells of an already-rendered overview table in place. */
+export function applyEffortCells(container, rows) {
+    if(!container) return;
+    const byId = new Map((Array.isArray(rows) ? rows : []).map(row => [String(row.segment.id), row]));
+    for(const tr of container.querySelectorAll('tr[data-row-id]')) {
+        const row = byId.get(tr.dataset.rowId);
+        if(!row) continue;
+        const last = tr.querySelector('[data-cell="last"]');
+        const best = tr.querySelector('[data-cell="best"]');
+        const count = tr.querySelector('[data-cell="count"]');
+        if(last) last.textContent = row.lastDay ? dayLabel(row.lastDay) : '--';
+        if(best) best.textContent = bestEffortText(row.best);
+        if(count) count.textContent = number(row.count);
+    }
+}
+
 const numeric = value => {
     const parsed = Number.parseFloat(String(value ?? ''));
     return Number.isFinite(parsed) ? parsed : null;
@@ -128,14 +168,14 @@ export function renderSegmentsPage(rows, filters, {discovery = {}} = {}) {
             ? html`<p class="muted">No segments match your filters.</p>`
             : html`<div class="table-scroll"><table class="segments-table">
                 <thead><tr>${SEGMENT_SORTS.map(([key, label]) => sortHeader(key, label, filters))}<th scope="col" class="segments-actions-col"><span>Actions</span></th></tr></thead>
-                <tbody>${filtered.map(row => html`<tr>
+                <tbody>${filtered.map(row => html`<tr data-row-id="${row.segment.id}">
                     <td><a href="#/segments/${encodeURIComponent(row.segment.id)}">${row.segment.name}</a>
                         ${row.segment.source === 'auto' ? html`<span class="muted"> · Auto ${row.segment.sport} ${row.segment.classification}${row.segment.enabled === false ? ' · Disabled' : ''}</span>` : ''}</td>
-                    <td>${row.lastDay ? dayLabel(row.lastDay) : '--'}</td>
-                    <td>${bestEffortText(row.best)}</td>
+                    <td data-cell="last">${row.lastDay ? dayLabel(row.lastDay) : '--'}</td>
+                    <td data-cell="best">${bestEffortText(row.best)}</td>
                     <td>${number(row.metrics.distanceMeters / 1000, 1)} km</td>
                     <td>${row.metrics.averageGradientPct == null ? '--' : `${number(row.metrics.averageGradientPct, 1)}%`}</td>
-                    <td>${number(row.count)}</td>
+                    <td data-cell="count">${number(row.count)}</td>
                     <td class="segments-row-actions">
                         <button type="button" class="secondary" data-action="segment-toggle"
                             data-segment-id="${row.segment.id}" data-segment-enabled="${segmentEnabled(row.segment)}">
@@ -282,11 +322,17 @@ const renderSegmentMissing = id => html`<section class="segments-page"><div clas
 </div></section>`;
 
 let fillToken = 0;
+// Last fully computed overview, keyed by input references: a coaching update re-renders the
+// page, and without this cache every re-render re-ran segments x activities route matching.
+let overviewCache = null;
 
 /**
- * Load stored activity routes and segments, build the rows and render the overview or — when
- * selectedId is set — one segment's detail. Shows a loading state immediately, an explicit error
- * state on failure, and drops stale fills so rapid navigation never paints out of order.
+ * Load stored activity routes and segments, then render the overview or — when selectedId is
+ * set — one segment's detail. The overview paints immediately with metrics-only rows and the
+ * effort columns fill in from a cooperative background pass (cached, so re-renders are
+ * instant); the detail view matches efforts for the selected segment only. Shows a loading
+ * state immediately, an explicit error state on failure, and drops stale fills so rapid
+ * navigation never paints out of order.
  */
 export async function fillSegments(container, data, {
     selectedId = '', maps = null, filters = initialSegmentFilters(), discovery = {},
@@ -295,28 +341,47 @@ export async function fillSegments(container, data, {
     const token = ++fillToken;
     setHTML(container, html`<p role="status" class="muted">Loading segments…</p>`);
     try {
-        const [records, segments] = await Promise.all([activityRoutes(), getAllSegments()]);
+        // Only the GPS route and the power/time streams feed segment matching; decoding every
+        // stream of every ride here was a main cause of the slow segments page on phones.
+        const [records, segments] = await Promise.all([
+            activityRoutes({streams: ['time', 'watts']}),
+            getAllSegments(),
+        ]);
         if(token !== fillToken || !container.isConnected) return;
+        const activities = data?.activities || [];
         const routesById = new Map(records.map(record => [record.id, record]));
-        const withRoutes = (data?.activities || [])
+        const withRoutes = activities
             .map(activity => ({...activity, latlngs: routesById.get(String(activity.id))?.map?.latlngs,
                 streams: routesById.get(String(activity.id))?.streams ?? activity.streams}))
             .filter(activity => Array.isArray(activity.latlngs) && activity.latlngs.length >= 2);
-        const rows = segmentRows(segments ?? [], withRoutes);
         if(selectedId) {
-            const row = rows.find(entry => entry.segment.id === selectedId);
+            // Detail: match efforts for this one segment only instead of every segment.
+            const segment = (segments ?? []).find(entry => entry.id === selectedId);
+            const row = segment ? segmentRows([segment], withRoutes)[0] : null;
             setHTML(container, row ? renderSegmentDetail(row, {maps}) : renderSegmentMissing(selectedId));
             if(row) initInteractiveMaps(container);
-        } else {
-            const state = segmentDiscoveryState();
-            setHTML(container, renderSegmentsPage(rows, filters, {
-                discovery: {
-                    suggestions: state.suggestions,
-                    enabled: automaticSegmentDiscoveryEnabled(),
-                    ...discovery,
-                },
-            }));
+            return;
         }
+        const cached = overviewCache && overviewCache.segments === segments &&
+            overviewCache.records === records && overviewCache.activities === activities
+            ? overviewCache.rows : null;
+        const rows = cached ?? lightSegmentRows(segments ?? []);
+        const state = segmentDiscoveryState();
+        setHTML(container, renderSegmentsPage(rows, filters, {
+            discovery: {
+                suggestions: state.suggestions,
+                enabled: automaticSegmentDiscoveryEnabled(),
+                ...discovery,
+            },
+        }));
+        if(cached) return;
+        // Background pass (fire-and-forget, so fillSegments resolves as soon as the list is
+        // painted): full effort matching per segment, then fill the painted cells in place.
+        void computeOverviewRowsAsync(segments ?? [], withRoutes).then(fullRows => {
+            if(token !== fillToken || !container.isConnected) return;
+            overviewCache = {segments, records, activities, rows: fullRows};
+            applyEffortCells(container, fullRows);
+        });
     } catch(error) {
         if(token !== fillToken || !container.isConnected) return;
         setHTML(container, html`<p role="alert">Segments could not be loaded. ${error?.message || 'Reload the page to retry.'}</p>`);

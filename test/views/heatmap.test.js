@@ -10,11 +10,10 @@ import { heatOpacity, heatmapModel, heatmapEntries, heatmapSportSelect, heatmapL
     renderHeatmap, renderHeatmapFallback, mountHeatmapMap, fillHeatmap } from '../../src/views/heatmap.js';
 import { aggregateCells } from '../../src/analysis/heatmap.js';
 import { cellsFor } from '../../src/activity/route-signature.js';
-import { getAllActivityData } from '../../src/storage/activity-data.js';
+import { routeHeatmapRecords } from '../../src/storage/heatmap-cache.js';
 
-jest.mock('../../src/storage/activity-data.js', () => ({
-    getAllActivityData: jest.fn(),
-    decodeActivityData: jest.fn(record => record),
+jest.mock('../../src/storage/heatmap-cache.js', () => ({
+    routeHeatmapRecords: jest.fn(),
 }));
 jest.mock('../../src/storage/segments.js', () => ({getAllSegments: jest.fn()}));
 
@@ -142,7 +141,7 @@ test('mountHeatmapMap draws one rectangle per cell and adds only a valid tile la
 });
 
 test('fillHeatmap renders the SVG fallback directly when interactive maps are off', async () => {
-    getAllActivityData.mockResolvedValue(records);
+    routeHeatmapRecords.mockResolvedValue(records);
     const container = document.createElement('div');
     document.body.append(container);
     await fillHeatmap(container, {activities}, {interactive: false});
@@ -152,7 +151,7 @@ test('fillHeatmap renders the SVG fallback directly when interactive maps are of
 });
 
 test('fillHeatmap falls back to the SVG sketch when the Leaflet mount fails', async () => {
-    getAllActivityData.mockResolvedValue(records);
+    routeHeatmapRecords.mockResolvedValue(records);
     mockMapThrows = true;
     const container = document.createElement('div');
     document.body.append(container);
@@ -163,13 +162,13 @@ test('fillHeatmap falls back to the SVG sketch when the Leaflet mount fails', as
 });
 
 test('fillHeatmap shows the empty state and an error state without inventing data', async () => {
-    getAllActivityData.mockResolvedValue([]);
+    routeHeatmapRecords.mockResolvedValue([]);
     const empty = document.createElement('div');
     document.body.append(empty);
     await fillHeatmap(empty, {activities: []}, {interactive: false});
     expect(empty.textContent).toContain('No recorded GPS routes yet');
     empty.remove();
-    getAllActivityData.mockRejectedValue(new Error('db gone'));
+    routeHeatmapRecords.mockRejectedValue(new Error('db gone'));
     const failing = document.createElement('div');
     document.body.append(failing);
     await fillHeatmap(failing, {activities: []}, {interactive: false});

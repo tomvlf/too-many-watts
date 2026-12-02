@@ -7,7 +7,8 @@
 /** @jest-environment jsdom */
 
 import { segmentMetrics } from '../../src/analysis/segments.js';
-import { initialSegmentFilters, SEGMENT_SORTS, segmentRows, filterSegmentRows, sortSegmentRows,
+import { initialSegmentFilters, SEGMENT_SORTS, segmentRows, lightSegmentRows, applyEffortCells,
+    filterSegmentRows, sortSegmentRows,
     renderSegmentsPage, renderSegmentDetail, fillSegments } from '../../src/views/segments.js';
 import { getAllSegments } from '../../src/storage/segments.js';
 import { getAllActivityData } from '../../src/storage/activity-data.js';
@@ -180,4 +181,37 @@ test('fillSegments loads storage and renders the overview, detail or an explicit
     getAllSegments.mockRejectedValue(new Error('no segments store'));
     await fillSegments(host, data, {filters: initialSegmentFilters()});
     expect(host.querySelector('[role="alert"]').textContent).toContain('Segments could not be loaded');
+});
+
+test('overview paints immediately with placeholder effort cells, then fills them in place', async () => {
+    document.body.innerHTML = '<div id="host"></div>';
+    const host = document.querySelector('#host');
+    const mkRecord = id => ({id, map: {latlngs: segmentLatlngs},
+        streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(250)}});
+    getAllActivityData.mockResolvedValue([mkRecord('a1'), mkRecord('a2')]);
+    getAllSegments.mockResolvedValue(segments);
+    const data = {activities: [{id: 'a1', day: '2026-11-01'}, {id: 'a2', day: '2026-11-20'}]};
+
+    // lightSegmentRows carries metrics only: the list can render before any route matching.
+    const light = lightSegmentRows(segments);
+    expect(light).toHaveLength(2);
+    expect(light[0].count).toBe(0);
+    expect(light[0].metrics.distanceMeters).toBeGreaterThan(1000);
+
+    await fillSegments(host, data, {filters: initialSegmentFilters()});
+    const rows = [...host.querySelectorAll('.segments-table tbody tr')];
+    expect(rows).toHaveLength(2);
+    // Effort cells filled after the background pass resolves.
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const first = host.querySelector('tr[data-row-id="s1"]');
+    expect(first.querySelector('[data-cell="count"]').textContent).toBe('2');
+    expect(first.querySelector('[data-cell="last"]').textContent).not.toBe('--');
+    expect(host.querySelector('tr[data-row-id="s2"] [data-cell="count"]').textContent).toBe('0');
+
+    // applyEffortCells updates an already-rendered table without a full re-render.
+    const full = segmentRows(segments, [
+        {id: 'a1', day: '2026-11-01', latlngs: segmentLatlngs, streams: {time: [0], power: [100]}},
+    ]);
+    applyEffortCells(host, full);
+    expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('1');
 });

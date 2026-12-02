@@ -4,6 +4,7 @@
  * rider first. This is local deletion, not a server request.
  */
 import { accountDatabase } from './account.js';
+import { heatmapCacheReset } from './heatmap-cache.js';
 import { openCoachingStorage } from '../coaching/storage.js';
 
 /** Close any open coaching connection before deleting its database. */
@@ -54,5 +55,6 @@ export async function eraseLocalData() {
     for(const name of names) await deleteDatabase(name);
     window.localStorage.clear();
     window.sessionStorage.clear();
+    heatmapCacheReset();
     await clearCaches();
 }

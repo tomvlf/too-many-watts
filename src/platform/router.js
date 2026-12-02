@@ -4,7 +4,7 @@
  */
 export const routes = Object.freeze({
     dashboard: ['Overview', 'Your training, in focus'],
-    calendar: ['Training calendar', 'Make room for progress'],
+    calendar: ['Calendar', 'Make room for progress'],
     coach: ['Coach', 'Guidance grounded in your training'],
     library: ['Workout library', 'Find your next session'],
     'pace-guide': ['Running pace guide', 'One reference for every run'],

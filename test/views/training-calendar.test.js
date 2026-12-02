@@ -346,7 +346,8 @@ describe('training calendar', () => {
         expect(calendar.querySelector('.activity-history')?.textContent).toContain('Imported');
         expect(calendar.querySelector('[data-download="pending"]')).not.toBeNull();
         expect(calendar.querySelector('[data-action="retry-rides"]')).not.toBeNull();
-        expect(calendar.querySelector('[aria-label="This week activity totals"]')).not.toBeNull();
+        expect(calendar.querySelector('[aria-label="This week activity totals"]')).toBeNull();
+        expect(calendar.querySelector('.activity-overview')).toBeNull();
 
         calendar.onClick({target: calendar.querySelector('[data-action="month"]')});
 
@@ -847,6 +848,36 @@ describe('training calendar', () => {
         expect(calendar.querySelectorAll('.year-cell')).toHaveLength(365);
         calendar.onClick({target: calendar.querySelector('[data-action="year-previous"]')});
         expect(calendar.displayMonth.getFullYear()).toBe(2026);
+    });
+
+    test('year heatmap is rebuilt only when an input changes, and a new activity updates it', () => {
+        const calendar = createCalendar();
+        db.activity = [{id: 'ride-1', timestamp: new Date(2026, 10, 3, 12).getTime(),
+            sport: 'cycling', duration: 3600, load: 90}];
+        calendar.onClick({target: calendar.querySelector('[data-action="year"]')});
+        expect(calendar.view).toBe('year');
+        expect(calendar.querySelector('.year-cell[data-date="2026-11-03"]').getAttribute('data-load')).toBe('3');
+        const firstGrid = calendar.querySelector('.training-calendar--year-grid').innerHTML;
+
+        // A re-render with unchanged inputs (page visit, unrelated db event) reuses the cache.
+        const buildSpy = jest.spyOn(calendar, 'buildYearView');
+        calendar.render();
+        calendar.render();
+        expect(buildSpy).not.toHaveBeenCalled();
+        expect(calendar.querySelector('.training-calendar--year-grid').innerHTML).toBe(firstGrid);
+
+        // A newly saved ride unshifts db.activity in place; the heatmap must pick it up.
+        db.activity.unshift({id: 'ride-2', timestamp: new Date(2026, 10, 4, 12).getTime(),
+            sport: 'cycling', duration: 1800, load: 45});
+        calendar.render();
+        expect(buildSpy).toHaveBeenCalledTimes(1);
+        expect(calendar.querySelector('.year-cell[data-date="2026-11-04"]').getAttribute('data-load')).toBe('2');
+        expect(calendar.querySelector('.year-cell[data-date="2026-11-04"] .year-marker.record')).not.toBeNull();
+
+        // Selecting another day changes the cache key and repaints the selection.
+        calendar.onClick({target: calendar.querySelector('.year-cell[data-date="2026-11-04"]')});
+        expect(buildSpy).toHaveBeenCalledTimes(2);
+        expect(calendar.querySelector('.year-cell[data-date="2026-11-04"]').getAttribute('aria-pressed')).toBe('true');
     });
 
     test('selects a day from a workout preview and schedules to the selected date', () => {

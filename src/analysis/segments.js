@@ -32,38 +32,116 @@ export function pointToSegmentDistanceMeters(p, a, b) {
 // within the threshold of a route point.
 const MATCH_CELL_DEG = 0.002;
 
-const cellKey = (lat, lon) => `${Math.floor(lat / MATCH_CELL_DEG)}:${Math.floor(lon / MATCH_CELL_DEG)}`;
+// Numeric cell key (latCell * 131072 + lonCell) instead of a string: the per-point neighbour
+// lookups below run millions of times per page load and string keys dominated the profile.
+const CELL_LON_SPAN = 131072;
+const cellKey = (lat, lon) => Math.floor(lat / MATCH_CELL_DEG) * CELL_LON_SPAN +
+    Math.floor(lon / MATCH_CELL_DEG);
+
+const RAD = Math.PI / 180;
+const EARTH_RADIUS_METERS = 6371000;
 
 /**
- * Distance in metres from every route point to the nearest point of the segment polyline.
- * Segment edges are bucketed by the cell of their midpoint, so each route point only checks the
- * edges in its own and the 8 neighbouring cells: linear in route length instead of
- * routePoints × segmentEdges (which reached ~1B distance computations for long routes).
+ * Precomputed geometry of one densified segment, reused for every route point of every
+ * activity: per edge the projection constants (which never depend on the route point) plus
+ * the segment bounding box padded by the match threshold, so points provably farther than
+ * SEGMENT_MATCH_THRESHOLD_METERS are rejected with four comparisons and no trigonometry.
  */
-function distancesToSegment(segmentPoints, routePoints) {
+function prepareSegmentGeometry(segmentPoints) {
+    const edges = [];
     const buckets = new Map();
+    let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
     for(let i = 1; i < segmentPoints.length; i++) {
-        const midLat = (segmentPoints[i - 1][0] + segmentPoints[i][0]) / 2;
-        const midLon = (segmentPoints[i - 1][1] + segmentPoints[i][1]) / 2;
-        const key = cellKey(midLat, midLon);
+        const a = segmentPoints[i - 1];
+        const b = segmentPoints[i];
+        const cosLat0 = Math.cos((a[0] + b[0]) / 2 * RAD);
+        const abX = (b[1] - a[1]) * RAD * cosLat0;
+        const abY = (b[0] - a[0]) * RAD;
+        edges.push({aLat: a[0], aLon: a[1], cosLat0, abX, abY, abLen2: abX * abX + abY * abY});
+        const key = cellKey((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
         const list = buckets.get(key);
-        if(list) list.push(i); else buckets.set(key, [i]);
+        if(list) list.push(i - 1); else buckets.set(key, [i - 1]);
+        if(a[0] < minLat) minLat = a[0];
+        if(a[0] > maxLat) maxLat = a[0];
+        if(b[0] < minLat) minLat = b[0];
+        if(b[0] > maxLat) maxLat = b[0];
+        if(a[1] < minLon) minLon = a[1];
+        if(a[1] > maxLon) maxLon = a[1];
+        if(b[1] < minLon) minLon = b[1];
+        if(b[1] > maxLon) maxLon = b[1];
     }
+    // Padding in degrees that provably covers the threshold: the equirectangular distance to any
+    // segment point is at least the latitude gap (and the cos-scaled longitude gap) times R.
+    const padLat = SEGMENT_MATCH_THRESHOLD_METERS / EARTH_RADIUS_METERS / RAD;
+    const minAbsLat = Math.min(Math.abs(minLat), Math.abs(maxLat));
+    const cosMin = Math.cos(minAbsLat * RAD);
+    const padLon = cosMin > 0.01 ? padLat / cosMin : 180;
+    return {edges, buckets,
+        bbox: {minLat: minLat - padLat, maxLat: maxLat + padLat,
+            minLon: minLon - padLon, maxLon: maxLon + padLon}};
+}
+
+// Match threshold in squared radians: comparing squared distances avoids a hypot per edge,
+// and squaring is monotonic so the <= threshold decisions are unchanged.
+const MATCH_THRESHOLD_RAD_SQ = (SEGMENT_MATCH_THRESHOLD_METERS / EARTH_RADIUS_METERS) ** 2;
+
+/** Squared distance in radians from one route point to one precomputed segment edge. */
+function pointToEdgeDistanceSq(p, edge) {
+    const aX = (edge.aLon - p[1]) * RAD * edge.cosLat0;
+    const aY = (edge.aLat - p[0]) * RAD;
+    // Cheap reject: the closest point on the edge is within the edge's span of a, so a point
+    // farther than the threshold from a in either axis cannot be within the threshold.
+    if(Math.abs(aY) - Math.abs(edge.abY) > SEGMENT_MATCH_THRESHOLD_METERS / EARTH_RADIUS_METERS ||
+        Math.abs(aX) - Math.abs(edge.abX) > SEGMENT_MATCH_THRESHOLD_METERS / EARTH_RADIUS_METERS) {
+        return Infinity;
+    }
+    let t = edge.abLen2 > 0 ? (-aX * edge.abX - aY * edge.abY) / edge.abLen2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const cX = aX + edge.abX * t;
+    const cY = aY + edge.abY * t;
+    return cX * cX + cY * cY;
+}
+
+/**
+ * Squared distance in radians from every route point to the nearest point of the segment
+ * polyline. Segment edges are bucketed by the cell of their midpoint, so each route point only
+ * checks the edges in its own and the 8 neighbouring cells: linear in route length instead of
+ * routePoints × segmentEdges (which reached ~1B distance computations for long routes).
+ * Points outside the padded segment bounding box are rejected before any edge lookup.
+ */
+function distancesToSegment(geometry, routePoints) {
+    const {edges, buckets, bbox} = geometry;
     return routePoints.map(p => {
-        const cx = Math.floor(p[0] / MATCH_CELL_DEG);
-        const cy = Math.floor(p[1] / MATCH_CELL_DEG);
+        if(p[0] < bbox.minLat || p[0] > bbox.maxLat || p[1] < bbox.minLon || p[1] > bbox.maxLon) {
+            return Infinity;
+        }
+        const baseKey = cellKey(p[0], p[1]);
         let best = Infinity;
         for(let dx = -1; dx <= 1; dx++) {
+            const rowKey = baseKey + dx * CELL_LON_SPAN;
             for(let dy = -1; dy <= 1; dy++) {
-                const edges = buckets.get(`${cx + dx}:${cy + dy}`);
-                if(!edges) continue;
-                for(const i of edges) {
-                    best = Math.min(best, pointToSegmentDistanceMeters(p, segmentPoints[i - 1], segmentPoints[i]));
+                const edgeIndexes = buckets.get(rowKey + dy);
+                if(!edgeIndexes) continue;
+                for(const i of edgeIndexes) {
+                    const distance = pointToEdgeDistanceSq(p, edges[i]);
+                    if(distance < best) best = distance;
                 }
             }
         }
         return best;
     });
+}
+
+/** Bounding box of a route; used to skip activities whose route cannot reach the segment. */
+function routeBBox(routePoints) {
+    let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+    for(const p of routePoints) {
+        if(p[0] < minLat) minLat = p[0];
+        if(p[0] > maxLat) maxLat = p[0];
+        if(p[1] < minLon) minLon = p[1];
+        if(p[1] > maxLon) maxLon = p[1];
+    }
+    return {minLat, maxLat, minLon, maxLon};
 }
 
 function polylineLength(points) {
@@ -104,19 +182,20 @@ export function segmentMetrics(segment) {
 /**
  * Find the longest contiguous run of route points within SEGMENT_MATCH_THRESHOLD_METERS of the
  * segment, as {startIndex, endIndex, coveredMeters, segmentMeters}. Returns null when the run
- * covers less than SEGMENT_MIN_COVERAGE of the segment length.
+ * covers less than SEGMENT_MIN_COVERAGE of the segment length. `geometry` is the precomputed
+ * segment geometry from prepareSegmentGeometry, so matching many routes against one segment
+ * densifies and projects the segment only once.
  */
-export function findSegmentWindow(segmentLatlngs, routeLatlngs) {
-    const segment = densify(sanitize(segmentLatlngs), 0.0005, 25000);
-    const route = sanitize(routeLatlngs);
-    if(segment.length < 2 || route.length < 2) return null;
-    const segmentMeters = polylineLength(segment);
-    if(segmentMeters <= 0) return null;
-    const distances = distancesToSegment(segment, route);
+function findWindowInRoute(geometry, segmentMeters, route) {
+    if(segmentMeters <= 0 || route.length < 2) return null;
+    const routeBox = routeBBox(route);
+    if(routeBox.maxLat < geometry.bbox.minLat || routeBox.minLat > geometry.bbox.maxLat ||
+        routeBox.maxLon < geometry.bbox.minLon || routeBox.minLon > geometry.bbox.maxLon) return null;
+    const distances = distancesToSegment(geometry, route);
     let best = null;
     let runStart = -1;
     for(let i = 0; i <= route.length; i++) {
-        const close = i < route.length && distances[i] <= SEGMENT_MATCH_THRESHOLD_METERS;
+        const close = i < route.length && distances[i] <= MATCH_THRESHOLD_RAD_SQ;
         if(close && runStart < 0) runStart = i;
         if(!close && runStart >= 0) {
             const candidate = {startIndex: runStart, endIndex: i - 1};
@@ -132,6 +211,19 @@ export function findSegmentWindow(segmentLatlngs, routeLatlngs) {
 }
 
 /**
+ * Find the longest contiguous run of route points within SEGMENT_MATCH_THRESHOLD_METERS of the
+ * segment, as {startIndex, endIndex, coveredMeters, segmentMeters}. Returns null when the run
+ * covers less than SEGMENT_MIN_COVERAGE of the segment length.
+ */
+export function findSegmentWindow(segmentLatlngs, routeLatlngs) {
+    const segment = densify(sanitize(segmentLatlngs), 0.0005, 25000);
+    const route = sanitize(routeLatlngs);
+    if(segment.length < 2 || route.length < 2) return null;
+    const segmentMeters = polylineLength(segment);
+    return findWindowInRoute(prepareSegmentGeometry(segment), segmentMeters, route);
+}
+
+/**
  * Efforts over one segment across activities. Each activity: {id, day, start, latlngs,
  * streams: {power, time}}. Returns efforts sorted fastest first:
  * [{activityId, day, start, duration, distance, averagePower}].
@@ -139,12 +231,18 @@ export function findSegmentWindow(segmentLatlngs, routeLatlngs) {
 export function segmentEfforts(segment, activities) {
     const segmentLatlngs = segment?.latlngs;
     if(segment?.enabled === false || !Array.isArray(segmentLatlngs) || segmentLatlngs.length < 2) return [];
+    // Densify and project the segment once for all activities; per activity this previously
+    // re-densified the segment and recomputed every edge's trigonometry per route point.
+    const segmentPoints = densify(sanitize(segmentLatlngs), 0.0005, 25000);
+    if(segmentPoints.length < 2) return [];
+    const geometry = prepareSegmentGeometry(segmentPoints);
+    const segmentMeters = polylineLength(segmentPoints);
     const efforts = [];
     for(const activity of Array.isArray(activities) ? activities : []) {
         if(segment?.sport && activity.sport !== segment.sport) continue;
         const latlngs = activity.latlngs || activity.map?.latlngs;
         if(!Array.isArray(latlngs) || latlngs.length < 2) continue;
-        const window = findSegmentWindow(segmentLatlngs, latlngs);
+        const window = findWindowInRoute(geometry, segmentMeters, sanitize(latlngs));
         if(!window) continue;
         if(segment.directional) {
             const routeStart = latlngs[window.startIndex];

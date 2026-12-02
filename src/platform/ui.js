@@ -2163,7 +2163,7 @@ export async function launchPlatform(root) {
                 },
             }).then(result => {
                 segmentDiscovery = {running: false, controller: null, error: false,
-                    message: `${result.created} segments created, ${result.updated} updated and ${result.suggestions} suggestions. ${result.skippedWithoutAltitude} records lacked aligned altitude.`};
+                    message: `${result.created} segments created, ${result.updated} updated and ${result.suggestions} suggestions. ${result.skippedWithoutRoute} records lacked a GPS route.`};
                 report(segmentDiscovery.message);
             }).catch(error => {
                 segmentDiscovery = {running: false, controller: null, error: true, message: error.message};

@@ -204,3 +204,55 @@ describe('maps', () => {
         expect(models.maps.restore()).toEqual({interactive: true, tileLayerUrl: 'https://t/{z}'});
     });
 });
+
+describe('planned getIntervals', () => {
+    // The shared API module is frozen, so swap the whole api/workoutModel references on the
+    // planned instance and restore them afterwards.
+    const originalApi = models.planned.api;
+    const originalWorkoutModel = models.planned.workoutModel;
+    const originalData = models.planned.data;
+
+    const stubProvider = wod => {
+        models.planned.api = {intervals: {wod}};
+        models.planned.workoutModel = {fromIntervalsResponse: events => events};
+    };
+
+    afterEach(() => {
+        models.planned.api = originalApi;
+        models.planned.workoutModel = originalWorkoutModel;
+        models.planned.data = originalData;
+        window.localStorage.clear();
+    });
+
+    test('fetches a range within 63 days in a single request', async () => {
+        const wod = jest.fn().mockResolvedValue([{id: 'a'}]);
+        stubProvider(wod);
+
+        const result = await models.planned.getIntervals('2026-11-01', '2026-11-30');
+
+        expect(wod).toHaveBeenCalledTimes(1);
+        expect(wod).toHaveBeenCalledWith('2026-11-01', '2026-11-30');
+        expect(result).toEqual([{id: 'a'}]);
+    });
+
+    test('splits a full-year range into consecutive windows of at most 63 days', async () => {
+        const wod = jest.fn().mockImplementation((oldest, newest) => Promise.resolve([{oldest, newest}]));
+        stubProvider(wod);
+
+        const result = await models.planned.getIntervals('2026-01-01', '2026-12-31');
+
+        expect(wod).toHaveBeenCalledTimes(6);
+        expect(wod.mock.calls[0]).toEqual(['2026-01-01', '2026-03-04']);
+        expect(wod.mock.calls.at(-1)).toEqual(['2026-11-12', '2026-12-31']);
+        for(const [oldest, newest] of wod.mock.calls) {
+            expect(new Date(newest) - new Date(oldest)).toBeLessThanOrEqual(62 * 86400000);
+        }
+        // Consecutive windows cover the whole year without gaps or overlaps.
+        for(let i = 1; i < wod.mock.calls.length; i++) {
+            const previousEnd = new Date(wod.mock.calls[i - 1][1]);
+            const nextStart = new Date(wod.mock.calls[i][0]);
+            expect(nextStart - previousEnd).toBe(86400000);
+        }
+        expect(result).toHaveLength(6);
+    });
+});

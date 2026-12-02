@@ -114,7 +114,7 @@ test('mobile guests can ride and use local features without a backend version di
     expect(root.textContent).toContain('Original FIT ride');
     expect(root.querySelector('[data-download="original-ride"]')).not.toBeNull();
     expect(root.querySelector('.activity-local .power-profile--recorded')).not.toBeNull();
-    expect(root.querySelector('[aria-label="This week activity totals"]').textContent).toContain('1');
+    expect(root.querySelector('[aria-label="This week activity totals"]')).toBeNull();
     await go('dashboard');
     window.dispatchEvent(new Event('focus'));
     await settle();

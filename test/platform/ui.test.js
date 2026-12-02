@@ -63,7 +63,7 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     dismissSegmentSuggestion: jest.fn(),
     segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),
     runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
-        activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutAltitude: 0,
+        activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutRoute: 0,
     }),
 }));
 jest.mock('../../src/models/models.js', () => ({models: {
@@ -503,9 +503,9 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     coachingData.mockReturnValue({activities: [synced], plan: null, profile: profileData});
     xf.dispatch('coaching:changed');
     await settle();
-    const week = root.querySelector('[aria-label="This week activity totals"]');
-    const rideCount = [...week.querySelectorAll('dt')].find(item => item.textContent === 'Activities').nextElementSibling;
-    expect(rideCount.textContent).toBe('2');
+    // The week/month totals cards are not part of the calendar page anymore.
+    expect(root.querySelector('[aria-label="This week activity totals"]')).toBeNull();
+    expect(root.querySelector('.activity-overview')).toBeNull();
     expect(root.querySelectorAll('.power-profile--recorded')).toHaveLength(2);
     expect(root.querySelector('.activity-history').textContent).toContain('RPE 6');
     expect(root.querySelectorAll('[data-download="synced"]')).toHaveLength(1);

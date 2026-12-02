@@ -2,13 +2,14 @@ import { haversineDistance, sanitize } from '../activity/route-signature.js';
 
 export const SEGMENT_DISCOVERY_VERSION = 1;
 export const DISCOVERY_LIMITS = Object.freeze({
-    recentDays: 180,
     maxActivities: 500,
     sampleMeters: 20,
     seedCells: 5,
     corridorMeters: 30,
     endpointMeters: 50,
     minAltitudeCoverage: 0.95,
+    maxSeedOccurrences: 25,   // cap per seed window; bounds the pairwise comparisons per window
+    maxPairEvaluations: 6000, // hard budget on pairCandidate calls, in deterministic seed order
 });
 
 const CLASS_RULES = Object.freeze({
@@ -45,6 +46,9 @@ function interpolate(values, ratio) {
 export function sampleRouteForDiscovery(latlngs, altitude, spacingMeters = DISCOVERY_LIMITS.sampleMeters) {
     const points = sanitize(latlngs ?? []);
     if(points.length < 2) return null;
+    // Routes without an altitude stream still qualify; they are sampled as flat (0 m) so
+    // geometry-only flat segments can be detected from them. Climbs require real altitude.
+    const hasAltitude = Array.isArray(altitude) && altitude.length >= 2;
     const sourceDistance = cumulativeRoute(points);
     const total = sourceDistance.at(-1);
     if(!(total > 0)) return null;
@@ -70,11 +74,14 @@ export function sampleRouteForDiscovery(latlngs, altitude, spacingMeters = DISCO
     };
     for(let index = 0; index <= stations; index++) {
         const ratio = index / stations;
-        sampled.push({point: sourceIndex(ratio), altitude: interpolate(altitude, ratio),
+        sampled.push({point: sourceIndex(ratio),
+            altitude: hasAltitude ? interpolate(altitude, ratio) : 0,
             ratio, distance: ratio * total});
     }
-    const validAltitude = sampled.filter(item => Number.isFinite(item.altitude)).length / sampled.length;
-    if(validAltitude < DISCOVERY_LIMITS.minAltitudeCoverage) return null;
+    if(hasAltitude) {
+        const validAltitude = sampled.filter(item => Number.isFinite(item.altitude)).length / sampled.length;
+        if(validAltitude < DISCOVERY_LIMITS.minAltitudeCoverage) return null;
+    }
     return {points: sampled, total};
 }
 
@@ -234,6 +241,66 @@ function sameCluster(a, b) {
         haversineDistance(...a.points.at(-1), ...b.points.at(-1)) <= DISCOVERY_LIMITS.endpointMeters;
 }
 
+// Cluster lookup by the start endpoint's quantized cell (50 m, same scale as endpointMeters):
+// candidates within endpointMeters of a cluster start land in the 3x3 cell neighbourhood, so
+// merging is O(1) per candidate instead of a linear scan over all clusters.
+const clusterCell = point => `${Math.floor(point[0] * 100000 / 50)}:${Math.floor(point[1] * 100000 / 50)}`;
+
+function clusterIndex() {
+    const byStartCell = new Map();
+    return {
+        add(cluster) {
+            const key = clusterCell(cluster.points[0]);
+            const list = byStartCell.get(key);
+            if(list) list.push(cluster); else byStartCell.set(key, [cluster]);
+        },
+        find(candidate) {
+            const [lat, lon] = candidate.points[0];
+            const latCell = Math.floor(lat * 100000 / 50);
+            const lonCell = Math.floor(lon * 100000 / 50);
+            for(let dLat = -1; dLat <= 1; dLat++) {
+                for(let dLon = -1; dLon <= 1; dLon++) {
+                    for(const cluster of byStartCell.get(`${latCell + dLat}:${lonCell + dLon}`) ?? []) {
+                        if(sameCluster(cluster, candidate)) return cluster;
+                    }
+                }
+            }
+            return null;
+        },
+    };
+}
+
+/**
+ * Pair every seed window's occurrences, bounded by DISCOVERY_LIMITS.maxPairEvaluations so a
+ * large history cannot turn discovery into minutes of main-thread work on a phone. Iteration
+ * order is deterministic (insertion order of the seeds map), so the budget cuts a stable prefix.
+ */
+function clustersFromSeeds(seeds) {
+    const clusters = [];
+    const index = clusterIndex();
+    let pairs = 0;
+    for(const occurrences of seeds.values()) {
+        for(let a = 0; a < occurrences.length; a++) {
+            for(let b = a + 1; b < occurrences.length; b++) {
+                if(pairs >= DISCOVERY_LIMITS.maxPairEvaluations) return clusters;
+                const left = occurrences[a];
+                const right = occurrences[b];
+                if(left.activity.id === right.activity.id || left.activity.sport !== right.activity.sport) continue;
+                pairs++;
+                const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
+                if(!candidate) continue;
+                const cluster = index.find(candidate);
+                if(cluster) for(const [id, support] of candidate.evidence) cluster.evidence.set(id, support);
+                else {
+                    clusters.push(candidate);
+                    index.add(candidate);
+                }
+            }
+        }
+    }
+    return clusters;
+}
+
 function median(values) {
     const sorted = [...values].sort((a, b) => a - b);
     const middle = Math.floor(sorted.length / 2);
@@ -283,11 +350,8 @@ function fingerprint(candidate) {
  * Discover repeated, directional flat/climb subroutes from already stored route and altitude
  * samples. It is deterministic and pure; callers decide whether to persist candidates.
  */
-function prepareDiscovery(activities, now) {
-    const cutoff = new Date(now.getTime() - DISCOVERY_LIMITS.recentDays * 86400000)
-        .toISOString().slice(0, 10);
+function prepareDiscovery(activities) {
     const selected = (Array.isArray(activities) ? activities : [])
-        .filter(activity => !activity.day || activity.day >= cutoff)
         .sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')))
         .slice(0, DISCOVERY_LIMITS.maxActivities);
     return selected.map(prepareActivity).filter(Boolean);
@@ -301,32 +365,13 @@ function addSeeds(prepared) {
                 .map(cell => cell.key).join('|');
             const occurrences = seeds.get(key) ?? [];
             if(!occurrences.some(entry => entry.activity.id === activity.id)) {
-                if(occurrences.length >= 50) continue;
+                if(occurrences.length >= DISCOVERY_LIMITS.maxSeedOccurrences) continue;
                 occurrences.push({activity, index});
                 seeds.set(key, occurrences);
             }
         }
     }
     return seeds;
-}
-
-function clustersFromSeeds(seeds) {
-    const clusters = [];
-    for(const occurrences of seeds.values()) {
-        for(let a = 0; a < occurrences.length; a++) {
-            for(let b = a + 1; b < occurrences.length; b++) {
-                const left = occurrences[a];
-                const right = occurrences[b];
-                if(left.activity.id === right.activity.id || left.activity.sport !== right.activity.sport) continue;
-                const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
-                if(!candidate) continue;
-                const cluster = clusters.find(item => sameCluster(item, candidate));
-                if(cluster) for(const [id, support] of candidate.evidence) cluster.evidence.set(id, support);
-                else clusters.push(candidate);
-            }
-        }
-    }
-    return clusters;
 }
 
 function corridorCoverage(shorter, longer) {
@@ -370,7 +415,7 @@ function finalizeCandidates(clusters) {
 }
 
 export function discoverSegments(activities, {now = new Date()} = {}) {
-    const prepared = prepareDiscovery(activities, now);
+    const prepared = prepareDiscovery(activities);
     return finalizeCandidates(clustersFromSeeds(addSeeds(prepared)));
 }
 
@@ -385,10 +430,7 @@ export async function discoverSegmentsAsync(activities, {
     const checkCancelled = () => {
         if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
     };
-    const cutoff = new Date(now.getTime() - DISCOVERY_LIMITS.recentDays * 86400000)
-        .toISOString().slice(0, 10);
     const pending = (Array.isArray(activities) ? activities : [])
-        .filter(activity => !activity.day || activity.day >= cutoff)
         .sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')))
         .slice(0, DISCOVERY_LIMITS.maxActivities);
     const prepared = [];
@@ -409,7 +451,8 @@ export async function discoverSegmentsAsync(activities, {
             const key = activity.cells.slice(index, index + DISCOVERY_LIMITS.seedCells)
                 .map(cell => cell.key).join('|');
             const occurrences = seeds.get(key) ?? [];
-            if(!occurrences.some(entry => entry.activity.id === activity.id) && occurrences.length < 50) {
+            if(!occurrences.some(entry => entry.activity.id === activity.id) &&
+                occurrences.length < DISCOVERY_LIMITS.maxSeedOccurrences) {
                 occurrences.push({activity, index});
                 seeds.set(key, occurrences);
             }
@@ -420,20 +463,30 @@ export async function discoverSegmentsAsync(activities, {
         }
     }
     const clusters = [];
+    const index = clusterIndex();
     let seedIndex = 0;
+    let pairs = 0;
     for(const occurrences of seeds.values()) {
         checkCancelled();
         for(let a = 0; a < occurrences.length; a++) {
             for(let b = a + 1; b < occurrences.length; b++) {
+                if(pairs >= DISCOVERY_LIMITS.maxPairEvaluations) {
+                    checkCancelled();
+                    return finalizeCandidates(clusters);
+                }
                 const left = occurrences[a];
                 const right = occurrences[b];
                 if(left.activity.id === right.activity.id ||
                     left.activity.sport !== right.activity.sport) continue;
+                pairs++;
                 const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
                 if(!candidate) continue;
-                const cluster = clusters.find(item => sameCluster(item, candidate));
+                const cluster = index.find(candidate);
                 if(cluster) for(const [id, support] of candidate.evidence) cluster.evidence.set(id, support);
-                else clusters.push(candidate);
+                else {
+                    clusters.push(candidate);
+                    index.add(candidate);
+                }
             }
         }
         if(++seedIndex % 50 === 0) {

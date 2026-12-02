@@ -1,0 +1,142 @@
+/*
+ * heatmap-cache.js: derived cache of route-signature cell lists (activity id -> grid cells) for
+ * the route heatmap pages. Instead of reading and decoding every full activity-data record on
+ * each page visit, the pages aggregate this small map. The cache is updated incrementally when
+ * activity data is written or evicted (Intervals.icu sync/import pays that cost once per change)
+ * and persisted to localStorage so visits stay fast across reloads. The activity-data store
+ * remains the source of truth: a missing, outdated or unreadable cache is rebuilt from it.
+ * The cache is derived data, excluded from backups, and cleared with the rest of the local data.
+ */
+import { accountStorage } from './account.js';
+import { getAllActivityData, decodeActivityData } from './activity-data.js';
+
+export const HEATMAP_CACHE_KEY = 'route-heatmap-cache';
+const CACHE_VERSION = 1;
+const PERSIST_DEBOUNCE_MS = 400;
+
+// In-memory id -> cell keys. null means "not loaded yet"; a load either restores the persisted
+// document or rebuilds from the activity-data store, so the two never diverge silently.
+let records = null;
+let loadingPromise = null;
+let persistTimer = null;
+let pageHideHooked = false;
+
+/** Parse a persisted cache document; null when absent, malformed or from another version. */
+function parseCache(text) {
+    if(typeof text !== 'string' || !text) return null;
+    try {
+        const parsed = JSON.parse(text);
+        if(parsed?.version !== CACHE_VERSION || !parsed.records || typeof parsed.records !== 'object') return null;
+        const map = new Map();
+        for(const [id, cells] of Object.entries(parsed.records)) {
+            if(!id || !Array.isArray(cells) || cells.some(cell => !Number.isInteger(cell))) return null;
+            if(cells.length) map.set(id, cells);
+        }
+        return map;
+    } catch {
+        return null;
+    }
+}
+
+/** Write the cache synchronously; a full or blocked localStorage only costs the next rebuild. */
+function persistNow() {
+    if(!records) return;
+    try {
+        accountStorage.setItem(HEATMAP_CACHE_KEY,
+            JSON.stringify({version: CACHE_VERSION, records: Object.fromEntries(records)}));
+    } catch {
+        console.warn('Route heatmap cache could not be persisted; it will rebuild from stored activity data.');
+    }
+}
+
+/** Coalesce bursts of writes (a sync adds many records) into one localStorage write. */
+function schedulePersist() {
+    if(persistTimer) return;
+    if(typeof window !== 'undefined' && !pageHideHooked) {
+        pageHideHooked = true;
+        window.addEventListener('pagehide', () => {
+            if(persistTimer) clearTimeout(persistTimer);
+            persistTimer = null;
+            persistNow();
+        });
+    }
+    persistTimer = setTimeout(() => {
+        persistTimer = null;
+        persistNow();
+    }, PERSIST_DEBOUNCE_MS);
+}
+
+/** Rebuild the cache from the activity-data store, decoding signatures only. */
+async function buildFromStore() {
+    const map = new Map();
+    for(const record of await getAllActivityData()) {
+        // Signature-only decode: streams and the GPS route stay packed.
+        const cells = decodeActivityData(record, {streams: [], includeRoute: false})?.signature?.cells;
+        if(Array.isArray(cells) && cells.length && cells.every(Number.isInteger)) {
+            map.set(String(record.id), cells);
+        }
+    }
+    return map;
+}
+
+/** Load the cache once: persisted document when valid, otherwise a rebuild from the store. */
+async function ensureLoaded() {
+    if(records) return records;
+    if(!loadingPromise) {
+        loadingPromise = (async () => {
+            const persisted = parseCache(accountStorage.getItem(HEATMAP_CACHE_KEY));
+            records = persisted ?? await buildFromStore();
+            if(!persisted) persistNow();
+            return records;
+        })().finally(() => { loadingPromise = null; });
+    }
+    return loadingPromise;
+}
+
+/**
+ * Route signatures of every stored activity as [{id, signature: {cells}}], the shape the
+ * heatmap model aggregates. Fast path: one localStorage read per session; the activity-data
+ * store is only read when the cache has to be rebuilt.
+ */
+export async function routeHeatmapRecords() {
+    const map = await ensureLoaded();
+    return [...map].map(([id, cells]) => ({id, signature: {cells}}));
+}
+
+/**
+ * Record one activity's signature cells after its activity-data record was written. A null or
+ * empty cells list removes the id, so a re-sync without a route cannot leave stale cells behind.
+ * Awaits the one-time load so the first write after startup also sees every older record.
+ */
+export async function heatmapCacheAdd(id, cells) {
+    const map = await ensureLoaded();
+    id = String(id);
+    if(Array.isArray(cells) && cells.length) map.set(id, cells);
+    else map.delete(id);
+    schedulePersist();
+}
+
+/** Drop one activity from the cache (record evicted or deleted from the store). */
+export function heatmapCacheRemove(id) {
+    if(!records) return;
+    if(records.delete(String(id))) schedulePersist();
+}
+
+/** Forget everything, in memory and in storage (erase-all, tests). */
+export function heatmapCacheReset() {
+    records = null;
+    if(persistTimer) {
+        clearTimeout(persistTimer);
+        persistTimer = null;
+    }
+    try { accountStorage.removeItem(HEATMAP_CACHE_KEY); } catch { /* storage may be gone */ }
+}
+
+/** Write any pending change immediately (tests, shutdown). */
+export function flushHeatmapCache() {
+    if(persistTimer) {
+        clearTimeout(persistTimer);
+        persistTimer = null;
+    }
+    persistNow();
+}

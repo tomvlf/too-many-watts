@@ -73,6 +73,38 @@ test('two activities create a dismissible suggestion rather than a segment', asy
     expect(segmentDiscoveryState().suggestions).toEqual([]);
 });
 
+test('records without an altitude stream are scanned and can form flat segments', async () => {
+    for(const activity of activities(3)) {
+        await putActivityData(encodeActivityData({
+            id: activity.id,
+            start: activity.start,
+            streams: {time: values.map((_, index) => index)},
+            advertisedStreamTypes: ['time', 'latlng'],
+            route: {latlngs: route},
+        }));
+    }
+    const result = await runAutomaticSegmentDiscovery(activities(3));
+    expect(result).toMatchObject({activitiesScanned: 3, skippedWithoutRoute: 0, created: 1});
+    const segments = await getAllSegments();
+    expect(segments).toHaveLength(1);
+    expect(segments[0]).toMatchObject({source: 'auto', classification: 'flat',
+        evidenceCount: 3, altitudeSource: null});
+});
+
+test('records without a GPS route are skipped and counted', async () => {
+    await storeActivities(2);
+    await putActivityData(encodeActivityData({
+        id: 'segment-activity-indoor',
+        start: '2026-11-04T08:00:00Z',
+        streams: {time: values.map((_, index) => index), altitude: values},
+        altitudeSource: 'intervals-altitude',
+        advertisedStreamTypes: ['time', 'altitude'],
+    }));
+    const result = await runAutomaticSegmentDiscovery([...activities(2),
+        {id: 'segment-activity-indoor', day: '2026-11-04', sport: 'cycling', indoor: true}]);
+    expect(result).toMatchObject({activitiesScanned: 2, skippedWithoutRoute: 1, suggestions: 1});
+});
+
 test('automatic discovery is enabled by default and can be disabled locally', () => {
     expect(automaticSegmentDiscoveryEnabled()).toBe(true);
     setAutomaticSegmentDiscovery(false);

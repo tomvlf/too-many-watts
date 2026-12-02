@@ -11,7 +11,7 @@ import { card, stat } from '../platform/markup.js';
 import { number } from '../platform/format.js';
 import { aggregateCells, cellBounds, heatmapView, summarizeCells } from '../analysis/heatmap.js';
 import { heatmapSvg } from './analysis.js';
-import { activityRoutes } from '../platform/progress-analysis.js';
+import { routeHeatmapRecords } from '../storage/heatmap-cache.js';
 import { loadLeaflet, mapInitOptions, isValidTileLayerUrl, addMapChrome } from './interactive-map.js';
 
 const HEAT_COLOR = '#fc6719'; // same route orange as the activity map
@@ -144,16 +144,20 @@ export function renderHeatmap(model, maps) {
 let fillToken = 0;
 
 /**
- * Load stored route signatures and render the heatmap page into the container. With interactive
- * maps enabled the Leaflet map mounts into [data-heatmap-map]; when that fails (offline chunk)
- * or the setting is off, the SVG sketch renders instead. A newer call drops stale fills.
+ * Load the cached route signatures and render the heatmap page into the container. The cache is
+ * updated when activity data is synced/imported, so a visit only aggregates the small cached map;
+ * the full activity-data store is read just once, when the cache has to be rebuilt. With
+ * interactive maps enabled the Leaflet map mounts into [data-heatmap-map]; when that fails
+ * (offline chunk) or the setting is off, the SVG sketch renders instead. A newer call drops
+ * stale fills.
  */
 export async function fillHeatmap(container, data, maps, sport = 'all') {
     if(!container) return;
     const token = ++fillToken;
     setHTML(container, html`<p role="status" class="muted">Loading heatmap…</p>`);
     try {
-        const records = await activityRoutes();
+        // The heatmap only aggregates route signatures; the cache holds them per activity id.
+        const records = await routeHeatmapRecords();
         if(token !== fillToken || !container.isConnected) return;
         const model = heatmapModel(records, data?.activities, sport);
         setHTML(container, renderHeatmap(model, maps));

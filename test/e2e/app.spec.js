@@ -13,7 +13,7 @@ test.describe('Too Many Watts critical browser journeys', () => {
 
         await page.goto('/#/calendar');
         await expect(page).toHaveURL(/#\/calendar$/);
-        await expect(page.locator('#route-title')).toContainText('Training calendar');
+        await expect(page.locator('#route-title')).toContainText('Calendar');
     });
 
     test('uses the mobile navigation below the 701-pixel breakpoint', async ({page}) => {

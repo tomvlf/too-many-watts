@@ -93,6 +93,7 @@ import { print,  xf, exists, existance, empty, equals, mavg, avg, max,
          isObject } from '../functions.js';
 
 import { inRange, dateToDashString, getStartEndOfWeek, isToday, timeDiff, pad } from '../utils.js';
+import { addDays } from '../coaching/domain.js';
 
 import { LocalStorageItem } from '../storage/local-storage.js';
 import { idb } from '../storage/idb.js';
@@ -1309,12 +1310,20 @@ class Planned {
         }
     }
     /**
-     * Refresh only the requested date range, retaining cached workouts outside it. Save the new
-     * collection before exposing it to the UI.
+     * Refresh only the requested date range, retaining cached workouts outside it. The provider
+     * accepts at most 63 days per request, so longer ranges (such as the Year calendar view) are
+     * fetched as consecutive 63-day windows and merged. Save the new collection before exposing
+     * it to the UI.
      */
     async getIntervals(oldest, newest) {
-        const response = await this.api.intervals.wod(oldest, newest);
-        const workouts = this.workoutModel.fromIntervalsResponse(response);
+        const windows = [];
+        for(let start = oldest; start <= newest;) {
+            const end = addDays(start, 62);
+            windows.push([start, end < newest ? end : newest]);
+            start = addDays(end, 1);
+        }
+        const responses = await Promise.all(windows.map(([from, to]) => this.api.intervals.wod(from, to)));
+        const workouts = this.workoutModel.fromIntervalsResponse(responses.flat());
         const retained = this.data.workouts.filter(workout => {
             const day = workout.meta.startDateLocal?.slice(0, 10);
             return !day || day < oldest || day > newest;
