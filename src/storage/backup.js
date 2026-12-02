@@ -9,7 +9,8 @@ import { CoachingService, validateCoachingState } from '../coaching/service.js';
 import { openCoachingStorage } from '../coaching/storage.js';
 import { microcycleAuditTrail } from '../coaching/microcycle-history.js';
 
-const SETTINGS = ['ftp', 'weight', 'theme', 'colorScheme', 'dockMode', 'measurement', 'volume', 'dataTileSwitch', 'maps'];
+const SETTINGS = ['ftp', 'weight', 'theme', 'colorScheme', 'dockMode', 'measurement', 'volume',
+    'dataTileSwitch', 'maps', 'segmentAutoDiscovery'];
 
 // Bounds keep a hand-edited or hostile backup from exhausting memory before validation finishes.
 const MAX_RECORDS = 10000;
@@ -17,6 +18,24 @@ const MAX_ACTIVITY_BYTES = 50 * 1024 * 1024;
 const MAX_TOTAL_ACTIVITY_BYTES = 250 * 1024 * 1024;
 
 const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const validBackupSegment = segment => isPlainObject(segment) &&
+    typeof segment.id === 'string' && Boolean(segment.id) &&
+    typeof segment.name === 'string' && typeof segment.latlngs === 'string' &&
+    (segment.altitude == null || typeof segment.altitude === 'string') &&
+    (segment.source == null || ['manual', 'auto'].includes(segment.source)) &&
+    (segment.sport == null || ['cycling', 'running'].includes(segment.sport)) &&
+    (segment.classification == null || ['flat', 'climb'].includes(segment.classification)) &&
+    (segment.directional == null || typeof segment.directional === 'boolean') &&
+    (segment.fingerprint == null ||
+        (typeof segment.fingerprint === 'string' && segment.fingerprint.length <= 100)) &&
+    (segment.evidenceCount == null ||
+        (Number.isInteger(segment.evidenceCount) && segment.evidenceCount >= 0)) &&
+    (segment.evidenceDays == null ||
+        (Number.isInteger(segment.evidenceDays) && segment.evidenceDays >= 0)) &&
+    (segment.discoveryVersion == null || Number.isInteger(segment.discoveryVersion)) &&
+    (segment.enabled == null || typeof segment.enabled === 'boolean') &&
+    (segment.altitudeSource == null ||
+        ['intervals-altitude', 'gpx-altitude'].includes(segment.altitudeSource));
 
 /** Decode one base64 activity recording with format and size checks before allocating the blob. */
 function decodeActivity(record) {
@@ -126,8 +145,7 @@ export function prepareBackupRestore(backup) {
        backup.calendar.some(e => !e?.id || !e.workoutId || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) ||
        (backup.segments != null && (!Array.isArray(backup.segments) ||
            backup.segments.length > MAX_RECORDS ||
-           backup.segments.some(s => !isPlainObject(s) || typeof s.id !== 'string' || !s.id ||
-               typeof s.name !== 'string' || typeof s.latlngs !== 'string')))) {
+           backup.segments.some(segment => !validBackupSegment(segment))))) {
         throw new Error('Invalid local backup. No data was restored.');
     }
     if(backup.version === 2) {

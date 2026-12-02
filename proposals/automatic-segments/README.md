@@ -1,6 +1,6 @@
 # Automatic Segment Discovery
 
-**Status: proposed**
+**Status: accepted**
 
 ## Context
 
@@ -220,6 +220,10 @@ Generated names should not require external geocoding. For example:
 The user can rename the segment. A rename is an override and future discovery must not create a
 second segment for the same fingerprint.
 
+The user can disable one automatic segment without deleting it. Disabled segments remain visible
+for later review but contribute no leaderboard efforts until re-enabled. The next discovery pass
+does not create a duplicate for that fingerprint.
+
 ## Automatic Creation and Review
 
 When a high-confidence threshold is reached:
@@ -359,6 +363,7 @@ object store:
     directional: boolean,
     fingerprint,
     evidenceCount,
+    enabled: boolean,
     discoveryVersion
 }
 ```

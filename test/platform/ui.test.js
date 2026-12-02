@@ -16,7 +16,8 @@ import { coachingData, coachingService } from '../../src/coaching/service.js';
 import { normalizeActivity } from '../../src/coaching/normalizer.js';
 import { models } from '../../src/models/models.js';
 import { idb } from '../../src/storage/idb.js';
-import { getAllSegments, removeSegment } from '../../src/storage/segments.js';
+import { getAllSegments, removeSegment, updateSegment } from '../../src/storage/segments.js';
+import { runAutomaticSegmentDiscovery } from '../../src/storage/segment-discovery.js';
 import { profile as coachingProfile } from '../coaching/fixtures.js';
 import { today } from '../../src/platform/format.js';
 
@@ -42,6 +43,7 @@ jest.mock('../../src/models/intervals.js', () => ({__esModule: true, default: {
     status: jest.fn(() => ({configured: true, connected: false, status: 'disconnected'})),
     connect: jest.fn(),
     sync: jest.fn(),
+    resync: jest.fn(),
     syncProfile: jest.fn().mockResolvedValue({ftp: 280, weight: 73}),
 }}));
 jest.mock('../../src/coaching/service.js', () => ({
@@ -52,6 +54,16 @@ jest.mock('../../src/storage/segments.js', () => ({
     getAllSegments: jest.fn().mockRejectedValue(new Error('no segments store')),
     putSegment: jest.fn(),
     removeSegment: jest.fn(),
+    updateSegment: jest.fn(),
+}));
+jest.mock('../../src/storage/segment-discovery.js', () => ({
+    automaticSegmentDiscoveryEnabled: jest.fn(() => true),
+    setAutomaticSegmentDiscovery: jest.fn(),
+    dismissSegmentSuggestion: jest.fn(),
+    segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),
+    runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
+        activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutAltitude: 0,
+    }),
 }));
 jest.mock('../../src/models/models.js', () => ({models: {
     ftp: {toAbsolute: (value, ftp) => value < 9 ? Math.round(value * ftp) : value},
@@ -542,7 +554,16 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     root.querySelector('[data-action="sync"]').click();
     await settle();
     expect(intervals.sync).toHaveBeenCalledWith(service, expect.any(Function));
+    expect(runAutomaticSegmentDiscovery).toHaveBeenCalled();
     expect(root.querySelector('#platform-message').textContent).toContain('Local Coach and training plan are up to date');
+    intervals.resync.mockResolvedValue();
+    root.querySelector('#intervals-resync-oldest').value = '2026-01-01';
+    root.querySelector('#intervals-resync-newest').value = '2026-01-31';
+    root.querySelector('[data-action="intervals-resync"]').click();
+    await settle();
+    expect(intervals.resync).toHaveBeenCalledWith(service, {
+        oldest: '2026-01-01', newest: '2026-01-31', forceFullData: false,
+    }, expect.any(Function));
     let finishSync;
     intervals.sync.mockImplementationOnce(() => new Promise(resolve => { finishSync = resolve; }));
     root.querySelector('[data-action="sync"]').click();
@@ -757,6 +778,15 @@ test('segments route applies and resets filters and supports keyboard-focusable 
     const segmentNames = () => [...root.querySelectorAll('.segments-table tbody a')]
         .map(link => link.textContent.trim());
     expect(segmentNames()).toEqual(['Alpha climb', 'Zulu loop']);
+    root.querySelector('[data-action="segment-toggle"]').click();
+    await settle();
+    expect(updateSegment).toHaveBeenCalledWith('alpha', {enabled: false});
+    root.querySelector('[data-action="segment-discover"]').click();
+    await settle();
+    expect(runAutomaticSegmentDiscovery).toHaveBeenCalledWith([], expect.objectContaining({
+        onProgress: expect.any(Function),
+    }));
+    expect(root.querySelector('#platform-message').textContent).toContain('1 segments created');
 
     const search = root.querySelector('#segment-search');
     search.value = 'Zulu';

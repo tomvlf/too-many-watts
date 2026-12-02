@@ -12,7 +12,7 @@ import indexedDB from 'fake-indexeddb';
 import { serialize, deserialize } from 'node:v8';
 import { idb } from '../../src/storage/idb.js';
 import { mainDatabaseMigrations } from '../../src/storage/migrations.js';
-import { ACTIVITY_DATA_STORE, MAX_RECORD_BYTES, TOTAL_BUDGET_BYTES,
+import { ACTIVITY_DATA_FORMAT_VERSION, ACTIVITY_DATA_STORE, MAX_RECORD_BYTES, TOTAL_BUDGET_BYTES,
          packTypedArray, unpackTypedArray, encodeActivityData, decodeActivityData,
          getActivityData, getAllActivityData, putActivityData, evictActivityData } from '../../src/storage/activity-data.js';
 
@@ -47,7 +47,12 @@ test('typed-array packing round-trips through base64', () => {
 
 test('encode/decode round-trips streams with null sentinels and the route', () => {
     const record = encodeActivityData({id: 'intervals:1', externalId: '1', analyzed: 7,
-        start: '2026-11-19T07:00:00Z', streams, route: {latlngs}, signature});
+        start: '2026-11-19T07:00:00Z',
+        streams: {...streams, altitude: [5, 6, 7, 8], velocity_smooth: [2.1, null, 2.3, 2.4]},
+        altitudeSource: 'intervals-altitude',
+        advertisedStreamTypes: ['altitude', 'velocity_smooth'], unavailableResources: ['gpx'],
+        route: {latlngs}, signature});
+    expect(record.formatVersion).toBe(ACTIVITY_DATA_FORMAT_VERSION);
     expect(record.bytes).toBeGreaterThan(0);
     expect(record.bytes).toBeLessThanOrEqual(MAX_RECORD_BYTES);
     expect(record.route.count).toBe(3); // null point dropped
@@ -56,6 +61,10 @@ test('encode/decode round-trips streams with null sentinels and the route', () =
     expect(decoded.streams.heartrate).toEqual([120, 200, 130, null]);
     expect(decoded.streams.cadence).toEqual([90, 0, null, 95]);
     expect(decoded.streams.time).toEqual([0, 1, null, 3]);
+    expect(decoded.streams.altitude).toEqual([5, 6, 7, 8]);
+    expect(decoded.streams.velocity_smooth[1]).toBeNull();
+    expect(decoded.altitudeSource).toBe('intervals-altitude');
+    expect(decoded.unavailableResources).toEqual(['gpx']);
     expect(decoded.map.latlngs[0][0]).toBeCloseTo(52.37, 6);
     expect(decoded.map.latlngs[2][1]).toBeCloseTo(4.892, 6);
     expect(decoded.signature).toEqual(signature);

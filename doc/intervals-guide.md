@@ -79,21 +79,34 @@ earlier batches back.
 ### Full activity data (streams and GPS route)
 
 During sync, activities that advertise sensor or GPS streams in
-`stream_types` are downloaded in full: the `time`, `watts`, `heartrate` and
-`cadence` streams plus the GPS route from `/activity/{id}/map`. Fetches run a
-few at a time and treat provider 400/404 as "not available"; rate limits pause
-the batch so it can resume. Each activity's full data is packed and stored in
+`stream_types` are downloaded in full: every advertised numeric stream plus the
+GPS route from `/activity/{id}/map`. Fetches run a few at a time and treat
+provider 400/404 as "not available"; rate limits pause the batch so it can
+resume. Altitude uses the Intervals.icu altitude stream when valid. If that
+stream is unavailable, the generated GPX is downloaded and its `<ele>` values
+are aligned to the route as a fallback. Each activity's full data is packed and stored in
 the `activity-data` object store of the main IndexedDB (schema version 4), keyed
 by the normalized activity id, together with a route signature used by the
 "Similar efforts" feature (`src/activity/route-signature.js`, ported from
 Dreeve). Activities whose provider `analyzed` flag is unchanged are not
 downloaded again.
 
-The store is a derived cache: it is bounded (512 KB per record, 100 MB total,
+The store is a derived cache: it is bounded (32 MB per record, 100 MB total,
 oldest-first eviction), excluded from backups, and rebuilt by the next sync
 after a restore or reconnect. "Route & data" and "Similar efforts" therefore
 work offline once synced, and `activityData()` only contacts the provider for
 activities that were never synced.
+
+Settings provides a date-ranged **Resync missing activities or full data** action.
+It fetches missing activity summaries, upgrades old or incomplete full-data
+records, and can force a full refresh of every activity in the range. A resync is
+additive: it retains Coach feedback and valid local data when an optional provider
+resource is unavailable.
+
+After route data is stored, the Segments page can check repeated directional
+flat and climb sections automatically. The user can disable this check or run
+**Discover segments now** manually; both use the same strict criteria. Segment
+creation requires altitude and three distinct activities on at least two days.
 
 ## Planned workouts, routes and uploads
 

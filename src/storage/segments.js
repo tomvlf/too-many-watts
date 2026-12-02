@@ -12,7 +12,7 @@ export const SEGMENTS_STORE = 'segments';
 export const MAX_SEGMENT_POINTS = 5000;
 export const MAX_SEGMENT_NAME = 80;
 
-/** Validate and pack one segment. raw shape: {id, name, latlngs: [[lat, lon], ...], createdAt}. */
+/** Validate and pack one segment. */
 export function encodeSegment(raw) {
     if(typeof raw?.id !== 'string' || !raw.id) throw new Error('Segment needs a stable id.');
     if(typeof raw?.name !== 'string' || !raw.name.trim() || raw.name.length > MAX_SEGMENT_NAME) {
@@ -29,8 +29,28 @@ export function encodeSegment(raw) {
         packed[index * 2] = Math.round(lat * 1e7);
         packed[index * 2 + 1] = Math.round(lon * 1e7);
     });
-    return {id: raw.id, name: raw.name.trim(), latlngs: packTypedArray(packed), count: latlngs.length,
-        createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString()};
+    const altitude = Array.isArray(raw.altitude) && raw.altitude.length === latlngs.length &&
+        raw.altitude.every(value => Number.isFinite(value))
+        ? Float32Array.from(raw.altitude) : null;
+    const source = raw.source === 'auto' ? 'auto' : 'manual';
+    const sport = ['cycling', 'running'].includes(raw.sport) ? raw.sport : null;
+    const classification = ['flat', 'climb'].includes(raw.classification) ? raw.classification : null;
+    return {
+        id: raw.id, name: raw.name.trim(), latlngs: packTypedArray(packed), count: latlngs.length,
+        createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+        source, sport, classification, directional: source === 'auto' && raw.directional !== false,
+        fingerprint: typeof raw.fingerprint === 'string' && raw.fingerprint
+            ? raw.fingerprint.slice(0, 100) : null,
+        evidenceCount: Number.isInteger(raw.evidenceCount) && raw.evidenceCount >= 0
+            ? raw.evidenceCount : 0,
+        evidenceDays: Number.isInteger(raw.evidenceDays) && raw.evidenceDays >= 0
+            ? raw.evidenceDays : 0,
+        discoveryVersion: Number.isInteger(raw.discoveryVersion) ? raw.discoveryVersion : null,
+        enabled: raw.enabled !== false,
+        altitudeSource: raw.altitudeSource === 'intervals-altitude' || raw.altitudeSource === 'gpx-altitude'
+            ? raw.altitudeSource : null,
+        ...(altitude ? {altitude: packTypedArray(altitude)} : {}),
+    };
 }
 
 /** Unpack a stored segment into {id, name, latlngs, createdAt}. */
@@ -39,7 +59,21 @@ export function decodeSegment(record) {
     const packed = unpackTypedArray(record.latlngs, Int32Array);
     const latlngs = [];
     for(let i = 0; i < packed.length; i += 2) latlngs.push([packed[i] / 1e7, packed[i + 1] / 1e7]);
-    return {id: record.id, name: record.name, latlngs, createdAt: record.createdAt ?? null};
+    const altitude = record.altitude
+        ? [...unpackTypedArray(record.altitude, Float32Array)] : [];
+    return {
+        id: record.id, name: record.name, latlngs, altitude, createdAt: record.createdAt ?? null,
+        source: record.source === 'auto' ? 'auto' : 'manual',
+        sport: ['cycling', 'running'].includes(record.sport) ? record.sport : null,
+        classification: ['flat', 'climb'].includes(record.classification) ? record.classification : null,
+        directional: record.directional === true,
+        fingerprint: typeof record.fingerprint === 'string' ? record.fingerprint : null,
+        evidenceCount: Number.isInteger(record.evidenceCount) ? record.evidenceCount : 0,
+        evidenceDays: Number.isInteger(record.evidenceDays) ? record.evidenceDays : 0,
+        discoveryVersion: Number.isInteger(record.discoveryVersion) ? record.discoveryVersion : null,
+        enabled: record.enabled !== false,
+        altitudeSource: record.altitudeSource ?? null,
+    };
 }
 
 export async function getAllSegments() {
@@ -55,4 +89,11 @@ export async function putSegment(raw) {
 
 export async function removeSegment(id) {
     await idb.removeChecked(SEGMENTS_STORE, String(id));
+}
+
+export async function updateSegment(id, changes) {
+    const record = await idb.getChecked(SEGMENTS_STORE, String(id));
+    if(!record) throw new Error('Segment no longer exists. Reload the page and retry.');
+    const segment = decodeSegment(record);
+    return putSegment({...segment, ...changes, id: segment.id});
 }

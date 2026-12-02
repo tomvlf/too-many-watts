@@ -1,0 +1,446 @@
+import { haversineDistance, sanitize } from '../activity/route-signature.js';
+
+export const SEGMENT_DISCOVERY_VERSION = 1;
+export const DISCOVERY_LIMITS = Object.freeze({
+    recentDays: 180,
+    maxActivities: 500,
+    sampleMeters: 20,
+    seedCells: 5,
+    corridorMeters: 30,
+    endpointMeters: 50,
+    minAltitudeCoverage: 0.95,
+});
+
+const CLASS_RULES = Object.freeze({
+    cycling: {
+        flat: {minimumMeters: 1000, minimumDirectness: 0.9},
+        climb: {minimumMeters: 750, minimumGain: 30, minimumDirectness: 0.75},
+    },
+    running: {
+        flat: {minimumMeters: 400, minimumDirectness: 0.9},
+        climb: {minimumMeters: 300, minimumGain: 20, minimumDirectness: 0.75},
+    },
+});
+
+const cumulativeRoute = points => {
+    const distance = [0];
+    for(let index = 1; index < points.length; index++) {
+        distance.push(distance[index - 1] + haversineDistance(
+            points[index - 1][0], points[index - 1][1], points[index][0], points[index][1]));
+    }
+    return distance;
+};
+
+function interpolate(values, ratio) {
+    if(!Array.isArray(values) || values.length < 2 || !Number.isFinite(ratio)) return null;
+    const position = Math.max(0, Math.min(values.length - 1, ratio * (values.length - 1)));
+    const left = Math.floor(position);
+    const right = Math.min(values.length - 1, left + 1);
+    const weight = position - left;
+    const a = values[left];
+    const b = values[right];
+    return Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * weight : null;
+}
+
+export function sampleRouteForDiscovery(latlngs, altitude, spacingMeters = DISCOVERY_LIMITS.sampleMeters) {
+    const points = sanitize(latlngs ?? []);
+    if(points.length < 2) return null;
+    const sourceDistance = cumulativeRoute(points);
+    const total = sourceDistance.at(-1);
+    if(!(total > 0)) return null;
+    const stations = Math.max(1, Math.ceil(total / spacingMeters));
+    const sampled = [];
+    const sourceIndex = ratio => {
+        const target = ratio * total;
+        let low = 1;
+        let high = sourceDistance.length - 1;
+        while(low < high) {
+            const middle = Math.floor((low + high) / 2);
+            if(sourceDistance[middle] < target) low = middle + 1;
+            else high = middle;
+        }
+        const right = Math.max(1, low);
+        const left = right - 1;
+        const span = sourceDistance[right] - sourceDistance[left];
+        const weight = span > 0 ? (target - sourceDistance[left]) / span : 0;
+        return [
+            points[left][0] + (points[right][0] - points[left][0]) * weight,
+            points[left][1] + (points[right][1] - points[left][1]) * weight,
+        ];
+    };
+    for(let index = 0; index <= stations; index++) {
+        const ratio = index / stations;
+        sampled.push({point: sourceIndex(ratio), altitude: interpolate(altitude, ratio),
+            ratio, distance: ratio * total});
+    }
+    const validAltitude = sampled.filter(item => Number.isFinite(item.altitude)).length / sampled.length;
+    if(validAltitude < DISCOVERY_LIMITS.minAltitudeCoverage) return null;
+    return {points: sampled, total};
+}
+
+function percentile(values, ratio) {
+    if(!values.length) return 0;
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * ratio))];
+}
+
+function routeGeometry(points) {
+    const distance = points.at(-1).distance - points[0].distance;
+    const start = points[0].point;
+    const finish = points.at(-1).point;
+    const direct = haversineDistance(start[0], start[1], finish[0], finish[1]);
+    let progression = 0;
+    let length = 0;
+    const lat = (start[0] + finish[0]) / 2 * Math.PI / 180;
+    const dx = (finish[1] - start[1]) * Math.PI / 180 * Math.cos(lat);
+    const dy = (finish[0] - start[0]) * Math.PI / 180;
+    const axisLength = Math.hypot(dx, dy);
+    for(let index = 1; index < points.length; index++) {
+        const step = haversineDistance(points[index - 1].point[0], points[index - 1].point[1],
+            points[index].point[0], points[index].point[1]);
+        const x = (points[index].point[1] - points[index - 1].point[1]) * Math.PI / 180 * Math.cos(lat);
+        const y = (points[index].point[0] - points[index - 1].point[0]) * Math.PI / 180;
+        if(axisLength > 0 && (x * dx + y * dy) / axisLength > 0) progression += step;
+        length += step;
+    }
+    return {distance, direct, directness: distance > 0 ? direct / distance : 0,
+        progression: length > 0 ? progression / length : 0};
+}
+
+function elevationMetrics(points) {
+    const grades = [];
+    let gain = 0;
+    let nonNegative = 0;
+    let maxHundredMeterGrade = 0;
+    let minHundredMeterGrade = 0;
+    for(let index = 1; index < points.length; index++) {
+        const distance = points[index].distance - points[index - 1].distance;
+        if(!(distance > 0)) continue;
+        const delta = points[index].altitude - points[index - 1].altitude;
+        const grade = delta / distance;
+        grades.push(grade);
+        if(delta > 0) gain += delta;
+        if(delta >= 0) nonNegative++;
+        let before = null;
+        for(let prior = index - 1; prior >= 0; prior--) {
+            if(points[prior].distance <= points[index].distance - 100) {
+                before = points[prior];
+                break;
+            }
+        }
+        if(before) {
+            const span = points[index].distance - before.distance;
+            const windowGrade = (points[index].altitude - before.altitude) / span;
+            maxHundredMeterGrade = Math.max(maxHundredMeterGrade, windowGrade);
+            minHundredMeterGrade = Math.min(minHundredMeterGrade, windowGrade);
+        }
+    }
+    const distance = points.at(-1).distance - points[0].distance;
+    return {
+        gain,
+        netGrade: distance > 0 ? (points.at(-1).altitude - points[0].altitude) / distance : 0,
+        positiveGrade: distance > 0 ? gain / distance : 0,
+        nonNegativeShare: grades.length ? nonNegative / grades.length : 0,
+        percentilePositiveGrade: percentile(grades.filter(grade => grade > 0), 0.9),
+        maxHundredMeterGrade,
+        minHundredMeterGrade,
+    };
+}
+
+export function classifyCandidate(points, sport) {
+    const rules = CLASS_RULES[sport];
+    if(!rules || points.length < 2 || points.some(point => !Number.isFinite(point.altitude))) return null;
+    const geometry = routeGeometry(points);
+    const elevation = elevationMetrics(points);
+    if(geometry.progression < 0.9) return null;
+    if(geometry.distance >= rules.flat.minimumMeters &&
+        geometry.directness >= rules.flat.minimumDirectness &&
+        Math.abs(elevation.netGrade) <= 0.01 &&
+        elevation.positiveGrade <= 0.015 &&
+        elevation.percentilePositiveGrade <= 0.03 &&
+        elevation.maxHundredMeterGrade <= 0.04) {
+        return {classification: 'flat', geometry, elevation};
+    }
+    if(geometry.distance >= rules.climb.minimumMeters &&
+        geometry.directness >= rules.climb.minimumDirectness &&
+        elevation.gain >= rules.climb.minimumGain &&
+        elevation.netGrade >= 0.03 &&
+        elevation.nonNegativeShare >= 0.8 &&
+        elevation.maxHundredMeterGrade >= 0 &&
+        elevation.minHundredMeterGrade >= -0.02) {
+        return {classification: 'climb', geometry, elevation};
+    }
+    return null;
+}
+
+const cellFor = point => `${Math.floor(point[0] * 100000 / 50)}:${Math.floor(point[1] * 100000 / 50)}`;
+
+function prepareActivity(activity) {
+    if(activity?.indoor || !CLASS_RULES[activity?.sport]) return null;
+    const sampled = sampleRouteForDiscovery(activity.latlngs, activity.streams?.altitude);
+    if(!sampled) return null;
+    const cells = sampled.points.reduce((result, sample, index) => {
+        const key = cellFor(sample.point);
+        if(!result.length || result.at(-1).key !== key) result.push({key, index});
+        return result;
+    }, []);
+    if(cells.length < DISCOVERY_LIMITS.seedCells) return null;
+    return {...activity, sampled, cells};
+}
+
+function nearestCompatibleEnd(candidate, reference) {
+    return haversineDistance(...candidate.point, ...reference.point);
+}
+
+function pairCandidate(a, ai, b, bi) {
+    let startA = a.cells[ai].index;
+    let startB = b.cells[bi].index;
+    let endA = startA;
+    let endB = startB;
+    while(startA > 0 && startB > 0 &&
+        nearestCompatibleEnd(a.sampled.points[startA - 1], b.sampled.points[startB - 1]) <=
+            DISCOVERY_LIMITS.corridorMeters) {
+        startA--; startB--;
+    }
+    while(endA < a.sampled.points.length - 1 && endB < b.sampled.points.length - 1 &&
+        nearestCompatibleEnd(a.sampled.points[endA + 1], b.sampled.points[endB + 1]) <=
+            DISCOVERY_LIMITS.corridorMeters) {
+        endA++; endB++;
+    }
+    const routeA = a.sampled.points.slice(startA, endA + 1);
+    const routeB = b.sampled.points.slice(startB, endB + 1);
+    const classA = classifyCandidate(routeA, a.sport);
+    const classB = classifyCandidate(routeB, b.sport);
+    if(!classA || !classB || classA.classification !== classB.classification) return null;
+    return {
+        sport: a.sport,
+        classification: classA.classification,
+        evidence: new Map([[String(a.id), {
+            activityId: String(a.id), day: a.day ?? null, points: routeA,
+            altitudeSource: a.altitudeSource ?? null,
+        }], [String(b.id), {
+            activityId: String(b.id), day: b.day ?? null, points: routeB,
+            altitudeSource: b.altitudeSource ?? null,
+        }]]),
+        geometry: classA.geometry,
+        elevation: classA.elevation,
+        points: routeA.map(entry => entry.point),
+    };
+}
+
+function sameCluster(a, b) {
+    return a.sport === b.sport && a.classification === b.classification &&
+        haversineDistance(...a.points[0], ...b.points[0]) <= DISCOVERY_LIMITS.endpointMeters &&
+        haversineDistance(...a.points.at(-1), ...b.points.at(-1)) <= DISCOVERY_LIMITS.endpointMeters;
+}
+
+function median(values) {
+    const sorted = [...values].sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function representative(cluster) {
+    const supports = [...cluster.evidence.values()].sort((a, b) =>
+        a.points.length - b.points.length || a.activityId.localeCompare(b.activityId));
+    const count = supports[0].points.length;
+    const points = [];
+    const altitude = [];
+    for(let index = 0; index < count; index++) {
+        const ratio = count === 1 ? 0 : index / (count - 1);
+        const samples = supports.map(support => {
+            const position = Math.max(0, Math.min(support.points.length - 1,
+                Math.round(ratio * (support.points.length - 1))));
+            return support.points[position];
+        });
+        points.push([median(samples.map(sample => sample.point[0])),
+            median(samples.map(sample => sample.point[1]))]);
+        altitude.push(median(samples.map(sample => sample.altitude)));
+    }
+    return {points, altitude};
+}
+
+function fingerprint(candidate) {
+    const parts = [
+        candidate.sport, candidate.classification,
+        Math.round(candidate.points[0][0] * 100000),
+        Math.round(candidate.points[0][1] * 100000),
+        Math.round(candidate.points.at(-1)[0] * 100000),
+        Math.round(candidate.points.at(-1)[1] * 100000),
+        Math.round(cumulativeRoute(candidate.points).at(-1)),
+        ...candidate.points.filter((_, index) => index % 5 === 0).flatMap(point =>
+            [Math.round(point[0] * 100000), Math.round(point[1] * 100000)]),
+    ];
+    let hash = 0x811c9dc5;
+    for(const character of parts.join(':')) {
+        hash ^= character.charCodeAt(0);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return `${SEGMENT_DISCOVERY_VERSION}-${hash.toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Discover repeated, directional flat/climb subroutes from already stored route and altitude
+ * samples. It is deterministic and pure; callers decide whether to persist candidates.
+ */
+function prepareDiscovery(activities, now) {
+    const cutoff = new Date(now.getTime() - DISCOVERY_LIMITS.recentDays * 86400000)
+        .toISOString().slice(0, 10);
+    const selected = (Array.isArray(activities) ? activities : [])
+        .filter(activity => !activity.day || activity.day >= cutoff)
+        .sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')))
+        .slice(0, DISCOVERY_LIMITS.maxActivities);
+    return selected.map(prepareActivity).filter(Boolean);
+}
+
+function addSeeds(prepared) {
+    const seeds = new Map();
+    for(const activity of prepared) {
+        for(let index = 0; index <= activity.cells.length - DISCOVERY_LIMITS.seedCells; index++) {
+            const key = activity.cells.slice(index, index + DISCOVERY_LIMITS.seedCells)
+                .map(cell => cell.key).join('|');
+            const occurrences = seeds.get(key) ?? [];
+            if(!occurrences.some(entry => entry.activity.id === activity.id)) {
+                if(occurrences.length >= 50) continue;
+                occurrences.push({activity, index});
+                seeds.set(key, occurrences);
+            }
+        }
+    }
+    return seeds;
+}
+
+function clustersFromSeeds(seeds) {
+    const clusters = [];
+    for(const occurrences of seeds.values()) {
+        for(let a = 0; a < occurrences.length; a++) {
+            for(let b = a + 1; b < occurrences.length; b++) {
+                const left = occurrences[a];
+                const right = occurrences[b];
+                if(left.activity.id === right.activity.id || left.activity.sport !== right.activity.sport) continue;
+                const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
+                if(!candidate) continue;
+                const cluster = clusters.find(item => sameCluster(item, candidate));
+                if(cluster) for(const [id, support] of candidate.evidence) cluster.evidence.set(id, support);
+                else clusters.push(candidate);
+            }
+        }
+    }
+    return clusters;
+}
+
+function corridorCoverage(shorter, longer) {
+    if(shorter.length < 2 || longer.length < 2) return 0;
+    const nearby = shorter.filter(point => longer.some(other =>
+        haversineDistance(...point, ...other) <= DISCOVERY_LIMITS.corridorMeters));
+    return nearby.length / shorter.length;
+}
+
+function duplicateGeometry(a, b) {
+    if(a.sport !== b.sport || a.classification !== b.classification) return false;
+    const aLength = a.geometry.distance;
+    const bLength = b.geometry.distance;
+    const shorter = aLength <= bLength ? a : b;
+    const longer = shorter === a ? b : a;
+    return shorter.geometry.distance / longer.geometry.distance >= 0.8 &&
+        corridorCoverage(shorter.points, longer.points) >= 0.85;
+}
+
+function finalizeCandidates(clusters) {
+    const days = candidate => new Set([...candidate.evidence.values()]
+        .map(support => support.day).filter(Boolean)).size;
+    const candidates = clusters.map(cluster => {
+        const sample = representative(cluster);
+        return {
+            ...cluster,
+            ...sample,
+            latlngs: sample.points,
+            fingerprint: fingerprint({...cluster, points: sample.points}),
+            evidenceCount: cluster.evidence.size,
+            evidenceDays: days(cluster),
+            activityIds: [...cluster.evidence.keys()],
+            confidence: cluster.evidence.size >= 3 && days(cluster) >= 2 ? 'automatic' : 'suggestion',
+        };
+    }).filter(candidate => candidate.evidenceCount >= 2)
+        .sort((a, b) => b.geometry.distance - a.geometry.distance ||
+            b.evidenceCount - a.evidenceCount || a.fingerprint.localeCompare(b.fingerprint));
+    return candidates.filter((candidate, index) =>
+        !candidates.slice(0, index).some(existing => duplicateGeometry(candidate, existing)))
+        .sort((a, b) => b.evidenceCount - a.evidenceCount || a.fingerprint.localeCompare(b.fingerprint));
+}
+
+export function discoverSegments(activities, {now = new Date()} = {}) {
+    const prepared = prepareDiscovery(activities, now);
+    return finalizeCandidates(clustersFromSeeds(addSeeds(prepared)));
+}
+
+/**
+ * Cooperative version of discovery for the UI. It yields between bounded seed-index and
+ * comparison chunks, so cancellation and progress can be processed before persistence begins.
+ */
+export async function discoverSegmentsAsync(activities, {
+    now = new Date(), signal = null, onProgress = () => {},
+} = {}) {
+    const yieldControl = () => new Promise(resolve => setTimeout(resolve, 0));
+    const checkCancelled = () => {
+        if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
+    };
+    const cutoff = new Date(now.getTime() - DISCOVERY_LIMITS.recentDays * 86400000)
+        .toISOString().slice(0, 10);
+    const pending = (Array.isArray(activities) ? activities : [])
+        .filter(activity => !activity.day || activity.day >= cutoff)
+        .sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')))
+        .slice(0, DISCOVERY_LIMITS.maxActivities);
+    const prepared = [];
+    for(let index = 0; index < pending.length; index++) {
+        checkCancelled();
+        const activity = prepareActivity(pending[index]);
+        if(activity) prepared.push(activity);
+        if(index % 20 === 19) {
+            onProgress({phase: 'preparing', activities: pending.length, processed: index + 1});
+            await yieldControl();
+        }
+    }
+    const seeds = new Map();
+    for(let activityIndex = 0; activityIndex < prepared.length; activityIndex++) {
+        checkCancelled();
+        const activity = prepared[activityIndex];
+        for(let index = 0; index <= activity.cells.length - DISCOVERY_LIMITS.seedCells; index++) {
+            const key = activity.cells.slice(index, index + DISCOVERY_LIMITS.seedCells)
+                .map(cell => cell.key).join('|');
+            const occurrences = seeds.get(key) ?? [];
+            if(!occurrences.some(entry => entry.activity.id === activity.id) && occurrences.length < 50) {
+                occurrences.push({activity, index});
+                seeds.set(key, occurrences);
+            }
+        }
+        if(activityIndex % 20 === 19) {
+            onProgress({phase: 'matching', activities: prepared.length, processed: activityIndex + 1});
+            await yieldControl();
+        }
+    }
+    const clusters = [];
+    let seedIndex = 0;
+    for(const occurrences of seeds.values()) {
+        checkCancelled();
+        for(let a = 0; a < occurrences.length; a++) {
+            for(let b = a + 1; b < occurrences.length; b++) {
+                const left = occurrences[a];
+                const right = occurrences[b];
+                if(left.activity.id === right.activity.id ||
+                    left.activity.sport !== right.activity.sport) continue;
+                const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
+                if(!candidate) continue;
+                const cluster = clusters.find(item => sameCluster(item, candidate));
+                if(cluster) for(const [id, support] of candidate.evidence) cluster.evidence.set(id, support);
+                else clusters.push(candidate);
+            }
+        }
+        if(++seedIndex % 50 === 0) {
+            onProgress({phase: 'matching', activities: prepared.length, seeds: seedIndex});
+            await yieldControl();
+        }
+    }
+    checkCancelled();
+    return finalizeCandidates(clusters);
+}

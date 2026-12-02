@@ -9,8 +9,10 @@ import { isoDate } from '../utils.js';
 import { addDays, date } from '../coaching/domain.js';
 import { normalizeActivity } from '../coaching/normalizer.js';
 import { intervalsActivity, compactProfile } from './intervals-data.js';
-import { encodeActivityData, decodeActivityData, getActivityData, putActivityData } from '../storage/activity-data.js';
+import { ACTIVITY_DATA_FORMAT_VERSION, encodeActivityData, decodeActivityData,
+    getActivityData, putActivityData } from '../storage/activity-data.js';
 import { signatureFor } from '../activity/route-signature.js';
+import { alignGpxAltitude } from './gpx.js';
 
 const API = 'https://intervals.icu/api/v1';
 const KEY = 'too-many-watts-intervals-v1';
@@ -61,7 +63,9 @@ function status() {
         status: syncing ? 'running' : connection?.error ? 'error' : connection ? 'connected' : 'disconnected',
         athleteId: connection?.athleteId, oldest: connection?.oldest,
         lastSuccess: connection?.lastSuccess, nextDate: connection?.nextDate,
-        through: connection?.through, error: connection?.error, skipped: connection?.skipped || []};
+        through: connection?.through, lastResync: connection?.lastResync,
+        error: connection?.error, skipped: connection?.skipped || [],
+        lastSyncResult: connection?.lastSyncResult || null};
 }
 
 /** Default per-request timeout; large stream/map downloads pass a longer one. */
@@ -72,13 +76,15 @@ const REQUEST_TIMEOUT_MS = 25000;
  * cookies, reject redirects, time out stalled requests and translate provider/network/JSON failures
  * into user-facing errors. Rate-limit responses carry the provider's Retry-After hint, when given.
  */
-async function request(path, {query, body, method = 'GET', connection = saved(), timeout = REQUEST_TIMEOUT_MS} = {}) {
+async function request(path, {query, body, method = 'GET', connection = saved(), timeout = REQUEST_TIMEOUT_MS,
+    responseType = 'json'} = {}) {
     if(!connection) throw new Error('Connect Intervals.icu in Settings first.');
     let response;
     try {
         response = await fetch(`${API}${path}${query ? `?${new URLSearchParams(query)}` : ''}`, {
             method, ...(body ? {body} : {}),
-            headers: {Authorization: `Basic ${btoa(`API_KEY:${connection.apiKey}`)}`, Accept: 'application/json'},
+            headers: {Authorization: `Basic ${btoa(`API_KEY:${connection.apiKey}`)}`,
+                Accept: responseType === 'text' ? 'application/gpx+xml' : 'application/json'},
             credentials: 'omit', cache: 'no-store', redirect: 'error',
             signal: AbortSignal.timeout(timeout),
         });
@@ -98,8 +104,10 @@ async function request(path, {query, body, method = 'GET', connection = saved(),
         }
         throw error;
     }
-    try { return await response.json(); }
-    catch { throw new Error('Intervals.icu returned an unreadable response. Please retry.'); }
+    try {
+        if(responseType === 'text') return await response.text();
+        return await response.json();
+    } catch { throw new Error('Intervals.icu returned an unreadable response. Please retry.'); }
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -149,15 +157,23 @@ const optionalRequest = async (path, options = {}) => {
 function parseStreams(received) {
     if(!Array.isArray(received)) throw new Error('Intervals.icu returned invalid activity streams.');
     const streams = {};
-    for(const type of ['watts', 'heartrate', 'cadence', 'time']) {
-        const values = received.find(stream => stream.type === type)?.data;
-        if(values == null) continue;
-        if(!Array.isArray(values) || values.length > 200000 || values.some(value => value != null && !Number.isFinite(value))) {
-            throw new Error('Intervals.icu returned invalid activity stream data.');
+    const unavailable = [];
+    for(const stream of received) {
+        let type = typeof stream?.type === 'string' ? stream.type : '';
+        if(type === 'raw_watts' && !received.some(entry => entry?.type === 'watts')) type = 'watts';
+        if(type === 'latlng') continue;
+        for(const [suffix, values] of [['', stream?.data], ['_2', stream?.data2]]) {
+            const name = `${type}${suffix}`;
+            if(values == null) continue;
+            if(!/^[a-z][a-z0-9_-]{0,63}$/.test(name) || !Array.isArray(values) ||
+                values.length > 200000 || values.some(value => value != null && !Number.isFinite(value))) {
+                unavailable.push(`stream:${name}`);
+                continue;
+            }
+            streams[name] = values;
         }
-        streams[type] = values;
     }
-    return streams;
+    return {streams, unavailable};
 }
 
 /** Validate a /map response into a null-free latlng list; null when absent, 'invalid' when unusable. */
@@ -180,18 +196,54 @@ const FULL_DATA_TIMEOUT_MS = 120000;
  * are limited to what the activity advertises in stream_types. Returns {streams, latlngs} with
  * latlngs null when there is no usable route.
  */
-async function fetchFullActivityData(providerId, {types = [], wantMap = false, connection} = {}) {
+async function fetchFullActivityData(providerId, {types = null, wantMap = false, connection} = {}) {
     const id = encodeURIComponent(providerId);
+    const hasTypes = Array.isArray(types) && types.length > 0;
     const [received, map] = await Promise.all([
-        types.length ? optionalRequest(`/activity/${id}/streams.json`,
-            {connection, query: {types: types.join(',')}, timeout: FULL_DATA_TIMEOUT_MS}) : null,
+        types === null || types.length > 0 ? optionalRequest(`/activity/${id}/streams.json`,
+            {connection, ...(hasTypes ? {query: {types: types.join(',')}} : {}),
+                timeout: FULL_DATA_TIMEOUT_MS}) : null,
         wantMap ? optionalRequest(`/activity/${id}/map`, {connection, timeout: FULL_DATA_TIMEOUT_MS}) : null,
     ]);
-    const streams = received ? parseStreams(received) : {};
+    const parsed = received ? parseStreams(received) : {streams: {}, unavailable: []};
+    const streams = parsed.streams;
     const latlngs = parseMap(map);
-    return {streams, latlngs: latlngs === 'invalid' ? null : latlngs, routeError: latlngs === 'invalid'
-        ? 'The route contains invalid locations. Activity measurements are still available.' : undefined};
+    const requestedTypes = Array.isArray(types) ? types.filter(type => type !== 'latlng') : [];
+    let altitudeSource = usableAltitude(streams.altitude, latlngs === 'invalid' ? [] : latlngs)
+        ? 'intervals-altitude' : null;
+    const unavailableResources = [...parsed.unavailable];
+    if((types === null || types.length > 0) && !received) unavailableResources.push('streams');
+    for(const type of requestedTypes) {
+        if(!Object.prototype.hasOwnProperty.call(streams, type === 'raw_watts' ? 'watts' : type)) {
+            unavailableResources.push(`stream:${type}`);
+        }
+    }
+    if(!altitudeSource && Array.isArray(latlngs) && latlngs.length >= 2) {
+        try {
+            const gpx = await optionalRequest(`/activity/${id}/gpx-file`,
+                {connection, responseType: 'text', timeout: FULL_DATA_TIMEOUT_MS});
+            if(gpx) {
+                streams.altitude = alignGpxAltitude(gpx, latlngs).altitude;
+                altitudeSource = 'gpx-altitude';
+                const altitudeIndex = unavailableResources.indexOf('stream:altitude');
+                if(altitudeIndex >= 0) unavailableResources.splice(altitudeIndex, 1);
+            } else unavailableResources.push('gpx');
+        } catch(error) {
+            if(error.status === 429 || error.status === 401 || error.status === 403) throw error;
+            unavailableResources.push(`gpx:${error.message}`);
+        }
+    }
+    if(!Array.isArray(latlngs) && wantMap) unavailableResources.push('map');
+    return {streams, latlngs: latlngs === 'invalid' ? null : latlngs, altitudeSource,
+        unavailableResources, routeError: latlngs === 'invalid'
+            ? 'The route contains invalid locations. Activity measurements are still available.' : undefined};
 }
+
+const usableAltitude = (values, latlngs) => Array.isArray(values) &&
+    values.length >= 2 && (!Array.isArray(latlngs) || latlngs.length < 2 ||
+        values.length >= latlngs.length * 0.8) &&
+    values.filter(Number.isFinite).length / values.length >= 0.95 &&
+    values.every(value => value == null || (value >= -500 && value <= 10000));
 
 // Full-data fetches run a few at a time so a large import does not hit the provider rate limit.
 const FULL_SYNC_CONCURRENCY = 4;
@@ -205,11 +257,13 @@ async function syncFullActivityData(item, activity, connection) {
     const providerId = String(item.id);
     // Missing stream_types means unknown, not empty: probe once for all sensor streams and the map.
     const streamTypes = Array.isArray(item.stream_types) ? item.stream_types : null;
-    const types = streamTypes === null ? ['time', 'watts', 'heartrate', 'cadence']
-        : ['time', 'watts', 'heartrate', 'cadence'].filter(type => streamTypes.includes(type));
+    const types = streamTypes === null ? null : streamTypes.filter(type =>
+        typeof type === 'string' && /^[a-z][a-z0-9_-]{0,63}$/.test(type));
     const wantMap = streamTypes === null ? true : streamTypes.includes('latlng');
-    if(!types.length && !wantMap) return null;
-    const {streams, latlngs} = await fetchFullActivityData(providerId, {types, wantMap, connection});
+    if(types?.length === 0 && !wantMap) return null;
+    const {streams, latlngs, altitudeSource, unavailableResources, routeError} =
+        await fetchFullActivityData(providerId, {types, wantMap, connection});
+    let storageError = null;
     try {
         await putActivityData(encodeActivityData({
             id: activity.id,
@@ -217,13 +271,16 @@ async function syncFullActivityData(item, activity, connection) {
             analyzed: activity.details?.analyzed ?? null,
             start: typeof activity.start === 'string' ? activity.start : null,
             streams,
+            advertisedStreamTypes: streamTypes ?? [],
+            altitudeSource,
+            unavailableResources,
             route: latlngs ? {latlngs} : undefined,
             signature: latlngs ? signatureFor(latlngs) : undefined,
         }));
     } catch(error) {
-        console.warn('Could not store full activity data for activity', providerId, error.message);
+        storageError = error.message;
     }
-    return {streams, latlngs};
+    return {streams, latlngs, altitudeSource, unavailableResources, routeError, storageError};
 }
 
 /**
@@ -381,8 +438,16 @@ async function syncProfile() {
  * progress after each batch; on later syncs recheck a recent overlap. Review overdue sessions after
  * the final batch so imported completions can match first.
  */
-async function sync(service, onProgress = () => {}) {
+async function sync(service, onProgress = () => {}, options = {}) {
     if(syncing) throw new Error('An Intervals.icu import is already running.');
+    const resync = Boolean(options.resync);
+    if(resync) {
+        date(options.oldest);
+        date(options.newest);
+        if(options.oldest > options.newest || options.newest > isoDate()) {
+            throw new Error('Choose a resync range ending today or earlier, with the start before the end.');
+        }
+    }
     const connection = saved();
     if(!connection) throw new Error('Connect Intervals.icu first.');
     const store = connectionStore();
@@ -406,11 +471,14 @@ async function sync(service, onProgress = () => {}) {
         store.setItem(KEY, next);
         persisted = next;
     };
-    const through = isoDate();
-    let cursor = connection.nextDate || (connection.lastSuccess
+    const through = resync ? options.newest : isoDate();
+    let cursor = resync ? options.oldest : connection.nextDate || (connection.lastSuccess
         ? [connection.oldest, addDays(connection.lastSuccess.slice(0, 10), -7)].sort().at(-1) : connection.oldest);
     connection.error = null;
     if(!connection.nextDate) connection.skipped = [];
+    const result = {mode: resync ? 'resync' : 'sync', oldest: cursor, newest: through,
+        activitiesFound: 0, summariesUpdated: 0, fullDataFetched: 0, fullDataUpdated: 0,
+        optionalResourcesUnavailable: 0, failures: 0};
     syncing = true;
     try {
         while(cursor <= through) {
@@ -421,6 +489,7 @@ async function sync(service, onProgress = () => {}) {
             if(!Array.isArray(received)) throw new Error('Intervals.icu returned an unexpected activity list.');
             const raw = [];
             const pendingFull = [];
+            result.activitiesFound += received.length;
             for(const item of received) {
                 let activity;
                 try {
@@ -435,17 +504,22 @@ async function sync(service, onProgress = () => {}) {
                 }
                 // Missing stream_types means unknown: probe for full data instead of skipping it forever.
                 const streamTypes = Array.isArray(item.stream_types) ? item.stream_types : null;
-                const hasSensorData = streamTypes === null ||
-                    streamTypes.some(type => ['time', 'watts', 'heartrate', 'cadence', 'latlng'].includes(type));
+                const hasSensorData = streamTypes === null || streamTypes.length > 0;
                 const storedFull = hasSensorData ? await getActivityData(activity.id) : null;
                 const previous = service.data.activities.find(entry => entry.id === activity.id);
-                if(previous && previous.details?.analyzed === activity.details.analyzed &&
-                    (previous.powerProfile || previous.heartRateProfile)) {
-                    activity.powerProfile = previous.powerProfile ?? undefined;
-                    activity.heartRateProfile = previous.heartRateProfile ?? undefined;
-                    activity.maximumPower = previous.original?.maximumPower;
-                } else if(storedFull && (storedFull.analyzed ?? null) === (activity.details?.analyzed ?? null) &&
-                    (storedFull.streams?.watts || storedFull.streams?.heartrate || !hasSensorData)) {
+                if(previous) result.summariesUpdated++;
+                activity.powerProfile = previous?.powerProfile ?? undefined;
+                activity.heartRateProfile = previous?.heartRateProfile ?? undefined;
+                activity.maximumPower = previous?.original?.maximumPower;
+                const requestedTypes = Array.isArray(streamTypes) ? streamTypes : [];
+                const completeAdvertisedData = !resync || (
+                    storedFull?.unavailableResources?.length === 0 &&
+                    requestedTypes.every(type => !type || ['latlng'].includes(type) ||
+                        storedFull?.advertisedStreamTypes?.includes(type)));
+                if(!options.forceFullData && completeAdvertisedData && storedFull &&
+                    storedFull.formatVersion === ACTIVITY_DATA_FORMAT_VERSION &&
+                    (storedFull.analyzed ?? null) === (activity.details?.analyzed ?? null) &&
+                    (storedFull.streams && Object.keys(storedFull.streams).length || !hasSensorData)) {
                     // Full data was synced before and the provider has not re-analyzed: reuse it.
                     const decoded = decodeActivityData(storedFull);
                     activity.powerProfile = compactProfile(decoded?.streams?.watts) ?? undefined;
@@ -468,6 +542,13 @@ async function sync(service, onProgress = () => {}) {
                     try {
                         const full = await syncFullActivityData(item, activity, connection);
                         if(!full) return;
+                        result.fullDataFetched++;
+                        if(full.storageError) {
+                            result.failures++;
+                            connection.skipped = [...(connection.skipped || []),
+                                `${item?.start_date || 'undated'} ${item?.name || item?.id || 'activity'} (full data not cached: ${full.storageError})`].slice(-50);
+                        } else result.fullDataUpdated++;
+                        result.optionalResourcesUnavailable += full.unavailableResources.length;
                         activity.powerProfile ??= compactProfile(full.streams.watts) ?? undefined;
                         activity.heartRateProfile ??= compactProfile(full.streams.heartrate) ?? undefined;
                         if(Array.isArray(full.streams.watts)) activity.maximumPower = full.streams.watts.reduce((max, value) =>
@@ -477,6 +558,7 @@ async function sync(service, onProgress = () => {}) {
                         console.warn('Intervals.icu has no accessible full data for this activity:', item?.id, error.message);
                         connection.skipped = [...(connection.skipped || []),
                             `${item?.start_date || 'undated'} ${item?.name || item?.id || 'activity'} (full data)`].slice(-50);
+                        result.failures++;
                     }
                 }));
                 const limited = outcomes.find(outcome =>
@@ -491,21 +573,33 @@ async function sync(service, onProgress = () => {}) {
             checkConnection();
             await service.importActivities(raw);
             cursor = addDays(newest, 1);
-            connection.nextDate = cursor <= through ? cursor : null;
-            connection.through = through;
-            saveProgress();
-            onProgress(status());
+            if(!resync) {
+                connection.nextDate = cursor <= through ? cursor : null;
+                connection.through = through;
+                saveProgress();
+                onProgress(status());
+            } else {
+                onProgress({...status(), lastSyncResult: result});
+            }
         }
         await service.advance();
-        connection.lastSuccess = new Date().toISOString();
-        connection.nextDate = null;
+        if(resync) connection.lastResync = new Date().toISOString();
+        else {
+            connection.lastSuccess = new Date().toISOString();
+            connection.nextDate = null;
+        }
+        connection.lastSyncResult = result;
         saveProgress();
     } catch(error) {
         connection.error = error.message;
         if(store.getItem(KEY) === persisted) saveProgress();
         throw error;
     } finally { syncing = false; }
-    return status();
+    return {...status(), lastSyncResult: result};
+}
+
+function resync(service, {oldest, newest, forceFullData = false}, onProgress = () => {}) {
+    return sync(service, onProgress, {resync: true, oldest, newest, forceFullData});
 }
 
 /**
@@ -523,8 +617,8 @@ async function activityData(activityId) {
             return {streams: decoded.streams, map: decoded.map};
         }
     }
-    const {streams, latlngs, routeError} = await fetchFullActivityData(activityId,
-        {types: ['watts', 'heartrate', 'cadence', 'time'], wantMap: true});
+    const {streams, latlngs, routeError, altitudeSource, unavailableResources} =
+        await fetchFullActivityData(activityId, {types: null, wantMap: true});
     const result = {streams, map: latlngs ? {latlngs} : null};
     if(routeError) result.routeError = routeError;
     try {
@@ -534,6 +628,8 @@ async function activityData(activityId) {
             analyzed: null,
             start: null,
             streams,
+            altitudeSource,
+            unavailableResources,
             route: latlngs ? {latlngs} : undefined,
             signature: latlngs ? signatureFor(latlngs) : undefined,
         }));
@@ -543,5 +639,5 @@ async function activityData(activityId) {
     return result;
 }
 
-export default Object.freeze({connect, disconnect, status, sync, athlete, activityData,
+export default Object.freeze({connect, disconnect, status, sync, resync, athlete, activityData,
     wod, uploadWorkout, getAthlete, syncProfile, athleteToSettings, update() {}});

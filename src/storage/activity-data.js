@@ -11,7 +11,8 @@
 import { idb } from './idb.js';
 
 export const ACTIVITY_DATA_STORE = 'activity-data';
-export const MAX_RECORD_BYTES = 512 * 1024;
+export const ACTIVITY_DATA_FORMAT_VERSION = 2;
+export const MAX_RECORD_BYTES = 32 * 1024 * 1024;
 export const TOTAL_BUDGET_BYTES = 100 * 1024 * 1024;
 export const MAX_ROUTE_POINTS = 50_000;
 const MAX_STREAM_SAMPLES = 200_000;
@@ -62,9 +63,21 @@ function unpackStream(encoded, Ctor, nullValue) {
     return values;
 }
 
+const FLOAT_NULL = Number.NaN;
+const packFloatStream = values => packStream(values, Float32Array, value => {
+    if(value < -1e12 || value > 1e12) throw new Error('Activity stream value is out of range.');
+    return value;
+}, FLOAT_NULL);
+const unpackFloatStream = encoded => {
+    const values = unpackStream(encoded, Float32Array, FLOAT_NULL);
+    return values.map(value => Number.isNaN(value) ? null : value);
+};
+
+const streamName = name => typeof name === 'string' && /^[a-z][a-z0-9_-]{0,63}$/.test(name);
+
 /**
  * Validate and pack one activity's full data. raw shape:
- * {id, externalId, analyzed, start, streams: {time?, watts?, heartrate?, cadence?},
+ * {id, externalId, analyzed, start, streams: {time?, watts?, heartrate?, cadence?, ...},
  *  route: {latlngs: [[lat, lon], ...]}, signature?: {checksum, cellCount, cells, waypoints}}.
  * Route points are dropped when null, bounded, and strided down to MAX_ROUTE_POINTS; lat/lon are
  * quantized to E7 (fits Int32: 180e7 < 2^31). Returns the storable record with a byte size.
@@ -82,6 +95,20 @@ export function encodeActivityData(raw) {
     add('watts', packStream(raw.streams?.watts, Int16Array, v => Math.min(3000, Math.max(0, Math.round(v))), NULL_INT), (raw.streams?.watts?.length ?? 0) * 2);
     add('heartrate', packStream(raw.streams?.heartrate, Uint8Array, v => Math.min(254, Math.max(0, Math.round(v))), NULL_BYTE), raw.streams?.heartrate?.length ?? 0);
     add('cadence', packStream(raw.streams?.cadence, Uint8Array, v => Math.min(254, Math.max(0, Math.round(v))), NULL_BYTE), raw.streams?.cadence?.length ?? 0);
+    const altitude = Array.isArray(raw.streams?.altitude) && raw.streams.altitude.some(value =>
+        value != null && (value < -500 || value > 10000)) ? null : raw.streams?.altitude;
+    if(Array.isArray(raw.streams?.altitude) && altitude === null) {
+        throw new Error('Activity altitude is out of range.');
+    }
+    add('altitude', packFloatStream(altitude), (altitude?.length ?? 0) * 4);
+    const streamTypes = {};
+    for(const [name, values] of Object.entries(raw.streams ?? {})) {
+        if(['time', 'watts', 'heartrate', 'cadence', 'altitude'].includes(name)) continue;
+        if(!streamName(name)) throw new Error('Invalid activity stream name.');
+        streams[name] = packFloatStream(values);
+        bytes += (values?.length ?? 0) * 4;
+        streamTypes[name] = 'float32';
+    }
 
     let route;
     const latlngs = (raw.route?.latlngs ?? []).filter(point => point !== null);
@@ -116,12 +143,20 @@ export function encodeActivityData(raw) {
     }
 
     const record = {
+        formatVersion: ACTIVITY_DATA_FORMAT_VERSION,
         id: raw.id,
         externalId: raw.externalId != null ? String(raw.externalId) : undefined,
         analyzed: raw.analyzed ?? null,
         start: typeof raw.start === 'string' ? raw.start : null,
         bytes,
         streams,
+        streamTypes,
+        advertisedStreamTypes: Array.isArray(raw.advertisedStreamTypes)
+            ? raw.advertisedStreamTypes.filter(streamName) : [],
+        altitudeSource: raw.altitudeSource === 'gpx-altitude' || raw.altitudeSource === 'intervals-altitude'
+            ? raw.altitudeSource : null,
+        unavailableResources: Array.isArray(raw.unavailableResources)
+            ? raw.unavailableResources.map(String).slice(0, 100) : [],
         ...(route ? {route} : {}),
         ...(signature ? {signature} : {}),
     };
@@ -131,7 +166,7 @@ export function encodeActivityData(raw) {
 
 /**
  * Unpack a stored record into the shape activityData() consumers expect:
- * {streams: {time?, watts?, heartrate?, cadence?}, map: {latlngs} | null, signature | null}.
+ * {streams, map: {latlngs} | null, signature | null}.
  */
 export function decodeActivityData(record) {
     if(!record) return null;
@@ -140,6 +175,10 @@ export function decodeActivityData(record) {
     if(record.streams?.watts) streams.watts = unpackStream(record.streams.watts, Int16Array, NULL_INT);
     if(record.streams?.heartrate) streams.heartrate = unpackStream(record.streams.heartrate, Uint8Array, NULL_BYTE);
     if(record.streams?.cadence) streams.cadence = unpackStream(record.streams.cadence, Uint8Array, NULL_BYTE);
+    if(record.streams?.altitude) streams.altitude = unpackFloatStream(record.streams.altitude);
+    for(const [name, encoding] of Object.entries(record.streamTypes ?? {})) {
+        if(encoding === 'float32' && record.streams?.[name]) streams[name] = unpackFloatStream(record.streams[name]);
+    }
     let map = null;
     if(record.route?.latlngs) {
         const packed = unpackTypedArray(record.route.latlngs, Int32Array);
@@ -156,7 +195,13 @@ export function decodeActivityData(record) {
             waypoints: [...unpackTypedArray(record.signature.waypoints ?? '', Int32Array)],
         };
     }
-    return {streams, map, signature};
+    return {
+        formatVersion: Number.isInteger(record.formatVersion) ? record.formatVersion : 1,
+        streams, map, signature,
+        altitudeSource: record.altitudeSource ?? null,
+        advertisedStreamTypes: Array.isArray(record.advertisedStreamTypes) ? [...record.advertisedStreamTypes] : [],
+        unavailableResources: Array.isArray(record.unavailableResources) ? [...record.unavailableResources] : [],
+    };
 }
 
 /** Read one packed record; null when absent or the store is not there yet. */

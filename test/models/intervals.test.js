@@ -15,6 +15,8 @@ const KEY = 'too-many-watts-intervals-v1';
  */
 const response = (data, status = 200) => ({ok: status === 200, status,
     headers: {get: () => null}, json: async () => data});
+const textResponse = (data, status = 200) => ({ok: status === 200, status,
+    headers: {get: () => null}, text: async () => data});
 
 /** A 429 response whose Retry-After asks for no wait, so retry tests do not actually sleep. */
 const rateLimited = () => ({ok: false, status: 429,
@@ -211,7 +213,7 @@ test('missing stream_types still probes streams and map once instead of skipping
     await intervals.sync(service);
     const probe = new URL(fetch.mock.calls[1][0]);
     expect(probe.pathname).toBe('/api/v1/activity/ride-7/streams.json');
-    expect(probe.searchParams.get('types')).toBe('time,watts,heartrate,cadence');
+    expect(probe.searchParams.has('types')).toBe(false);
     expect(new URL(fetch.mock.calls[2][0]).pathname).toBe('/api/v1/activity/ride-7/map');
     expect(service.data.activities[0].powerProfile).toEqual([10, 20, 30]);
 });
@@ -237,7 +239,7 @@ test('a sustained rate limit pauses the full-data batch and retries it at lower 
     expect(intervals.status().status).toBe('connected');
 });
 
-test('route and measurement requests use the provider and reject invalid streams', async () => {
+test('route and measurement requests use the provider and omit malformed optional streams', async () => {
     seed();
     fetch.mockResolvedValueOnce(response([{type: 'watts', data: [100, 200]}]))
         .mockResolvedValueOnce(response({latlngs: [[50, 4], null]}));
@@ -246,7 +248,34 @@ test('route and measurement requests use the provider and reject invalid streams
     });
     fetch.mockResolvedValueOnce(response([{type: 'watts', data: ['invalid']}]))
         .mockResolvedValueOnce(response(null));
-    await expect(intervals.activityData('ride-1')).rejects.toThrow('invalid activity stream data');
+    await expect(intervals.activityData('ride-2')).resolves.toEqual({streams: {}, map: null});
+});
+
+test('activity data prefers the altitude stream and otherwise falls back to aligned GPX altitude', async () => {
+    seed();
+    const route = {latlngs: [[52, 4], [52.001, 4], [52.002, 4]]};
+    fetch.mockResolvedValueOnce(response([
+        {type: 'time', data: [0, 10, 20]},
+        {type: 'altitude', data: [100, 110, 120]},
+        {type: 'left_right', data: [48, 49, 50], data2: [52, 51, 50]},
+    ])).mockResolvedValueOnce(response(route));
+    const direct = await intervals.activityData('stream-altitude');
+    expect(direct.streams.altitude).toEqual([100, 110, 120]);
+    expect(direct.streams.left_right_2).toEqual([52, 51, 50]);
+    expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).not.toContain(
+        '/api/v1/activity/stream-altitude/gpx-file');
+
+    const gpx = `<?xml version="1.0"?><gpx><trk><trkseg>
+        <trkpt lat="52" lon="4"><ele>20</ele></trkpt>
+        <trkpt lat="52.001" lon="4"><ele>30</ele></trkpt>
+        <trkpt lat="52.002" lon="4"><ele>40</ele></trkpt>
+    </trkseg></trk></gpx>`;
+    fetch.mockClear();
+    fetch.mockResolvedValueOnce(response([{type: 'time', data: [0, 10, 20]}]))
+        .mockResolvedValueOnce(response(route))
+        .mockResolvedValueOnce(textResponse(gpx));
+    const fallback = await intervals.activityData('gpx-altitude');
+    expect(fallback.streams.altitude.map(Math.round)).toEqual([20, 30, 40]);
 });
 
 test('invalid connections and offline responses do not erase a working local connection', async () => {
@@ -268,6 +297,27 @@ test('a connection change in another tab cannot be undone by an in-flight sync',
     await expect(pending).rejects.toThrow('changed in another tab');
     expect(localStorage.getItem(KEY)).toBeNull();
     expect(service.importActivities).not.toHaveBeenCalled();
+});
+
+test('date-ranged resync imports missing summaries and refreshes old full data', async () => {
+    seed('2026-01-01');
+    const values = new Map();
+    const service = new CoachingService({
+        getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+    });
+    const item = {id: 'resync-ride', name: 'Recovered ride', start_date: '2026-02-02T09:00:00Z',
+        type: 'Ride', moving_time: 1200, stream_types: ['watts']};
+    fetch.mockResolvedValueOnce(response([item]))
+        .mockResolvedValueOnce(response([{type: 'watts', data: [180, 200]}]));
+    const result = await intervals.resync(service, {
+        oldest: '2026-02-02', newest: '2026-02-02', forceFullData: true,
+    });
+    expect(result.lastSyncResult).toMatchObject({
+        mode: 'resync', activitiesFound: 1, fullDataFetched: 1,
+    });
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get('oldest')).toBe('2026-02-02');
+    expect(service.data.activities.some(activity => activity.id === 'intervals:resync-ride')).toBe(true);
+    expect(stored().lastResync).toBeTruthy();
 });
 
 /**

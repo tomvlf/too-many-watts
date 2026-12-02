@@ -42,6 +42,7 @@ test('segmentEfforts pairs the matched window with power and sorts fastest first
         id, day, start: `${day}T10:00:00Z`, latlngs,
         streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(watts)},
     });
+
     const efforts = segmentEfforts({id: 's1', name: 'Test', latlngs: segment}, [mk('slow', '2026-11-01', 200), mk('fast', '2026-11-02', 300)]);
     expect(efforts.map(e => e.activityId)).toEqual(['fast', 'slow']); // equal duration -> newest day first
     expect(efforts[0].duration).toBe(20);
@@ -50,6 +51,18 @@ test('segmentEfforts pairs the matched window with power and sorts fastest first
     expect(segmentEfforts({latlngs: []}, [])).toEqual([]);
     expect(segmentEfforts({latlngs: segment}, [{id: 'x', latlngs: [[53, 5], [53.001, 5]]}])).toEqual([]);
     void SEGMENT_MATCH_THRESHOLD_METERS;
+});
+
+test('automatic segment matching respects sport and direction', () => {
+    const route = Array.from({length: 21}, (_, index) => [52 + index * 0.0005, 4]);
+    const reverse = [...route].reverse();
+    const automatic = {id: 'auto', latlngs: route, sport: 'cycling', directional: true};
+    const activity = (id, sport, latlngs) => ({id, sport, latlngs,
+        streams: {time: Array.from({length: 21}, (_, index) => index)}});
+    expect(segmentEfforts(automatic, [activity('ride', 'cycling', route)])).toHaveLength(1);
+    expect(segmentEfforts(automatic, [activity('run', 'running', route)])).toEqual([]);
+    expect(segmentEfforts(automatic, [activity('reverse', 'cycling', reverse)])).toEqual([]);
+    expect(segmentEfforts({...automatic, enabled: false}, [activity('ride', 'cycling', route)])).toEqual([]);
 });
 
 test('hrZoneDistribution bands one-second samples against profile zones', () => {

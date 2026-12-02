@@ -1150,8 +1150,29 @@ body.mobile-app[data-route="devices"] #legacy-slot .device-card--cont { padding:
 #platform .segments-actions-col { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #platform .segments-efforts-only { display: flex; align-items: center; gap: 8px; }
 #platform .segments-page .panel { margin-bottom: 24px; }
+#platform .segments-discovery { display: flex; flex-direction: column; gap: 12px; }
+#platform .segments-discovery > div:first-child h2 { margin-bottom: 4px; }
+#platform .segments-discovery .button-row { flex-wrap: wrap; }
+#platform .segments-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+#platform .segment-management { margin-top: 16px; }
+#platform .segment-management > summary { cursor: pointer; font-weight: 600; }
+#platform .segment-management .button-row { margin-top: 10px; flex-wrap: wrap; }
+#platform .segment-management input { flex: 1 1 220px; min-width: 0; }
+#platform .segments-suggestions { border-top: 1px solid var(--platform-border); padding-top: 12px; }
+#platform .segments-suggestions h3 { margin: 0 0 8px; font-size: 15px; }
+#platform .segments-suggestions ul { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
+#platform .segments-suggestions li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--platform-border); border-radius: 8px; }
+#platform .segments-suggestions li .muted { flex: 1; }
+#platform .settings-advanced { margin: 8px 0; padding: 12px 0; border-top: 1px solid var(--platform-border); border-bottom: 1px solid var(--platform-border); }
+#platform .settings-advanced > summary { cursor: pointer; font-weight: 650; }
+#platform .settings-advanced > * + * { margin-top: 10px; }
+#platform .settings-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#platform .settings-field-grid label { display: flex; flex-direction: column; gap: 5px; }
 @media (max-width: 700px) {
     #platform .segment-list li, #platform .milestone-list li { flex-wrap: wrap; row-gap: 4px; }
+    .mobile-app #platform .segments-suggestions li { flex-wrap: wrap; }
+    .mobile-app #platform .segments-suggestions li .muted { flex-basis: calc(100% - 72px); }
+    .mobile-app #platform .settings-field-grid { grid-template-columns: 1fr; }
 }
 
 @media print {

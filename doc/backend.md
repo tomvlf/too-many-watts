@@ -83,7 +83,7 @@ program to run. Do not edit it unless you understand the format.
 | Saved workouts and calendar-referenced workout copies | Merged by their identifiers; a matching identifier is updated. |
 | Cached FIT recordings | Merged by identifier, preserving their file bytes. |
 | Manual calendar and fetched planned-workout data | The supplied saved data replaces the corresponding local values. |
-| Allowed settings | Restores FTP, body mass, theme, color scheme, dock layout, measurement units, volume, data-tile and interactive-map choices (`ftp`, `weight`, `theme`, `colorScheme`, `dockMode`, `measurement`, `volume`, `dataTileSwitch`, `maps`). This is not every possible preference. |
+| Allowed settings | Restores FTP, body mass, theme, color scheme, dock layout, measurement units, volume, data-tile, interactive-map and automatic-segment choices (`ftp`, `weight`, `theme`, `colorScheme`, `dockMode`, `measurement`, `volume`, `dataTileSwitch`, `maps`, `segmentAutoDiscovery`). This is not every possible preference. |
 | Full Coach state | Replaces local Coach state with the backup's history, profile, goal, plan and revisions; it does not merge two training plans. |
 
 API keys are not included. Downloading a backup does not remove anything from

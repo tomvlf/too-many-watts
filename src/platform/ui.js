@@ -35,7 +35,9 @@ import { initialSegmentFilters, fillSegments } from '../views/segments.js';
 import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.js';
 import { fillProgressAnalysis } from './progress-analysis.js';
 import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
-import { putSegment, removeSegment } from '../storage/segments.js';
+import { putSegment, removeSegment, updateSegment } from '../storage/segments.js';
+import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
+    runAutomaticSegmentDiscovery, setAutomaticSegmentDiscovery } from '../storage/segment-discovery.js';
 import { safeDownloadName } from '../file.js';
 import { uuid } from '../storage/uuid.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
@@ -296,6 +298,7 @@ export async function launchPlatform(root) {
     let powerCurvePeriod = 'allTime';
     let heatmapSport = 'all';
     let segmentFilters = initialSegmentFilters();
+    let segmentDiscovery = {running: false, controller: null, message: '', error: false};
     const sensorStatus = {};
     const requestedDevices = new Set();
     /**
@@ -1214,7 +1217,21 @@ export async function launchPlatform(root) {
             ${integration.nextDate ? html`<p class="settings-note">Importing ${integration.nextDate} through ${integration.through} in 31-day batches.</p>` : ''}
             ${integration.retryAt && integration.status === 'queued' ? html`<p class="settings-note">Retry after ${new Date(integration.retryAt).toLocaleString()}</p>` : ''}
             ${integration.error ? html`<p class="settings-callout" role="alert">${integration.error}</p>` : ''}
-            ${integration.skipped?.length ? html`<details class="settings-skipped"><summary>${integration.skipped.length} activit${integration.skipped.length === 1 ? 'y' : 'ies'} skipped (missing ID, start time or duration)</summary><ul>${integration.skipped.map(label => html`<li>${label}</li>`)}</ul></details>` : ''}
+            ${integration.skipped?.length ? html`<details class="settings-skipped"><summary>${integration.skipped.length} activit${integration.skipped.length === 1 ? 'y' : 'ies'} skipped or partially unavailable</summary><ul>${integration.skipped.map(label => html`<li>${label}</li>`)}</ul></details>` : ''}
+            ${settingsRow('Automatic segments', 'After a successful route-data sync, find repeated flat or climb sections using all locally stored evidence.',
+                html`<label class="settings-check"><input id="segment-auto-discovery" type="checkbox"
+                    ${automaticSegmentDiscoveryEnabled() ? 'checked' : ''}> Discover after sync</label>`)}
+            <details class="settings-advanced">
+                <summary>Resync missing activities or full data</summary>
+                <p class="muted">Use a date range to recover an activity or upgrade records imported before all streams and altitude were retained.</p>
+                <div class="settings-field-grid">
+                    <label>From<input id="intervals-resync-oldest" type="date" value="${addDays(today(), -90)}" max="${today()}"></label>
+                    <label>Through<input id="intervals-resync-newest" type="date" value="${today()}" max="${today()}"></label>
+                </div>
+                <label class="settings-check"><input id="intervals-resync-force" type="checkbox"> Force refresh full data for every activity in this range</label>
+                <div class="button-row"><button type="button" class="secondary" data-action="intervals-resync"
+                    ${integration.status === 'running' ? 'disabled' : ''}>Resync range</button></div>
+            </details>
             <div class="settings-foot settings-foot--actions">
                 <button data-action="sync" ${['running', 'queued'].includes(integration.status) ? 'disabled' : ''}>${integration.lastSuccess ? 'Sync now' : 'Import history'}</button>
                 <button type="button" class="secondary" data-action="test-connection">Test connection</button>
@@ -1245,7 +1262,7 @@ export async function launchPlatform(root) {
      * Coordinate provider profile/history refresh and local Coach review. Clear temporary
      * detailed-data caches after success and restore visible integration status even on failure.
      */
-    async function syncIntegration({profileSynced = false} = {}) {
+    async function syncIntegration({profileSynced = false, resync: resyncOptions = null} = {}) {
         if(integrationSync) return integrationSync;
         integrationSync = (async () => {
             integration = {...intervals.status(), status: 'running'};
@@ -1265,20 +1282,50 @@ export async function launchPlatform(root) {
                     }
                     if(route === 'settings') render();
                 }
-                await intervals.sync(coachingService(), current => {
-                    integration = current;
-                    if(route === 'settings') render();
-                    xf.dispatch('coaching:changed');
-                });
+                const providerSync = resyncOptions
+                    ? await intervals.resync(coachingService(), resyncOptions, current => {
+                        integration = current;
+                        if(route === 'settings') render();
+                        xf.dispatch('coaching:changed');
+                    })
+                    : await intervals.sync(coachingService(), current => {
+                        integration = current;
+                        if(route === 'settings') render();
+                        xf.dispatch('coaching:changed');
+                    });
+                integration = providerSync;
                 coachingService().syncPending = false;
                 activityDataCache.clear();
                 await refresh();
+                if(automaticSegmentDiscoveryEnabled() && !segmentDiscovery.running) {
+                    try {
+                        segmentDiscovery = {...segmentDiscovery, running: true, error: false,
+                            message: 'Discovering automatic segments…'};
+                        const discovery = await runAutomaticSegmentDiscovery(coachingData()?.activities || []);
+                        segmentDiscovery = {...segmentDiscovery, running: false, controller: null,
+                            message: `Automatic segments: ${discovery.created} created, ${discovery.updated} updated, ${discovery.suggestions} suggestions.`};
+                    } catch(error) {
+                        segmentDiscovery = {...segmentDiscovery, running: false, controller: null,
+                            error: true, message: `History synced, but automatic segment discovery failed: ${error.message}`};
+                    }
+                    if(route === 'segments') {
+                        void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+                            {selectedId, maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+                    }
+                }
             } finally {
                 integration = intervals.status();
                 render();
             }
             if(profileError) throw new Error(`${profileError.message} History was still imported.`);
-            report('Intervals.icu sync completed. Local Coach and training plan are up to date.');
+            const counts = integration?.lastSyncResult;
+            if(segmentDiscovery.error) {
+                report(segmentDiscovery.message, true);
+                return;
+            }
+            report(counts?.mode === 'resync'
+                ? `Intervals.icu resync completed: ${counts.activitiesFound} activities found and ${counts.fullDataUpdated} full-data records updated.`
+                : 'Intervals.icu sync completed. Local Coach and training plan are up to date.');
         })();
         try {
             return await integrationSync;
@@ -1375,7 +1422,7 @@ export async function launchPlatform(root) {
         }
         if(route === 'segments') {
             void fillSegments(content.querySelector('#segments-panel'), data,
-                {selectedId, maps: db.maps, filters: segmentFilters});
+                {selectedId, maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
         }
     }
     /**
@@ -1548,6 +1595,18 @@ export async function launchPlatform(root) {
      * library.
      */
     root.addEventListener('change', event => {
+        if(event.target.id === 'segment-auto-discovery') {
+            try {
+                setAutomaticSegmentDiscovery(event.target.checked);
+                report(event.target.checked
+                    ? 'Automatic segment discovery is enabled after Intervals.icu sync.'
+                    : 'Automatic segment discovery is disabled. Existing segments are unchanged.');
+            } catch(error) {
+                report(`Automatic segment setting could not be saved: ${error.message}`, true);
+                render();
+            }
+            return;
+        }
         if(event.target.name === 'dailySport') {
             const sport = event.target.value;
             const types = quickGoalTypes(sport);
@@ -2054,6 +2113,80 @@ export async function launchPlatform(root) {
             });
             return;
         }
+        if(action === 'segment-rename') {
+            const control = event.target.closest('[data-segment-id]');
+            const id = control?.dataset.segmentId || '';
+            const input = [...root.querySelectorAll('[data-segment-name-for]')]
+                .find(element => element.dataset.segmentNameFor === id);
+            const name = String(input?.value || '').trim();
+            if(!name) {
+                input?.setAttribute('aria-invalid', 'true');
+                input?.focus();
+                report('Give the segment a name first.', true);
+                return;
+            }
+            void run(async () => {
+                await updateSegment(id, {name});
+                report(`Segment renamed to "${name}".`);
+                if(ready && route === 'segments') void fillSegments(
+                    content.querySelector('#segments-panel'), coachingData(),
+                    {selectedId, maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+            });
+            return;
+        }
+        if(action === 'segment-toggle') {
+            const control = event.target.closest('[data-segment-id]');
+            const id = control?.dataset.segmentId || '';
+            const currentlyEnabled = control?.dataset.segmentEnabled === 'true';
+            void run(async () => {
+                await updateSegment(id, {enabled: !currentlyEnabled});
+                report(`Segment ${currentlyEnabled ? 'disabled' : 'enabled'}.`);
+                if(ready && route === 'progress') void fillProgressAnalysis(
+                    content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
+                if(ready && route === 'segments') void fillSegments(
+                    content.querySelector('#segments-panel'), coachingData(),
+                    {selectedId, maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+            });
+            return;
+        }
+        if(action === 'segment-discover') {
+            if(segmentDiscovery.running) return;
+            const controller = new AbortController();
+            segmentDiscovery = {running: true, controller, message: 'Scanning local activity routes…', error: false};
+            void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+                {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+            void runAutomaticSegmentDiscovery(coachingData()?.activities || [], {
+                signal: controller.signal,
+                onProgress: current => {
+                    if(current.phase === 'matching') segmentDiscovery = {...segmentDiscovery,
+                        message: `Comparing ${current.activities} eligible GPS routes…`};
+                },
+            }).then(result => {
+                segmentDiscovery = {running: false, controller: null, error: false,
+                    message: `${result.created} segments created, ${result.updated} updated and ${result.suggestions} suggestions. ${result.skippedWithoutAltitude} records lacked aligned altitude.`};
+                report(segmentDiscovery.message);
+            }).catch(error => {
+                segmentDiscovery = {running: false, controller: null, error: true, message: error.message};
+                report(error.message, true);
+            }).finally(() => {
+                if(ready && route === 'segments') void fillSegments(content.querySelector('#segments-panel'),
+                    coachingData(), {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+            });
+            return;
+        }
+        if(action === 'segment-discover-cancel') {
+            segmentDiscovery.controller?.abort();
+            return;
+        }
+        if(action === 'segment-suggestion-dismiss') {
+            void run(async () => {
+                dismissSegmentSuggestion(event.target.closest('[data-segment-fingerprint]')
+                    ?.dataset.segmentFingerprint || '');
+                if(ready && route === 'segments') void fillSegments(content.querySelector('#segments-panel'),
+                    coachingData(), {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+            });
+            return;
+        }
         if(action === 'segment-create') {
             const activityId = event.target.closest('[data-activity-id]')?.dataset.activityId || '';
             const input = event.target.closest('.segment-creator')?.querySelector('input');
@@ -2148,6 +2281,14 @@ export async function launchPlatform(root) {
         }
         if(action === 'sync') {
             void syncIntegration().catch(error => report(error.message, true));
+            return;
+        }
+        if(action === 'intervals-resync') {
+            const oldest = root.querySelector('#intervals-resync-oldest')?.value || '';
+            const newest = root.querySelector('#intervals-resync-newest')?.value || '';
+            const forceFullData = Boolean(root.querySelector('#intervals-resync-force')?.checked);
+            void syncIntegration({resync: {oldest, newest, forceFullData}})
+                .catch(error => report(error.message, true));
             return;
         }
         if(action === 'hr-zones-edit') {

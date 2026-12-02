@@ -82,7 +82,23 @@ export function segmentMetrics(segment) {
     const points = Array.isArray(segment?.latlngs) ? sanitize(segment.latlngs) : [];
     if(points.length < 2) return {distanceMeters: 0, averageGradientPct: null, maxGradientPct: null};
     const distanceMeters = polylineLength(densify(points, 0.0005, 25000));
-    return {distanceMeters, averageGradientPct: null, maxGradientPct: null};
+    const altitude = Array.isArray(segment?.altitude) && segment.altitude.length === points.length
+        && segment.altitude.every(Number.isFinite) ? segment.altitude : [];
+    if(!altitude.length) return {distanceMeters, averageGradientPct: null, maxGradientPct: null};
+    let maxGradientPct = 0;
+    let covered = 0;
+    for(let index = 1; index < points.length; index++) {
+        const metres = haversineDistance(points[index - 1][0], points[index - 1][1],
+            points[index][0], points[index][1]);
+        if(!(metres > 0)) continue;
+        covered += metres;
+        maxGradientPct = Math.max(maxGradientPct, Math.abs(altitude[index] - altitude[index - 1]) / metres * 100);
+    }
+    return {
+        distanceMeters,
+        averageGradientPct: covered > 0 ? (altitude.at(-1) - altitude[0]) / covered * 100 : null,
+        maxGradientPct: Number.isFinite(maxGradientPct) ? maxGradientPct : null,
+    };
 }
 
 /**
@@ -122,14 +138,24 @@ export function findSegmentWindow(segmentLatlngs, routeLatlngs) {
  */
 export function segmentEfforts(segment, activities) {
     const segmentLatlngs = segment?.latlngs;
-    if(!Array.isArray(segmentLatlngs) || segmentLatlngs.length < 2) return [];
+    if(segment?.enabled === false || !Array.isArray(segmentLatlngs) || segmentLatlngs.length < 2) return [];
     const efforts = [];
     for(const activity of Array.isArray(activities) ? activities : []) {
+        if(segment?.sport && activity.sport !== segment.sport) continue;
         const latlngs = activity.latlngs || activity.map?.latlngs;
         if(!Array.isArray(latlngs) || latlngs.length < 2) continue;
         const window = findSegmentWindow(segmentLatlngs, latlngs);
         if(!window) continue;
-        const power = activity.streams?.power;
+        if(segment.directional) {
+            const routeStart = latlngs[window.startIndex];
+            const routeEnd = latlngs[window.endIndex];
+            const segmentStart = segmentLatlngs[0];
+            const segmentEnd = segmentLatlngs.at(-1);
+            if(!routeStart || !routeEnd ||
+                haversineDistance(...routeStart, ...segmentStart) > SEGMENT_MATCH_THRESHOLD_METERS ||
+                haversineDistance(...routeEnd, ...segmentEnd) > SEGMENT_MATCH_THRESHOLD_METERS) continue;
+        }
+        const power = activity.streams?.power ?? activity.streams?.watts;
         const time = activity.streams?.time;
         let duration = null;
         let averagePower = null;

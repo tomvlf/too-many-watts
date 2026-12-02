@@ -100,8 +100,26 @@ test('renderSegmentsPage renders the sortable table, links and delete actions', 
     const links = [...host.querySelectorAll('.segments-table tbody a')].map(a => a.getAttribute('href'));
     expect(links).toEqual(['#/segments/s1', '#/segments/s2']); // count desc: s1 first
     expect(host.querySelectorAll('[data-action="segment-delete"]')).toHaveLength(2);
+    expect(host.querySelector('[data-action="segment-discover"]')).not.toBeNull();
+    expect(host.querySelectorAll('[data-action="segment-toggle"]')).toHaveLength(2);
     // gradient column shows -- because no elevation is stored
     expect(host.querySelector('.segments-table').textContent).toContain('--');
+});
+
+test('renderSegmentsPage shows automatic discovery progress and suggestions', () => {
+    const rows = segmentRows(segments, activities);
+    document.body.innerHTML = '<div id="host"></div>';
+    const host = document.querySelector('#host');
+    host.innerHTML = renderSegmentsPage(rows, initialSegmentFilters(), {
+        discovery: {running: true, message: 'Comparing 8 routes', suggestions: [{
+            fingerprint: '1-a', sport: 'cycling', classification: 'flat',
+            distance: 1500, evidenceCount: 2,
+        }]},
+    });
+    expect(host.querySelector('[data-action="segment-discover"]').disabled).toBe(true);
+    expect(host.querySelector('[data-action="segment-discover-cancel"]')).not.toBeNull();
+    expect(host.textContent).toContain('Comparing 8 routes');
+    expect(host.querySelector('[data-segment-fingerprint="1-a"]')).not.toBeNull();
 });
 
 test('renderSegmentsPage shows distinct empty states for no segments and no matches', () => {
@@ -122,9 +140,11 @@ test('renderSegmentDetail renders stats, route sketch and the effort history', (
     expect(host.textContent).toContain('River loop');
     expect(host.textContent).toContain('Times completed');
     expect(host.querySelector('a[href="#/segments"]')).not.toBeNull();
+    expect(host.querySelector('[data-action="segment-rename"]')).not.toBeNull();
+    expect(host.querySelector('[data-action="segment-toggle"]')).not.toBeNull();
     expect(host.querySelectorAll('.segments-table tbody tr')).toHaveLength(2);
     expect(host.querySelector('svg[role="img"]')).not.toBeNull(); // offline SVG sketch
-    expect(host.textContent).toContain('no elevation data');
+    expect(host.textContent).toContain('no aligned altitude profile');
 });
 
 test('fillSegments loads storage and renders the overview, detail or an explicit error', async () => {

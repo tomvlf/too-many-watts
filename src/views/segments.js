@@ -13,6 +13,7 @@ import { link, stat } from '../platform/markup.js';
 import { segmentMetrics, segmentEfforts } from '../analysis/segments.js';
 import { activityRoutes } from '../platform/progress-analysis.js';
 import { getAllSegments } from '../storage/segments.js';
+import { automaticSegmentDiscoveryEnabled, segmentDiscoveryState } from '../storage/segment-discovery.js';
 import { projectRoutes, routePath, sampleRoute } from '../platform/activities.js';
 import { initInteractiveMaps } from '../views/interactive-map.js';
 
@@ -118,8 +119,9 @@ const sortHeader = (key, label, filters) => {
  * The Segments overview: toolbar with result count and search, a filter panel, and the sortable
  * table. Each row links to its detail view and keeps the existing delete action.
  */
-export function renderSegmentsPage(rows, filters) {
+export function renderSegmentsPage(rows, filters, {discovery = {}} = {}) {
     const filtered = sortSegmentRows(filterSegmentRows(rows, filters), filters.sort, filters.sortDir);
+    const suggestions = Array.isArray(discovery.suggestions) ? discovery.suggestions : [];
     const body = !rows.length
         ? html`<p class="muted">No segments yet. Open a recorded ride with a GPS route on the ${link('calendar', 'calendar')} and choose "Save route as segment".</p>`
         : !filtered.length
@@ -127,20 +129,51 @@ export function renderSegmentsPage(rows, filters) {
             : html`<div class="table-scroll"><table class="segments-table">
                 <thead><tr>${SEGMENT_SORTS.map(([key, label]) => sortHeader(key, label, filters))}<th scope="col" class="segments-actions-col"><span>Actions</span></th></tr></thead>
                 <tbody>${filtered.map(row => html`<tr>
-                    <td><a href="#/segments/${encodeURIComponent(row.segment.id)}">${row.segment.name}</a></td>
+                    <td><a href="#/segments/${encodeURIComponent(row.segment.id)}">${row.segment.name}</a>
+                        ${row.segment.source === 'auto' ? html`<span class="muted"> · Auto ${row.segment.sport} ${row.segment.classification}${row.segment.enabled === false ? ' · Disabled' : ''}</span>` : ''}</td>
                     <td>${row.lastDay ? dayLabel(row.lastDay) : '--'}</td>
                     <td>${bestEffortText(row.best)}</td>
                     <td>${number(row.metrics.distanceMeters / 1000, 1)} km</td>
                     <td>${row.metrics.averageGradientPct == null ? '--' : `${number(row.metrics.averageGradientPct, 1)}%`}</td>
                     <td>${number(row.count)}</td>
-                    <td><button type="button" class="secondary" data-action="segment-delete" data-segment-id="${row.segment.id}">Delete</button></td>
+                    <td class="segments-row-actions">
+                        <button type="button" class="secondary" data-action="segment-toggle"
+                            data-segment-id="${row.segment.id}" data-segment-enabled="${segmentEnabled(row.segment)}">
+                            ${segmentEnabled(row.segment) ? 'Disable' : 'Enable'}
+                        </button>
+                        <button type="button" class="secondary" data-action="segment-delete" data-segment-id="${row.segment.id}">Delete</button>
+                    </td>
                 </tr>`)}</tbody>
             </table></div>
-            <p class="muted">Gradient shows -- because recorded routes store no elevation data.</p>`;
+            <p class="muted">Manual segments without altitude show gradient as --. Automatic segments use their stored altitude profile.</p>`;
     return html`<section class="segments-page">
         <div class="library-toolbar">
             <p class="library-count" role="status" aria-live="polite" aria-atomic="true">Showing ${number(filtered.length)} of ${number(rows.length)} ${rows.length === 1 ? 'segment' : 'segments'}</p>
             <label class="library-keywords">Search<input type="search" id="segment-search" aria-controls="segments-results" placeholder="Segment name" value="${filters.search}"></label>
+        </div>
+        <div class="panel segments-discovery">
+            <div>
+                <h2>Automatic segments</h2>
+                <p class="muted">${automaticSegmentDiscoveryEnabled()
+                    ? 'Repeated flat and climb routes are checked automatically after Intervals.icu sync.'
+                    : 'Automatic checks are disabled. Existing segments remain available.'}</p>
+            </div>
+            <div class="button-row">
+                <button type="button" data-action="segment-discover" ${discovery.running ? 'disabled' : ''}>
+                    ${discovery.running ? 'Discovering segments…' : 'Discover segments now'}
+                </button>
+                ${discovery.running ? html`<button type="button" class="secondary" data-action="segment-discover-cancel">Cancel</button>` : ''}
+            </div>
+            ${discovery.message ? html`<p class="muted" role="${discovery.error ? 'alert' : 'status'}">${discovery.message}</p>` : ''}
+            ${suggestions.length ? html`<section class="segments-suggestions" aria-labelledby="segment-suggestions-heading">
+                <h3 id="segment-suggestions-heading">Suggestions awaiting another activity</h3>
+                <ul>${suggestions.map(item => html`<li>
+                    <strong>${item.sport === 'running' ? 'Run' : 'Ride'} ${item.classification}</strong>
+                    <span class="muted">${number(item.distance / 1000, 1)} km · ${number(item.evidenceCount)} activities</span>
+                    <button type="button" class="secondary" data-action="segment-suggestion-dismiss"
+                        data-segment-fingerprint="${item.fingerprint}">Dismiss</button>
+                </li>`)}</ul>
+            </section>` : ''}
         </div>
         <div class="library-layout">
             <aside class="panel library-filters" aria-labelledby="segment-filters-heading">
@@ -160,6 +193,8 @@ export function renderSegmentsPage(rows, filters) {
         </div>
     </section>`;
 }
+
+const segmentEnabled = segment => segment?.enabled !== false;
 
 /** Route sketch: interactive map mount point when enabled, otherwise the offline SVG outline. */
 function segmentRouteSketch(segment, maps) {
@@ -202,6 +237,7 @@ export function renderSegmentDetail(row, {maps} = {}) {
         <p>${link('segments', '← All segments', 'overview-text-link')}</p>
         <div class="panel">
             <h2>${segment.name}</h2>
+            ${segment.source === 'auto' ? html`<p class="eyebrow">Automatic ${segment.sport} ${segment.classification} · ${number(segment.evidenceCount)} activities</p>` : ''}
             <div class="stats">
                 ${stat('Distance', number(metrics.distanceMeters / 1000, 1), 'km')}
                 ${stat('Avg gradient', metrics.averageGradientPct == null ? '--' : number(metrics.averageGradientPct, 1), '%')}
@@ -209,8 +245,21 @@ export function renderSegmentDetail(row, {maps} = {}) {
                 ${stat('Best effort', best ? time(best.duration) : '--')}
                 ${stat('Last effort', lastDay ? dayLabel(lastDay) : '--')}
             </div>
-            ${metrics.averageGradientPct == null ? html`<p class="muted">Gradient is unavailable because recorded routes store no elevation data.</p>` : ''}
+            ${metrics.averageGradientPct == null ? html`<p class="muted">Gradient is unavailable because this segment has no aligned altitude profile.</p>` : ''}
             ${segmentRouteSketch(segment, maps)}
+            <details class="segment-management">
+                <summary>Rename or ${segmentEnabled(segment) ? 'disable' : 'enable'} segment</summary>
+                <div class="button-row">
+                    <input type="text" maxlength="80" value="${segment.name}" aria-label="Segment name"
+                        data-segment-name-for="${segment.id}">
+                    <button type="button" class="secondary" data-action="segment-rename"
+                        data-segment-id="${segment.id}">Rename</button>
+                    <button type="button" class="secondary" data-action="segment-toggle"
+                        data-segment-id="${segment.id}" data-segment-enabled="${segmentEnabled(segment)}">
+                        ${segmentEnabled(segment) ? 'Disable' : 'Enable'}
+                    </button>
+                </div>
+            </details>
         </div>
         <div class="panel">
             <h2>Efforts (${number(count)})</h2>
@@ -239,7 +288,9 @@ let fillToken = 0;
  * selectedId is set — one segment's detail. Shows a loading state immediately, an explicit error
  * state on failure, and drops stale fills so rapid navigation never paints out of order.
  */
-export async function fillSegments(container, data, {selectedId = '', maps = null, filters = initialSegmentFilters()} = {}) {
+export async function fillSegments(container, data, {
+    selectedId = '', maps = null, filters = initialSegmentFilters(), discovery = {},
+} = {}) {
     if(!container) return;
     const token = ++fillToken;
     setHTML(container, html`<p role="status" class="muted">Loading segments…</p>`);
@@ -257,7 +308,14 @@ export async function fillSegments(container, data, {selectedId = '', maps = nul
             setHTML(container, row ? renderSegmentDetail(row, {maps}) : renderSegmentMissing(selectedId));
             if(row) initInteractiveMaps(container);
         } else {
-            setHTML(container, renderSegmentsPage(rows, filters));
+            const state = segmentDiscoveryState();
+            setHTML(container, renderSegmentsPage(rows, filters, {
+                discovery: {
+                    suggestions: state.suggestions,
+                    enabled: automaticSegmentDiscoveryEnabled(),
+                    ...discovery,
+                },
+            }));
         }
     } catch(error) {
         if(token !== fillToken || !container.isConnected) return;

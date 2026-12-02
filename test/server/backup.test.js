@@ -107,7 +107,10 @@ test('createBackup opens the main database at the app schema version, not a stal
 });
 
 test('backups include segments and strip query strings from stored tile URLs', async () => {
-    const segment = {id: 'seg-1', name: 'Climb', latlngs: 'packed-e7', count: 2, createdAt: '2026-01-01T00:00:00Z'};
+    const segment = {id: 'seg-1', name: 'Climb', latlngs: 'packed-e7', count: 2,
+        createdAt: '2026-01-01T00:00:00Z', source: 'auto', sport: 'cycling',
+        classification: 'climb', directional: true, fingerprint: '1-abc',
+        evidenceCount: 3, evidenceDays: 2, discoveryVersion: 1};
     await transaction(tx => tx.objectStore('segments').put(segment));
     localStorage.setItem('maps', JSON.stringify({interactive: true,
         tileLayerUrl: 'https://tiles.example.com/{z}/{x}/{y}.png?token=secret#frag'}));
@@ -123,6 +126,12 @@ test('backups include segments and strip query strings from stored tile URLs', a
         request.onsuccess = () => { restored = request.result; };
     }, 'readonly');
     expect(restored).toEqual(segment);
+});
+
+test('invalid automatic segment metadata is rejected during restore', async () => {
+    const backup = await createBackup();
+    backup.segments = [{id: 'auto', name: 'Bad', latlngs: 'packed', source: 'provider'}];
+    await expect(restoreBackup(backup)).rejects.toThrow('Invalid local backup');
 });
 
 test('invalid backups fail before changing stored data', async () => {

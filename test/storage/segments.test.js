@@ -40,6 +40,22 @@ test('encode/decode round-trips a quantized route', () => {
     expect(decoded.createdAt).toBe('2026-11-30T10:00:00Z');
 });
 
+test('automatic segment metadata and altitude round-trip compatibly', () => {
+    const decoded = decodeSegment(encodeSegment({
+        id: 'auto-1', name: 'Auto cycling climb',
+        latlngs: [[52.37, 4.89], [52.371, 4.891], [52.372, 4.892]],
+        altitude: [10, 15, 20], source: 'auto', sport: 'cycling',
+        classification: 'climb', directional: true, fingerprint: '1-abc',
+        evidenceCount: 3, evidenceDays: 2, discoveryVersion: 1,
+        altitudeSource: 'intervals-altitude',
+    }));
+    expect(decoded).toMatchObject({source: 'auto', sport: 'cycling', classification: 'climb',
+        directional: true, fingerprint: '1-abc', evidenceCount: 3,
+        altitudeSource: 'intervals-altitude'});
+    expect(decoded.altitude).toHaveLength(3);
+    expect(decoded.altitude[2]).toBeCloseTo(20);
+});
+
 test('encodeSegment rejects invalid input', () => {
     expect(() => encodeSegment({name: 'x', latlngs: [[1, 2], [3, 4]]})).toThrow('stable id');
     expect(() => encodeSegment({id: 'a', name: ' ', latlngs: [[1, 2], [3, 4]]})).toThrow('name');
@@ -59,4 +75,14 @@ test('put/get/remove round-trip through the store', async () => {
     all = await getAllSegments();
     expect(all).toEqual([]);
     await removeSegment('missing'); // does not throw
+});
+
+test('segment updates preserve route data and can disable or rename a segment', async () => {
+    const {updateSegment} = await import('../../src/storage/segments.js');
+    const saved = await putSegment({id: 'seg-managed', name: 'Original',
+        latlngs: [[52, 4], [52.001, 4]], source: 'auto', fingerprint: '1-managed'});
+    const disabled = await updateSegment(saved.id, {name: 'Renamed', enabled: false});
+    expect(disabled).toMatchObject({name: 'Renamed', enabled: false, fingerprint: '1-managed'});
+    expect(disabled.latlngs).toHaveLength(2);
+    await removeSegment(saved.id);
 });
