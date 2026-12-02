@@ -3,100 +3,150 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071827">
 <title>Too Many Watts — Architectuur &amp; dataflow</title>
 <style>
   :root{
-    --bg:#0a0d13; --panel:#10151f; --panel2:#0d121b; --border:#1f2937; --text:#e6edf3; --dim:#8b98a9;
-    --extern:#9aa7b8; --in:#f8c73a; --bus:#ff663a; --domain:#328aff; --ui:#57c057; --storage:#44a5ab;
+    color-scheme: dark;
+    --bg:#071827;
+    --panel:#0B1F33;
+    --panel2:#0a1a2c;
+    --border:#1a3350;
+    --text:#e8eef5;
+    --dim:#7d93ab;
+    --blue:#1265FF;
+    --cyan:#00C8F8;
+    --extern:#8ba3bd;
+    --in:#f8c73a;
+    --bus:#ff663a;
+    --domain:#1265FF;
+    --ui:#00C8F8;
+    --storage:#44a5ab;
     --command:#fe340b;
+    --grad:linear-gradient(100deg,var(--blue),var(--cyan));
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.55 'Inter',ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background-image:
+      linear-gradient(rgba(18,101,255,.025) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(18,101,255,.025) 1px,transparent 1px);
+    background-size:44px 44px;
+  }
+  .skip-link{position:absolute;left:-9999px;top:0;background:var(--blue);color:#fff;padding:8px 16px;border-radius:0 0 8px 0;z-index:100;font-weight:600}
+  .skip-link:focus{left:0}
   main{max-width:1460px;margin:0 auto;padding:20px 24px 60px}
-  header{padding:26px 24px 6px;max-width:1460px;margin:0 auto}
-  h1{font-size:26px;margin:0 0 6px;letter-spacing:.2px}
-  h1 .watts{color:var(--in)}
-  .sub{color:var(--dim);max-width:900px;margin:0 0 14px}
-  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
-  .chip{background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:3px 12px;font-size:12.5px;color:var(--dim)}
-  .chip b{color:var(--text);font-weight:600}
-  section{margin-top:26px}
-  h2{font-size:19px;margin:0 0 12px}
+  header{padding:36px 24px 20px;max-width:1460px;margin:0 auto;display:flex;gap:28px;align-items:flex-start}
+  .logo-lockup{flex-shrink:0;margin-top:4px}
+  .logo-lockup svg{width:72px;height:auto;display:block}
+  .header-text{flex:1;min-width:0}
+  h1{font-size:clamp(24px,3.2vw,34px);margin:0 0 8px;letter-spacing:-.03em;font-weight:800;line-height:1.15;text-wrap:balance}
+  h1 .watts{color:var(--cyan);background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  @supports not ((-webkit-background-clip:text) or (background-clip:text)){
+    h1 .watts{background:none;-webkit-text-fill-color:var(--cyan);color:var(--cyan)}
+  }
+  .sub{color:var(--dim);max-width:760px;margin:0 0 16px;font-size:15px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+  .chip{background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:4px 13px;font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .chip b{color:var(--text);font-weight:700;font-size:13px}
+  section{margin-top:32px}
+  h2{font-size:20px;margin:0 0 14px;letter-spacing:-.02em;font-weight:700;text-wrap:balance}
   .map-wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
   @media (max-width:1150px){.map-wrap{grid-template-columns:1fr}}
-  .map-box{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:10px;overflow-x:auto}
-  svg{display:block;width:100%;height:auto;min-width:980px}
-  .band{fill:#ffffff;fill-opacity:.025;stroke:var(--border);stroke-opacity:.5}
-  .band-label{font-size:10px;letter-spacing:2px;fill:var(--dim);text-transform:uppercase}
-  .node{cursor:pointer;transition:opacity .18s}
-  .node rect{fill:#121826;stroke:var(--c);stroke-width:1.4;transition:fill .15s}
-  .node:hover rect{fill:#182234;stroke-width:2.2}
-  .node.active rect{fill:#1d2a40;stroke-width:2.4}
+  .map-box{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px;overflow-x:auto}
+  svg{display:block;width:100%;height:auto}
+  .band{fill:#ffffff;fill-opacity:.02;stroke:var(--border);stroke-opacity:.6}
+  .band-label{font-size:10px;letter-spacing:2.5px;fill:var(--dim);text-transform:uppercase;font-weight:600}
+  .node{cursor:pointer;transition:opacity .18s;touch-action:manipulation;outline:none}
+  .node rect{fill:#0d2038;stroke:var(--c);stroke-width:1.4;transition:fill .15s}
+  .node:hover rect{fill:#142a4a;stroke-width:2.2}
+  .node:focus-visible rect{fill:#1a3560;stroke-width:2.4;stroke:#fff}
+  .node.active rect{fill:#1a3560;stroke-width:2.4}
   .node text{pointer-events:none}
-  .node .t{fill:var(--text);font-size:12.5px;font-weight:650}
-  .node .p{fill:var(--dim);font-size:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-  svg.focus .node{opacity:.25}
+  .node .t{fill:var(--text);font-size:12.5px;font-weight:600}
+  .node .p{fill:var(--dim);font-size:10px;font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  svg.focus .node{opacity:.22}
   svg.focus .node.active,svg.focus .node.peer{opacity:1}
   .edge{transition:opacity .18s}
   .edge .line{fill:none;stroke:var(--c);stroke-width:1.6}
   .edge.persist .line{stroke-dasharray:6 5}
   .edge.extern .line{stroke-dasharray:2 4;stroke-width:1.4}
-  .edge .el{fill:#9aa7b8;font-size:10px;paint-order:stroke;stroke:var(--bg);stroke-width:3px;opacity:.85}
-  svg.focus .edge{opacity:.07}
+  .edge .el{fill:#8ba3bd;font-size:10px;paint-order:stroke;stroke:var(--bg);stroke-width:3px;opacity:.85}
+  svg.focus .edge{opacity:.06}
   svg.focus .edge.lit{opacity:1}
   svg.focus .edge .el{opacity:0}
   svg.focus .edge.lit .el{opacity:1}
   .pkt{fill:var(--c)}
-  #panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px 18px;position:sticky;top:16px}
-  #panel h3{margin:0 0 4px;font-size:16px}
-  #panel .ppath{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--in);margin-bottom:10px;word-break:break-all}
-  #panel p{margin:0 0 10px;color:#c6d0dc;font-size:13.5px}
-  #panel h4{margin:12px 0 6px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)}
-  #panel .ec{display:inline-block;background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:2px 8px;margin:0 6px 6px 0;font:11.5px ui-monospace,Menlo,Consolas,monospace;color:var(--bus)}
-  #panel .hint{font-size:12px;color:var(--dim);border-top:1px dashed var(--border);padding-top:10px;margin-top:6px}
-  .legend{display:flex;flex-wrap:wrap;gap:8px 22px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;font-size:12.5px;color:var(--dim)}
+  #panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px 20px;position:sticky;top:16px}
+  #panel h3{margin:0 0 4px;font-size:16px;letter-spacing:-.01em;font-weight:700}
+  #panel .ppath{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--cyan);margin-bottom:12px;word-break:break-all}
+  #panel p{margin:0 0 10px;color:#c2cedb;font-size:13.5px}
+  #panel h4{margin:14px 0 8px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);font-weight:600}
+  #panel .ec{display:inline-block;background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:2px 8px;margin:0 6px 6px 0;font:11.5px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color:var(--bus)}
+  #panel .hint{font-size:12px;color:var(--dim);border-top:1px dashed var(--border);padding-top:12px;margin-top:8px}
+  .legend{display:flex;flex-wrap:wrap;gap:10px 24px;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px 18px;font-size:12.5px;color:var(--dim)}
   .legend .lg{display:flex;align-items:center;gap:8px}
   .legend svg{display:block}
   .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
   .flows{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:16px}
-  .flow{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px 18px}
-  .flow h3{margin:0 0 12px;font-size:15px;color:var(--in)}
+  .flow{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px 20px}
+  .flow h3{margin:0 0 14px;font-size:15px;color:var(--cyan);font-weight:700;letter-spacing:-.01em}
   ol.steps{list-style:none;margin:0;padding:0}
-  ol.steps li{position:relative;border-left:2px solid #243049;padding:3px 0 3px 16px;cursor:pointer}
-  ol.steps li::before{content:"";position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--domain);box-shadow:0 0 0 3px rgba(50,138,255,.15)}
+  ol.steps li{position:relative;border-left:2px solid #1a3350;padding:4px 0 4px 18px;cursor:pointer;touch-action:manipulation;outline:none;border-radius:0 8px 8px 0}
+  ol.steps li:hover{background:rgba(18,101,255,.05)}
+  ol.steps li:focus-visible{background:#142a4a;box-shadow:inset 0 0 0 1px var(--blue)}
+  ol.steps li::before{content:"";position:absolute;left:-6px;top:10px;width:10px;height:10px;border-radius:50%;background:var(--domain);box-shadow:0 0 0 3px rgba(18,101,255,.12)}
   ol.steps li .st{font-weight:600;font-size:13.5px}
-  ol.steps li .d{display:none;color:var(--dim);font-size:13px;margin-top:3px}
+  ol.steps li .d{display:none;color:var(--dim);font-size:13px;margin-top:3px;line-height:1.5}
   ol.steps li.open .d{display:block}
-  ol.steps li.open::before{background:var(--in);box-shadow:0 0 0 3px rgba(248,199,58,.18)}
-  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--panel);border:1px solid var(--border);border-radius:12px;overflow:hidden}
-  th{ text-align:left;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);padding:10px 12px;border-bottom:1px solid var(--border)}
-  td{padding:9px 12px;border-bottom:1px solid #161d2a;vertical-align:top;color:#c6d0dc}
+  ol.steps li.open::before{background:var(--cyan);box-shadow:0 0 0 3px rgba(0,200,248,.15)}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+  th{text-align:left;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);padding:11px 14px;border-bottom:1px solid var(--border);font-weight:600}
+  td{padding:10px 14px;border-bottom:1px solid #0e2540;vertical-align:top;color:#c2cedb}
   tr:last-child td{border-bottom:none}
-  td.path{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--in);white-space:nowrap}
+  td.path{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--cyan);max-width:280px;overflow:hidden;text-overflow:ellipsis}
   td .ld{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:7px}
-  footer{color:var(--dim);font-size:12.5px;margin-top:30px;max-width:1460px;padding:0 24px}
+  footer{color:var(--dim);font-size:12.5px;margin-top:36px;max-width:1460px;padding:0 24px;border-top:1px solid var(--border);padding-top:20px}
+  @media (prefers-reduced-motion: reduce){
+    .node,.edge{transition:none}
+    .node rect{transition:none}
+    .pkt{display:none}
+  }
+  @media (max-width:700px){
+    header{flex-direction:column;gap:16px;padding:24px 20px 12px}
+    .logo-lockup svg{width:56px}
+    main{padding:16px 16px 40px}
+    .flows{grid-template-columns:1fr}
+  }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Naar hoofdinhoud</a>
 <header>
-  <h1>Too Many Watts <span class="watts">— hoe de app in elkaar zit</span></h1>
-  <p class="sub">Visuele kaart van de lagen, modules en dataflow in <b>src/</b>. Browser-only: de app draait volledig in je browser, er zit geen server tussen. Klik op een blok in de kaart voor details; klik op een stap in de flows voor uitleg.</p>
-  <div class="chips">
+  <div class="logo-lockup" aria-hidden="true">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 255"><path d="M 233 102 L 142 103 L 93 174 L 42 244 L 42 246 L 128 246 L 133 244 L 231 107 Z" fill="#FFFFFF"/><path d="M 25 92 L 294 91 L 299 89 L 348 20 L 348 17 L 318 15 L 86 16 L 79 21 L 31 82 Z" fill="#FFFFFF"/><path d="M 507 224 L 379 18 L 376 17 L 202 246 L 290 246 L 296 243 L 370 149 L 431 245 L 487 246 L 496 240 L 507 226 Z" fill="#FFFFFF"/><path d="M 815 15 L 718 15 L 710 18 L 702 26 L 610 143 L 551 53 L 548 51 L 474 144 L 474 150 L 514 216 L 519 212 L 544 182 L 586 243 L 593 246 L 631 245 L 641 237 Z" fill="#FFFFFF"/></svg>
+  </div>
+  <div class="header-text">
+    <h1><span translate="no">Too Many Watts</span> <span class="watts">— architectuur &amp; dataflow</span></h1>
+    <p class="sub">Visuele kaart van de lagen, modules en dataflow in <b>src/</b>. Browser-only: de app draait volledig in je browser, er zit geen server tussen. Klik op een blok in de kaart voor details; klik op een stap in de flows voor uitleg.</p>
+    <div class="chips">
     <span class="chip"><b>0</b> app-servers</span>
-    <span class="chip"><b>1</b> eventbus (<code>xf</code>)</span>
+    <span class="chip"><b>1</b> eventbus (<code translate="no">xf</code>)</span>
     <span class="chip"><b>7</b> BLE-verbindingssloten</span>
     <span class="chip"><b>2</b> IndexedDB-databases</span>
-    <span class="chip"><b>9</b> hash-routes</span>
-    <span class="chip"><b>46</b> ingebouwde workouts</span>
-    <span class="chip"><b>1</b> optionele externe dienst (Intervals.icu)</span>
+    <span class="chip"><b>12</b> hash-routes</span>
+    <span class="chip"><b>86</b> ingebouwde workouts</span>
+    <span class="chip"><b>1</b> optionele externe dienst (<span translate="no">Intervals.icu</span>)</span>
+    </div>
   </div>
 </header>
-<main>
+<main id="main">
   <section>
     <h2>Architectuurkaart</h2>
     <div class="map-wrap">
-      <div class="map-box"><svg id="map" viewBox="0 0 1360 958" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg></div>
-      <aside id="panel"></aside>
+      <div class="map-box"><svg id="map" viewBox="0 0 1360 1000" role="img" aria-label="Architectuurkaart van de Too Many Watts app met lagen, modules en dataflow-pijlen" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg></div>
+      <aside id="panel" aria-live="polite"></aside>
     </div>
   </section>
 
@@ -115,21 +165,21 @@
     <table id="modules"><thead><tr><th>Laag</th><th>Module</th><th>Bestand(en)</th><th>Wat het doet</th></tr></thead><tbody></tbody></table>
   </section>
 </main>
-<footer>Statische visualisatie, gegenereerd uit de broncode van deze repo (src/). Onderdeel van geen enkele build: Parcel bundelt alleen src/index.html.</footer>
+<footer>Statische visualisatie, gegenereerd uit de broncode van deze repo (<span translate="no">src/</span>). Onderdeel van geen enkele build: Parcel bundelt alleen <span translate="no">src/index.html</span>.</footer>
 
 <script>
 "use strict";
 /* ---------- data ---------- */
 const LAYERS = {
-  extern:  {name:"Host & browser",   color:"#9aa7b8"},
+  extern:  {name:"Host & browser",   color:"#8ba3bd"},
   in:      {name:"Invoer & hardware",color:"#f8c73a"},
   bus:     {name:"Eventbus & state", color:"#ff663a"},
-  domain:  {name:"Domeinlogica",     color:"#328aff"},
-  ui:      {name:"UI & routes",      color:"#57c057"},
+  domain:  {name:"Domeinlogica",     color:"#1265FF"},
+  ui:      {name:"UI & routes",      color:"#00C8F8"},
   storage: {name:"Opslag",           color:"#44a5ab"},
 };
 const KINDS = {
-  data:    {name:"data (waarden)",        color:"#328aff", dash:null},
+  data:    {name:"data (waarden)",        color:"#1265FF", dash:null},
   event:   {name:"event (xf.dispatch)",   color:"#ff663a", dash:null},
   persist: {name:"lees/schrijf opslag",   color:"#44a5ab", dash:"6 5"},
   extern:  {name:"externe API",           color:"#f8c73a", dash:"2 4"},
@@ -144,7 +194,7 @@ const NODES = [
   desc:"De browser levert de API's waarmee de app met hardware, opslag en timing praat. Web Bluetooth vereist een beveiligde context (HTTPS of localhost); de app ondersteunt Chrome/Edge/Opera/Brave/Samsung Internet.",
   events:[]},
 
- {id:"A1",layer:"in",x:20,y:112,w:250,h:120,title:"Bluetooth: trainer & sensoren",path:"src/ble/ — ftms · fec · wcps · hrs · cscs · cps · moxy · obc",
+ {id:"A1",layer:"in",x:20,y:128,w:250,h:120,title:"Bluetooth: trainer & sensoren",path:"src/ble/ — ftms · fec · wcps · hrs · cscs · cps · moxy · obc · bas · ct · dis · rcs",
   desc:"Zeven verbindingslots (ReactiveConnectable) met pairing via de browser-prompt. Inkomende karakteristiek-bytes worden per protocol gedecodeerd en via xf.dispatch() het systeem in gestuurd. Trainer-commando's (ERG / weerstand / helling) gaan via het control point hierheen terug.",
   events:["ble:*:connected / :disconnected","dispatch: power, heartRate, cadence, speed, smo2, thb…"]},
  {id:"A2",layer:"in",x:20,y:252,w:250,h:80,title:"ANT+ via USB-stick",path:"src/ant/ — driver · fec · hr · web-usb · web-serial",
@@ -157,14 +207,14 @@ const NODES = [
   desc:"De enige externe dienst. De API-key staat lokaal (localStorage = onthouden, sessionStorage = deze sessie) en requests gaan alléén naar https://intervals.icu. Haalt profiel (FTP/gewicht) en history op, uploadt FIT. Bij disconnect blijven geïmporteerde gegevens behouden.",
   events:["intervals:profile"]},
 
- {id:"B1",layer:"bus",x:310,y:112,w:220,h:120,title:"Eventbus  xf",path:"src/functions.js · src/state/events.js",
+ {id:"B1",layer:"bus",x:310,y:128,w:220,h:120,title:"Eventbus  xf",path:"src/functions.js · src/state/events.js",
   desc:"Centrale bus op window-CustomEvents: dispatch() kondigt een gebeurtenis aan, reg() reageert met toegang tot de live state, sub() luistert alleen mee. Alle eventnamen zijn centraal gedefinieerd in state/events.js.",
   events:["app:start · app:ready · app:error","ui:* · db:<field> · watch:*","activity:* · coaching:changed"]},
  {id:"B2",layer:"bus",x:310,y:272,w:220,h:170,title:"Live state  db",path:"src/db.js",
   desc:"Het werkgeheugen van de open pagina — ondanks de naam géén database. reg-handlers muteren db; een top-level toewijzing stuurt automatisch een db:<field>-event naar de UI. Opslaan gebeurt expliciet via models/storage, nooit impliciet.",
   events:["db:start","db:power · db:workouts · db:ftp …","watch:stopped → saveStoppedRide()"]},
 
- {id:"C1",layer:"domain",x:570,y:112,w:300,h:120,title:"Ride-engine",path:"src/index.js · src/watch.js · src/activity/",
+ {id:"C1",layer:"domain",x:570,y:128,w:300,h:120,title:"Ride-engine",path:"src/index.js · src/watch.js · src/activity/",
   desc:"Watch houdt rit-tijd en workout-tijd gescheiden (vrij trappen verplaatst de interval-marker niet), zet workoutstappen om in targets en registreert start/stop/lap. Stop → opslaan of weggooien (ritten < 1 min).",
   events:["ui:watchStart / ui:watchStop / ui:workoutStart","watch:stopped","activity:saving → save:success / save:fail"]},
  {id:"C2",layer:"domain",x:570,y:252,w:300,h:64,title:"Timer (Web Worker)",path:"src/timer.js",
@@ -174,9 +224,9 @@ const NODES = [
   desc:"Readings, lap/avg-gemiddelden, targets, workoutselectie, activity en sessie-recovery. Elk model heeft backup()/restore() naar localStorage of IndexedDB. Ontbrekende sensorwaarden blijven '--', nooit een verzonnen 0.",
   events:["power · heartRate · cadence","ftp · weight · workout · session"]},
  {id:"C4",layer:"domain",x:570,y:452,w:300,h:88,title:"Workouts & ZWO",path:"src/workouts/workouts.js · zwo.js",
-  desc:"46 ingebouwde workouts (stabiele IDs builtin-<index>, dus aanvullen i.p.v. herschikken), .zwo XML parse/serialize, import/export en de editor. Power is een fractie van FTP: 0.8 = 80% van je FTP.",
+  desc:"86 ingebouwde workouts (stabiele IDs builtin-<index>, dus aanvullen i.p.v. herschikken), .zwo XML parse/serialize, import/export en de editor. Power is een fractie van FTP: 0.8 = 80% van je FTP.",
   events:["ui:workout:select","db:workouts"]},
- {id:"C5",layer:"domain",x:570,y:556,w:300,h:104,title:"Coach (lokaal, regelgebaseerd)",path:"src/coaching/ — service · planner · adaptation · microcycle",
+ {id:"C5",layer:"domain",x:570,y:556,w:300,h:104,title:"Coach (lokaal, regelgebaseerd)",path:"src/coaching/ — service · planner · adaptation · microcycle · running · normalizer · train-now",
   desc:"Geen chatbot en geen server: deterministische regels. Profiel + dated goal + beschikbaarheid → fasen en weekplan; schaalt targets op FTP; past het plan aan bij gemiste sessies of ziekte. Schattingen (fitness/fatigue/form, power-profielen) bewaren bron, confidence en redenen.",
   events:["coaching:changed · coaching:error"]},
  {id:"C6",layer:"domain",x:570,y:676,w:300,h:60,title:"FIT encode / decode",path:"src/fit/ — fitjs · crc · profiles · local-activity · local-course",
@@ -185,14 +235,17 @@ const NODES = [
  {id:"C7",layer:"domain",x:570,y:752,w:300,h:48,title:"Fysica & course",path:"src/physics.js · src/course.js",
   desc:"Simuleert snelheid, afstand en hoogte uit power, helling en gewicht; en de positie langs een geïmporteerde .fit course.",
   events:["course:position"]},
+ {id:"C8",layer:"domain",x:570,y:812,w:300,h:48,title:"Analyse & statistiek",path:"src/analysis/ — best-efforts · eddington · ftp · heatmap · hr-zones · segments · milestones · rolling",
+  desc:"Analyse van opgenomen ritten: power curve, PMC (fitness/fatigue/form), Eddington-getal, heatmap, segmenten, mijlpalen en rollende gemiddelden. Wordt gerenderd via de Progress-, Heatmap- en Segments-pagina's.",
+  events:["course:position · segment efforts"]},
 
- {id:"D1",layer:"ui",x:910,y:112,w:430,h:180,title:"Router & routes",path:"src/platform/router.js",
-  desc:"Hash-routes: #/dashboard (Overview) · #/calendar · #/coach · #/library · #/workout · #/player (Ride) · #/progress · #/settings · #/editor. Gepensioneerde routes: devices→settings, plan→coach, activities→calendar. Mobiel (<700px): bottom-bar met Today / Calendar / Ride / Coach.",
+ {id:"D1",layer:"ui",x:910,y:128,w:430,h:180,title:"Router & routes",path:"src/platform/router.js",
+  desc:"Hash-routes: #/dashboard (Overview) · #/calendar · #/coach · #/library · #/pace-guide · #/workout · #/player (Ride) · #/progress · #/heatmap · #/segments · #/settings · #/editor. Gepensioneerde routes: devices→settings, plan→coach, activities→calendar. Mobiel (<700px): bottom-bar met Today / Calendar / Ride / Coach.",
   events:["ui:page-set"]},
  {id:"D2",layer:"ui",x:910,y:312,w:430,h:104,title:"Scherm-renderer",path:"src/platform/ui.js",
   desc:"Bouwt de huidige pagina met html`-templates; live ride-data updatet bestaande elementen per seconde in place. Alle DOM-sinks gaan via setHTML/insertHTML (Trusted Types) — provider- en usertekst kan geen script injecteren.",
   events:["ui:page-set","ui:modal:error:open","ui:ftp-set · ui:color-scheme · …"]},
- {id:"D3",layer:"ui",x:910,y:436,w:430,h:104,title:"Custom elements (views)",path:"src/views/ — training-calendar · coaching-panel · editor · graph · workout-list …",
+ {id:"D3",layer:"ui",x:910,y:436,w:430,h:104,title:"Custom elements (views)",path:"src/views/ — training-calendar · coaching-panel · editor · analysis · heatmap · segments · interactive-map · workout-list · graph …",
   desc:"Herbruikbare componenten als <training-calendar> en <coaching-panel>, elk met eigen event-afhandeling op de bus.",
   events:[]},
  {id:"D4",layer:"ui",x:910,y:560,w:430,h:84,title:"Ride-cockpit",path:"src/platform/ride.js · src/views/watch.js · data-views.js",
@@ -205,19 +258,19 @@ const NODES = [
   desc:"De service worker cachet de app-shell zodat de app offline heropent (best-effort, geen data-backup). De build genereert de CSP en het versie-label in de sidebar.",
   events:[]},
 
- {id:"S1",layer:"storage",x:20,y:832,w:250,h:100,title:"IndexedDB  store  (v3)",path:"src/storage/idb.js · migrations.js · uuid.js",
-  desc:"Stores: session (recovery-checkpoint van een onafgeronde rit), workouts, activity (recente FIT-records). Writes in transacties; de *Checked-varianten gooien bij fouten in plaats van leeg succes te melden.",
+ {id:"S1",layer:"storage",x:20,y:882,w:250,h:100,title:"IndexedDB  store  (v5)",path:"src/storage/idb.js · migrations.js · uuid.js",
+  desc:"Stores: session (recovery-checkpoint van een onafgeronde rit), workouts, activity (recente FIT-records), activity-data (streams, GPS-route, route-signature), segments (GPS-segmenten met efforts). Writes in transacties; de *Checked-varianten gooien bij fouten in plaats van leeg succes te melden.",
   events:[]},
- {id:"S2",layer:"storage",x:290,y:832,w:250,h:100,title:"IndexedDB  too-many-watts-coaching",path:"src/coaching/storage.js",
+ {id:"S2",layer:"storage",x:290,y:882,w:250,h:100,title:"IndexedDB  too-many-watts-coaching",path:"src/coaching/storage.js",
   desc:"Eigen database voor het complete coach-record als één JSON: profiel, goal, activities, snapshots, plan, revisions. Een write checkt eerst of een andere tab het record intussen wijzigde.",
   events:[]},
- {id:"S3",layer:"storage",x:560,y:832,w:230,h:100,title:"localStorage",path:"src/storage/local-storage.js · account.js",
+ {id:"S3",layer:"storage",x:560,y:882,w:230,h:100,title:"localStorage",path:"src/storage/local-storage.js · account.js",
   desc:"Kleine instellingen als tekst: ftp, weight, theme, colorScheme, measurement, volume, dataTileSwitch (+ intervals.icu key). Standalone scope = lege prefix; waarden zijn niet versleuteld.",
   events:[]},
- {id:"S4",layer:"storage",x:810,y:832,w:230,h:100,title:"Ride-outbox",path:"src/storage/ride-outbox.js · ride-sync.js",
+ {id:"S4",layer:"storage",x:810,y:882,w:230,h:100,title:"Ride-outbox",path:"src/storage/ride-outbox.js · ride-sync.js",
   desc:"Een opgeslagen rit met pendingSync=true wacht tot Coach.recordRide() slaagt; het stabiele ride-ID voorkomt dubbele history. 'Sync' hier betekent: tussen twee lokale databases, niet naar internet.",
   events:["activity:save:success → outbox"]},
- {id:"S5",layer:"storage",x:1060,y:832,w:282,h:100,title:"Backup & wissen",path:"src/storage/backup.js · erase.js · persist.js",
+ {id:"S5",layer:"storage",x:1060,y:882,w:282,h:100,title:"Backup & wissen",path:"src/storage/backup.js · erase.js · persist.js",
   desc:"Settings → Local backup: één JSON met coaching, workouts, recente FIT (base64) en instellingen — expres zónder API-keys. Import valideert (versie, groottelimieten). wis-site-data = training data weg; navigator.storage.persist() is een verzoek, geen garantie.",
   events:[]},
 ];
@@ -232,21 +285,21 @@ const EDGES = [
  {from:"A3",to:"C4",kind:"data",label:".zwo → workout"},
  {from:"A3",to:"C6",via:[[550,400],[550,706]],kind:"data",label:".fit course import"},
  {from:"A4",to:"C5",kind:"extern",label:"profiel & history import"},
- {from:"D2",to:"A4",fa:"left",ta:"bottom",via:[[892,364],[892,808],[145,808]],kind:"extern",label:"upload .fit (optioneel)",labelAt:[520,808]},
+ {from:"D2",to:"A4",fa:"left",ta:"bottom",via:[[892,364],[892,860],[145,860]],kind:"extern",label:"upload .fit (optioneel)",labelAt:[520,860]},
  {from:"B1",to:"B2",fa:"bottom",ta:"top",kind:"event",label:"reg() handlers updaten db"},
  {from:"B2",to:"D2",kind:"event",label:"db:<field> events → UI update",packets:2},
  {from:"D2",to:"B1",fa:"left",ta:"right",fo:[0,-14],toff:[0,26],kind:"event",label:"ui:… events (kliks, formulieren)"},
  {from:"C1",to:"B1",fa:"left",ta:"right",fo:[0,-24],toff:[0,-24],kind:"event",label:"watch:* · targets · lap"},
  {from:"C2",to:"C1",fa:"top",ta:"bottom",kind:"data",label:"1s tick",packets:1},
  {from:"C1",to:"A1",fa:"top",ta:"top",via:[[700,94],[160,94]],kind:"command",label:"ERG / weerstand / helling → control point (FTMS/WCPS)",packets:2,labelAt:[430,94]},
- {from:"C3",to:"S1",fa:"left",ta:"top",via:[[554,384],[554,860],[145,860]],kind:"persist",label:"activity & sessie persist"},
+ {from:"C3",to:"S1",fa:"left",ta:"top",via:[[554,384],[554,910],[145,910]],kind:"persist",label:"activity & sessie persist"},
  {from:"C4",to:"S1",fa:"bottom",ta:"top",fo:[-40,0],kind:"persist",label:"workouts opslaan"},
  {from:"C3",to:"S3",fa:"bottom",ta:"top",fo:[50,0],kind:"persist",label:"instellingen → localStorage"},
  {from:"C5",to:"S2",fa:"bottom",ta:"top",kind:"persist",label:"coach-state (JSON) lezen/schrijven"},
  {from:"C1",to:"S4",fa:"bottom",ta:"top",fo:[60,0],kind:"persist",label:"FIT-record + checkpoint in één transactie",packets:1,labelAt:[880,540]},
  {from:"S4",to:"C5",fa:"top",ta:"right",kind:"persist",label:"outbox: pendingSync → coach.recordRide()",packets:1,labelAt:[930,720]},
  {from:"D2",to:"S5",fa:"bottom",ta:"top",kind:"persist",label:"backup export / import"},
- {from:"S5",to:"S1",fa:"left",ta:"right",kind:"persist",label:"leest alle lokale data (zonder API-keys)",labelAt:[660,882]},
+ {from:"S5",to:"S1",fa:"left",ta:"right",kind:"persist",label:"leest alle lokale data (zonder API-keys)",labelAt:[660,932]},
  {from:"C5",to:"D3",fa:"right",ta:"left",fo:[0,30],kind:"data",label:"plan & history → renderen"},
  {from:"C4",to:"D2",fa:"right",ta:"left",fo:[0,-10],toff:[0,-20],kind:"data",label:"workouts → library"},
 ];
@@ -256,7 +309,7 @@ const FLOWS = [
   {t:"index.html → src/platform/start.js",d:"Zet de standalone storage-scope (geen login), stuurt #/account door naar #/settings en laadt dynamisch platform/ui.js."},
   {t:"launchPlatform() mount de UI",d:"ui.js bouwt de shell en importeert daarna src/index.js — de ride-engine, die alle modules (devices, views, watch) hun listeners laat registreren."},
   {t:"index.js dispatch 'app:start'",d:"De ride-engine kondigt de start aan op de eventbus; de db.js-handler start danach de restore-sequentie."},
-  {t:"db.js herstelt alle data",d:"localStorage-instellingen → IndexedDB 'store' v3 (session / workouts / activity) → workouts & activity laden → coaching init + ride-outbox drainen → sessie-recovery (een onafgeronde rit)."},
+  {t:"db.js herstelt alle data",d:"localStorage-instellingen → IndexedDB 'store' v5 (session / workouts / activity / activity-data / segments) → workouts & activity laden → coaching init + ride-outbox drainen → sessie-recovery (een onafgeronde rit)."},
   {t:"Intervals.icu (indien verbonden)",d:"Profiel (FTP/gewicht) wordt vóór het vrijgeven van de UI ververst; daarna loopt de history-import. Bij een foutverschijnt een melding en blijven de cached waarden."},
   {t:"'app:ready' + PWA",d:"De UI wordt enabled en platform/pwa.js registreert sw.js, die de app-shell cachet voor offline gebruik."},
  ]},
@@ -335,11 +388,11 @@ function routed(pts){
 const svg = document.getElementById("map");
 const bands = [
   {x:8,y:6,w:1344,h:86,label:"host & browser-api's",ly:18},
-  {x:8,y:100,w:274,h:700,layer:"in",ly:792},
-  {x:298,y:100,w:244,h:700,layer:"bus",ly:792},
-  {x:558,y:100,w:324,h:700,layer:"domain",ly:792},
-  {x:898,y:100,w:454,h:700,layer:"ui",ly:792},
-  {x:8,y:818,w:1344,h:132,layer:"storage",ly:944},
+  {x:8,y:100,w:274,h:762,layer:"in",ly:116},
+  {x:298,y:100,w:244,h:762,layer:"bus",ly:116},
+  {x:558,y:100,w:324,h:762,layer:"domain",ly:116},
+  {x:898,y:100,w:454,h:762,layer:"ui",ly:116},
+  {x:8,y:870,w:1344,h:122,layer:"storage",ly:886},
 ];
 let out = "<defs>";
 for(const [k,v] of Object.entries(KINDS)){
@@ -347,7 +400,7 @@ for(const [k,v] of Object.entries(KINDS)){
 }
 out += "</defs>";
 for(const b of bands){
-  const c = b.layer ? LAYERS[b.layer].color : "#9aa7b8";
+  const c = b.layer ? LAYERS[b.layer].color : "#8ba3bd";
   out += `<rect class="band" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="12"/>`;
   out += `<text class="band-label" x="${b.x+8}" y="${b.ly}" fill="${c}">${esc(b.label || LAYERS[b.layer].name)}</text>`;
 }
@@ -373,7 +426,7 @@ EDGES.forEach((e, i) => {
 });
 for(const n of NODES){
   const c = LAYERS[n.layer].color;
-  out += `<g class="node" data-id="${n.id}" style="--c:${c}" transform="translate(${n.x},${n.y})">`;
+  out += `<g class="node" data-id="${n.id}" style="--c:${c}" transform="translate(${n.x},${n.y})" tabindex="0" role="button" aria-label="${esc(n.title)}">`;
   out += `<rect width="${n.w}" height="${n.h}" rx="10"/>`;
   out += `<text class="t" x="12" y="24">${esc(n.title)}</text>`;
   out += `<text class="p" x="12" y="42" textLength="${n.w - 24}" lengthAdjust="spacingAndGlyphs">${esc(n.path)}</text>`;
@@ -395,17 +448,14 @@ document.getElementById("legend").innerHTML = lg;
 /* ---------- panel + click ---------- */
 const panel = document.getElementById("panel");
 function defaultPanel(){
-  panel.innerHTML = `<h3>Architectuur van Too Many Watts</h3>
-    <p class="ppath">src/ — 100% browser, 0 servers</p>
+  panel.innerHTML = `<h3><span translate="no">Architectuur van Too Many Watts</span></h3>
+    <p class="ppath"><span translate="no">src/</span> — 100% browser, 0 servers</p>
     <p>Klik op een blok in de kaart om te zien <b>wat het doet</b>, <b>welk bestand</b> het is en <b>welke events</b> erlangs lopen. De gekleurde pijlen worden dan uitgelicht.</p>
     <p>De bolletjes bewegen in de richting van de dataflow.</p>
     <div class="hint">Bovenin: host &amp; browser-API's → hardware/extern. Midden: eventbus, live state, domeinlogica en UI. Onderin: wat er écht bewaard wordt in de browser.</div>`;
 }
 defaultPanel();
-svg.addEventListener("click", ev => {
-  const g = ev.target.closest(".node");
-  if(!g){ svg.classList.remove("focus"); document.querySelectorAll(".edge.lit").forEach(x => x.classList.remove("lit")); defaultPanel(); return; }
-  const id = g.dataset.id;
+function selectNode(id){
   svg.classList.add("focus");
   document.querySelectorAll(".node").forEach(n => n.classList.toggle("active", n.dataset.id === id));
   const peers = new Set([id]);
@@ -418,21 +468,51 @@ svg.addEventListener("click", ev => {
   document.querySelectorAll(".node").forEach(n => n.classList.toggle("peer", peers.has(n.dataset.id)));
   const n = node(id), L = LAYERS[n.layer];
   panel.innerHTML = `<h3>${esc(n.title)}</h3>
-    <div class="ppath">${esc(n.path)}</div>
+    <div class="ppath"><span translate="no">${esc(n.path)}</span></div>
     <p><span class="dot" style="background:${L.color}"></span> <b>${esc(L.name)}</b></p>
     <p>${esc(n.desc)}</p>
     ${n.events.length ? `<h4>Events</h4>${n.events.map(e => `<span class="ec">${esc(e)}</span>`).join("")}` : ""}
     <div class="hint">Klik op de achtergrond om de highlight te wissen.</div>`;
+}
+function clearFocus(){
+  svg.classList.remove("focus");
+  document.querySelectorAll(".edge.lit").forEach(x => x.classList.remove("lit"));
+  document.querySelectorAll(".node").forEach(n => n.classList.remove("active","peer"));
+  defaultPanel();
+}
+svg.addEventListener("click", ev => {
+  const g = ev.target.closest(".node");
+  if(!g){ clearFocus(); return; }
+  selectNode(g.dataset.id);
+});
+svg.addEventListener("keydown", ev => {
+  if(ev.key !== "Enter" && ev.key !== " ") return;
+  const g = ev.target.closest(".node");
+  if(!g) return;
+  ev.preventDefault();
+  selectNode(g.dataset.id);
 });
 
 /* ---------- flows ---------- */
 document.getElementById("flows").innerHTML = FLOWS.map((f, fi) => `
   <div class="flow"><h3>${esc(f.title)}</h3><ol class="steps">
-    ${f.steps.map((s, si) => `<li data-f="${fi}" data-s="${si}"><span class="st">${si+1}. ${esc(s.t)}</span><div class="d">${esc(s.d)}</div></li>`).join("")}
+    ${f.steps.map((s, si) => `<li data-f="${fi}" data-s="${si}" tabindex="0" role="button" aria-expanded="false"><span class="st">${si+1}. ${esc(s.t)}</span><div class="d">${esc(s.d)}</div></li>`).join("")}
   </ol></div>`).join("");
-document.getElementById("flows").addEventListener("click", ev => {
+const flowsEl = document.getElementById("flows");
+function toggleStep(li){
+  const open = li.classList.toggle("open");
+  li.setAttribute("aria-expanded", open ? "true" : "false");
+}
+flowsEl.addEventListener("click", ev => {
   const li = ev.target.closest("li");
-  if(li) li.classList.toggle("open");
+  if(li) toggleStep(li);
+});
+flowsEl.addEventListener("keydown", ev => {
+  if(ev.key !== "Enter" && ev.key !== " ") return;
+  const li = ev.target.closest("li");
+  if(!li) return;
+  ev.preventDefault();
+  toggleStep(li);
 });
 
 /* ---------- modules table ---------- */

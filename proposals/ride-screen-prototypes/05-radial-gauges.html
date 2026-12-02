@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 · Radial gauge cockpit — ride screen prototype</title>
+<style>
+  :root { --bg:#070a0f; --panel:#0e131b; --line:#1c2530; --text:#eef3f9; --muted:#7e8b9c; --zone:#57c057; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--text);
+         font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .screen { max-width:1000px; margin:0 auto; min-height:100dvh; padding:16px 20px 22px;
+            display:flex; flex-direction:column; gap:16px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header span { color:var(--muted); font-size:13px; }
+  .profile { position:relative; height:90px; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+  .profile [data-mock="profile"] { position:absolute; inset:0; }
+  .profile svg { width:100%; height:100%; display:block; }
+  .profile .cursor { position:absolute; top:0; bottom:0; width:2px; background:#fff; }
+  .gauges { display:grid; grid-template-columns:1.4fr 1fr 1fr 1fr; gap:14px; align-items:stretch; }
+  .gauge { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px;
+           display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+  .gauge svg { transform:rotate(-90deg); }
+  .gauge .track { fill:none; stroke:var(--line); stroke-width:9; }
+  .gauge .arc { fill:none; stroke:var(--zone); stroke-width:9; stroke-linecap:round;
+                transition:stroke-dashoffset .4s linear, stroke .4s; }
+  .gauge.small .track, .gauge.small .arc { stroke-width:7; }
+  .gauge .num { font-size:34px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:-58px; }
+  .gauge.small .num { font-size:26px; margin-top:-48px; }
+  .gauge .num small { font-size:12px; color:var(--muted); font-weight:500; }
+  .gauge .label { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-top:34px; }
+  .gauge.small .label { margin-top:26px; }
+  .gauge.main .num { font-size:56px; margin-top:-72px; color:var(--zone); }
+  .gauge.main .label { margin-top:48px; }
+  .subrow { display:flex; justify-content:space-between; background:var(--panel); border:1px solid var(--line);
+            border-radius:12px; padding:10px 16px; font-size:13px; color:var(--muted); flex-wrap:wrap; gap:8px; }
+  .subrow b { color:var(--text); font-variant-numeric:tabular-nums; }
+  footer { display:flex; justify-content:flex-end; gap:10px; margin-top:auto; }
+  .btn { background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:8px;
+         padding:9px 18px; font:inherit; cursor:pointer; }
+  .btn.primary { background:var(--zone); border-color:var(--zone); color:#08130a; font-weight:700; }
+  @media (max-width:820px){ .gauges { grid-template-columns:1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="screen" data-mock-bg>
+  <header>
+    <h1>Over-Under Threshold</h1>
+    <span><span data-mock="interval">—</span> · <span data-mock="next">—</span> · elapsed <b data-mock="elapsed" style="color:var(--text)">--</b></span>
+  </header>
+
+  <div class="profile"><div data-mock="profile"></div><div class="cursor" data-mock="cursor"></div></div>
+
+  <div class="gauges">
+    <div class="gauge main">
+      <svg width="130" height="130" viewBox="0 0 100 100">
+        <circle class="track" cx="50" cy="50" r="42"/>
+        <circle class="arc" cx="50" cy="50" r="42" data-mock="powerArc"
+          stroke-dasharray="263.9" stroke-dashoffset="0"/>
+      </svg>
+      <div class="num"><span data-mock="power">--</span><small> W</small></div>
+      <div class="label">Power · target <span data-mock="target">--</span> W</div>
+    </div>
+    <div class="gauge small">
+      <svg width="106" height="106" viewBox="0 0 100 100">
+        <circle class="track" cx="50" cy="50" r="36"/>
+        <circle class="arc" cx="50" cy="50" r="36" data-mock="cadArc" stroke="#328AFF"
+          stroke-dasharray="226.2" stroke-dashoffset="0"/>
+      </svg>
+      <div class="num"><span data-mock="cadence">--</span><small> rpm</small></div>
+      <div class="label">Cadence</div>
+    </div>
+    <div class="gauge small">
+      <svg width="106" height="106" viewBox="0 0 100 100">
+        <circle class="track" cx="50" cy="50" r="36"/>
+        <circle class="arc" cx="50" cy="50" r="36" data-mock="hrArc" stroke="#FE340B"
+          stroke-dasharray="226.2" stroke-dashoffset="0"/>
+      </svg>
+      <div class="num"><span data-mock="hr">--</span><small> bpm</small></div>
+      <div class="label">Heart rate</div>
+    </div>
+    <div class="gauge">
+      <div class="num" style="margin-top:0;font-size:44px" data-mock="countdown">--</div>
+      <div class="label" style="margin-top:6px">Interval left</div>
+    </div>
+  </div>
+
+  <div class="subrow">
+    <span>Zone <b data-mock="zone" style="color:var(--zone)">—</b></span>
+    <span>Workout left <b data-mock="remaining">--</b></span>
+  </div>
+
+  <footer>
+    <button class="btn">Pause</button><button class="btn">Skip</button><button class="btn primary">Finish</button>
+  </footer>
+</div>
+<script src="assets/ride-mock.js"></script>
+<script>RideMock.start();</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 · Polar target rings — alternative ride visualization</title>
+<style>
+  /* Concentric rings are watts; the 100%-of-target ring is highlighted.
+     The rider's live dot sits on the ring matching current power —
+     "on target" means the dot rests exactly on the white ring. */
+  :root { --bg:#07080b; --text:#f2f5f9; --muted:#78828f; --zone:#57c057; --track:#1a1f27; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--text);
+         font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .screen { min-height:100dvh; display:flex; flex-direction:column; align-items:center;
+            padding:16px 20px 24px; gap:8px; }
+  header { width:100%; max-width:540px; display:flex; justify-content:space-between; font-size:13px; color:var(--muted); }
+  header b { color:var(--text); }
+  .polar { position:relative; width:min(74vmin,500px); aspect-ratio:1; }
+  .polar svg { width:100%; height:100%; display:block; }
+  .face { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .face .count { font-size:clamp(44px,10vmin,84px); font-weight:800; font-variant-numeric:tabular-nums; line-height:1; }
+  .face .lbl { font-size:11px; letter-spacing:.3em; text-transform:uppercase; color:var(--muted); }
+  .meta { display:flex; gap:clamp(14px,4vw,40px); flex-wrap:wrap; justify-content:center;
+          font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .meta b { color:var(--text); font-size:18px; }
+  .strip { position:relative; width:min(90vw,640px); height:18px; }
+  .strip [data-mock="profile"] { position:absolute; inset:0; }
+  .strip svg { width:100%; height:100%; display:block; opacity:.8; }
+  .strip .cursor { position:absolute; top:0; bottom:0; width:2px; background:#fff; }
+  footer { display:flex; gap:12px; }
+  .btn { background:none; border:1px solid #2a313b; color:var(--text); border-radius:999px;
+         padding:8px 20px; font:inherit; font-size:13px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="screen" data-mock-bg>
+  <header>
+    <span><b>Over-Under Threshold</b> · polar target</span>
+    <span><span data-mock="interval">—</span> · <span data-mock="next">—</span></span>
+  </header>
+
+  <div class="polar">
+    <svg viewBox="0 0 200 200" id="polarSvg" aria-hidden="true"></svg>
+    <div class="face">
+      <div class="count" data-mock="countdown">--</div>
+      <div class="lbl">interval left</div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <span>power <b data-mock="power" style="color:var(--zone)">--</b> W</span>
+    <span>target <b data-mock="target">--</b> W (white ring)</span>
+    <span>delta <b data-mock="delta">+0</b> W</span>
+    <span>cadence <b><span data-mock="cadence">--</span></b> rpm</span>
+    <span>heart <b><span data-mock="hr">--</span></b> bpm</span>
+  </div>
+
+  <div class="strip"><div data-mock="profile"></div><div class="cursor" data-mock="cursor"></div></div>
+
+  <footer>
+    <button class="btn">Pause</button><button class="btn">Skip</button><button class="btn">Finish</button>
+  </footer>
+</div>
+<script src="assets/ride-mock.js"></script>
+<script>
+(function () {
+    const svg = document.getElementById('polarSvg');
+    const CX = 100, CY = 100, RMAX = 92; // 300 W at RMAX
+    const W2R = w => w / 300 * RMAX;
+    let rings = '';
+    for (let w = 50; w <= 300; w += 50) {
+        rings += `<circle cx="${CX}" cy="${CY}" r="${W2R(w)}" fill="none"
+            stroke="var(--track)" stroke-width="${w % 100 === 0 ? 1.5 : 1}"/>
+            <text x="${CX}" y="${CY - W2R(w) - 3}" font-size="6" fill="var(--muted)" text-anchor="middle">${w}</text>`;
+    }
+    svg.innerHTML = rings + `
+        <circle id="targetRing" cx="${CX}" cy="${CY}" r="${W2R(250)}" fill="none" stroke="#fff"
+            stroke-width="2" stroke-dasharray="3 4"/>
+        <line x1="${CX}" y1="${CY - RMAX - 6}" x2="${CX}" y2="${CY - RMAX + 2}" stroke="var(--muted)" stroke-width="1.5"/>
+        <circle id="powerDot" cx="${CX}" cy="${CY - W2R(246)}" r="5" fill="var(--zone)"/>
+        <text x="${CX}" y="${CY + RMAX + 12}" font-size="7" fill="var(--muted)" text-anchor="middle">watts · top = current power</text>`;
+
+    const dot = document.getElementById('powerDot');
+    const ring = document.getElementById('targetRing');
+    RideMock.onTick((state, info) => {
+        dot.setAttribute('cy', CY - W2R(Math.min(300, state.power)));
+        ring.setAttribute('r', W2R(info.target));
+    });
+    RideMock.start();
+})();
+</script>
+</body>
+</html>

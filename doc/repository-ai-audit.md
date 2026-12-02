@@ -170,6 +170,7 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
+| `proposal/ride-screen-prototypes` | Ride cockpit or live readings (proposals only) | 20 ride-screen prototypes (2 rounds: layouts, then alternative visualization idioms) in [ride-screen-prototypes](../proposals/ride-screen-prototypes/README.md); no application changes | merged |
 | `feat/run-trainer` | Workout library / ride cockpit / Coach sessions | Run trainer mode: play run workouts in the app with pace guidance (library run ZWOs + Coach run sessions), keep run workouts startable in the library; competitive gaps recorded in [runreps-running-comparison](../proposals/runreps-running-comparison/README.md). Also carries the Coach goal-setup revamp: one-question-at-a-time wizard in `src/views/coaching-panel.js` per [coach-goal-setup](../proposals/coach-goal-setup/README.md) concept 3 | in progress |
 | `feat/running-workflow-recommendations` | Workout editor / Coach plan / running pace guidance | Implement the focused [RunReps comparison recommendations](../proposals/runreps-running-comparison/README.md): run-native editor, whole-plan CSV/ICS/print exports and one local running pace guide | in progress |
 | `feat/wall-clock-ride-timer` | Ride cockpit / live readings (timer) | Derive ride elapsed from wall-clock worker ticks so throttled tabs cannot lag real time | merged |

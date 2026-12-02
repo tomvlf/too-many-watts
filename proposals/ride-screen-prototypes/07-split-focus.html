@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 · Split-screen focus — ride screen prototype</title>
+<style>
+  /* Two-tone split: left = effort (giant power + delta), right = plan (profile). */
+  :root { --left:#0d1117; --right:#07090d; --line:#232b36; --text:#f0f4f9; --muted:#8592a3;
+          --zone:#57c057; --over:#57c057; --under:#328AFF; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; background:var(--right); color:var(--text);
+         font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .screen { min-height:100dvh; display:grid; grid-template-columns:1.1fr 1fr; }
+  .effort { background:var(--left); border-right:1px solid var(--line); padding:20px 26px;
+            display:flex; flex-direction:column; }
+  .effort .top { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); }
+  .effort .top b { color:var(--text); }
+  .effort .mid { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; }
+  .effort .label { font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:var(--muted); }
+  .effort .watts { font-size:clamp(110px,20vw,190px); font-weight:800; line-height:.95; font-variant-numeric:tabular-nums;
+                   color:var(--zone); transition:color .4s; }
+  .effort .watts small { font-size:.2em; color:var(--muted); font-weight:600; }
+  .effort .delta { font-size:clamp(20px,3.4vw,34px); font-weight:700; font-variant-numeric:tabular-nums; }
+  .effort .delta[data-dir="over"] { color:var(--over); }
+  .effort .delta[data-dir="under"] { color:var(--under); }
+  .effort .target-line { color:var(--muted); font-size:14px; }
+  .effort .target-line b { color:var(--text); }
+  .plan { padding:20px 24px; display:flex; flex-direction:column; gap:12px; }
+  .plan h1 { font-size:15px; margin:0; font-weight:600; }
+  .plan .status { font-size:12px; color:var(--muted); }
+  .profile { position:relative; flex:1; min-height:200px; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#0a0d12; }
+  .profile [data-mock="profile"] { position:absolute; inset:0; }
+  .profile svg { width:100%; height:100%; display:block; }
+  .profile .cursor { position:absolute; top:0; bottom:0; width:2px; background:#fff; box-shadow:0 0 10px #fff; }
+  .plan .interval { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:6px; }
+  .plan .interval .count { font-size:40px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .plan .interval .what { color:var(--muted); font-size:13px; }
+  .plan .vitals { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .vital { border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+  .vital .label { font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .vital .value { font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .vital .value small { font-size:11px; color:var(--muted); }
+  .controls { display:flex; gap:8px; }
+  .btn { flex:1; background:#10151d; border:1px solid var(--line); color:var(--text); border-radius:8px;
+         padding:11px 0; font:inherit; font-size:13px; cursor:pointer; }
+  .btn.primary { background:var(--text); color:#0b0e13; font-weight:700; }
+  @media (max-width:760px){ .screen { grid-template-columns:1fr; } .effort { border-right:0; border-bottom:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div class="screen" data-mock-bg>
+  <section class="effort" aria-label="Current effort">
+    <div class="top"><span><b>Over-Under Threshold</b></span><span>Elapsed <span data-mock="elapsed">--</span></span></div>
+    <div class="mid">
+      <span class="label">Power</span>
+      <div class="watts"><span data-mock="power">--</span><small>W</small></div>
+      <div class="delta" data-mock="delta">+0</div>
+      <div class="target-line">target <b data-mock="target">--</b> W · <span data-mock="zone" style="color:var(--zone)">—</span></div>
+    </div>
+  </section>
+
+  <section class="plan" aria-label="Workout plan">
+    <div>
+      <h1>Workout</h1>
+      <span class="status">Interval: <span data-mock="interval">—</span></span>
+    </div>
+    <div class="profile"><div data-mock="profile"></div><div class="cursor" data-mock="cursor"></div></div>
+    <div class="interval">
+      <span class="count" data-mock="countdown">--</span>
+      <span class="what"><span data-mock="next">—</span> · left <span data-mock="remaining">--</span></span>
+    </div>
+    <div class="vitals">
+      <div class="vital"><span class="label">Cadence</span><div class="value"><span data-mock="cadence">--</span><small> rpm</small></div></div>
+      <div class="vital"><span class="label">Heart rate</span><div class="value"><span data-mock="hr">--</span><small> bpm</small></div></div>
+    </div>
+    <div class="controls">
+      <button class="btn">Pause</button><button class="btn">Skip</button><button class="btn primary">Finish</button>
+    </div>
+  </section>
+</div>
+<script src="assets/ride-mock.js"></script>
+<script>RideMock.start();</script>
+</body>
+</html>

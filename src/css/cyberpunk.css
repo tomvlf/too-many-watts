@@ -1556,14 +1556,12 @@ body[data-route="coach"] #legacy-slot coaching-panel {
 .training-calendar--week-summary,
 .training-calendar--week-summary > div,
 .calendar-day--month,
-.calendar-event--metrics,
 .training-calendar--source {
     color: var(--platform-muted);
 }
 
 .training-calendar--week-summary h3,
-.training-calendar--week-summary strong,
-.calendar-event--name {
+.training-calendar--week-summary strong {
     color: var(--tmw-strong);
 }
 
@@ -1571,32 +1569,6 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     color: var(--tmw-blue);
 }
 
-#platform .calendar-event {
-    border-color: #bed4ed;
-    background: var(--tmw-tint);
-}
-
-#platform .calendar-event.is-activity {
-    border-color: #a8e4ef;
-    background: var(--tmw-tint-cyan);
-}
-
-#platform .calendar-event.is-coaching {
-    border-color: #eac58d;
-    background: var(--tmw-tint-warn);
-}
-
-#platform .calendar-event.is-planned {
-    border-color: #c9b9ee;
-    background: var(--tmw-tint-plum);
-}
-
-#platform .training-calendar .calendar-event--select {
-    color: var(--tmw-strong);
-}
-
-.calendar-event--source { color: var(--tmw-blue); }
-.calendar-event.is-activity .calendar-event--source { color: var(--tmw-cyan-ink); }
 #platform .training-calendar .activity-icon { color: var(--tmw-cyan-ink); }
 
 .training-calendar--day {
@@ -1636,6 +1608,180 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     background: #f1f6fa;
     color: var(--tmw-strong);
 }
+
+/* Prototype-17 view modes in the brand-light scheme: navy segmented switcher, electric-blue
+   plan/record markers, cyan Intervals.icu markers, hatched missed plans, load-tinted cells. */
+.training-calendar--header { border-bottom-color: var(--platform-border); }
+.training-calendar--legend { color: var(--platform-muted); }
+.training-calendar--legend .activity-icon { color: var(--tmw-slate); }
+.legend-swatch { background: var(--tmw-blue); }
+.legend-swatch.plan { border-color: var(--tmw-blue); }
+.legend-swatch.missed {
+    border-color: #9c3d25;
+    background: repeating-linear-gradient(135deg, transparent, transparent 3px, #b76851 3px, #b76851 4px);
+}
+.legend-swatch.intervals { background: var(--tmw-cyan); }
+.training-calendar--toolbar { border-bottom-color: var(--platform-border); }
+.training-calendar--note { color: var(--platform-muted); }
+#platform .training-calendar--view-switcher {
+    border-color: var(--platform-border);
+    background: var(--tmw-card);
+}
+#platform .training-calendar--view-switcher button { color: var(--tmw-strong); }
+#platform .training-calendar--view-switcher button:hover { background: var(--tmw-card-soft); }
+#platform .training-calendar--view-switcher button[aria-pressed="true"] {
+    background: var(--tmw-navy);
+    color: #ffffff;
+}
+#platform .training-calendar--week-nav button {
+    border-color: var(--platform-border);
+    background: var(--tmw-card);
+    color: var(--tmw-strong);
+}
+#platform .training-calendar--week-nav button:hover { border-color: #9eb6c9; background: var(--tmw-card-soft); }
+.training-calendar--range { color: var(--tmw-strong); }
+
+.calendar-marker { border-color: var(--tmw-blue); color: var(--tmw-blue); }
+.calendar-marker.record { background: var(--tmw-blue); color: #ffffff; }
+.calendar-marker.missed {
+    border-color: #9c3d25;
+    color: #9c3d25;
+    background: repeating-linear-gradient(135deg, #ffffff, #ffffff 2px, #b76851 2px, #b76851 3px);
+}
+.calendar-marker.intervals { border-color: var(--tmw-cyan); color: #0369a1; }
+.calendar-marker.record.intervals { background: var(--tmw-cyan); border-color: var(--tmw-cyan); color: var(--tmw-navy); }
+.calendar-load, .calendar-day--today, .today-tag { color: var(--tmw-blue); }
+.calendar-day--month, .entry-status, .event-meta, .empty, .activity-date small,
+.activity-meta, .activity-source, .training-calendar--detail-date, .day-label small {
+    color: var(--platform-muted);
+}
+.entry-status.missed { color: #9c3d25; }
+.entry-status.plan, .entry-status.record { color: var(--tmw-blue); }
+.event-name, .day-label { color: var(--tmw-strong); }
+
+#platform .training-calendar .calendar-day--select { color: var(--tmw-strong); }
+#platform .training-calendar .calendar-day--select:hover { background: var(--tmw-tint); }
+.calendar-day.today .calendar-day--number { color: var(--tmw-blue); }
+/* Cells show just the day number; the month label only appears on adjacent-month days. */
+#platform .training-calendar .calendar-day--month { display: none; }
+#platform .training-calendar--grid .calendar-day.outside-month .calendar-day--month { display: inline; }
+
+.training-calendar--content { gap: 24px; }
+.training-calendar--detail { border-left: 1px solid var(--platform-border); padding-left: 24px; }
+@media (max-width: 1150px) {
+    .training-calendar--detail { border-left: 0; padding-left: 0; }
+}
+.training-calendar--ledger { border-color: var(--platform-border); }
+.training-calendar--ledger-head { border-bottom-color: var(--platform-border); background: var(--platform-surface); color: var(--platform-muted); }
+.training-calendar--ledger-row { border-bottom-color: var(--platform-border); color: var(--tmw-strong); }
+.training-calendar--ledger-row:hover { background: var(--tmw-card-soft); }
+#platform .training-calendar--ledger-row[aria-pressed="true"] {
+    background: var(--tmw-tint);
+    box-shadow: inset 0 0 0 2px var(--tmw-blue);
+}
+.training-calendar--ledger-summary .training-calendar--week-summary { color: var(--platform-muted); }
+
+#platform .training-calendar--day-strip button {
+    border-color: var(--platform-border);
+    background: var(--tmw-card);
+    color: var(--tmw-strong);
+}
+#platform .training-calendar--day-strip button[aria-pressed="true"] {
+    background: var(--tmw-tint);
+    box-shadow: inset 0 0 0 1.5px var(--tmw-blue);
+}
+
+.training-calendar--activities-list { border-color: var(--platform-border); }
+.activity-row { border-bottom-color: var(--platform-border); color: var(--tmw-strong); }
+.activity-row:hover { background: var(--tmw-card-soft); }
+#platform .training-calendar .activity-row[aria-pressed="true"] {
+    background: var(--tmw-tint);
+    box-shadow: inset 0 0 0 2px var(--tmw-blue);
+}
+.activity-main .activity-icon { color: var(--tmw-cyan-ink); }
+
+.training-calendar--detail-section + .training-calendar--detail-section { border-top-color: var(--platform-border); }
+.training-calendar--detail-section h4 { color: var(--tmw-strong); }
+
+.training-calendar--year-scroll { scrollbar-color: var(--platform-muted) transparent; }
+.training-calendar--year-months { color: var(--platform-muted); }
+#platform .training-calendar .year-cell { border-color: var(--platform-border); color: var(--tmw-strong); }
+.year-cell.today { border-color: var(--tmw-blue); }
+.year-cell.selected { box-shadow: inset 0 0 0 2px var(--tmw-blue); }
+.year-cell.has-plan { border-color: var(--tmw-blue); }
+.year-cell.has-missed {
+    border-color: #9c3d25;
+    background: repeating-linear-gradient(135deg, #ffffff, #ffffff 3px, #f1d8ce 3px, #f1d8ce 5px);
+}
+.year-cell[data-load="1"] { background: #e4efff; }
+.year-cell[data-load="2"] { background: #c4dcff; }
+.year-cell[data-load="3"] { background: #92beff; }
+.year-cell[data-load="unknown"] { background: #f0f3f6; }
+.year-unknown { color: var(--platform-muted); }
+#platform .training-calendar .year-cell { background: var(--platform-surface); }
+#platform .training-calendar .year-cell[data-load="1"] { background: #e4efff; }
+#platform .training-calendar .year-cell[data-load="2"] { background: #c4dcff; }
+#platform .training-calendar .year-cell[data-load="3"] { background: #92beff; }
+#platform .training-calendar .year-cell[data-load="unknown"] { background: #f0f3f6; }
+
+/* Ledger and activity rows are quiet list rows, not primary buttons. */
+#platform .training-calendar--ledger-row {
+    background: var(--tmw-card);
+    border: 0;
+    border-bottom: 1px solid var(--platform-border);
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--tmw-strong);
+}
+#platform .training-calendar .activity-row {
+    background: var(--tmw-card);
+    border: 0;
+    border-bottom: 1px solid var(--platform-border);
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--tmw-strong);
+}
+
+/* Month grid as prototype-17 cells: a gap grid of bordered rounded cells, not a lined
+   table; load shading and selection move onto the cell button via the td's data-load. */
+#platform .training-calendar--grid-wrap { border: 0; border-radius: 0; background: transparent; }
+#platform .training-calendar--grid { min-width: 0; }
+#platform .training-calendar--grid th,
+#platform .training-calendar--grid td { border: 0; padding: 3px; }
+#platform .training-calendar--grid thead th {
+    background: transparent;
+    padding: 6px 3px;
+    border-bottom: 0;
+}
+#platform .training-calendar--grid .calendar-week { background: transparent; border: 0; }
+#platform .training-calendar--grid .calendar-day {
+    min-height: 0;
+    height: auto;
+    background: transparent;
+}
+#platform .training-calendar--grid .calendar-day.outside-month { background: transparent; }
+#platform .training-calendar .calendar-day--select {
+    border: 1px solid var(--platform-border);
+    border-radius: 8px;
+    background: var(--tmw-card);
+    min-height: 76px;
+    padding: 8px;
+}
+#platform .training-calendar--grid .calendar-day[data-load="1"] .calendar-day--select { background: #e4efff; }
+#platform .training-calendar--grid .calendar-day[data-load="2"] .calendar-day--select { background: #c4dcff; }
+#platform .training-calendar--grid .calendar-day[data-load="3"] .calendar-day--select { background: #92beff; }
+#platform .training-calendar--grid .calendar-day[data-load="unknown"] .calendar-day--select { background: #f0f3f6; }
+#platform .training-calendar--grid .calendar-day.selected .calendar-day--select {
+    background: var(--tmw-tint);
+    box-shadow: inset 0 0 0 2px var(--tmw-blue);
+}
+#platform .training-calendar--grid .calendar-day.outside-month .calendar-day--select {
+    background: var(--tmw-card-soft);
+    color: var(--platform-muted);
+}
+/* The td itself stays flat; shading/selection live on the cell button (see above). */
+#platform .training-calendar--grid .calendar-day.selected { background: transparent; box-shadow: none; }
+#platform .training-calendar--grid td.calendar-day[data-load] { background: transparent; }
 
 .auth-screen {
     padding: 32px;

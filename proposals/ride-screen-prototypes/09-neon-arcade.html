@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 · Neon arcade HUD — ride screen prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Arcade cabinet HUD: clipped angular panels, glowing segmented digits, scanlines. */
+  :root { --bg:#05030d; --panel:#0d0a1f; --line:#3b2a86; --text:#eaf6ff; --muted:#8f86c9;
+          --neon:#00f0ff; --hot:#ff2e88; --zone:#57c057; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; color:var(--text); font-family:"Rajdhani",system-ui,sans-serif;
+         background:var(--bg);
+         background-image:linear-gradient(rgba(59,42,134,.14) 1px, transparent 1px),
+                          linear-gradient(90deg, rgba(59,42,134,.14) 1px, transparent 1px);
+         background-size:34px 34px; }
+  .screen { max-width:1040px; margin:0 auto; min-height:100dvh; padding:16px 20px 24px;
+            display:flex; flex-direction:column; gap:14px; }
+  header { display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-family:"Orbitron",monospace; font-size:15px; margin:0; letter-spacing:.12em;
+              color:var(--neon); text-shadow:0 0 12px rgba(0,240,255,.7); }
+  header .status { font-family:"Orbitron",monospace; font-size:10px; color:var(--hot); letter-spacing:.2em;
+                   text-shadow:0 0 10px rgba(255,46,136,.8); }
+  .clip { clip-path:polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); }
+  .panel { background:var(--panel); border:1px solid var(--line); }
+  .profile-wrap { padding:12px 14px 8px; }
+  .profile { position:relative; height:130px; }
+  .profile [data-mock="profile"] { position:absolute; inset:0; filter:drop-shadow(0 0 6px rgba(0,240,255,.35)); }
+  .profile svg { width:100%; height:100%; display:block; }
+  .profile .cursor { position:absolute; top:0; bottom:0; width:2px; background:var(--hot);
+                     box-shadow:0 0 14px var(--hot); }
+  .profile .cursor::after { content:"▼"; position:absolute; top:-12px; left:-5px; font-size:10px; color:var(--hot); }
+  .interval-line { display:flex; justify-content:space-between; margin-top:8px;
+                   font-family:"Orbitron",monospace; font-size:11px; letter-spacing:.1em; color:var(--muted); }
+  .interval-line b { color:var(--text); }
+  .hud { display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:12px; }
+  .chip { padding:14px 18px; position:relative; overflow:hidden; }
+  .chip::before { content:""; position:absolute; inset:0;
+                  background:linear-gradient(115deg, transparent 30%, rgba(255,255,255,.05) 45%, transparent 60%);
+                  transform:translateX(-100%); animation:sheen 5s linear infinite; }
+  @media (prefers-reduced-motion: reduce){ .chip::before { animation:none; } }
+  @keyframes sheen { 0%{transform:translateX(-100%)} 60%,100%{transform:translateX(100%)} }
+  .chip .label { font-size:10px; letter-spacing:.22em; color:var(--muted); font-weight:600; }
+  .chip .value { font-family:"Orbitron",monospace; font-size:40px; font-weight:900; font-variant-numeric:tabular-nums;
+                 text-shadow:0 0 14px color-mix(in srgb, var(--zone) 70%, transparent); color:var(--zone);
+                 transition:color .5s; }
+  .chip.hero .value { font-size:64px; }
+  .chip .value small { font-size:14px; color:var(--muted); text-shadow:none; }
+  .chip .sub { font-size:12px; color:var(--muted); }
+  .chip .sub b { color:var(--text); }
+  .xp { height:12px; background:#120e2a; border:1px solid var(--line); position:relative; overflow:hidden; }
+  .xp .fill { height:100%; background:linear-gradient(90deg, var(--neon), var(--hot));
+              box-shadow:0 0 12px rgba(255,46,136,.7); }
+  .xp-label { display:flex; justify-content:space-between; font-family:"Orbitron",monospace;
+              font-size:10px; color:var(--muted); letter-spacing:.14em; margin-top:4px; }
+  footer { display:flex; justify-content:space-between; align-items:center; margin-top:auto; }
+  .btn { font-family:"Orbitron",monospace; font-size:11px; letter-spacing:.14em; cursor:pointer;
+         background:var(--panel); border:1px solid var(--line); color:var(--text); padding:10px 18px; }
+  .btn.primary { background:var(--hot); border-color:var(--hot); color:#fff; text-shadow:0 0 8px #fff;
+                 box-shadow:0 0 14px rgba(255,46,136,.6); }
+  @media (max-width:760px){ .hud { grid-template-columns:1fr 1fr; } .chip.hero .value { font-size:44px; } }
+</style>
+</head>
+<body>
+<div class="screen" data-mock-bg>
+  <header>
+    <h1>OVER-UNDER // THRESHOLD</h1>
+    <span class="status">▶ WORKOUT ACTIVE</span>
+  </header>
+
+  <section class="panel clip profile-wrap">
+    <div class="profile">
+      <div data-mock="profile"></div>
+      <div class="cursor" data-mock="cursor"></div>
+    </div>
+    <div class="interval-line"><span><b data-mock="interval">—</b></span><span data-mock="next">—</span></div>
+  </section>
+
+  <section class="hud">
+    <div class="panel clip chip hero"><span class="label">POWER</span>
+      <div class="value"><span data-mock="power">--</span><small>W</small></div>
+      <div class="sub">TARGET <b data-mock="target">--</b>W · <span data-mock="zone" style="color:var(--zone)">—</span></div></div>
+    <div class="panel clip chip"><span class="label">INTERVAL</span>
+      <div class="value" data-mock="countdown">--</div></div>
+    <div class="panel clip chip"><span class="label">CADENCE</span>
+      <div class="value"><span data-mock="cadence">--</span><small>RPM</small></div></div>
+    <div class="panel clip chip"><span class="label">HEART</span>
+      <div class="value" style="color:#ff2e88;text-shadow:0 0 14px rgba(255,46,136,.7)"><span data-mock="hr">--</span><small>BPM</small></div></div>
+  </section>
+
+  <div>
+    <div class="xp clip"><div class="fill" data-mock="powerFill" style="width:0%"></div></div>
+    <div class="xp-label"><span>ELAPSED <span data-mock="elapsed">--</span></span><span>REMAINING <span data-mock="remaining">--</span></span></div>
+  </div>
+
+  <footer>
+    <span style="font-family:'Orbitron',monospace;font-size:10px;color:var(--muted);letter-spacing:.14em">INSERT COIN TO CONTINUE</span>
+    <div style="display:flex;gap:10px">
+      <button class="btn clip">PAUSE</button><button class="btn clip">SKIP</button><button class="btn primary clip">FINISH</button>
+    </div>
+  </footer>
+</div>
+<script src="assets/ride-mock.js"></script>
+<script>RideMock.start();</script>
+</body>
+</html>

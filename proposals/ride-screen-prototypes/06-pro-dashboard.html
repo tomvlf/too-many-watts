@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 · Pro data-dense dashboard — ride screen prototype</title>
+<style>
+  /* Garmin ELEMNT-style: many fields, each with avg/lap context, compact and scannable. */
+  :root { --bg:#000; --cell:#0d1117; --line:#1e2630; --text:#fff; --muted:#8b96a5; --accent:#00c8f8; --zone:#57c057; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--text);
+         font:12px/1.35 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .screen { max-width:1180px; margin:0 auto; min-height:100dvh; padding:10px 14px 16px;
+            display:flex; flex-direction:column; gap:8px; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; font-size:13px; }
+  .topbar h1 { font-size:14px; margin:0; font-weight:600; }
+  .topbar .rec { color:#ff5a4e; font-weight:700; letter-spacing:.08em; font-size:11px; }
+  .profile { position:relative; height:120px; background:var(--cell); border:1px solid var(--line); border-radius:6px; }
+  .profile [data-mock="profile"] { position:absolute; inset:0; }
+  .profile svg { width:100%; height:100%; display:block; }
+  .profile .cursor { position:absolute; top:0; bottom:0; width:2px; background:var(--accent); }
+  .profile .meta { position:absolute; right:8px; top:6px; font-size:11px; color:var(--muted); }
+  .profile .meta b { color:var(--text); font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; }
+  .cell2 { background:var(--cell); border:1px solid var(--line); border-radius:6px; padding:8px 10px; min-height:74px; }
+  .cell2 .label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; }
+  .cell2 .value { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2; }
+  .cell2 .value small { font-size:11px; color:var(--muted); font-weight:500; }
+  .cell2 .sub { font-size:10px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .cell2 .sub b { color:var(--text); }
+  .cell2.hero { grid-column:span 2; border-color:var(--zone); }
+  .cell2.hero .value { font-size:44px; color:var(--zone); }
+  .zonebar { grid-column:1/-1; background:var(--cell); border:1px solid var(--line); border-radius:6px; padding:8px 10px; }
+  .zonebar .label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; margin-bottom:6px; }
+  .zonebar .zones { display:flex; height:14px; border-radius:4px; overflow:hidden; }
+  .zonebar .zones span { display:block; height:100%; }
+  .controls { display:flex; justify-content:space-between; align-items:center; margin-top:auto; }
+  .controls .left { color:var(--muted); font-size:11px; }
+  .controls .left b { color:var(--text); font-variant-numeric:tabular-nums; }
+  .btn { background:var(--cell); border:1px solid var(--line); color:var(--text); border-radius:6px;
+         padding:8px 16px; font:inherit; font-size:12px; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#03222b; font-weight:700; }
+  @media (max-width:900px){ .grid { grid-template-columns:repeat(3,1fr); } }
+  @media (max-width:600px){ .grid { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<div class="screen" data-mock-bg>
+  <div class="topbar">
+    <h1>Over-Under Threshold</h1>
+    <span class="rec">● REC</span>
+    <span style="color:var(--muted)"><span data-mock="interval">—</span> · next <span data-mock="next">—</span></span>
+  </div>
+
+  <div class="profile">
+    <div data-mock="profile"></div>
+    <div class="cursor" data-mock="cursor"></div>
+    <div class="meta">Interval left <b data-mock="countdown">--</b></div>
+  </div>
+
+  <div class="grid">
+    <div class="cell2 hero"><span class="label">Power</span>
+      <div class="value"><span data-mock="power">--</span><small> W</small></div>
+      <div class="sub">target <b data-mock="target">--</b> W · <span style="color:var(--zone)" data-mock="zone">—</span></div></div>
+    <div class="cell2"><span class="label">Cadence</span>
+      <div class="value"><span data-mock="cadence">--</span><small> rpm</small></div>
+      <div class="sub">avg <b>91</b> · lap <b>92</b></div></div>
+    <div class="cell2"><span class="label">Heart rate</span>
+      <div class="value"><span data-mock="hr">--</span><small> bpm</small></div>
+      <div class="sub">avg <b>146</b> · max <b>161</b></div></div>
+    <div class="cell2"><span class="label">Elapsed</span>
+      <div class="value" data-mock="elapsed">--</div>
+      <div class="sub">workout left <b data-mock="remaining">--</b></div></div>
+    <div class="cell2"><span class="label">Avg power</span>
+      <div class="value">218<small> W</small></div>
+      <div class="sub">lap <b>244</b></div></div>
+    <div class="cell2"><span class="label">Target %FTP</span>
+      <div class="value" data-mock="targetPct">--</div>
+      <div class="sub">FTP <b>250</b> W</div></div>
+    <div class="zonebar">
+      <div class="label">Time in zone (this ride)</div>
+      <div class="zones">
+        <span style="width:8%;background:#636468"></span>
+        <span style="width:22%;background:#328AFF"></span>
+        <span style="width:5%;background:#44A5AB"></span>
+        <span style="width:55%;background:#57C057"></span>
+        <span style="width:10%;background:#F8C73A"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <span class="left">Lap <b>—</b> · Distance <b>2.1 km</b></span>
+    <div style="display:flex;gap:8px">
+      <button class="btn">Pause</button><button class="btn">Skip</button><button class="btn primary">Finish</button>
+    </div>
+  </div>
+</div>
+<script src="assets/ride-mock.js"></script>
+<script>RideMock.start();</script>
+</body>
+</html>

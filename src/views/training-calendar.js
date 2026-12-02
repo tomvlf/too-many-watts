@@ -69,6 +69,28 @@ function navigationIcon(direction) {
     </svg>`;
 }
 
+// Format whole minutes the way compact calendar entries show durations, e.g. 75 -> "1h 15m".
+function formatMinutes(minutes) {
+
+    return minutes >= 60
+        ? `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`
+        : `${minutes}m`;
+}
+
+// Small status glyph for compact entries: a plan box, a check for recordings, a cross for missed plans.
+function statusIcon(state) {
+
+    const path = state === 'record'
+        ? 'M5 12l4 4L19 6'
+        : state === 'missed'
+            ? 'M7 7l10 10M17 7L7 17'
+            : 'M6 4v4m12-4v4M4 10h16M4 6h16v14H4z';
+    return `<svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13">
+        <path d="${path}" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>`;
+}
+
 // Read saved JSON text into lightweight date/workout-ID references.
 // Accept older embedded-workout entries, but reject malformed data instead of overwriting it.
 function parseEntries(value) {
@@ -267,6 +289,121 @@ class TrainingCalendar extends HTMLElement {
         </div>`;
     }
 
+    // Prototype-17 legend: dashed = plan, solid = recording, hatched = missed plan,
+    // cyan = Intervals.icu; sport icons distinguish rides from runs.
+    renderLegend() {
+        return `<div class="training-calendar--legend" aria-label="Calendar legend">
+            <span><i class="legend-swatch plan" aria-hidden="true"></i>Plan</span>
+            <span><i class="legend-swatch record" aria-hidden="true"></i>Recording</span>
+            <span><i class="legend-swatch missed" aria-hidden="true"></i>Missed plan</span>
+            <span><i class="legend-swatch intervals" aria-hidden="true"></i>Intervals.icu</span>
+            <span>${activityIcon({sport: 'cycling'}, {label: false})}Ride</span>
+            <span>${activityIcon({sport: 'running'}, {label: false})}Run</span>
+        </div>`;
+    }
+
+    // Shared view header: heading plus period totals, the legend, then a toolbar row with
+    // previous/range/next/today navigation and the segmented view switcher (prototype 17).
+    renderViewHeader(heading, summary, nav) {
+        return `
+            <header class="training-calendar--header">
+                <div class="training-calendar--heading">
+                    <h2 class="list--sub-heading">${escapeHTML(heading)}</h2>
+                    <div class="training-calendar--period-summary" aria-label="${summary.total} calendar sessions">
+                        <span><strong>${summary.total}</strong> sessions</span>
+                        <span><strong>${summary.planned}</strong> planned</span>
+                        <span><strong>${summary.completed}</strong> completed</span>
+                    </div>
+                </div>
+                ${this.renderLegend()}
+            </header>
+            <div class="training-calendar--toolbar">
+                <div class="training-calendar--week-nav">
+                    <button type="button" data-action="${nav.previous}" aria-label="${nav.previousLabel}">
+                        ${navigationIcon('previous')}
+                    </button>
+                    <strong class="training-calendar--range" aria-live="polite">${escapeHTML(nav.range)}</strong>
+                    <button type="button" data-action="${nav.next}" aria-label="${nav.nextLabel}">
+                        ${navigationIcon('next')}
+                    </button>
+                    <button type="button" data-action="${nav.today}">Today</button>
+                </div>
+                ${this.renderViewSwitcher()}
+            </div>`;
+    }
+
+    // Caption under the grids: what the load shading and the markers mean (prototype 17 heat key).
+    renderHeatKey() {
+        return `<p class="training-calendar--note">Density: known recorded load, low to high. ? = load unavailable.
+            Markers show every plan, recording and explicitly missed plan with its sport icon; cyan marks Intervals.icu plans.</p>`;
+    }
+
+    // Seven day buttons for the selected week, shared by the Week, Month and Year views.
+    renderDayStrip() {
+        return `<div class="training-calendar--day-strip" role="group" aria-label="Choose a date">
+            ${this.weekDates().map(date => {
+                const day = new Date(`${date}T12:00:00`);
+                const label = day.toLocaleDateString(undefined, {
+                    weekday: 'long', month: 'long', day: 'numeric',
+                });
+                return `<button type="button" class="day-strip--day" data-date="${date}"
+                    aria-pressed="${date === this.selectedDate}"
+                    aria-label="Inspect ${escapeHTML(label)}">
+                    ${day.toLocaleDateString(undefined, {weekday: 'short'})}
+                    <strong>${day.getDate()}</strong>
+                </button>`;
+            }).join('')}
+        </div>`;
+    }
+
+    // Sport shown inside a marker: running sessions get the runner, everything else the bike.
+    entrySport(entry) {
+        if(entry.source === 'activity') return entry.activity?.sport === 'running' ? 'running' : 'cycling';
+        if(entry.coaching?.sport === 'running') return 'running';
+        return entry.workout?.meta?.sportType === 'run' ? 'running' : 'cycling';
+    }
+
+    // Event state for marker styling: solid recording, hatched missed plan, dashed plan.
+    entryState(entry) {
+        if(entry.source === 'activity') return 'record';
+        return entry.coaching?.status === 'missed' ? 'missed' : 'plan';
+    }
+
+    entrySourceLabel(entry) {
+        return entry.source === 'activity' ? this.activityLabel(entry.activity)
+            : entry.source === 'coaching' ? 'Coach'
+                : entry.source === 'planned' ? 'Intervals.icu' : 'Planned';
+    }
+
+    // One marker per entry: a sport icon inside the plan/record/missed state styling.
+    // Intervals.icu-sourced plans keep a distinct cyan marker, as in prototype 17.
+    renderEventMarkers(entries, small = false) {
+        if(!entries.length) return '';
+        return `<span class="${small ? 'year-markers' : 'calendar-markers'}" aria-hidden="true">${entries.map(entry => {
+            const state = this.entryState(entry);
+            const sport = this.entrySport(entry);
+            const title = `${entry.name || 'Workout'} — ${sport === 'running' ? 'Run' : 'Ride'}, ${this.entrySourceLabel(entry)}`;
+            return `<i class="calendar-marker ${state}${state === 'missed' ? ' missed' : ''}${entry.source === 'planned' ? ' intervals' : ''}${small ? ' year-marker' : ''}"
+                    data-kind="${state === 'record' ? 'record' : 'plan'}" data-sport="${sport}"
+                    title="${escapeHTML(title)}">${activityIcon({sport}, {label: false})}</i>`;
+        }).join('')}</span>`;
+    }
+
+    // Compact ledger/list entry: status glyph, name, and duration with sport and source.
+    renderCompactEntry(entry) {
+        const state = this.entryState(entry);
+        const sport = this.entrySport(entry);
+        const minutes = entry.source === 'activity'
+            ? Math.round((entry.activity.duration || 0) / 60)
+            : Math.round((entry.workout?.meta?.duration || 0) / 60);
+        const statusText = state === 'record' ? 'Recorded' : state === 'missed' ? 'Missed plan' : 'Planned';
+        return `<span class="entry-compact" data-kind="${state === 'record' ? 'record' : 'plan'}">
+            <span class="entry-status ${state}">${statusIcon(state)}${statusText}</span>
+            <span class="event-name">${escapeHTML(entry.name || 'Workout')}</span>
+            <span class="event-meta">${formatMinutes(minutes)} · ${sport === 'running' ? 'Run' : 'Ride'} · ${escapeHTML(this.entrySourceLabel(entry))}</span>
+        </span>`;
+    }
+
     /**
      * Loads planned workouts for the visible week or month from the Intervals integration.
      * Cache by date range. A late result may fill the cache, but must not replace the
@@ -382,9 +519,7 @@ class TrainingCalendar extends HTMLElement {
     }
 
     // Fill complete Monday-to-Sunday rows, including days just outside the selected month.
-    monthDates() {
-        const year = this.displayMonth.getFullYear();
-        const month = this.displayMonth.getMonth();
+    monthDates(year = this.displayMonth.getFullYear(), month = this.displayMonth.getMonth()) {
         const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
         const dayCount = new Date(year, month + 1, 0).getDate();
         const cellCount = Math.ceil((firstWeekday + dayCount) / 7) * 7;
@@ -416,29 +551,17 @@ class TrainingCalendar extends HTMLElement {
         });
         const summary = this.periodSummary(dates);
         return `
-            <header class="training-calendar--header">
-                <div><h2 class="list--sub-heading">${heading}</h2>
-                    <div class="training-calendar--period-summary" aria-label="${summary.total} calendar sessions">
-                        <span><strong>${summary.total}</strong> sessions</span>
-                        <span><strong>${summary.planned}</strong> planned</span>
-                        <span><strong>${summary.completed}</strong> completed</span>
-                    </div></div>
-                <div class="training-calendar--navigation">
-                    <button type="button" data-action="previous" aria-label="Previous month">
-                        ${navigationIcon('previous')}
-                    </button>
-                    <button type="button" data-action="today">Today</button>
-                    <button type="button" data-action="next" aria-label="Next month">
-                        ${navigationIcon('next')}
-                    </button>
-                </div>
-                ${this.renderViewSwitcher()}
-            </header>
+            ${this.renderViewHeader(heading, summary, {
+                previous: 'previous', next: 'next', today: 'today',
+                previousLabel: 'Previous month', nextLabel: 'Next month', range: heading,
+            })}
             <details class="mobile-details" data-mobile-details="calendar-month"
                 ${(this.querySelector('[data-mobile-details="calendar-month"]')?.open ?? true) ? 'open' : ''}>
                 <summary>Month overview</summary>
                 <div class="mobile-details-body">${this.renderCalendarTable(weeks, heading, this.displayMonth.getMonth())}</div>
-            </details>`;
+            </details>
+            ${this.renderHeatKey()}
+            ${this.renderDayStrip()}`;
     }
 
     // Build labelled date buttons, session previews, and a completed-training summary per week.
@@ -453,6 +576,7 @@ class TrainingCalendar extends HTMLElement {
             const cells = dates.map(date => {
                 const day = new Date(`${date}T12:00:00`);
                 const entries = entriesByDate.get(date);
+                const load = this.dayLoad(entries);
                 const dateLabel = day.toLocaleDateString(undefined, {
                     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
                 });
@@ -462,15 +586,20 @@ class TrainingCalendar extends HTMLElement {
                     date === today ? 'today' : '',
                     displayMonth !== null && day.getMonth() !== displayMonth ? 'outside-month' : '',
                 ].filter(Boolean).join(' ');
-                return `<td class="${classes}">
+                const sports = [...new Set(entries.map(entry => this.entrySport(entry)))].join(' and ');
+                const names = entries.map(entry => entry.name || 'Workout').join(', ');
+                const loadText = load.level === 'unknown' ? 'Load unavailable'
+                    : load.level ? `Recorded load ${Math.round(load.total)}` : 'No recording';
+                return `<td class="${classes}" data-load="${load.level}">
                     <button type="button" class="calendar-day--select" data-date="${date}"
-                            aria-label="${escapeHTML(dateLabel)}, ${entries.length} ${entries.length === 1 ? 'session' : 'sessions'}"
+                            aria-label="Inspect ${escapeHTML(dateLabel)}. ${entries.length} ${entries.length === 1 ? 'session' : 'sessions'}${names ? `: ${escapeHTML(names)}` : ''}. ${loadText}${sports ? ` (${escapeHTML(sports)})` : ''}."
                             aria-pressed="${date === this.selectedDate}"${date === today ? ' aria-current="date"' : ''}>
                         <span class="calendar-day--number">${day.getDate()}</span>
                         <span class="calendar-day--month">${day.toLocaleDateString(undefined, {month: 'short'})}</span>
+                        ${date === today ? '<span class="calendar-day--today">Today</span>' : ''}
+                        ${this.renderEventMarkers(entries)}
+                        <span class="calendar-load">${load.level === 'unknown' ? '?' : load.level ? String(Math.round(load.total)) : ''}</span>
                     </button>
-                    ${entries.length ? `<ul class="calendar-day--events">${entries.map((entry, index) =>
-                        this.renderCalendarPreview(entry, date, index)).join('')}</ul>` : ''}
                 </td>`;
             }).join('');
             return `<tr data-week-start="${dates[0]}">
@@ -490,25 +619,6 @@ class TrainingCalendar extends HTMLElement {
                     <tbody>${rows}</tbody>
                 </table>
             </div>`;
-    }
-
-    // A compact grid card selects its day; its index lets render restore keyboard focus.
-    renderCalendarPreview(entry, date, index) {
-        const source = entry.source === 'activity' ? this.activityLabel(entry.activity)
-            : entry.source === 'coaching' ? 'Coach'
-                : entry.source === 'planned' ? 'Intervals' : 'Planned';
-        const metrics = this.workoutMetrics(entry);
-        return `<li class="calendar-event is-${entry.source}">
-            <button type="button" class="calendar-event--select" data-date="${date}"
-                    data-card-index="${index}" aria-label="View ${escapeHTML(entry.name || 'Workout')} on ${date}">
-                <span class="calendar-event--source">${entry.source === 'activity'
-                    ? activityIcon(entry.activity) : ''}${escapeHTML(source)}</span>
-                <strong class="calendar-event--name">${escapeHTML(entry.name || 'Workout')}</strong>
-                <span class="calendar-event--metrics">${metrics.map(metric =>
-                    `<span>${escapeHTML(metric)}</span>`).join('')}</span>
-            </button>
-            ${this.renderEntryProfile(entry)}
-        </li>`;
     }
 
     activityLabel(activity) {
@@ -750,7 +860,8 @@ class TrainingCalendar extends HTMLElement {
         </div>`;
     }
 
-    // Return one selected week with a date-range heading, reusing the month table renderer.
+    // Week view as the prototype-17 carbon-copy ledger: each day pairs its intention
+    // column with the "what happened" column; plans and recordings always show together.
     renderWeek() {
         const dates = this.weekDates();
         const startDate = new Date(`${dates[0]}T12:00:00`);
@@ -760,26 +871,46 @@ class TrainingCalendar extends HTMLElement {
             ? `${startDate.toLocaleDateString(undefined, {month: 'long'})} ${startDate.getDate()}–${endDate.getDate()}, ${endDate.getFullYear()}`
             : `${startDate.toLocaleDateString(undefined, {month: 'short', day: 'numeric'})} – ${endDate.toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'})}`;
         const summary = this.periodSummary(dates);
+        const today = isoDate();
+        const calendarEntries = this.calendarEntries();
+        const entriesByDate = new Map(dates.map(date =>
+            [date, this.entriesForDate(date, calendarEntries)],
+        ));
+        const rows = dates.map(date => {
+            const day = new Date(`${date}T12:00:00`);
+            const entries = entriesByDate.get(date);
+            const dateLabel = day.toLocaleDateString(undefined, {
+                weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+            });
+            const intention = entries.filter(entry => entry.source !== 'activity');
+            const happened = entries.filter(entry => entry.source === 'activity');
+            return `<button type="button" class="training-calendar--ledger-row" data-date="${date}"
+                    aria-pressed="${date === this.selectedDate}"
+                    aria-label="Inspect ${escapeHTML(dateLabel)}, ${entries.length} ${entries.length === 1 ? 'session' : 'sessions'}">
+                <span class="day-label">${day.toLocaleDateString(undefined, {weekday: 'short'})}
+                    <small>${day.toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}</small>
+                    ${date === today ? '<span class="today-tag">Today</span>' : ''}</span>
+                <span class="entry-list">${intention.length
+                    ? intention.map(entry => this.renderCompactEntry(entry)).join('')
+                    : '<span class="empty">Nothing scheduled</span>'}</span>
+                <span class="entry-list">${happened.length
+                    ? happened.map(entry => this.renderCompactEntry(entry)).join('')
+                    : '<span class="empty">No recording</span>'}</span>
+            </button>`;
+        }).join('');
         return `
-            <header class="training-calendar--header">
-                <div><h2 class="list--sub-heading">${escapeHTML(heading)}</h2>
-                    <div class="training-calendar--period-summary" aria-label="${summary.total} calendar sessions">
-                        <span><strong>${summary.total}</strong> sessions</span>
-                        <span><strong>${summary.planned}</strong> planned</span>
-                        <span><strong>${summary.completed}</strong> completed</span>
-                    </div></div>
-                <div class="training-calendar--navigation">
-                    <button type="button" data-action="week-previous" aria-label="Previous week">
-                        ${navigationIcon('previous')}
-                    </button>
-                    <button type="button" data-action="week-today">Today</button>
-                    <button type="button" data-action="week-next" aria-label="Next week">
-                        ${navigationIcon('next')}
-                    </button>
+            ${this.renderViewHeader(heading, summary, {
+                previous: 'week-previous', next: 'week-next', today: 'week-today',
+                previousLabel: 'Previous week', nextLabel: 'Next week', range: heading,
+            })}
+            <div class="training-calendar--ledger">
+                <div class="training-calendar--ledger-head" aria-hidden="true">
+                    <span>Date</span><span>The intention</span><span>What happened</span>
                 </div>
-                ${this.renderViewSwitcher()}
-            </header>
-            ${this.renderCalendarTable([dates], heading)}`;
+                ${rows}
+            </div>
+            <div class="training-calendar--ledger-summary">${this.weekSummary(dates, entriesByDate)}</div>
+            ${this.renderDayStrip()}`;
     }
 
     // All local dates of one year, in chronological order.
@@ -789,18 +920,19 @@ class TrainingCalendar extends HTMLElement {
     }
 
     // Recorded-load density for one day: unknown when any recording lacks a load value,
-    // never a partial sum of only the known rides.
+    // never a partial sum of only the known rides. Returns the shading level and raw total.
     dayLoad(entries) {
         const activities = entries.filter(entry => entry.source === 'activity').map(entry => entry.activity);
-        if(!activities.length) return 0;
+        if(!activities.length) return {level: 0, total: null};
         const loads = activities.map(activity => activity?.loadMetrics?.power?.value ?? activity?.load);
-        if(loads.some(load => !Number.isFinite(load))) return 'unknown';
+        if(loads.some(load => !Number.isFinite(load))) return {level: 'unknown', total: null};
         const total = loads.reduce((sum, load) => sum + load, 0);
-        return total >= 80 ? 3 : total >= 40 ? 2 : 1;
+        return {level: total >= 80 ? 3 : total >= 40 ? 2 : 1, total};
     }
 
-    // Full-year heatmap in the prototype-17 style: one Monday-first grid, recorded-load
-    // shading, and a sport-icon marker per entry. Selecting a day opens the shared detail.
+    // Full-year heatmap in the prototype-17 style: a Monday-first, week-column matrix with a
+    // month-label row, recorded-load shading, and one sport-icon marker per entry. The month
+    // grid and day strip below give larger date targets; selecting a day opens the shared detail.
     renderYear() {
         const year = this.displayMonth.getFullYear();
         const dates = this.yearDates(year);
@@ -818,55 +950,60 @@ class TrainingCalendar extends HTMLElement {
                     'calendar-day--select', 'year-cell',
                     date === this.selectedDate ? 'selected' : '',
                     date === today ? 'today' : '',
+                    entries.some(entry => this.entryState(entry) === 'plan') ? 'has-plan' : '',
+                    entries.some(entry => this.entryState(entry) === 'missed') ? 'has-missed' : '',
                 ].filter(Boolean).join(' ');
                 const dateLabel = day.toLocaleDateString(undefined, {
                     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
                 });
-                const sports = [...new Set(entries.filter(entry => entry.source === 'activity')
-                    .map(entry => entry.activity?.sport || 'cycling'))].join(' and ');
-                const markers = entries.map(entry => entry.source === 'activity'
-                    ? `<span class="year-marker record" data-sport="${escapeHTML(entry.activity?.sport || 'cycling')}">${activityIcon(entry.activity)}</span>`
-                    : `<span class="year-marker ${entry.coaching?.status === 'missed' ? 'missed' : 'plan'}"></span>`
-                ).join('');
-                return `<button type="button" class="${classes}" data-date="${date}" data-load="${load}"
-                        aria-label="${escapeHTML(dateLabel)}, ${entries.length} ${entries.length === 1 ? 'session' : 'sessions'}${sports ? ` (${escapeHTML(sports)})` : ''}"
+                const sports = [...new Set(entries.map(entry => this.entrySport(entry)))].join(' and ');
+                const names = entries.map(entry => entry.name || 'Workout').join(', ');
+                return `<button type="button" class="${classes}" data-date="${date}" data-load="${load.level}"
+                        aria-label="Inspect ${escapeHTML(dateLabel)}. ${entries.length} ${entries.length === 1 ? 'session' : 'sessions'}${names ? `: ${escapeHTML(names)}` : ''}${sports ? ` (${escapeHTML(sports)})` : ''}."
                         aria-pressed="${date === this.selectedDate}"${date === today ? ' aria-current="date"' : ''}>
-                    <span class="calendar-day--number">${day.getDate()}</span>
-                    ${markers ? `<span class="year-markers" aria-hidden="true">${markers}</span>` : ''}
+                    ${this.renderEventMarkers(entries, true)}
+                    ${load.level === 'unknown' ? '<span class="year-unknown" aria-hidden="true">?</span>' : ''}
                 </button>`;
             }),
         ];
+        // The month grid below the heatmap follows the selected date, for larger date targets.
+        const anchor = new Date(`${this.selectedDate}T12:00:00`);
+        const monthDates = this.monthDates(anchor.getFullYear(), anchor.getMonth());
+        const monthWeeks = [];
+        for(let index = 0; index < monthDates.length; index += 7) {
+            monthWeeks.push(monthDates.slice(index, index + 7));
+        }
+        const monthHeading = anchor.toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
         return `
-            <header class="training-calendar--header">
-                <div><h2 class="list--sub-heading">${year}</h2>
-                    <div class="training-calendar--period-summary" aria-label="${summary.total} calendar sessions">
-                        <span><strong>${summary.total}</strong> sessions</span>
-                        <span><strong>${summary.planned}</strong> planned</span>
-                        <span><strong>${summary.completed}</strong> completed</span>
-                    </div></div>
-                <div class="training-calendar--navigation">
-                    <button type="button" data-action="year-previous" aria-label="Previous year">
-                        ${navigationIcon('previous')}
-                    </button>
-                    <button type="button" data-action="year-today">Today</button>
-                    <button type="button" data-action="year-next" aria-label="Next year">
-                        ${navigationIcon('next')}
-                    </button>
+            ${this.renderViewHeader(String(year), summary, {
+                previous: 'year-previous', next: 'year-next', today: 'year-today',
+                previousLabel: 'Previous year', nextLabel: 'Next year', range: String(year),
+            })}
+            <p class="training-calendar--note">${year} coverage: shading is known recorded load per day;
+                every plan and recording carries a sport-icon marker. Scroll sideways to reach later months.</p>
+            <div class="training-calendar--year-scroll" role="region" tabindex="0" aria-label="${year} load heatmap">
+                <div class="training-calendar--year-months" aria-hidden="true">
+                    ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+                        .map(name => `<span>${name}</span>`).join('')}
                 </div>
-                ${this.renderViewSwitcher()}
-            </header>
-            <p class="training-calendar--scroll-hint">Scroll sideways to see the full week.</p>
-            <div class="training-calendar--year-wrap" role="region" aria-label="${year} calendar" tabindex="0">
                 <div class="training-calendar--year-grid" aria-label="${year}">
-                    ${weekdayNames.map(day => `<span class="year-weekday" aria-hidden="true">${day}</span>`).join('')}
                     ${cells.join('')}
                 </div>
-            </div>`;
+            </div>
+            ${this.renderHeatKey()}
+            <details class="mobile-details" data-mobile-details="calendar-month"
+                ${(this.querySelector('[data-mobile-details="calendar-month"]')?.open ?? true) ? 'open' : ''}>
+                <summary>Month overview</summary>
+                <div class="mobile-details-body">${this.renderCalendarTable(monthWeeks, monthHeading, anchor.getMonth())}</div>
+            </details>
+            ${this.renderDayStrip()}`;
     }
 
-    // Show the selected day's full cards, any error messages, and the library scheduling form.
+    // The shared day-detail panel (prototype 17): "The intention" versus "What happened",
+    // with the full entry cards, error messages, and the library scheduling form.
     renderSelectedDate() {
         const entries = this.entriesForDate(this.selectedDate);
+        const today = isoDate();
         const heading = new Date(`${this.selectedDate}T00:00:00`).toLocaleDateString(undefined, {
             weekday: 'long',
             month: 'long',
@@ -876,12 +1013,6 @@ class TrainingCalendar extends HTMLElement {
         const options = this.workouts.map((workout) =>
             `<option value="${escapeHTML(workout.id)}">${escapeHTML(workout.meta?.name || 'Workout')}</option>`
         ).join('');
-        const items = entries.length
-            ? entries.map(entry => this.renderEntry(entry)).join('')
-            : `<li class="training-calendar--empty">
-                   <strong>Nothing scheduled</strong>
-                   <span>Choose a workout below to add it to this day.</span>
-               </li>`;
         const form = this.workouts.length
             ? `<form class="training-calendar--form">
                    <label for="training-calendar-workout">Add a workout</label>
@@ -891,18 +1022,27 @@ class TrainingCalendar extends HTMLElement {
                    <button type="submit">Schedule</button>
                </form>`
             : '<p class="training-calendar--empty">Your workout library is still loading.</p>';
-        // Phones show the day's sessions first; scheduling another workout is the secondary action.
-        const mobile = window.innerWidth <= 700;
+        const intention = entries.filter(entry => entry.source !== 'activity');
+        const happened = entries.filter(entry => entry.source === 'activity');
+        const detailSection = (title, swatch, list, emptyText) => `
+            <section class="training-calendar--detail-section">
+                <h4><i class="legend-swatch ${swatch}" aria-hidden="true"></i>${title}</h4>
+                ${list.length
+                    ? `<ul class="training-calendar--entries">${list.map(entry => this.renderEntry(entry)).join('')}</ul>`
+                    : `<p class="training-calendar--empty"><span>${emptyText}</span></p>`}
+            </section>`;
 
         return `
-            <section class="training-calendar--day" aria-label="Workouts for ${heading}">
+            <section class="training-calendar--day" aria-label="Workouts for ${escapeHTML(heading)}">
                 <header class="training-calendar--day-header">
-                    <h3>${heading}</h3>
+                    <div>
+                        <h3>${this.selectedDate === today ? 'Today, in detail' : escapeHTML(heading)}</h3>
+                        <p class="training-calendar--detail-date">${escapeHTML(heading)}</p>
+                    </div>
                     <span class="training-calendar--day-count">
                         ${entries.length} ${entries.length === 1 ? 'session' : 'sessions'}
                     </span>
                 </header>
-                ${mobile ? '' : form}
                 ${this.storageError
                     ? `<p class="training-calendar--error" role="alert">${escapeHTML(this.storageError)}</p>`
                     : ''}
@@ -912,8 +1052,11 @@ class TrainingCalendar extends HTMLElement {
                 ${this.actionMessage
                     ? `<p class="training-calendar--error" role="alert">${escapeHTML(this.actionMessage)}</p>`
                     : ''}
-                <ul class="training-calendar--entries">${items}</ul>
-                ${mobile ? form : ''}
+                ${detailSection('The intention', 'plan', intention,
+                    'Nothing scheduled. Choose a workout below to add it to this day.')}
+                ${detailSection('What happened', 'record', happened,
+                    'No recording on this day. This does not prove rest or a missed workout.')}
+                ${form}
             </section>`;
     }
 
@@ -963,12 +1106,18 @@ class TrainingCalendar extends HTMLElement {
         this.render();
     }
 
-    // Compose the visible view: month/week/year grids keep the day detail; Activities shows
-    // the full activity history with its file actions instead of the grid.
+    // Compose the visible view: every view is a two-column workspace — the visual panel
+    // (Activities list, Week ledger, Month grid or Year heatmap) beside the shared,
+    // sticky day-detail panel, as in prototype 17.
     renderPage() {
         if(this.view === 'list') return this.renderListView();
-        return `${this.renderTotals()}${this.view === 'year' ? this.renderYear()
-            : this.view === 'month' ? this.renderMonth() : this.renderWeek()}${this.renderSelectedDate()}`;
+        const body = this.view === 'year' ? this.renderYear()
+            : this.view === 'month' ? this.renderMonth() : this.renderWeek();
+        return `${this.renderTotals()}
+            <div class="training-calendar--content">
+                <section class="training-calendar--panel" aria-label="Calendar">${body}</section>
+                <aside class="training-calendar--detail">${this.renderSelectedDate()}</aside>
+            </div>`;
     }
 
     // Weekly and monthly totals above the grid, shared with the history List view. The grid's
@@ -979,21 +1128,75 @@ class TrainingCalendar extends HTMLElement {
         return renderActivityOverview(data, lists, null).toString();
     }
 
-    // The full activity list page: just-saved ride, totals, pending and device-only recordings,
-    // and the normalized history table. Reuses the merged activity page composition.
+    // Dreeve-style activities list (prototype 17): every recording, newest first. Selecting a
+    // row opens the same shared day detail as the Week, Month and Year views.
+    renderActivitiesList(lists) {
+        const plan = coachingData()?.plan;
+        const rows = [...lists.history, ...lists.pending, ...lists.cached]
+            .map(activity => ({
+                activity,
+                day: typeof activity.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(activity.day)
+                    ? activity.day
+                    : isoDate(new Date(activity.start ?? activity.timestamp)),
+            }))
+            .filter(item => /^\d{4}-\d{2}-\d{2}$/.test(item.day))
+            .sort((a, b) => (b.day + String(b.activity.start ?? b.activity.timestamp ?? ''))
+                .localeCompare(a.day + String(a.activity.start ?? a.activity.timestamp ?? '')));
+        const row = ({activity, day}) => {
+            const id = String(activity.id);
+            const sport = activity.sport || 'cycling';
+            const minutes = Number.isFinite(activity.duration) ? Math.round(activity.duration / 60) : null;
+            const distance = Number.isFinite(activity.distance) ? `${(activity.distance / 1000).toFixed(1)} km` : null;
+            const load = activity.loadMetrics?.power?.value ?? activity.load;
+            const linked = plan?.workouts?.some(workout => String(workout.matchedActivity) === id);
+            const source = activity.source === 'intervals' ? 'Intervals.icu' : 'Local recording';
+            const dayDate = new Date(`${day}T12:00:00`);
+            const label = dayDate.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'});
+            const meta = [
+                minutes != null ? formatMinutes(minutes) : null,
+                distance,
+                Number.isFinite(load) ? `Load ${Math.round(load)}` : 'Load unavailable',
+            ].filter(Boolean).join(' · ');
+            return `<button type="button" class="activity-row" data-date="${day}" data-entry="${escapeHTML(id)}"
+                    aria-pressed="${day === this.selectedDate}"
+                    aria-label="${escapeHTML(activity.name || 'Activity')}, ${escapeHTML(label)}. Inspect this day">
+                <span class="activity-date">${dayDate.toLocaleDateString(undefined, {weekday: 'short'})}
+                    <small>${dayDate.toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}</small></span>
+                <span class="activity-main">${activityIcon(activity)}<strong>${escapeHTML(activity.name || 'Activity')}</strong></span>
+                <span class="activity-meta">${escapeHTML(meta)}</span>
+                <span class="activity-source">${source} · ${linked ? 'linked to a plan' : 'additional training'}</span>
+            </button>`;
+        };
+        return `<p class="training-calendar--note">${rows.length} ${rows.length === 1 ? 'recording' : 'recordings'}, newest first.
+                Select one to open its day in the detail panel; the full history with file actions is below.</p>
+            <div class="training-calendar--activities-list">${rows.length ? rows.map(row).join('')
+                : '<p class="training-calendar--empty"><span>No recordings yet.</span></p>'}</div>`;
+    }
+
+    // The Activities view: the Dreeve-style newest-first list beside the shared day detail,
+    // with the full history table and ride file actions below (the retired #/activities home).
     renderListView() {
         const data = coachingData();
         const lists = activityLists(data, db.activity, false);
         const timeZone = data?.profile?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
         return `
             <header class="training-calendar--header">
-                <div><h2 class="list--sub-heading">Activities</h2></div>
-                ${this.renderViewSwitcher()}
+                <div class="training-calendar--heading"><h2 class="list--sub-heading">Activities</h2></div>
+                ${this.renderLegend()}
             </header>
+            <div class="training-calendar--toolbar">${this.renderViewSwitcher()}</div>
+            ${this.renderTotals()}
+            <div class="training-calendar--content">
+                <section class="training-calendar--panel" aria-label="Recorded activities">
+                    ${this.renderActivitiesList(lists)}
+                </section>
+                <aside class="training-calendar--detail">${this.renderSelectedDate()}</aside>
+            </div>
             ${renderActivityPage(data, lists, {
                 timeZone,
                 connected: this.intervalsConnected === true,
                 lastRide: this.lastRide,
+                overview: false,
             }).toString()}`;
     }
 
@@ -1004,7 +1207,6 @@ class TrainingCalendar extends HTMLElement {
             ? document.activeElement.closest('button, select, [tabindex], navigation-action')
             : null;
         const focusedDate = activeElement?.dataset.date;
-        const focusedCardIndex = activeElement?.dataset.cardIndex;
         const focusedAction = activeElement?.dataset.action;
         const focusedEntry = activeElement?.dataset.entry;
         const gridHadFocus = activeElement?.classList.contains('training-calendar--grid-wrap');
@@ -1017,6 +1219,7 @@ class TrainingCalendar extends HTMLElement {
 
         const grid = this.querySelector('.training-calendar--grid-wrap');
         if(grid) grid.scrollLeft = gridScrollLeft;
+        if(this.view === 'year') this.revealYearSelection();
 
         const select = this.querySelector('[name="workout"]');
         if(select && focusedWorkout && [...select.options].some((option) => option.value === focusedWorkout)) {
@@ -1026,8 +1229,7 @@ class TrainingCalendar extends HTMLElement {
         let nextFocus;
         if(focusedDate) {
             nextFocus = [...this.querySelectorAll('[data-date]')]
-                .find((element) => element.dataset.date === focusedDate &&
-                    element.dataset.cardIndex === focusedCardIndex);
+                .find((element) => element.dataset.date === focusedDate);
         } else if(focusedAction) {
             nextFocus = [...this.querySelectorAll('[data-action]')].find((element) =>
                 element.dataset.action === focusedAction &&
@@ -1041,12 +1243,24 @@ class TrainingCalendar extends HTMLElement {
         nextFocus?.focus({preventScroll: true});
     }
 
+    // Scroll the year heatmap so the selected day's week is in view (prototype 17 reveals the
+    // current period instead of leaving the rider at the start of the year).
+    revealYearSelection() {
+        const scroll = this.querySelector('.training-calendar--year-scroll');
+        const cell = scroll?.querySelector(`.year-cell[data-date="${this.selectedDate}"]`);
+        if(!scroll || !cell) return;
+        const target = cell.offsetLeft - scroll.clientWidth / 2 + cell.offsetWidth / 2;
+        scroll.scrollLeft = Number.isFinite(target) ? Math.max(0, target) : scroll.scrollWidth;
+    }
+
     // Route nested calendar buttons: navigate dates, resolve/export coaching sessions,
     // remove saved schedules, or start workouts. A running/paused ride blocks replacement.
     async onClick(event) {
         const day = event.target.closest('[data-date]');
         if(day && this.contains(day)) {
             this.selectedDate = day.dataset.date;
+            // The year view embeds the selected day's month grid below the heatmap.
+            if(this.view === 'year') this.displayMonth = new Date(`${this.selectedDate}T12:00:00`);
             this.actionMessage = '';
             this.render();
             return;
