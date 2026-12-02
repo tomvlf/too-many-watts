@@ -41,7 +41,7 @@ domain rule. Use these route and behavior boundaries before searching broadly.
 | Bluetooth or FTMS/WCPS equipment | `src/ble/`, `src/views/connection-switch.js`, `src/platform/ui.js` | `test/ble/` |
 | ANT+ equipment | `src/ant/`, `src/views/ant-device-scan.js` | `test/ant/` |
 | Styles, themes or mobile layout | `src/css/base.css`, `src/css/platform.css`, `src/css/cyberpunk.css`, `src/platform/ui.js` | `test/platform/mobile.test.js`, `test/platform/branding.test.js` |
-| Vendored third-party code (patched Leaflet) | `src/vendor/` — re-vendor from the pinned `leaflet` npm package and re-apply the header patch; never edit it by hand | `test/platform/html-sinks.test.js` (vendor excluded), `test/views/interactive-map.test.js`, `proposals/optional-leaflet-map/` |
+| Vendored third-party code (patched Leaflet) | `src/vendor/` — re-vendor from the pinned `leaflet` npm package and re-apply the header patch; never edit it by hand | `test/platform/html-sinks.test.js` (vendor excluded), `test/views/interactive-map.test.js` |
 | PWA, offline caching or service worker | `src/platform/pwa.js`, `src/sw.js`, `src/platform/start.js`, `src/manifest.webmanifest` | `test/platform/sw.test.js`, `test/platform/security-headers.test.js` |
 | Docker, Nginx, Caddy or image release | `Dockerfile`, `nginx.conf`, `Caddyfile`, `compose*.yaml`, `scripts/`, `.github/workflows/` | `test/platform/security-headers.test.js`, `test/platform/version-build.test.js` |
 | Browser E2E behavior | `test/e2e/app.spec.js` and existing `test/platform/` coverage | `npm run test:e2e` |

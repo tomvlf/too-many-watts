@@ -1,8 +1,7 @@
 /*
- * Exercises the route-signature matcher ported from Dreeve's "Similar activities" with the same
- * scenarios as Dreeve's FindRouteMatchesQueryHandlerTest / RouteGridTest, plus the self-test
- * vectors from proposals/similar-activities/reference-implementation.mjs. Synthetic routes are
- * generated locally; no storage or network is involved.
+ * Exercises the route-signature matcher with the same scenarios as the reference
+ * FindRouteMatchesQueryHandler / RouteGrid tests. Synthetic routes are generated locally; no
+ * storage or network is involved.
  */
 
 import { GRID, haversineDistance, sanitize, densify, cellsFor, waypointsFor, checksumFor,

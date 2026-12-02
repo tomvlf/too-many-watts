@@ -1,5 +1,5 @@
 /**
- * Module map for src/ — implements proposal P3 (proposals/agentic-coding-review/README.md).
+ * Module map for src/ files and their tests.
  *
  * Walks src/** /*.js and prints a markdown report: per file lines, fan-in (how many src modules
  * import it), whether a same-named test exists under test/, and line/branch coverage from

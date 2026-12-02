@@ -1,8 +1,8 @@
 /*
  * activity-data.js: on-device store for full synced activity data — sensor streams, the GPS
- * route and the derived route signature used by "Similar efforts" (see
- * proposals/similar-activities/). Records live in the "activity-data" object store of the main
- * database (schema version 4), keyed by the normalized activity id. Binary fields are packed
+ * route and the derived route signature used by "Similar efforts". Records live in the
+ * "activity-data" object store of the main database (schema version 4), keyed by the normalized
+ * activity id. Binary fields are packed
  * typed arrays encoded as base64 so a full ride stays compact. This store is a derived cache:
  * the provider remains the source of truth, it is excluded from backups, and it rebuilds on the
  * next Intervals.icu sync. Bounds mirror the validation in models/intervals.js activityData().

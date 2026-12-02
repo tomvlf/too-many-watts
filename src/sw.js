@@ -7,10 +7,13 @@
 
 const cacheName = 'too-many-watts-shell-v4';
 /**
- * Allow only same-origin JavaScript, CSS, PNG, SVG and web-manifest files outside /api/. Not every
- * resource, such as a photograph or external response, is eligible for this cache.
+ * Allow only same-origin http(s) JavaScript, CSS, PNG, SVG and web-manifest files outside /api/.
+ * Not every resource, such as a photograph, an external response or a file:// URL, is eligible for
+ * this cache; on a file:// page every origin reads "null", so the protocol check is what keeps
+ * local-file URLs out of the cache.
  */
-const isAsset = url => url.origin === self.location.origin &&
+const isAsset = url => (url.protocol === 'https:' || url.protocol === 'http:') &&
+    url.origin === self.location.origin &&
     !url.pathname.startsWith('/api/') && /\.(?:js|css|png|svg|webmanifest)$/.test(url.pathname);
 
 /**
@@ -40,8 +43,11 @@ self.addEventListener('install', event => {
         }
         const assets = manifest?.assets || ['/', '/mobile'];
         await cache.addAll(assets.filter(url => {
-            try { return new URL(url, self.location.origin).origin === self.location.origin; }
-            catch { return false; }
+            try {
+                const resolved = new URL(url, self.location.origin);
+                return (resolved.protocol === 'https:' || resolved.protocol === 'http:') &&
+                    resolved.origin === self.location.origin;
+            } catch { return false; }
         }));
     }));
     // Updates wait for existing ride windows to close; never replace code mid-ride.

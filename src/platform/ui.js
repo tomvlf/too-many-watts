@@ -1250,10 +1250,19 @@ export async function launchPlatform(root) {
         integrationSync = (async () => {
             integration = {...intervals.status(), status: 'running'};
             if(route === 'settings') render();
+            let profileError = null;
             try {
                 if(!profileSynced) {
-                    await intervals.syncProfile();
-                    profileSyncError = '';
+                    try {
+                        await intervals.syncProfile();
+                        profileSyncError = '';
+                    } catch(error) {
+                        // A missing or invalid provider profile must not block the history import:
+                        // activities carry their own FTP/weight. The error is rethrown after the
+                        // history sync so callers like Train Now keep their fallback flow.
+                        profileError = error;
+                        profileSyncError = error.message;
+                    }
                     if(route === 'settings') render();
                 }
                 await intervals.sync(coachingService(), current => {
@@ -1268,6 +1277,7 @@ export async function launchPlatform(root) {
                 integration = intervals.status();
                 render();
             }
+            if(profileError) throw new Error(`${profileError.message} History was still imported.`);
             report('Intervals.icu sync completed. Local Coach and training plan are up to date.');
         })();
         try {
@@ -1492,7 +1502,10 @@ export async function launchPlatform(root) {
         const mode = root.querySelector('#ride-mode');
         if(mode && document.activeElement !== mode) mode.value = db.mode;
         root.querySelector('[data-action="ride-skip"]').disabled = db.watchStatus !== 'started' || !intervals.length;
-        root.querySelector('[data-action="ride-finish"]').disabled = !db.elapsed || savingRide;
+        // A session counts as active once the clock ran or a workout is playing, so an
+        // accidentally started workout can be finished and discarded even at zero elapsed.
+        const rideActive = db.elapsed > 0 || db.watchStatus !== 'stopped' || db.workoutStatus !== 'stopped';
+        root.querySelector('[data-action="ride-finish"]').disabled = !rideActive || savingRide;
         root.querySelector('#ride-unsaved').hidden = !engineModels.activity?.pendingRecording;
     }
 
@@ -2427,7 +2440,9 @@ export async function launchPlatform(root) {
     }
     navigate();
     await loadIntegration();
-    if(integration?.connected && !profileSyncError) {
+    // A failed profile sync must not block the history import at startup either; the error
+    // stays visible through profileSyncError while activities still sync.
+    if(integration?.connected) {
         report('Syncing Intervals.icu history into local coaching...');
         void syncIntegration({profileSynced: true}).catch(error => report(error.message, true));
     }

@@ -86,8 +86,14 @@ const finite = (value, min = 0, max = Infinity) =>
  */
 export function intervalsActivity(activity, syncedAt) {
     const type = typeof activity.type === 'string' && activity.type ? activity.type : 'Other';
-    const duration = finite(activity.moving_time, 1) ?? finite(activity.elapsed_time, 1);
-    if(!activity.id || !activity.start_date || !duration) return null;
+    // Fall back to recording time so paused or sub-second-moving sessions are still imported.
+    const duration = finite(activity.moving_time, 1) ?? finite(activity.elapsed_time, 1)
+        ?? finite(activity.icu_recording_time, 1);
+    // A start timestamp without a zone designator is read as UTC instead of dropping the activity.
+    const start = typeof activity.start_date === 'string' && activity.start_date
+        ? (/(?:Z|[+-]\d{2}:\d{2})$/.test(activity.start_date) ? activity.start_date : `${activity.start_date}Z`)
+        : null;
+    if(!activity.id || !start || !duration) return null;
     const legacyId = /^too-many-watts:([\w-]{1,100})$/.exec(activity.external_id || '');
     const details = {};
     for(const [key, field] of Object.entries(detailFields)) {
@@ -98,7 +104,7 @@ export function intervalsActivity(activity, syncedAt) {
     return {
         id: legacyId ? legacyId[1] : `intervals:${activity.id}`,
         externalId: String(activity.id), source: 'intervals', providerIds: {intervals: String(activity.id)},
-        name: activity.name, start: activity.start_date, duration,
+        name: activity.name, start, duration,
         movingTime: finite(activity.moving_time), elapsedTime: finite(activity.elapsed_time),
         distance: finite(activity.distance) ?? finite(activity.icu_distance),
         elevation: finite(activity.total_elevation_gain),

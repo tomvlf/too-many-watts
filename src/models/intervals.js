@@ -64,12 +64,15 @@ function status() {
         through: connection?.through, error: connection?.error, skipped: connection?.skipped || []};
 }
 
+/** Default per-request timeout; large stream/map downloads pass a longer one. */
+const REQUEST_TIMEOUT_MS = 25000;
+
 /**
  * Send one provider request with the API key in the Authorization header, never the URL. Omit
  * cookies, reject redirects, time out stalled requests and translate provider/network/JSON failures
- * into user-facing errors.
+ * into user-facing errors. Rate-limit responses carry the provider's Retry-After hint, when given.
  */
-async function request(path, {query, body, method = 'GET', connection = saved()} = {}) {
+async function request(path, {query, body, method = 'GET', connection = saved(), timeout = REQUEST_TIMEOUT_MS} = {}) {
     if(!connection) throw new Error('Connect Intervals.icu in Settings first.');
     let response;
     try {
@@ -77,7 +80,7 @@ async function request(path, {query, body, method = 'GET', connection = saved()}
             method, ...(body ? {body} : {}),
             headers: {Authorization: `Basic ${btoa(`API_KEY:${connection.apiKey}`)}`, Accept: 'application/json'},
             credentials: 'omit', cache: 'no-store', redirect: 'error',
-            signal: AbortSignal.timeout(25000),
+            signal: AbortSignal.timeout(timeout),
         });
     } catch {
         throw new Error('Intervals.icu could not be reached. Check your connection and browser access to Intervals.icu, then retry.');
@@ -88,10 +91,46 @@ async function request(path, {query, body, method = 'GET', connection = saved()}
             : response.status === 429 ? 'Intervals.icu rate limit reached. Wait before retrying.'
                 : 'Intervals.icu could not complete the request. Please retry.');
         error.status = response.status;
+        if(response.status === 429) {
+            const header = response.headers?.get?.('Retry-After');
+            const retryAfter = header == null ? NaN : Number(header);
+            if(Number.isFinite(retryAfter) && retryAfter >= 0) error.retryAfterSeconds = retryAfter;
+        }
         throw error;
     }
     try { return await response.json(); }
     catch { throw new Error('Intervals.icu returned an unreadable response. Please retry.'); }
+}
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Backoff between attempts of one request: network errors and 5xx retry, 429 waits for Retry-After. */
+const RETRY_DELAYS_MS = [500, 2000, 8000];
+
+const retryDelayMs = (error, attempt) =>
+    error.status === 429 && Number.isFinite(error.retryAfterSeconds)
+        ? error.retryAfterSeconds * 1000
+        : RETRY_DELAYS_MS[Math.min(attempt - 1, RETRY_DELAYS_MS.length - 1)];
+
+// Network failures carry no status; 401/403/400/404 are permanent and never retried.
+const retryable = error => error.status == null || error.status === 429 ||
+    (error.status >= 500 && error.status !== 501);
+
+/**
+ * Send one provider request, retrying transient failures (network errors, 429, 5xx) with backoff
+ * so a single hiccup does not abort a whole import. Permanent failures and exhausted retries throw.
+ */
+async function requestWithRetry(path, options = {}, attempts = 3) {
+    let lastError;
+    for(let attempt = 1; attempt <= attempts; attempt++) {
+        try { return await request(path, options); }
+        catch(error) {
+            lastError = error;
+            if(attempt === attempts || !retryable(error)) throw error;
+            await sleep(retryDelayMs(error, attempt));
+        }
+    }
+    throw lastError;
 }
 
 /**
@@ -99,7 +138,7 @@ async function request(path, {query, body, method = 'GET', connection = saved()}
  * authentication, rate-limit and network failures.
  */
 const optionalRequest = async (path, options = {}) => {
-    try { return await request(path, options); }
+    try { return await requestWithRetry(path, options); }
     catch(error) {
         if([400, 404].includes(error.status)) return null;
         throw error;
@@ -133,6 +172,9 @@ function parseMap(map) {
     return points.filter(point => point !== null);
 }
 
+/** Stream and route downloads can be large; they get a longer timeout than list/profile calls. */
+const FULL_DATA_TIMEOUT_MS = 120000;
+
 /**
  * Fetch the full sensor streams and optional GPS route of one activity. Requested stream types
  * are limited to what the activity advertises in stream_types. Returns {streams, latlngs} with
@@ -141,8 +183,9 @@ function parseMap(map) {
 async function fetchFullActivityData(providerId, {types = [], wantMap = false, connection} = {}) {
     const id = encodeURIComponent(providerId);
     const [received, map] = await Promise.all([
-        types.length ? optionalRequest(`/activity/${id}/streams.json`, {connection, query: {types: types.join(',')}}) : null,
-        wantMap ? optionalRequest(`/activity/${id}/map`, {connection}) : null,
+        types.length ? optionalRequest(`/activity/${id}/streams.json`,
+            {connection, query: {types: types.join(',')}, timeout: FULL_DATA_TIMEOUT_MS}) : null,
+        wantMap ? optionalRequest(`/activity/${id}/map`, {connection, timeout: FULL_DATA_TIMEOUT_MS}) : null,
     ]);
     const streams = received ? parseStreams(received) : {};
     const latlngs = parseMap(map);
@@ -160,9 +203,11 @@ const FULL_SYNC_CONCURRENCY = 4;
  */
 async function syncFullActivityData(item, activity, connection) {
     const providerId = String(item.id);
-    const streamTypes = Array.isArray(item.stream_types) ? item.stream_types : [];
-    const types = ['time', 'watts', 'heartrate', 'cadence'].filter(type => streamTypes.includes(type));
-    const wantMap = streamTypes.includes('latlng');
+    // Missing stream_types means unknown, not empty: probe once for all sensor streams and the map.
+    const streamTypes = Array.isArray(item.stream_types) ? item.stream_types : null;
+    const types = streamTypes === null ? ['time', 'watts', 'heartrate', 'cadence']
+        : ['time', 'watts', 'heartrate', 'cadence'].filter(type => streamTypes.includes(type));
+    const wantMap = streamTypes === null ? true : streamTypes.includes('latlng');
     if(!types.length && !wantMap) return null;
     const {streams, latlngs} = await fetchFullActivityData(providerId, {types, wantMap, connection});
     try {
@@ -370,7 +415,7 @@ async function sync(service, onProgress = () => {}) {
     try {
         while(cursor <= through) {
             const newest = [addDays(cursor, 30), through].sort()[0];
-            const received = await request(`${athletePath(connection)}/activities`, {
+            const received = await requestWithRetry(`${athletePath(connection)}/activities`, {
                 connection, query: {oldest: cursor, newest},
             });
             if(!Array.isArray(received)) throw new Error('Intervals.icu returned an unexpected activity list.');
@@ -388,8 +433,10 @@ async function sync(service, onProgress = () => {}) {
                         `${item?.start_date || 'undated'} ${item?.name || item?.id || 'activity'}`].slice(-50);
                     continue;
                 }
-                const streamTypes = Array.isArray(item.stream_types) ? item.stream_types : [];
-                const hasSensorData = streamTypes.some(type => ['time', 'watts', 'heartrate', 'cadence', 'latlng'].includes(type));
+                // Missing stream_types means unknown: probe for full data instead of skipping it forever.
+                const streamTypes = Array.isArray(item.stream_types) ? item.stream_types : null;
+                const hasSensorData = streamTypes === null ||
+                    streamTypes.some(type => ['time', 'watts', 'heartrate', 'cadence', 'latlng'].includes(type));
                 const storedFull = hasSensorData ? await getActivityData(activity.id) : null;
                 const previous = service.data.activities.find(entry => entry.id === activity.id);
                 if(previous && previous.details?.analyzed === activity.details.analyzed &&
@@ -411,8 +458,13 @@ async function sync(service, onProgress = () => {}) {
                 raw.push(activity);
             }
             // Download full streams + GPS route (and store the route signature) a few at a time.
-            for(let i = 0; i < pendingFull.length; i += FULL_SYNC_CONCURRENCY) {
-                await Promise.all(pendingFull.slice(i, i + FULL_SYNC_CONCURRENCY).map(async ({item, activity}) => {
+            // A rate limit that survives the per-request retries pauses the batch and retries it at
+            // concurrency 1; after two such pauses the run aborts and resumes from nextDate later.
+            let concurrency = FULL_SYNC_CONCURRENCY;
+            let rateLimitPauses = 0;
+            for(let i = 0; i < pendingFull.length;) {
+                const slice = pendingFull.slice(i, i + concurrency);
+                const outcomes = await Promise.allSettled(slice.map(async ({item, activity}) => {
                     try {
                         const full = await syncFullActivityData(item, activity, connection);
                         if(!full) return;
@@ -427,6 +479,14 @@ async function sync(service, onProgress = () => {}) {
                             `${item?.start_date || 'undated'} ${item?.name || item?.id || 'activity'} (full data)`].slice(-50);
                     }
                 }));
+                const limited = outcomes.find(outcome =>
+                    outcome.status === 'rejected' && outcome.reason?.status === 429);
+                if(!limited) { i += slice.length; continue; }
+                rateLimitPauses++;
+                if(rateLimitPauses > 2) throw limited.reason;
+                concurrency = 1;
+                await sleep(Number.isFinite(limited.reason.retryAfterSeconds)
+                    ? limited.reason.retryAfterSeconds * 1000 : 60000);
             }
             checkConnection();
             await service.importActivities(raw);

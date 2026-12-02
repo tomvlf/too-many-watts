@@ -4,7 +4,6 @@
  * activities" (src/activity/route-signature.js). Matching reads the locally synced full activity
  * data (src/storage/activity-data.js); an activity that was never synced falls back to one
  * on-demand provider fetch. Rendering uses the html template, so provider names stay text.
- * See proposals/similar-activities/ for the design.
  */
 
 import { html } from '../html.js';
