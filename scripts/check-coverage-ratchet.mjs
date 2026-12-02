@@ -28,7 +28,12 @@ function parseLcov(text) {
     let current = null;
     for(const line of text.split('\n')) {
         if(line.startsWith('SF:')) {
-            const path = line.slice(3).replace(root + sep, '');
+            const rootPath = root.replaceAll('\\', '/');
+            const sourcePath = line.slice(3).replaceAll('\\', '/');
+            const prefix = `${rootPath.replace(/\/$/, '')}/`;
+            const path = sourcePath.toLowerCase().startsWith(prefix.toLowerCase())
+                ? sourcePath.slice(prefix.length)
+                : sourcePath.replace(/^\.\//, '');
             current = {lines: 0, hits: 0};
             files.set(path, current);
         } else if(line.startsWith('LF:') && current) {
@@ -44,9 +49,10 @@ function parseLcov(text) {
 
 const covered = parseLcov(readFileSync(lcovPath, 'utf8'));
 
-/** Whole-percent line coverage for a file; a file with no instrumented lines counts as 100%. */
+/** Whole-percent line coverage for a file; missing reports are distinct from real 100% coverage. */
 function linePercent(entry) {
-    if(!entry || entry.lines === 0) return 100;
+    if(!entry) return null;
+    if(entry.lines === 0) return 100;
     return entry.hits * 100 / entry.lines;
 }
 
@@ -54,15 +60,16 @@ const rows = [];
 const failures = [];
 for(const [file, floor] of Object.entries(floors)) {
     const percent = linePercent(covered.get(file));
-    const status = percent >= floor ? 'ok' : 'BELOW FLOOR';
+    const status = percent === null ? 'MISSING' : percent >= floor ? 'ok' : 'BELOW FLOOR';
     rows.push({file, percent, floor, status});
-    if(percent < floor) failures.push(file);
+    if(percent === null || percent < floor) failures.push(file);
 }
 
 const width = Math.max(...rows.map(row => row.file.length));
 console.log('Per-file line-coverage ratchet (floors from scripts/coverage-ratchet.json):');
 for(const row of rows) {
-    console.log(`  ${row.file.padEnd(width)}  ${row.percent.toFixed(2).padStart(6)}%  floor ${String(row.floor).padStart(3)}%  ${row.status}`);
+    const percent = row.percent === null ? 'missing' : `${row.percent.toFixed(2)}%`;
+    console.log(`  ${row.file.padEnd(width)}  ${percent.padStart(7)}  floor ${String(row.floor).padStart(3)}%  ${row.status}`);
 }
 
 if(failures.length) {

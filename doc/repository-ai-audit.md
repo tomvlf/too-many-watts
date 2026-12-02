@@ -191,7 +191,7 @@ dirty master.
 | `master` (uncommitted) | Agent ecosystem (`.github/agents/`, `.github/skills/`, `scripts/agent-route.mjs`) | Automatic agent/skill picking: `dispatcher` agent, `routing.json`, 11 domain skills, `npm run route` | open |
 | `master` (uncommitted) | Documentation (AGENTS.md routing table, `doc/`, CODEOWNERS, HANDOVER.md) | 2026-11-30 documentation audit fixes: retired-alias note, backup settings list, audit inventory/registry, test counts | open |
 | `feat/agentic-auto-pick` | Docs/governance (Agent Ecosystem, llms.txt, pointer files) | Auto agent/skill picking: dispatcher agent, `.github/agents/routing.json` + `npm run route` (`scripts/agent-route.mjs`), 11 domain skills, `test/agentic/routing.test.js` contract test | open |
-| `fix/failed-deploy` | Docker/CI | Reproduce and repair the failed master image-build gate without weakening release checks | open |
+| `fix/failed-deploy` | Docker/CI, testing | Repair the 2026-12-02 coverage failure, make the LCOV ratchet cross-platform, and record a [reliable-deployment proposal](../proposals/reliable-deployments/README.md) without weakening release checks | in progress |
 | `fix/design-review-fixes` | Styles, themes or mobile layout | P0–P2 interface fixes landed: focus-ring contrast and route-title ring, settings-head focus, mobile hero gap, scheme-aware theme-color, transition, image dimensions, touch action, text wrapping and eyebrow case | in progress |
 | `fix/design-review-fixes` | Training calendar and activity history | Calendar revamp proposal: 6 standalone HTML prototypes + jsdom validation script — record in [proposals/calendar-revamp](../proposals/calendar-revamp/README.md) | in progress |
 

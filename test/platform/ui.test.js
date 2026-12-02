@@ -17,7 +17,8 @@ import { normalizeActivity } from '../../src/coaching/normalizer.js';
 import { models } from '../../src/models/models.js';
 import { idb } from '../../src/storage/idb.js';
 import { getAllSegments, removeSegment, updateSegment } from '../../src/storage/segments.js';
-import { runAutomaticSegmentDiscovery } from '../../src/storage/segment-discovery.js';
+import { dismissSegmentSuggestion, runAutomaticSegmentDiscovery,
+    setAutomaticSegmentDiscovery } from '../../src/storage/segment-discovery.js';
 import { profile as coachingProfile } from '../coaching/fixtures.js';
 import { today } from '../../src/platform/format.js';
 
@@ -551,12 +552,25 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     intervals.status.mockReturnValue({configured: true, connected: true, status: 'connected'});
     intervals.sync.mockResolvedValue();
     await go('settings');
+    const automaticSegments = root.querySelector('#segment-auto-discovery');
+    automaticSegments.checked = false;
+    automaticSegments.dispatchEvent(new Event('change', {bubbles: true}));
+    expect(setAutomaticSegmentDiscovery).toHaveBeenCalledWith(false);
+    expect(root.querySelector('#platform-message').textContent).toContain('Existing segments are unchanged');
+    setAutomaticSegmentDiscovery.mockImplementationOnce(() => {
+        throw new Error('Storage is unavailable.');
+    });
+    automaticSegments.checked = true;
+    automaticSegments.dispatchEvent(new Event('change', {bubbles: true}));
+    expect(root.querySelector('#platform-message').getAttribute('role')).toBe('alert');
+    expect(root.querySelector('#platform-message').textContent).toContain('Storage is unavailable');
     root.querySelector('[data-action="sync"]').click();
     await settle();
     expect(intervals.sync).toHaveBeenCalledWith(service, expect.any(Function));
     expect(runAutomaticSegmentDiscovery).toHaveBeenCalled();
     expect(root.querySelector('#platform-message').textContent).toContain('Local Coach and training plan are up to date');
     intervals.resync.mockResolvedValue();
+    runAutomaticSegmentDiscovery.mockRejectedValueOnce(new Error('Local segment cache could not be updated.'));
     root.querySelector('#intervals-resync-oldest').value = '2026-01-01';
     root.querySelector('#intervals-resync-newest').value = '2026-01-31';
     root.querySelector('[data-action="intervals-resync"]').click();
@@ -564,6 +578,8 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(intervals.resync).toHaveBeenCalledWith(service, {
         oldest: '2026-01-01', newest: '2026-01-31', forceFullData: false,
     }, expect.any(Function));
+    expect(root.querySelector('#platform-message').getAttribute('role')).toBe('alert');
+    expect(root.querySelector('#platform-message').textContent).toContain('Local segment cache could not be updated');
     let finishSync;
     intervals.sync.mockImplementationOnce(() => new Promise(resolve => { finishSync = resolve; }));
     root.querySelector('[data-action="sync"]').click();
@@ -787,6 +803,35 @@ test('segments route applies and resets filters and supports keyboard-focusable 
         onProgress: expect.any(Function),
     }));
     expect(root.querySelector('#platform-message').textContent).toContain('1 segments created');
+
+    runAutomaticSegmentDiscovery.mockRejectedValueOnce(new Error('Automatic segment scan failed.'));
+    root.querySelector('[data-action="segment-discover"]').click();
+    await settle();
+    expect(root.querySelector('#platform-message').getAttribute('role')).toBe('alert');
+    expect(root.querySelector('#platform-message').textContent).toContain('Automatic segment scan failed');
+
+    const dismiss = document.createElement('button');
+    dismiss.dataset.action = 'segment-suggestion-dismiss';
+    dismiss.dataset.segmentFingerprint = 'fingerprint-1';
+    root.querySelector('#segments-panel').append(dismiss);
+    dismiss.click();
+    await settle();
+    expect(dismissSegmentSuggestion).toHaveBeenCalledWith('fingerprint-1');
+
+    let discoverySignal;
+    let cancelDiscovery;
+    runAutomaticSegmentDiscovery.mockImplementationOnce((_, options) => {
+        discoverySignal = options.signal;
+        options.onProgress({phase: 'matching', activities: 2});
+        return new Promise((resolve, reject) => { cancelDiscovery = reject; });
+    });
+    root.querySelector('[data-action="segment-discover"]').click();
+    await settle();
+    root.querySelector('[data-action="segment-discover-cancel"]').click();
+    expect(discoverySignal.aborted).toBe(true);
+    cancelDiscovery(new Error('Discovery cancelled.'));
+    await settle();
+    expect(root.querySelector('#platform-message').getAttribute('role')).toBe('alert');
 
     const search = root.querySelector('#segment-search');
     search.value = 'Zulu';

@@ -50,6 +50,18 @@ test('segmentMetrics measures polyline distance and reports gradient as unavaila
     expect(segmentMetrics({latlngs: []}).distanceMeters).toBe(0);
 });
 
+test('segmentMetrics calculates gradients from an aligned altitude stream', () => {
+    const segment = mkSegment('s1', 'Climb');
+    segment.altitude = segment.latlngs.map((_, index) => 100 + index * 2);
+    const metrics = segmentMetrics(segment);
+    expect(metrics.averageGradientPct).toBeGreaterThan(3);
+    expect(metrics.averageGradientPct).toBeLessThan(4);
+    expect(metrics.maxGradientPct).toBeCloseTo(metrics.averageGradientPct, 5);
+    expect(segmentMetrics({...segment, altitude: [100]})).toMatchObject({
+        averageGradientPct: null, maxGradientPct: null,
+    });
+});
+
 test('segmentRows joins metrics with efforts, best and last effort day', () => {
     const rows = segmentRows(segments, activities);
     expect(rows).toHaveLength(2);
