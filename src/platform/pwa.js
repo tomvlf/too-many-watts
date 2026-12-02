@@ -23,7 +23,13 @@ export async function registerPwa() {
         if(worker) {
             worker.postMessage({
                 type: 'CACHE_ASSETS',
-                urls: performance.getEntriesByType('resource').map(entry => entry.name),
+                urls: performance.getEntriesByType('resource').map(entry => entry.name).filter(value => {
+                    try {
+                        const url = new URL(value);
+                        return (url.protocol === 'https:' || url.protocol === 'http:') &&
+                            url.origin === window.location.origin;
+                    } catch { return false; }
+                }),
             });
         }
     } catch(error) {

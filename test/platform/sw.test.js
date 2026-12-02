@@ -17,12 +17,12 @@ import { runInNewContext } from 'node:vm';
  * Load the actual worker source into a fresh context, capture its event handlers and return the
  * fake cache/network methods so each scenario can control success or failure.
  */
-function worker() {
+function worker(origin = 'https://cycling.example') {
     const handlers = {};
     const cache = {addAll: jest.fn().mockResolvedValue(), match: jest.fn().mockResolvedValue(null),
         add: jest.fn().mockResolvedValue(), put: jest.fn().mockResolvedValue()};
     const context = {
-        self: {location: {origin: 'https://cycling.example'}, clients: {claim: jest.fn().mockResolvedValue()},
+        self: {location: {origin}, clients: {claim: jest.fn().mockResolvedValue()},
             addEventListener: (event, handler) => { handlers[event] = handler; }},
         caches: {open: jest.fn().mockResolvedValue(cache), match: jest.fn().mockResolvedValue(null)},
         fetch: jest.fn(), URL, Response, console: {warn: jest.fn()},
@@ -101,6 +101,34 @@ test('PWA cache warming excludes API credentials, external URLs and invalid requ
     await work;
     expect(w.cache.add).toHaveBeenCalledTimes(1);
     expect(w.cache.add).toHaveBeenCalledWith('https://cycling.example/engine.hash.js');
+});
+
+test('PWA cache warming ignores file:// URLs on an opaque origin and reports no cache error', async () => {
+
+    // On a file:// page every origin reads "null", so the protocol check must keep local files out.
+    const w = worker('null');
+    const posted = jest.fn();
+    let work;
+    w.handlers.message({data: {type: 'CACHE_ASSETS', urls: [
+        'file:///c%3A/Users/tvan/mistral/too-many-watts/app.hash.js',
+        'file:///c%3A/Users/tvan/mistral/too-many-watts/proposals/ride-screen-prototypes/index.html',
+        'file:///c%3A/Users/tvan/mistral/too-many-watts/style.hash.css',
+    ]}, source: {postMessage: posted}, waitUntil: promise => { work = promise; }});
+    await work;
+    expect(w.cache.add).not.toHaveBeenCalled();
+    expect(posted).not.toHaveBeenCalledWith({type: 'CACHE_ERROR'});
+});
+
+test('PWA install manifest drops file:// and cross-origin entries before precaching', async () => {
+
+    const w = worker();
+    w.fetch.mockResolvedValue(new Response(JSON.stringify({assets: [
+        '/', '/app.hash.js', 'file:///c%3A/Users/tvan/proposals/index.html', '//evil.example/x.js',
+    ]})));
+    let work;
+    w.handlers.install({waitUntil: promise => { work = promise; }});
+    await work;
+    expect(w.cache.addAll).toHaveBeenCalledWith(['/', '/app.hash.js']);
 });
 
 test.each(['navigate', undefined])('cache quota failures do not break a valid network response (%s)', async mode => {

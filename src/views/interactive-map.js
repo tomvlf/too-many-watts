@@ -1,9 +1,8 @@
 /**
- * interactive-map.js: opt-in interactive Leaflet map for recorded GPS routes, ported from
- * Dreeve's `data-leaflet` contract (see proposals/dreeve-maps-compatibility and
- * proposals/optional-leaflet-map). Leaflet is a dynamic import, so neither the library nor
- * its CSS reach the browser unless a map is actually mounted; with an empty tile URL the map
- * makes zero network requests.
+ * interactive-map.js: opt-in interactive Leaflet map for recorded GPS routes, using a
+ * `data-leaflet` contract. Leaflet is a dynamic import, so neither the library nor its CSS
+ * reach the browser unless a map is actually mounted; with an empty tile URL the map makes
+ * zero network requests.
  *
  * Invariants this module must keep:
  * - Trusted Types: production CSP allows only the `too-many-watts` policy, and stock Leaflet

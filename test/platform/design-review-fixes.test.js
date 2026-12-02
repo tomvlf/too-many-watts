@@ -1,7 +1,7 @@
 /**
- * Contract tests for the design-review fixes (proposals/design-review): focus-ring
- * contrast and the programmatic-focus ring on the route title, the settings-head focus
- * indicator, the mobile hero flex gap, scheme-aware browser chrome, and the remaining
+ * Contract tests for focus-ring contrast and the programmatic-focus ring on the route title,
+ * the settings-head focus indicator, the mobile hero flex gap, scheme-aware browser chrome,
+ * and the remaining
  * web-interface-guideline items (transition: all, img dimensions, touch-action,
  * text-wrap). Source-level assertions, same style as branding.test.js.
  */

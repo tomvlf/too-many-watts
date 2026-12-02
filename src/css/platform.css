@@ -1097,7 +1097,7 @@ body.mobile-app[data-route="devices"] #legacy-slot .device-card--cont { padding:
 }
 @media (prefers-reduced-motion: reduce) { #platform *, #legacy-slot * { animation: none !important; transition: none !important; } }
 
-/* Similar efforts (proposals/similar-activities): matched same-route activities list + overlay. */
+/* Similar efforts: matched same-route activities list + overlay. */
 #platform .activity-similar-panel { margin-top: 12px; }
 #platform .similar-efforts { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--platform-border); border-radius: 10px; background: var(--platform-surface); }
 #platform .similar-efforts--head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

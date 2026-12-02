@@ -8,7 +8,6 @@
  * Input is raw [lat, lng] pairs (what the Intervals.icu /activity/{id}/map endpoint returns),
  * not an encoded polyline, so the checksum hashes the quantized latlngs instead. All
  * functions are pure calculations: they never read storage or touch the network.
- * See proposals/similar-activities/ for the design and the validated reference port.
  */
 
 export const GRID = Object.freeze({

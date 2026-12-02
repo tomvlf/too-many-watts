@@ -20,8 +20,6 @@ Modified files vs `cba1629` (see `git diff`):
   the fixed overlay to a ~29px sliver)
 - `doc/repository-ai-audit.md` (registry row updated to "fix landed")
 - `HANDOVER.md` (this file)
-- `proposals/menu-horizontal-scrollbar/` (README status/results, probe path fix,
-  refreshed `probe-output.log` + `menu-*.png`, new `menu-preboot-*.png` + `more-open-*.png`)
 
 ## Done in this session
 
@@ -52,10 +50,7 @@ Modified files vs `cba1629` (see `git diff`):
 ## Done: horizontal scrollbar sometimes visible in the menu
 
 User screenshot showed a menu bar with a "Settings" row and a native horizontal
-scrollbar. Investigation + fix artifacts live in `proposals/menu-horizontal-scrollbar/`
-(README with findings and post-fix results, re-runnable `probe-menu.cjs`,
-`probe-output.log`, `menu-*.png` screenshots) — per repo convention these are NOT
-only in `/tmp`.
+scrollbar.
 
 Pre-fix probe findings (dist served on 127.0.0.1:4174, widths 320/390/700 mobile,
 701 desktop, route `#/settings`):
@@ -85,14 +80,13 @@ Fix landed in `src/css/platform.css` (uncommitted on `master`):
    stay touch-scrollable) but the scrollbar is hidden: `scrollbar-width: none` +
    `::-webkit-scrollbar { display: none }` (pattern from `cyberpunk.css`).
 
-Post-fix probe (re-run after `npm run build`, output in
-`proposals/menu-horizontal-scrollbar/probe-output.log`):
+Post-fix probe (re-run after `npm run build`):
 
 - Mobile 320/390/700: `.sidebar` clientW 298/368/678 (= `innerWidth - 22`: 10px gap
   + 1px border per side; was stuck at 246), `hOverflow: false` on sidebar, nav, tab
   and more-menu panel (also with the More menu open), `overflow-x: clip` computed.
 - 701 desktop: no horizontal overflow. Page never overflowed at any width.
-- Pre-boot fallback (`.mobile-app` removed at ≤700px, `menu-preboot-*.png`):
+- Pre-boot fallback (`.mobile-app` removed at ≤700px):
   nav computes `scrollbar-width: none`, `overflow-x: auto / overflow-y: hidden`,
   no classic scrollbar can render.
 - `probe-menu.cjs` repo-root path fixed (was `'..','..','..'` — one level too
@@ -114,17 +108,12 @@ Fix in `src/platform/ui.js`: `#more-menu` is now a direct child of `#platform`
 (after `</aside>`), built by a `moreMenu()` template and synced in the resize
 handler; CSS selectors `.sidebar .more-menu a…` → `.more-menu a…` in platform.css
 and cyberpunk.css. After fix: overlay covers the viewport above the tab bar
-(`h = 800 − 75`), panel fully visible (`scrollHeight == clientHeight`), screenshots
-`proposals/menu-horizontal-scrollbar/more-open-*.png`. Focused suites
+(`h = 800 − 75`), panel fully visible (`scrollHeight == clientHeight`). Focused suites
 (mobile, ui, branding, events) pass; full suite unchanged (1194 pass, same 1
-pre-existing failure). Details in `proposals/menu-horizontal-scrollbar/README.md`.
+pre-existing failure).
 
 ## How to reproduce / verify
 
-- Build + probe the menu:
-  `npm run build` then `node proposals/menu-horizontal-scrollbar/probe-menu.cjs`
-  (serves `dist/` itself on 127.0.0.1:4174, writes screenshots + `probe-output.log`
-  next to the script).
 - Focused tests: `npm test -- --runInBand test/platform/mobile.test.js
   test/platform/branding.test.js test/coaching/microcycle-review-ui.test.js`
 - Full: `npm test -- --runInBand`; production build: `npm run build`.
@@ -138,8 +127,6 @@ pre-existing failure). Details in `proposals/menu-horizontal-scrollbar/README.md
 - Never commit, push, open a PR, or publish unless explicitly asked.
 - Register in-flight work in the "In-Flight Work Registry" in
   `doc/repository-ai-audit.md` (row for this branch/UI work already added).
-- Investigation/proposal artifacts belong in `proposals/<topic>/`, not only in
-  `/tmp` or a scratchpad — done for the scrollbar probe.
 - New `xf` event names must be registered in `src/state/events.js`
   (`test/state/events.test.js` enforces).
 - After `npm run test:coverage`, `npm run check:ratchet` enforces per-file coverage
@@ -150,8 +137,7 @@ pre-existing failure). Details in `proposals/menu-horizontal-scrollbar/README.md
 - `node_modules` was reinstalled this session (`npm ci --ignore-scripts --no-audit
   --no-fund`) and Playwright Chromium installed (`npx playwright install chromium`)
   — both were missing after the fresh checkout.
-- Scratch file from this session: `probe-preboot.cjs` in the OS temp dir (one-off
-  pre-boot nav probe; its screenshots were saved into `proposals/menu-horizontal-scrollbar/`).
+- Scratch file from this session: `probe-preboot.cjs` in the OS temp dir.
 - No dev server is left running; ports 4174/4175 were freed by the probes.
 - `dist/` is current with the uncommitted source changes (built after the edits).
 - Known pre-existing failure (not caused by this work, verified via `git stash` on

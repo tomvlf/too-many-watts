@@ -3146,7 +3146,7 @@ body.mobile-app[data-route="settings"] #platform .settings-group .mobile-details
     body[data-route="settings"] #platform .settings-foot > button { flex: 1 1 auto; }
 }
 
-/* Similar efforts (proposals/similar-activities): theme colors for the matched-routes overlay. */
+/* Similar efforts: theme colors for the matched-routes overlay. */
 #platform .similar-efforts { background: var(--tmw-card); }
 #platform .similar-efforts--routes svg { background: var(--tmw-card-soft); }
 #platform .similar-efforts--routes path { stroke: var(--tmw-blue); }

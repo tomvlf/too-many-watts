@@ -15,6 +15,10 @@ const KEY = 'too-many-watts-intervals-v1';
  */
 const response = (data, status = 200) => ({ok: status === 200, status,
     headers: {get: () => null}, json: async () => data});
+
+/** A 429 response whose Retry-After asks for no wait, so retry tests do not actually sleep. */
+const rateLimited = () => ({ok: false, status: 429,
+    headers: {get: name => name === 'Retry-After' ? '0' : null}, json: async () => ({})});
 const stored = () => JSON.parse(localStorage.getItem(KEY));
 /**
  * Store a fictional existing connection so a scenario can start at the request/import stage without
@@ -132,7 +136,9 @@ test('history imports all sports into local coaching and resumes a failed date b
     });
     fetch.mockResolvedValueOnce(response([{
         id: 'run-1', name: 'Run', start_date: `${oldest}T09:00:00Z`, type: 'Run', moving_time: 600,
-    }])).mockResolvedValueOnce(response({}, 429));
+        stream_types: [],
+    }])).mockResolvedValueOnce(rateLimited()).mockResolvedValueOnce(rateLimited())
+        .mockResolvedValueOnce(rateLimited());
     await expect(intervals.sync(service)).rejects.toThrow('rate limit');
     const cursor = stored().nextDate;
     expect(cursor).not.toBeNull();
@@ -149,6 +155,86 @@ test('history imports all sports into local coaching and resumes a failed date b
     expect(stored().nextDate).toBeNull();
     expect(intervals.status().status).toBe('connected');
     expect(stored().lastSuccess).toBeTruthy();
+});
+
+test('a rate-limited batch request is retried and the import completes', async () => {
+
+    const today = new Date().toISOString().slice(0, 10);
+    const oldest = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+    seed(oldest);
+    const values = new Map();
+    const service = new CoachingService({
+        getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+    });
+    fetch.mockResolvedValueOnce(rateLimited())
+        .mockResolvedValueOnce(response([{
+            id: 'ride-1', name: 'Ride', start_date: `${today}T09:00:00Z`, type: 'Ride',
+            moving_time: 600, stream_types: [],
+        }]));
+    expect(await intervals.sync(service)).toEqual(expect.objectContaining({status: 'connected'}));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(service.data.activities).toHaveLength(1);
+});
+
+test('zone-less start dates and recording-time-only durations are imported, not skipped', async () => {
+
+    const today = new Date().toISOString().slice(0, 10);
+    seed(new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10));
+    const values = new Map();
+    const service = new CoachingService({
+        getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+    });
+    fetch.mockResolvedValueOnce(response([{
+        id: 'paused-1', name: 'Paused ride', start_date: `${today}T09:00:00`, type: 'Ride',
+        icu_recording_time: 600, stream_types: [],
+    }]));
+    await intervals.sync(service);
+    const activity = service.data.activities[0];
+    expect(activity.duration).toBe(600);
+    expect(activity.start).toBe(new Date(`${today}T09:00:00Z`).toISOString());
+    expect(stored().skipped ?? []).toEqual([]);
+});
+
+test('missing stream_types still probes streams and map once instead of skipping full data', async () => {
+
+    const today = new Date().toISOString().slice(0, 10);
+    seed(new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10));
+    const values = new Map();
+    const service = new CoachingService({
+        getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+    });
+    fetch.mockResolvedValueOnce(response([{
+        id: 'ride-7', name: 'Ride', start_date: `${today}T09:00:00Z`, type: 'Ride', moving_time: 600,
+    }]))
+        .mockResolvedValueOnce(response([{type: 'watts', data: [10, 20, 30]}]))
+        .mockResolvedValueOnce(response({}, 404));
+    await intervals.sync(service);
+    const probe = new URL(fetch.mock.calls[1][0]);
+    expect(probe.pathname).toBe('/api/v1/activity/ride-7/streams.json');
+    expect(probe.searchParams.get('types')).toBe('time,watts,heartrate,cadence');
+    expect(new URL(fetch.mock.calls[2][0]).pathname).toBe('/api/v1/activity/ride-7/map');
+    expect(service.data.activities[0].powerProfile).toEqual([10, 20, 30]);
+});
+
+test('a sustained rate limit pauses the full-data batch and retries it at lower concurrency', async () => {
+
+    const today = new Date().toISOString().slice(0, 10);
+    seed(new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10));
+    const values = new Map();
+    const service = new CoachingService({
+        getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+    });
+    fetch.mockResolvedValueOnce(response([{
+        id: 'ride-8', name: 'Ride', start_date: `${today}T09:00:00Z`, type: 'Ride',
+        moving_time: 600, stream_types: ['watts'],
+    }]))
+        // Three attempts exhaust the per-request retries, then the batch pauses and retries once.
+        .mockResolvedValueOnce(rateLimited()).mockResolvedValueOnce(rateLimited())
+        .mockResolvedValueOnce(rateLimited())
+        .mockResolvedValueOnce(response([{type: 'watts', data: [5, 6, 7]}]));
+    expect(await intervals.sync(service)).toEqual(expect.objectContaining({status: 'connected'}));
+    expect(service.data.activities[0].powerProfile).toEqual([5, 6, 7]);
+    expect(intervals.status().status).toBe('connected');
 });
 
 test('route and measurement requests use the provider and reject invalid streams', async () => {
