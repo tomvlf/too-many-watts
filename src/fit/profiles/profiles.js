@@ -69,11 +69,6 @@ function Profiles(args = {}) {
         return types.mesg_num.values[name] ?? 0xFFFF;
     }
 
-    // String -> GlobalFieldDefinition{}
-    function fieldNameToField(fieldName) {
-        return fields[fieldName];
-    }
-
     function fieldNameToNumber(messageName, fieldName) {
         return messages[messageName].fields[fieldName];
     }
@@ -101,23 +96,13 @@ function Profiles(args = {}) {
         messageNameToNumber,
 
         numberToField,
-        fieldNameToField,
-        fieldNameToNumber,
+            fieldNameToNumber,
         fieldNameToSize,
         fieldNameToBaseType,
         baseTypeToSize,
     });
 }
 
-
-// Unused indexing helper: store each source item under two keys, both pointing to the same object.
-function toDualKeyMap(source, first_key, second_key) {
-    return source.reduce(function (acc, sourceItem) {
-        acc.set(sourceItem[first_key], sourceItem);
-        acc.set(sourceItem[second_key], sourceItem);
-        return acc;
-    }, new Map());
-}
 
 const profiles = Profiles();
 

@@ -20,14 +20,6 @@ function applyDefinition(field, value) {
     return (_value / _resolution) + (_offset / _resolution);
 }
 
-// Unused reverse-conversion helper retained alongside the page definitions.
-function removeDefinition(field, value) {
-    const _value = value ?? field.default;
-    const _resolution = field.resolution ?? 1;
-    const _offset = field.offset ?? 0;
-    return (_value - (_offset * _resolution)) * _resolution;
-}
-
 // Basic resistance percent encoded in half-percent steps.
 function DataPage48() {
     // Data Page 48 (0x30) – Basic Resistance

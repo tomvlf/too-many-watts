@@ -4,9 +4,6 @@
  * memory; creating one does not itself save it to disk.
  */
 
-//
-// File Handler
-//
 import { dateToDashString } from './utils.js';
 
 // Reject files that would force the tab to parse unbounded text or bytes.
@@ -67,9 +64,6 @@ class FileHandler {
                 return reject(reader.error);
             };
         });
-    }
-    unsupporedFormat() {
-        console.warn(`.fit workout files and other binary formats are not yet supported!`);
     }
     /**
      * Choose text or binary reading from the file extension; this only reads bytes/text, not the

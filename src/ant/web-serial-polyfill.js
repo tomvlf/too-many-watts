@@ -18,16 +18,6 @@
 
 import { print } from '../functions.js';
 
-// export enum SerialPolyfillProtocol {
-//     UsbCdcAcm,
-// }
-
-// export interface SerialPolyfillOptions {
-//     protocol?: SerialPolyfillProtocol;
-//     usbControlInterfaceClass?: number;
-//     usbTransferInterfaceClass?: number;
-// }
-
 const kSetLineCoding = 0x20;
 const kSetControlLineState = 0x22;
 const kSendBreak = 0x23;
@@ -499,79 +489,4 @@ class SerialPort {
     }
 }
 
-/** implementation of the global navigator.serial object */
-class Serial {
-    /**
-    * Requests permission to access a new port.
-    *
-    * @param {SerialPortRequestOptions} options
-    * @param {SerialPolyfillOptions} polyfillOptions
-    * @return {Promise<SerialPort>}
-    */
-    async requestPort(options, polyfillOptions) {
-        polyfillOptions = {...kDefaultPolyfillOptions, ...polyfillOptions};
-
-        const usbFilters = [];
-
-        if(options && options.filters) {
-            for (const filter of options.filters) {
-
-                const usbFilter = {
-                    classCode: polyfillOptions.usbControlInterfaceClass,
-                };
-
-                if(filter.usbVendorId !== undefined) {
-                    usbFilter.vendorId = filter.usbVendorId;
-                }
-
-                if(filter.usbProductId !== undefined) {
-                    usbFilter.productId = filter.usbProductId;
-                }
-
-                usbFilters.push(usbFilter);
-            }
-        }
-
-        if(usbFilters.length === 0) {
-            // usbFilters.push({classCode: polyfillOptions.usbControlInterfaceClass});
-        }
-
-        const device = await navigator.usb.requestDevice({'filters': usbFilters});
-        const port = new SerialPort(device, polyfillOptions);
-
-        return port;
-    }
-
-    /**
-    * Get the set of currently available ports.
-    *
-    * @param {SerialPolyfillOptions} polyfillOptions Polyfill configuration that
-    * should be applied to these ports.
-    * @return {Promise<SerialPort[]>} a promise that is resolved with a list of
-    * ports.
-    */
-    async getPorts(polyfillOptions) {
-
-        polyfillOptions = {...kDefaultPolyfillOptions, ...polyfillOptions};
-
-        const devices = await navigator.usb.getDevices();
-        const ports = [];
-
-        devices.forEach((device) => {
-            try {
-                const port = new SerialPort(device, polyfillOptions);
-                ports.push(port);
-            } catch (e) {
-            // Skip unrecognized port.
-            }
-        });
-
-        return ports;
-    }
-}
-
-
-/* an object to be used for starting the serial workflow */
-const serialPolyfill = new Serial();
-
-export { SerialPort, serialPolyfill };
+export { SerialPort };

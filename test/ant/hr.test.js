@@ -5,8 +5,7 @@
  * are built in memory; a physical heart-rate strap is not involved.
  */
 
-import { equals, dataviewToArray, nthBitToBool, xor } from '../../src/functions.js';
-import { ids, events, channelTypes, values, keys } from '../../src/ant/constants.js';
+import { dataviewToArray } from '../../src/functions.js';
 import { hr, HRDataPage } from '../../src/ant/hr.js';
 
 global.console = {

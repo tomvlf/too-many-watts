@@ -11,12 +11,6 @@ const TimerStatus = {
     resumed: 'resumed',
 };
 
-const TimerAction = {
-    start: 'start',
-    stop: 'stop',
-    pause: 'pause',
-};
-
 const EventType = {
     start: 'start',
     stop: 'stop',
@@ -24,7 +18,6 @@ const EventType = {
 
 export {
     TimerStatus,
-    TimerAction,
     EventType,
 };
 

@@ -41,8 +41,6 @@ function Course() {
     function isCourse() {
         return exists(course?.points);
     }
-    function restore() {
-    }
     function onCourseIndex(courseIndex) {
         print.log(`:course :index ${courseIndex}`);
         index = courseIndex;
@@ -132,9 +130,6 @@ function Course() {
         // setWorkout
         setCourse(course);
         setSegment(index);
-        // r = indexToR(index);
-        // slope = indexToSlope(index);
-
         xf.dispatch(`ui:slope-target-set`, slope);
         xf.dispatch(`ui:mode-set`, ControlMode.sim);
         print.log(`start a course ...`);
@@ -153,47 +148,10 @@ function Course() {
         segmentStart = segment.distance ?? distance;
     }
     /**
-     * The segment lookup helpers read the simplified route rather than recomputing slopes from
-     * every detailed map point.
+     * Read the simplified route segment at the given index for trainer control.
      */
-    function indexToSlope(index) {
-        return course.pointsSimplified[index].slope;
-    }
-    function indexToR(index) {
-        return course.pointsSimplified[index].r;
-    }
     function indexToSegment(index) {
         return course.pointsSimplified[index];
     }
 
-    Object.freeze({
-        start,
-    });
 }
-
-// r = 12;
-// slope = -0.4819;
-// distance = 7429;
-
-//  0: -1.2,    453, 0,
-//  1: -0.4, 	   94, 454,
-//  2:  1.2,    104, 548,
-//  3:  0.447, 1072, 652,
-//  4:  0.133,  299, 1724,
-//  5:  0.9,    564, 2023,
-//  6:  0.57,  1087, 2587,
-//  7:  0.0,    823, 3674,
-//  8: -0.7, 	  680, 4497,
-//  9: -0.46,	  649, 5177,
-// 10: -0.15,   390, 5826,
-// 11:  0.0,   1213, 6216,
-// 12: -0.4,     83, 7413,
-// 13: -3.9,     56, 7512,
-// 14: -1.0, 	  220, 7568,
-// 15:  0,        0, 7788,
-
-// 1:10, 0.4, 3, ~800
-
-const course = Course();
-
-export { course };

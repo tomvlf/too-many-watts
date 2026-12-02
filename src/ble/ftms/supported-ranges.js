@@ -12,16 +12,6 @@
 
 import { existance }  from '../../functions.js';
 
-// Older, unexported direct reader for the same three raw resistance-range numbers.
-function supportedResistanceLevelRange(dataview) {
-    // (0x) 00-00-E8-03-01-00
-    let min = dataview.getUint16(0, dataview, true);
-    let max = dataview.getUint16(2, dataview, true);
-    let inc = dataview.getUint16(4, dataview, true);
-
-    return { min, max, inc };
-}
-
 // Pack/read the trainer's power limits and increment without enforcing them on later commands.
 function PowerRange() {
     const length = 6;

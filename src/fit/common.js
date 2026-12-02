@@ -99,9 +99,6 @@ function FitString() {
         return equals(base_type, 7);
     }
 
-    function encode() {
-    }
-
     // {size: Int}, DataView, Int, Bool, -> String
     function decode(field, dataview, i = 0, architecture) {
         return getStringView(field.size, dataview, i, architecture);
@@ -109,7 +106,6 @@ function FitString() {
 
     return Object.freeze({
         isString,
-        encode,
         decode,
     });
 }
@@ -164,11 +160,6 @@ function FitTimestamp() {
 
 // Scale ordinary numeric fields while preserving an explicitly supplied "invalid/missing" marker.
 function FitNumber() {
-    // Reserved type-detection entry point; callers must not rely on it because it throws.
-    function isNumber() {
-        throw `Not implemented!`;
-    }
-
     // Store (measurement + offset) × scale; absent measurements become zero.
     function apply(scale, offset, value, invalid) {
         if(invalid !== undefined && value === invalid) return value;
@@ -207,7 +198,6 @@ function FitNumber() {
     }
 
     return Object.freeze({
-        isNumber,
         apply,
         remove,
         encode,

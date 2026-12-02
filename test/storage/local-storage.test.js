@@ -10,36 +10,8 @@
 
 import { LocalStorageItem } from '../../src/storage/local-storage.js';
 
-/**
- * Minimal historical storage stand-in backed by an object. Its familiar
- * clear/getItem/setItem/removeItem methods mirror the interface, not every browser-storage edge
- * case.
- */
-class LocalStorageMock {
-    constructor() {
-        this.store = {};
-    }
-
-    clear() {
-        this.store = {};
-    }
-
-    getItem(key) {
-        return this.store[key] || null;
-    }
-
-    setItem(key, value) {
-        this.store[key] = String(value);
-    }
-
-    removeItem(key) {
-        delete this.store[key];
-    }
-}
-
 describe('LocalStorageItem', () => {
 
-    // global.localStorage = new LocalStorageMock();
 
     global.console = {
         log: jest.fn(),
@@ -58,7 +30,6 @@ describe('LocalStorageItem', () => {
         let resSet = await ftp.set(250);
 
         expect(resSet).toStrictEqual(250);
-        // expect(resSet).toStrictEqual({key: 'ftp', value: 250});
     });
 
     test('get', async () => {
@@ -99,14 +70,8 @@ describe('LocalStorageItem', () => {
         let resSet = await ftp.set(0);
 
         expect(resSet).toStrictEqual(200);
-        // expect(resSet).toStrictEqual({key: 'ftp', value: 200});
     });
 });
 
 
 
-// describe('', () => {
-//     test('', () => {
-//         expect().toBe();
-//     });
-// });

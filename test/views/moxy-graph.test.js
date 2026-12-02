@@ -12,7 +12,6 @@
  * @jest-environment jsdom
  */
 
-import { first, last, xf } from '../../src/functions.js';
 import { MoxyGraph } from '../../src/views/moxy-graph.js';
 
 // Supply all four required SVG lines before mounting, which runs the graph's setup hook.
@@ -454,7 +453,6 @@ describe('Fill - Shift - Shrink - Fill - Shift', () => {
         moxy.onElapsed();
 
         expect(moxy.x).toBe(8);
-        // expect(moxy.path.power).toStrictEqual(power3.slice(0, 16));
         expect(moxy.path.power[0]).toStrictEqual(power3[0]);
         expect(moxy.path.power[1]).toStrictEqual(power3[1]);
         expect(moxy.path.power[2]).toStrictEqual(power3[2]);

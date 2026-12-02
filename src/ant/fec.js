@@ -104,18 +104,6 @@ function DataPage50() {
     // Data Page 50 (0x32) – Wind Resistance
     const number = 50;
 
-    let values = {
-        frontalArea: {
-            mtb: 0.57, commuter: 0.55, roadTouring: 0.40, roadRacing: 0.36,
-        },
-        drag: {
-            mtb: 1.20, commuter: 1.15, roadTouring: 1.0, roadRacing: 0.88,
-        },
-        airDensity: {
-            sea15deg: 1.275,
-        },
-    };
-
     const definitions = {
         windResistance: {
             resolution: 0.01, unit: 'kg/m', min: 0, max: 1.86, invalid: 0xFF, default: 0.51
@@ -130,15 +118,6 @@ function DataPage50() {
 
     const data   = DataPage({definitions});
     const length = data.length;
-
-    // Multiply frontal area (m²), drag factor and air density (kg/m³) to obtain kg/m.
-    function calcWindRasistance(args = {}) {
-        // WindResistanceCoefficient = FrontalSurfaceArea * DragCoefficient * AirDensity
-        const frontalArea = existance(args.frontalArea, values.frontalArea.roadTouring);
-        const drag        = existance(args.drag, values.drag.roadTouring);
-        const airDensity  = existance(args.airDensity, values.airDensity.roadTouring);
-        return frontalArea * drag * airDensity;
-    }
 
     // 0x0000 -127 | 0x7F (127) 0 | 0xFE (254) 127
     // applyOffset('WindSpeed', 0)  -> 127
@@ -174,8 +153,6 @@ function DataPage50() {
         number,
         length,
         definitions,
-        values,
-        calcWindRasistance,
         encode,
         decode,
     });
@@ -370,7 +347,6 @@ function EquipmentType() {
         if(equals(number, 23)) return 'Climber';
         if(equals(number, 24)) return 'Nordic Skier';
         if(equals(number, 25)) return 'Trainer/Stationary Bike';
-        // print.log(`Unknown equipment type number: ${number}`);
         return 'Unset';
     };
 
@@ -707,72 +683,6 @@ function DataPage25(args = {}) {
     });
 }
 
-// Unregistered torque-page support: counters, wheel period and torque stay in raw device units.
-function DataPage26(args = {}) {
-    // Data Page 26 (0x1A) – Specific Trainer Torque Data
-    const number = 26;
-
-    const definitions = {
-        grade: {
-            resolution: 0.01, unit: '%', min: 0, max: 400, invalid: 0xFFFF, default: 0, offset: 200
-        },
-    };
-
-    const data   = DataPage({definitions});
-    const length = data.length;
-
-    const feStateField = FEState();
-
-    function encode(args = {}) {
-        const eventCount = args.eventCount || 0;
-        const wheelTicks = args.wheelTicks || 0;
-        const wheelPeriod = args.wheelPeriod || 0;
-        const accumulatedTorque = args.accumulatedTorque || 0;
-        const capabilitiesReserved = 0x0;
-        const feState = feStateField.encode(args.feState);
-        const combined = (feState << 4) + capabilitiesReserved;
-
-        const buffer = new ArrayBuffer(length);
-        const view   = new DataView(buffer);
-
-        view.setUint8( 0, number,            true);
-        view.setUint8( 1, eventCount,        true);
-        view.setUint8( 2, wheelTicks,        true);
-        view.setUint16(3, wheelPeriod,       true);
-        view.setUint16(5, accumulatedTorque, true);
-        view.setUint8( 7, combined,          true);
-
-        return view;
-    }
-
-    function decode(dataview) {
-        const dataPage          = dataview.getUint8( 0, true);
-        const eventCount        = dataview.getUint8( 1, true);
-        const wheelTicks        = dataview.getUint8( 2, true);
-        const wheelPeriod       = dataview.getUint16(3, true);
-        const accumulatedTorque = dataview.getUint16(5, true);
-        const combined          = dataview.getUint8( 7, true);
-        const feState           = feStateField.decode(combined >> 4);
-
-        return {
-            dataPage,
-            eventCount,
-            wheelTicks,
-            wheelPeriod,
-            accumulatedTorque,
-            feState,
-        };
-    }
-
-    return Object.freeze({
-        number,
-        length,
-        definitions,
-        encode,
-        decode,
-    });
-}
-
 // Collect the supported page formats; page 26 is deliberately not in this dispatch table.
 function FEC() {
     const pages = {
@@ -784,7 +694,6 @@ function FEC() {
 
         dataPage16: DataPage16(),
         dataPage25: DataPage25(),
-        // dataPage26: DataPage26(),
     };
 
     // Select by the first byte; an unknown page is returned unchanged rather than guessed.

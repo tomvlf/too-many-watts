@@ -35,7 +35,6 @@ const ids = {
     // data
     broadcastData:     78, // 0x4E
     acknowledgedData:  79, // 0x4F
-    broascastExtData:  93, // 0x5D
     burstData:         80, // 0x50
     burstAdvData:     114, // 0x72
 

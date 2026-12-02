@@ -8,7 +8,7 @@
 import { normalizeActivity, fromRecordedRide } from '../../src/coaching/normalizer.js';
 import { estimateCriticalPower, estimateState, powerDuration, estimateDurability,
     intensityDistribution } from '../../src/coaching/state.js';
-import { DEFAULTS, addDays, metric, localDay, validateProfile } from '../../src/coaching/domain.js';
+import { addDays, localDay, validateProfile } from '../../src/coaching/domain.js';
 import { profile, start, history } from './fixtures.js';
 
 /**

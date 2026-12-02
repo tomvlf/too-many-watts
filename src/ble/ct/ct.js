@@ -11,7 +11,6 @@
 import { expect, } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
-import { Characteristic } from '../characteristic.js';
 import { coreBodyTemperature as coreBodyTemperatureParser } from './core-body-temperature.js';
 
 // Wrap the discovered temperature service; setup/start/stop are supplied by Service.

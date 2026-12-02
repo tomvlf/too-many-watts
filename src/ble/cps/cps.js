@@ -12,7 +12,6 @@
 import { expect } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
-import { Characteristic } from '../characteristic.js';
 import { cyclingPowerMeasurement as cyclingPowerMeasurementParser } from './cycling-power-measurement.js';
 
 // Wrap the discovered power service; shared setup/start/stop methods manage its measurement updates.

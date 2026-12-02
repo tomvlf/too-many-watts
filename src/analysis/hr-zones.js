@@ -32,7 +32,7 @@ export function hrZoneDistribution(activity, profile, config = DEFAULTS) {
         counts[index < 0 ? zones.cuts.length : index]++;
         three[ratio <= threeCuts[0] ? 0 : ratio <= threeCuts[1] ? 1 : 2]++;
     }
-    const seconds = counts; // one-second samples
+    const seconds = counts;
     return {zones: counts, seconds, reference, basis: zones.reference, cuts: zones.cuts,
         threeZoneSeconds: three, available: seconds.some(s => s > 0)};
 }

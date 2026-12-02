@@ -640,4 +640,4 @@ async function activityData(activityId) {
 }
 
 export default Object.freeze({connect, disconnect, status, sync, resync, athlete, activityData,
-    wod, uploadWorkout, getAthlete, syncProfile, athleteToSettings, update() {}});
+    wod, uploadWorkout, getAthlete, syncProfile, athleteToSettings});

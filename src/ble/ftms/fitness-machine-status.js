@@ -59,14 +59,6 @@ const fitnessMachineStatusOpCodes = {
     '0xFF': {param: false, name: 'Control Permission Lost'},
 };
 
-const spinDownStatusValue = {
-    '0x00': 'Reserved for Future Use',
-    '0x01': 'Spin Down Requested',
-    '0x02': 'Success',
-    '0x03': 'Error',
-    '0x04': 'Stop Pedaling'
-};
-
 // Create a status reader; encode is currently empty and unknown operation codes remain "Unknown".
 function FitnessMachineStatus() {
 
@@ -104,13 +96,6 @@ function FitnessMachineStatus() {
             operation: operation.name,
             value
         };
-    }
-
-    // Unexposed diagnostic formatter; display :na when a notice carries no value.
-    function toString(decoded) {
-        const str = `:operation '${decoded.operation}' :value ${existance(decoded.value, ':na')}`;
-
-        return str;
     }
 
     return Object.freeze({

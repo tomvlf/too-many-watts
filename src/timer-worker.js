@@ -6,5 +6,4 @@
 
 import { trustedScriptURL } from './html.js';
 
-// const timer = new Worker('./timer.js');
 export const timer = new Worker(trustedScriptURL(new URL('./timer.js', import.meta.url)), {type: 'module'});

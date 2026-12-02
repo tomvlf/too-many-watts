@@ -12,9 +12,7 @@
 import { print,  expect } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
-import { Characteristic } from '../characteristic.js';
 import { RaceControllerMeasurement } from './race-controller-measurement.js';
-// import { Crypto } from './crypto.js';
 
 // Placeholder key helpers: they return nothing and do not yet provide handshake or decryption methods.
 function Crypto() {
@@ -68,11 +66,6 @@ function RCS(args = {}) {
         print.log(`ble: rcs: on-response: `, msg);
         // Step 3: create shared key
         crypto.createSharedKey(msg);
-    }
-
-    // Unwired diagnostic callback retained for future control-channel handling.
-    function onControl(msg) {
-        print.log(`ble: rcs: on-control: `, msg);
     }
 
     const spec = {

@@ -15,14 +15,6 @@ const coreReservedPresent    = (flags) => ((flags >> 1) & 1) === 1;
 const qualityAndStatePresent = (flags) => ((flags >> 2) & 1) === 1;
 const heartRatePresent       = (flags) => ((flags >> 4) & 1) === 1;
 
-const Flags = {
-    skinTemperature: { bit: 0, values: ['notPresent', 'present']},
-    coreReserved:    { bit: 1, values: ['notPresent', 'present']},
-    qualityAndState: { bit: 2, values: ['notPresent', 'present']},
-    temperatureUnit: { bit: 3, values: ['C', 'F']},
-    heartRate:       { bit: 4, values: ['notPresent', 'present']},
-};
-
 const Fields = {
     flags: {
         resolution: 1, size: 1, type: 'Uint8', present: ((_) => true)
@@ -52,9 +44,6 @@ const order = [
     'qualityAndState',
     'heartRate',
 ];
-
-const QualityAndState = {
-};
 
 // Stateless conversion helpers for the temperature characteristic, a readable Bluetooth value.
 function CoreBodyTemperature(args = {}) {
@@ -107,7 +96,6 @@ function CoreBodyTemperature(args = {}) {
 
             if(field.present(acc.flags)) {
                 let value  = getField(field, dataview, acc.i);
-                const unit   = field?.unit ?? '';
                 const name = field?.short ?? fieldName;
 
                 if(acc.temperatureUnit === 'F' && (
@@ -121,7 +109,6 @@ function CoreBodyTemperature(args = {}) {
                     acc.flags = value;
                     acc.temperatureUnit = readTemperatureUnit(value);
                 } else {
-                    // acc.data[name] = {value, unit,};
                     acc.data[name] = value;
                 }
                 acc.i += field.size;

@@ -10,9 +10,7 @@
 //
 import { print,  exists, expect, compose2, wait } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
-import { ControlMode, } from '../enums.js';
 import { Service } from '../service.js';
-import { Characteristic } from '../characteristic.js';
 import { message as fecParser } from './message.js';
 import messages from './messages.js';
 import { userData } from '../userData.js';
@@ -49,13 +47,6 @@ function FEC(args = {}) {
             control.release();
         }
         return msg;
-    }
-
-    // Alternate reply handler, currently not wired in spec; log a response and release the write gate.
-    function onControlResponse(msg) {
-        print.log(`ble: fec: on-control-response: `, msg);
-        let control = service.characteristics.control;
-        control.release();
     }
 
     // Allow the trainer to settle, then send weights and wind defaults with one-second gaps.

@@ -99,7 +99,6 @@ class MoxyGraph extends HTMLElement {
         this.width = this.calcWidth();
 
         for(let key in this.Key) {
-            // this.path[key] = [];
             this.$path[key] = this.querySelector(this.selectors.path[key]);
             this.$path[key].setAttribute('stroke', this.color[key]);
             xf.sub(`${this.prop[key]}`, this.handlers[key].bind(this), this.signal);
@@ -147,12 +146,6 @@ class MoxyGraph extends HTMLElement {
         // move x to the right for the next elapsed interval
         this.x += this.step;
     }
-    // this.smo2 =      {value: 0, x: 0, min:  0, max: 100};
-    // this.thb =       {value: 0, x: 0, min:  8, max:  15};
-    // this.heartRate = {value: 0, x: 0, min: 30, max: 200};
-    // this.power =     {value: 0, x: 0, min:  0, max: 600};
-    // this.xAxis =     {min: 0, max: 100};
-    // this.yAxis =     {min: 0, max: 100};
     // Map a number's position in one range to the same position in another range.
     translate(value, inMin, inMax, outMin, outMax) {
         return (value - inMin) * (outMax - outMin) / (inMax - inMin) + outMin;

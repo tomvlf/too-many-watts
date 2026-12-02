@@ -8,8 +8,7 @@
 /** @jest-environment jsdom */
 import { launchPlatform } from '../../src/platform/ui.js';
 import { xf } from '../../src/functions.js';
-import { db } from '../../src/db.js';
-import { coachingData, coachingService } from '../../src/coaching/service.js';
+import { coachingData } from '../../src/coaching/service.js';
 import { profile as baseProfile } from '../coaching/fixtures.js';
 
 jest.mock('../../src/index.js', () => {

@@ -6,7 +6,7 @@
  * Decoded readings go to callbacks; app-event routing lives in ReactiveConnectable.
  */
 
-import { equals, exists, first, expect, compose2, time, print, } from '../functions.js';
+import { equals, exists, expect, compose2, print, } from '../functions.js';
 import { Characteristic } from './characteristic.js';
 import { Service, serviceToString, gattListToObject, } from './service.js';
 import FTMS from './ftms/ftms.js';
@@ -350,7 +350,7 @@ function Connectable(args = {}) {
             print.log(`ble: gatt: services: of: ${getName()}`);
             printServices();
 
-            let resSetup = await setup();
+            await setup();
 
             // Notify after setup has returned; a false setup result is not checked here.
             onConnected();
@@ -426,7 +426,7 @@ function Connectable(args = {}) {
         onConnecting();
 
         if(services?.trainer?.reset ?? false) {
-            let res = await services.trainer.reset();
+            await services.trainer.reset();
         }
 
         for(let key in services) {
@@ -493,7 +493,7 @@ function Connectable(args = {}) {
                 service: getService(uuids.battery),
                 onData: onData,
             });
-            let res = await services.bas.setup();
+            await services.bas.setup();
 
             services.bas.readBatteryLevel();
             // always continue
@@ -651,30 +651,6 @@ function Connectable(args = {}) {
         console.warn(`ble: connectable: setup: ${getName()} fail: 'this device doesn't have a supported service!`);
 
         return false;
-    }
-
-    // Optional helper to install a named service factory and return its setup result.
-    async function setupService(args = {}) {
-        const name   = expect(
-            args.name,
-            'connectable.setupService needs name: String'
-        );
-        const struct = expect(
-            args.struct,
-            `connectable.setupService needs struct: Function.`
-        );
-        const uuid   = expect(
-            args.uuid,
-            `connectable.setupService needs service uuid: UUID.`
-        );
-
-        services[name] = struct({
-            service: getService(uuid),
-            onData: onData,
-        });
-
-        let res = await services[name].setup();
-        return res;
     }
 
     // expose public methods and properties

@@ -20,7 +20,6 @@ const accumulatedTorquePresent       = (flags) => ((flags >>  2) & 1) === 1;
 const accumulatedTorqueSourcePresent = (flags) => ((flags >>  3) & 1) === 1;
 const wheelRevolutionDataPresent     = (flags) => ((flags >>  4) & 1) === 1;
 const crankRevolutionDataPresent     = (flags) => ((flags >>  5) & 1) === 1;
-const cadencePresent                 = (flags) => ((flags >>  5) & 1) === 1;
 const extremeForceMagnitudesPresent  = (flags) => ((flags >>  6) & 1) === 1;
 const extremeTorqueMagnitudesPresent = (flags) => ((flags >>  7) & 1) === 1;
 const extremeAnglesPresent           = (flags) => ((flags >>  8) & 1) === 1;
@@ -126,7 +125,6 @@ function CyclingPowerMeasurement(args = {}) {
 
             if(field.present(acc.flags)) {
                 const value = getField(field, dataview, acc.i);
-                const unit  = field.unit;
                 const name  = field.short ?? fieldName;
 
                 if(acc.i === 0) {

@@ -90,7 +90,7 @@
 
 import { print,  xf, exists, existance, empty, equals, mavg, avg, max,
          first, second, last, clamp, toFixed, isArray,
-         isString, isObject } from '../functions.js';
+         isObject } from '../functions.js';
 
 import { inRange, dateToDashString, getStartEndOfWeek, isToday, timeDiff, pad } from '../utils.js';
 
@@ -105,8 +105,8 @@ import { fileHandler } from '../file.js';
 import { Model as Cycling } from '../physics.js';
 import { fit } from '../fit/fit.js';
 
-import { Device, Status, ControlMode, } from '../ble/enums.js';
-import { TimerStatus, EventType, } from '../activity/enums.js';
+import { ControlMode, } from '../ble/enums.js';
+import { TimerStatus, } from '../activity/enums.js';
 import { fromRecordedRide } from '../coaching/normalizer.js';
 
 /**
@@ -161,7 +161,6 @@ class Model {
         const self = this;
         if(self.isValid(value)) {
             self.state = value;
-            // print.log(`${this.prop} : ${this.state}`);
             return value;
         } else {
             self.defaultOnInvalid(value);
@@ -865,21 +864,6 @@ class Maps extends Model {
  * Retain a small recent-file cache while protecting records still waiting for that hand-off.
  */
 class Activity extends Model {
-    // var activity = {
-    //         id: UUID,
-    //         blob: Blob,
-    //         summary: {
-    //             timestamp: Int,
-    //             duration: Int,
-    //             name: String,
-    //             status: {
-    //                 strava: String,
-    //                 intervals: String,
-    //                 trainingPeaks: String,
-    //             }
-    //         },
-    // };
-
     name = 'activity';
     postInit(args) {
         this.api = args.api;
@@ -1551,7 +1535,6 @@ function Session(args = {}) {
         db.lap.push(record);
 
         if(equals(db.elapsed % 60, 0)) {
-            // models.session.backup(db);
             backup(db);
             print.log(`backing up of ${db.records.length} records ...`);
         }
@@ -2027,7 +2010,6 @@ class VirtualState extends MetaProp {
         this.lastUpdate = now;
 
         if(equals(dt, 0)) {
-            // console.warn(`dt: ${dt}, s: ${this.speed}`);
             return;
         };
 
@@ -2044,7 +2026,6 @@ class VirtualState extends MetaProp {
 
         this.speed = speed;
 
-        // xf.dispatch('speedVirtual', (speed * 3.6));
         xf.dispatch('speedVirtual', speed);
         xf.dispatch('distance', distance);
         xf.dispatch('altitude', altitude);
@@ -2097,7 +2078,6 @@ class SpeedState extends VirtualState {
             dt:        isNaN(dt) ? 1/4 : dt,
         });
 
-        // this.speedPrev = speed / 3.6;
         this.speedPrev = speed;
 
         xf.dispatch('distance', distance);

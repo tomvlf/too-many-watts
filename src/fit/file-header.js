@@ -8,7 +8,7 @@
 import { exists, equals, } from '../functions.js';
 
 import {
-    HeaderType, RecordType,
+    RecordType,
     getView, setView,
     ValueParser, identityParser,
 } from './common.js';

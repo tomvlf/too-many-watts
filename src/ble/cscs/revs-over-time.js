@@ -49,8 +49,6 @@ function RevsOverTime(args = {}) {
     const rollOverRevs = () => getRevs() - maxRevs;
     // coasting or not moving
     const stillRevs = (revs_2) => equals(getRevs(), revs_2);
-    // multiple transmissions of the same time
-    const stillTime = (time) => equals(getTime(), time);
 
     // Change how many unchanged/too-close samples may retain the previous reading.
     function setMaxRateCount(maxCount) {
@@ -134,7 +132,6 @@ function RateAdjuster(args = {}) {
     const Status = {
         reading: 'reading',
         done: 'done',
-        is: (expected, value) => equals(expected, value)
     };
 
     const defaults = {
@@ -157,14 +154,6 @@ function RateAdjuster(args = {}) {
     const onDone = args.onDone ?? defaults.onDone;
     const sensor = args.sensor ?? defaults.sensor;
 
-    const setCutoff = (count) => _cutoff = count;
-    const setMaxStillTime = (ms) => _maxStillTime = ms;
-    const getSampleSize = () => _sampleSize;
-    const getSample = () => _sample;
-    const getRate = () => _rate;
-    const getStatus = () => _status;
-    const getCutoff = () => _cutoff;
-    const getMaxStillTime = (ms) => _maxStillTime;
     const isDone = () => equals(_status, Status.done);
 
     function reset() {

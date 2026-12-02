@@ -85,13 +85,11 @@ function IndoorBikeData(args = {}) {
 
             if(field.present(acc.flags)) {
                 const value = getField(field, dataview, acc.i);
-                const unit  = field?.unit ?? '';
                 const name  = field?.short ?? fieldName;
 
                 if(acc.i === 0) {
                     acc.flags = value;
                 } else {
-                    // acc.data[name] = {value, unit,};
                     acc.data[name] = value;
                 }
                 acc.i += field.size;

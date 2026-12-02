@@ -34,7 +34,6 @@ class Watch extends HTMLElement {
         this.dom.back.addEventListener('pointerup', this.onBack, this.signal);
         this.dom.lap.addEventListener('pointerup', this.onLap, this.signal);
         this.dom.stop.addEventListener('pointerup', this.onStop, this.signal);
-        // this.dom.workout.addEventListener('pointerup', this.onWorkoutStart);
         this.dom.save.addEventListener(`pointerup`, this.onSave, this.signal);
 
         this.renderInit(this.dom);

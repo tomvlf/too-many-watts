@@ -8,9 +8,7 @@
  * @jest-environment jsdom
  */
 
-import { JSDOM } from 'jsdom';
-
-import { first, last, xf } from '../../src/functions.js';
+import { xf } from '../../src/functions.js';
 // import { watch } from '../../src/watch.js';
 
 

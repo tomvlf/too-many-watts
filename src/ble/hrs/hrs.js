@@ -11,7 +11,6 @@
 import { expect, } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
-import { Characteristic } from '../characteristic.js';
 import { heartRateMeasurement as heartRateMeasurementParser } from './heart-rate-measurement.js';
 
 // Require a discovered heart-rate service and expose the shared setup/start/stop lifecycle.

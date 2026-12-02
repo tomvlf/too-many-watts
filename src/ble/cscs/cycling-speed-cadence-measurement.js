@@ -15,7 +15,6 @@ import { RevsOverTime, RateAdjuster } from './revs-over-time.js';
 // Presence checks determine which fields occupy space in this particular message.
 const wheelRevolutionDataPresent        = (flags) => ((flags >> 0) & 1) === 1;
 const crankRevolutionDataPresent        = (flags) => ((flags >> 1) & 1) === 1;
-const cumulativeWheelRevolutionsPresent = (flags) => ((flags >> 2) & 1) === 1;
 
 const fields = {
     flags:                      {resolution: 1,        unit: '',  size: 1, type: 'Uint8',  present: ((_) => true)},
@@ -41,7 +40,6 @@ function CSCMeasurement(args = {}) {
     };
 
     const architecture = true;
-    let wheelCircumference = args.wheelCircumference ?? defaults.wheelCircumference;
 
     const cadence = RevsOverTime({
         resolution: 1,
@@ -78,7 +76,6 @@ function CSCMeasurement(args = {}) {
 
             if(field.present(acc.flags)) {
                 const value = getField(field, dataview, acc.i);
-                const unit  = field.unit;
                 const name  = field.short ?? fieldName;
 
                 if(acc.i === 0) {

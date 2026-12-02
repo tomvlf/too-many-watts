@@ -5,12 +5,9 @@
  * of one storage type. Timestamps are exposed as JavaScript milliseconds.
  */
 
-import { equals, } from '../functions.js';
 
 import {
-    HeaderType, RecordType,
-    getView, setView,
-    ValueParser, identityParser,
+    RecordType,
     type,
 } from './common.js';
 
@@ -41,7 +38,7 @@ function DataRecord(args = {}) {
     // Mutate the caller's view using this layout; data may be a fields object or a complete FITjs record.
     function encode(definition, data, view, start = 0) {
         const architecture = definition.architecture ?? 0;
-        const endian       = !architecture; // arch wierdness?
+        const endian       = !architecture;
 
         if(!('fields' in data)) data = {fields: data};
 
@@ -148,11 +145,6 @@ function DataRecord(args = {}) {
 
     // Attach layout identity/length to supplied named values without converting or copying those values.
     function toFITjs(definition, values) {
-        // if(!equals(definition.length, values.length)) {
-        //     const msg = `DataRecord.toFITjs called with missing values for message: '${definition.name}'`;
-        //     console.warn(`fit: error: '${msg}'`, values, definition.fields);
-        // }
-
         return {
             type: _type,
             name: definition.name,

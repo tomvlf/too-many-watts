@@ -8,10 +8,7 @@
  * @jest-environment jsdom
  */
 
-import { xf } from '../../src/functions.js';
 import { models } from '../../src/models/models.js';
-
-import { JSDOM } from 'jsdom';
 
 describe('athleteToSettings', () => {
 
@@ -118,9 +115,4 @@ describe('athleteToSettings', () => {
     });
 });
 
-// describe('', () => {
-//     test('', () => {
-//         expect(0).toBe(0);
-//     });
-// });
 

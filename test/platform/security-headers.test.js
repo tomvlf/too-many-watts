@@ -15,10 +15,6 @@ let directory;
 beforeEach(() => { directory = mkdtempSync(join(tmpdir(), 'too-many-watts-headers-')); });
 afterEach(() => { rmSync(directory, {recursive: true, force: true}); });
 
-/**
- * Write a sample HTML file, invoke the build script in a child Node process and read its generated
- * configuration for assertions.
- */
 function headers(html) {
     const source = join(directory, 'index.html');
     const destination = join(directory, 'headers.conf');

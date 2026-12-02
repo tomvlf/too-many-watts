@@ -57,11 +57,6 @@ beforeEach(() => {
     db.stepIndex = 0;
     db.workouts = [];
 });
-const go = async route => {
-    window.history.replaceState({}, '', `/#/${route}`);
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    await settle();
-};
 const launch = async route => {
     window.innerWidth = 1024;
     window.history.replaceState({}, '', `/#/${route}`);

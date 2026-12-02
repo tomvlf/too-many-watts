@@ -20,7 +20,6 @@ import intervals from './models/intervals.js';
 import { syncRecordedRides } from './storage/ride-sync.js';
 import { APP_EVENTS, DB_EVENTS, COACH_EVENTS, ACTIVITY_EVENTS, UI_EVENTS } from './state/events.js';
 
-// import { trainerMock } from './simulation-scripts.js';
 
 let db = {
     // Data Screen
@@ -613,8 +612,6 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
     // TODO: remove
     // xf.dispatch(`ui:page-set`, 'workouts');
 
-    // TRAINER MOCK
-    // trainerMock.init();
     } catch(error) {
         console.error('Application startup failed:', error);
         xf.dispatch(APP_EVENTS.error, error.message);
@@ -629,18 +626,6 @@ function start () {
     print.log('start db');
     xf.dispatch('db:start');
 
-    // UI test
-    // setInterval(function() {
-    //     xf.dispatch('watch:elapsed', 1);
-    //     xf.dispatch('power', 180);
-    //     xf.dispatch('cadence', 80);
-    //     xf.dispatch('heartRate', 140 + (Math.random() * 10));
-    //     xf.dispatch('smo2', 71.17); // + (Math.random() * 10));
-    //     xf.dispatch('thb', 11.14); // + (Math.random() / 2));
-    //     xf.dispatch('coreBodyTemperature', 38.12);
-    //     xf.dispatch('skinTemperature', 38.47);
-    // }, 1000);
-    // end UI test
 }
 
 start();

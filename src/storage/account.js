@@ -18,7 +18,6 @@ export function setAccountScope(email) {
  */
 export const accountKey = key => `${scope}${key}`;
 export const accountDatabase = () => scope ? `${scope}store` : 'store';
-export const hasAccountScope = () => Boolean(scope);
 /**
  * Use the same naming rule for reading, writing and removing browser settings. Values are stored as
  * text, not encrypted.

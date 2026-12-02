@@ -590,17 +590,7 @@ class SmO2Value extends DataView {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
     }
 
-    // this.style = 'color: #2A5F97';
-    // this.style = 'color: #278B65';
-    // this.style = 'color: #D72A1C';
     transform(state) {
-        // if(state < models.smo2.zones.one) {
-        //     this.style = 'color: #328AFF';
-        // } else if(state < models.smo2.zones.two) {
-        //     this.style = 'color: #56C057';
-        // } else {
-        //     this.style = 'color: #FE340B';
-        // }
         this.style = 'color: #56C057';
         return toFixed(state, 1);
     }
@@ -825,7 +815,6 @@ class ZStack extends HTMLElement {
     }
     onSources(value) {
         const index = parseInt(value[this.key] ?? this.activeIndex);
-        // print.log(`:onSources ${index} === ${this.activeIndex}`);
         if(index === this.activeIndex) return;
         this.activeIndex = index;
         this.render();
@@ -1567,7 +1556,6 @@ class ViewAction extends HTMLElement {
             if(stopPropagation) {
                 e.stopPropagation();
             }
-            // print.log(`action${topic}`, action, stopPropagation);
             xf.dispatch(`action${topic}`, action);
             this.postAction();
         }, this.signal);
@@ -1639,11 +1627,6 @@ class NavigationAction extends ViewAction {
         super.disconnectedCallback();
     }
     postAction() {
-        // this.siblings = this.parentElement.querySelectorAll('navigation-action');
-        // for(let sibling of this.siblings) {
-        //     sibling.classList.remove('active');
-        // }
-        // this.classList.add('active');
     }
 }
 

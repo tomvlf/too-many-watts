@@ -11,8 +11,6 @@
 import { xf } from '../../src/functions.js';
 import { models, DEFAULT_TILE_LAYER_URL } from '../../src/models/models.js';
 
-// Date.now = jest.fn(() => endTime);
-
 describe('power1s', () => {
     const db = {
         power: 0,

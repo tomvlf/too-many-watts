@@ -53,7 +53,7 @@
 
 import { equals, existance, exists,
          empty, first, last, repeat,
-         capitalize, toFixed } from '../functions.js';
+         toFixed } from '../functions.js';
 import { parseXML } from '../html.js';
 
 /** Encode text/attribute values so imported names and descriptions cannot inject XML. */
@@ -499,8 +499,6 @@ function Unknown(args = {}) {
         tagOpen:  '<Unknown',
         tagClose: ' />',
     };
-
-    // console.warn(`Unknown Element in .zwo workout: ${args.el}`);
 
     return Element(spec);
 }
@@ -1125,7 +1123,6 @@ const Attrs = {
  */
 const Elements = {
     Warmup:      Warmup(),
-    // SteadyState: Element({name: 'SteadyState', tagOpen: '<SteadyState', tagClose: ' />'}),
     SteadyState: SteadyState(),
     TextEvent:   TextEvent(),
     IntervalsT:  IntervalsT(),

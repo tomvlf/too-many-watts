@@ -5,10 +5,7 @@
  * or manufacturer details. Some optional pages below are still placeholders.
  */
 
-import { equals, existance, curry2, setUint24LE, getUint24LE,
-         xor, nthBit, nthBitToBool } from '../functions.js';
-import { ids, channelTypes, keys, } from './constants.js';
-import { format } from '../utils.js';
+import { equals, existance, setUint24LE, getUint24LE } from '../functions.js';
 import { DataPage } from './common.js';
 
 /**
@@ -279,10 +276,6 @@ function DataPage7() {
     return HRDataPage({number, encode, decode});
 }
 
-// Unimplemented mode-setting page; it is not registered in HR's supported pages.
-function DataPage76() {
-    // Data Page 76(0x46) – Mode Settings Command
-}
 
 // Collect the known heart-rate pages into a decoder usable by the ANT device handler.
 function HR() {
@@ -296,30 +289,6 @@ function HR() {
         dataPage5: DataPage5(),
         dataPage6: DataPage6(),
         dataPage7: DataPage7(),
-    };
-
-    // Unexposed receiver preset; zero address values mean search for any matching sensor.
-    function slave(args = {}) {
-        const defaults = {
-            transmissionType: 0, // for searching
-            deviceNumber:     0, // for searching
-        };
-
-        const transmissionType = existance(
-            args.transmissionType, defaults.transmissionType
-        );
-        const deviceNumber = existance(args.deviceNumber, defaults.deviceNumber);
-
-        return {
-            channelType: channelTypes.slave,
-            networkKey: keys.antPlus,
-            rfFrequency: 57,
-            deviceType: 120,
-            channelPeriod: 8070,
-            searchTimeout: 30,
-            transmissionType,
-            deviceNumber,
-        };
     };
 
     // Ignore the changing high bit when choosing a page; preserve unknown pages unchanged.

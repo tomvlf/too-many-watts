@@ -7,7 +7,7 @@
 
 import { dataviewToArray } from '../../src/functions.js';
 import { fit } from '../../src/fit/fit.js';
-import { appData, FITjs, fitBinary, flatFitBinary, } from './hrv-data.js';
+import { appData, FITjs } from './hrv-data.js';
 
 describe('AppData', () => {
 
@@ -78,7 +78,6 @@ describe('AppData', () => {
         // Two real intervals plus three missing slots: scaling must not alter the missing markers.
         const data = {time: [0.882, 0.906, 0xFFFF, 0xFFFF, 0xFFFF],};
         const arrayT = [4, 114,3, 138,3, 255,255, 255,255, 255,255]; // true
-        const arrayF = [4, 3,114, 3,138, 255,255, 255,255, 255,255]; // false
         const expected = {
             type: 'data',
             name: 'hrv',

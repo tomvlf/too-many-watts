@@ -34,16 +34,6 @@ function UserData(args = {}) {
         }
     }
 
-    // x: Int
-    // weight in grams 8000 -> 8 kg
-    function setBikeWeight(x) {
-        if(isNumber(x)) {
-            _bikeWeight = x / 1000;
-        } else {
-            throw 'invalid bikeWeight';
-        }
-    }
-
     return {
         userWeight,
         bikeWeight,

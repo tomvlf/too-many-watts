@@ -262,50 +262,6 @@ function LocalActivity(args = {}) {
         return x;
     }
 
-    // Log cloned input records with readable dates, without changing the real recorded activity.
-    function printAppData(records, laps, events) {
-        const _records = window.structuredClone(records);
-        const _laps = window.structuredClone(laps);
-        const _events = window.structuredClone(events);
-        print.log('----');
-        print.log('records');
-        print.log(_records.map(timestampToDate));
-        // print.log(records);
-        print.log('laps');
-        print.log(_laps.map(timestampToDate));
-        // print.log(laps);
-        print.log('events');
-        print.log(_events.map(timestampToDate));
-        // print.log(events);
-        print.log('----');
-    }
-
-    // Log a cloned subset of useful data records, hiding definition/header detail for debugging.
-    function printFITjs(structure) {
-        const select = ['record', 'event', 'lap', 'session', 'activity'];
-
-        print.log('----');
-        const _structure = window.structuredClone(structure);
-        const _filtered = [];
-        for(let record of _structure) {
-            if(record.type === "data") {
-                if(record.fields) {
-                    timestampToDate(record.fields);
-                }
-                if(select.includes(record.name)) {
-                    _filtered.push(record);
-                }
-            }
-        }
-        print.log(_filtered);
-        print.log('----');
-    }
-
-    // {records: [{<field>: Any}], laps: [{<field>: Any}]}
-    // ->
-    // [FITjs]
-    // Assemble layouts before values, include beat-interval records, compute summaries,
-    // and update header size. ftp is the rider's threshold power in watts.
     function toFITjs(args = {}) {
         const records = args.records ?? [];
         const laps = args.laps ?? [];
@@ -313,8 +269,6 @@ function LocalActivity(args = {}) {
         const ftp = args.ftp ?? 200;
         const sport = args.sport ?? 'cycling';
         const subSport = args.subSport ?? 'virtual_activity';
-
-        // printAppData(records, laps, events);
 
         const activity_start_time = first(events)?.start_time ?? findFirstRecord(records).timestamp;
         const time_created = last(laps)?.timestamp ?? findLastRecord(records)?.timestamp;
@@ -420,14 +374,11 @@ function LocalActivity(args = {}) {
                     total_timer_time,
                 })
             ),
-            // crc, needs to be computed last evetytime when encoding to binary
             CRC.toFITjs(),
         ];
 
         const header = first(structure);
         header.dataSize = getSize(structure).dataSize;
-
-        // printFITjs(structure);
 
         return structure;
     }
@@ -503,7 +454,6 @@ function Activity(args = {}) {
         type: profiles.types.activity.values.manual,
         event: profiles.types.event.values.activity,
         event_type: profiles.types.event_type.values.stop,
-        // local_timestamp: args.timestamp,
     };
 }
 

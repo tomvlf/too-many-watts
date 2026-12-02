@@ -61,6 +61,8 @@ Adopt Options B and C:
    workflow dispatch.
 5. Preserve exact-artifact promotion so the published image is byte-for-byte the image that passed
    validation.
+6. Digest-pin each container base and refresh the complete installed Alpine runtime package set so
+   newly fixed OS CVEs are incorporated before the Trivy policy scan.
 
 The immediate implementation on `fix/failed-deploy` addresses the current failure and the Windows
 false-positive: it normalizes LCOV paths, treats missing configured files as failures, and tests the

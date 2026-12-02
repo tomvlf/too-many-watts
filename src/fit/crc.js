@@ -15,18 +15,6 @@ function CRCFactory(args = {}) {
     const size = 2;
     const architecture = args.architecture ?? true;
 
-    // Unused compatibility helper choosing indexed-array or DataView byte access.
-    function toGetter(file) {
-        if(isDataView(file)) {
-            return function(file, i) {
-                return file.getUint8(i, true);
-            };
-        }
-        return function(file, i) {
-            return file[i];
-        };
-    }
-
     // Calculate over the inclusive byte range start...end, processing each byte in two four-bit pieces.
     function calculateCRC(file, start, end) {
         const crcTable = [
@@ -46,14 +34,6 @@ function CRCFactory(args = {}) {
         }
 
         return crc;
-    }
-
-    // Legacy validation entry point, separate from the record decoder's stored-CRC reads.
-    function isValid(view, crc) {
-        // const start = fileHeader.decode(view).size; // without file header
-        const start = 0;
-        const end   = view.byteLangth - size;
-        return equals(crc, calculateCRC(view, start, end));
     }
 
     // Treat the final two remaining bytes as the file CRC; this checks position, not correctness.
@@ -80,16 +60,6 @@ function CRCFactory(args = {}) {
             length: size,
             crc: crc ?? undefined,
         };
-    }
-
-    // Split a checksum into low and high bytes for display or comparison.
-    function toArray(crc) {
-        return [crc & 0xFF, crc >> 8];
-    }
-
-    // Legacy array conversion helper; normal file reads use decode or getFileCRC instead.
-    function fromArray(array) {
-        return array[0] + array[1] << 8;
     }
 
     // Read bytes 12–13 from a 14-byte header, returning both the number and its byte pair.
@@ -124,13 +94,10 @@ function CRCFactory(args = {}) {
     return Object.freeze({
         size,
         calculateCRC,
-        isValid,
         isCRC,
         encode,
         decode,
         toFITjs,
-        toArray,
-        fromArray,
         getHeaderCRC,
         getFileCRC,
     });
@@ -139,7 +106,6 @@ function CRCFactory(args = {}) {
 const CRC = CRCFactory();
 
 export {
-    CRCFactory,
     CRC,
 };
 

@@ -16,6 +16,8 @@ description: Too Many Watts container, hosting, CI/CD, and release standards
 
 - Use digest-pinned, fully qualified base images.
 - The build stage uses `npm ci --ignore-scripts --no-audit --no-fund`.
+- Refresh every installed Alpine runtime package with `apk upgrade --no-cache`; do not maintain a
+  partial package allowlist that can leave unrelated fixed HIGH/CRITICAL findings in the image.
 - The runtime stage stays non-root, read-only where Compose requires it, and free of build dependencies.
 - Never mount the Docker socket for vulnerability scanning.
 - Generate CSP response headers from the exact built HTML.

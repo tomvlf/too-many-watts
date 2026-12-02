@@ -4,19 +4,6 @@
  */
 import { idb } from './idb.js';
 
-/**
- * Count recordings still waiting for their Coach hand-off and list their ride IDs, so the page can
- * show sync progress without draining the outbox.
- */
-export async function getRideOutboxStatus() {
-    const records = await idb.getAllChecked('activity');
-    const pending = records.filter(record => record.pendingSync === true && record.ride);
-    return {
-        pending: pending.length,
-        rideIds: pending.map(record => String(record.id)),
-    };
-}
-
 /** Drain all pending records, continue through ordinary failures, and return a per-ride report. */
 export async function drainRideOutbox(service) {
     const records = await idb.getAllChecked('activity');

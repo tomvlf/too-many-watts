@@ -5,7 +5,7 @@
  * threshold speed. Planned load is an estimate from ideal execution, not measured effort.
  */
 
-import { VERSION, DEFAULTS, sum, round, sportOf, validateCoachingConfig } from './domain.js';
+import { VERSION, sum, round, sportOf, validateCoachingConfig } from './domain.js';
 import { explainWorkout } from './explanations.js';
 import { powerAccumulator } from './power.js';
 import { RUN_FAMILIES, RUN_TITLES, STRIDE, runSteps, predictedRaceSeconds } from './running.js';

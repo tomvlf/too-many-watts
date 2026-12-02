@@ -90,15 +90,6 @@ function AcknowledgedData() {
     });
 }
 
-// Unexported diagnostic helper: format a number in base 16 with a 0x prefix.
-function hex(n) {
-    let h = parseInt(n).toString(16).toUpperCase();
-    if(h.length === 1) {
-        h = '0'+ h;
-    }
-    return '0x' + h;
-}
-
 const message = AcknowledgedData();
 
 export {

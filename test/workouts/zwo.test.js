@@ -10,12 +10,7 @@
  */
 
 import { zwo } from '../../src/workouts/zwo.js';
-import { repeat } from '../../src/functions.js';
 import { workouts } from '../../src/workouts/workouts.js';
-
-import { JSDOM } from 'jsdom';
-
-const parser = new DOMParser();
 
 const removeWhiteSpace = (str) => str.replace(/\s/g,'');
 

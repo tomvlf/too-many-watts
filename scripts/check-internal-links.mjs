@@ -1,4 +1,4 @@
-import { readdirSync, statSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { extname, resolve, dirname, sep } from 'node:path';
 
 const ignoredDirectories = new Set(['.git', '.parcel-cache', 'node_modules', 'dist', 'coverage', 'test-results', 'playwright-report']);

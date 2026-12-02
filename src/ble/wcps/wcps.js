@@ -10,7 +10,6 @@
 //
 
 import { exists, expect, wait, } from '../../functions.js';
-import { Characteristic } from '../characteristic.js';
 import { Service } from '../service.js';
 import {
     cyclingPowerMeasurement as cyclingPowerMeasurementParser

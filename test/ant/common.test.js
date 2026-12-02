@@ -5,8 +5,7 @@
  * make the same examples readable. These tests do not need an ANT adapter.
  */
 
-import { equals, dataviewToArray, nthBitToBool, xor } from '../../src/functions.js';
-import { ids, events, channelTypes, values, keys } from '../../src/ant/constants.js';
+import { dataviewToArray } from '../../src/functions.js';
 import { DataPage, common } from '../../src/ant/common.js';
 
 global.console = {
@@ -146,10 +145,6 @@ describe('Data Page 71 - Command Status', () => {
                 sequenceNumber: 0,
                 status: 255,
                 data: 0
-                // data0: 0,
-                // data1: 0,
-                // data2: 0,
-                // data3: 0,
             });
         });
     });

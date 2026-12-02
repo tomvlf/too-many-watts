@@ -19,7 +19,7 @@ import { xf } from '../functions.js';
 import intervals from '../models/intervals.js';
 import { coachingData, coachingService } from '../coaching/service.js';
 import { toAppWorkout } from '../coaching/workouts.js';
-import { GOALS, RUN_GOALS, DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
+import { DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
     addDays, localDay, positive, sportForGoalType, sportOf, heartRateZonesFor,
     zoneReferenceValue, heartRateZonesAutoFor } from '../coaching/domain.js';
 import { describeRunPaces, formatPace, isRunWorkout, paceForIntensity } from '../coaching/running.js';
@@ -46,7 +46,7 @@ import { ridePowerZone, rideTimeline, ridePosition, rideProfile, runTimeline, ru
 import { mountVersions, versionMarkup } from './version.js';
 import { requestPersistentStorage, storageStatus } from '../storage/persist.js';
 import { routes, mobileTabs, moreRoutes, openOnMobile, parsePlatformRoute } from './router.js';
-import { APP_EVENTS, COACH_EVENTS, ACTIVITY_EVENTS, DB_EVENTS, UI_EVENTS } from '../state/events.js';
+import { APP_EVENTS, COACH_EVENTS, ACTIVITY_EVENTS, UI_EVENTS } from '../state/events.js';
 /**
  * Draw the small line icons used in navigation, settings and cards. `icon` wraps path data in a
  * shared svg shell; `dot` adds the round marks some icons are built from.

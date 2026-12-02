@@ -298,11 +298,6 @@ function Row(args = {}) {
             power = (power + powerStep);
         }
 
-        const fixedSteps = steps.map((step) => {
-            step.power = toFixed(step.power, 2);
-            return step;
-        });
-
         return steps;
     }
 
@@ -337,39 +332,6 @@ function Row(args = {}) {
         toView,
         toInterval,
         toStep,
-    });
-}
-
-// Small row registry keyed by ID; its helpers update and return the same Map.
-function Selection(args = {}) {
-    const state = new Map();
-
-    function set(rows) {
-        rows.forEach(add);
-        return state;
-    }
-    function get() {
-        return state;
-    }
-    function add(row) {
-        state.set(row.id, row);
-        return state;
-    }
-    function remove(row) {
-        state.delete(row.id);
-        return state;
-    }
-    function clear() {
-        state.clear();
-        return state;
-    }
-
-    return Object.freeze({
-        set,
-        get,
-        add,
-        remove,
-        clear,
     });
 }
 
@@ -814,16 +776,6 @@ class WorkoutEditor extends HTMLElement {
     }
     // Append views for the model's new/copied rows, then refresh cumulative times.
     onAdd(e) {
-        // const rowModel = this.editor.add();
-        // const rowView = RowView({model: rowModel});
-        // this.rows.set(this.rows.size, rowView);
-        // insertHTML(this.$body, 'beforeend', rowView.build());
-        // const $row = this.$body.lastChild;
-        // rowView.connect($row);
-
-        // this.setTimeRefs();
-        // this.setTime();
-
         const rowModels = this.editor.add();
 
         rowModels.forEach(rowModel => {

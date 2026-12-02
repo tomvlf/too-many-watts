@@ -11,57 +11,35 @@
 
 import {
     // values
-    equals,
-    isNull,
-    isUndefined,
-    isFunction,
     exists,
     existance,
-    isArray,
-    isObject,
-    isString,
-    isCollection,
-    isNumber,
-    isAtomic,
-    validate,
 
     // collections
     first,
     second,
-    third,
     last,
     empty,
     map,
     traverse,
     getIn,
     set,
-    setIn,
     avg,
     max,
     sum,
-    rand,
-    capitalize,
-    clamp,
 
     // functions
     compose,
     pipe,
     repeat,
-    curry2,
-    debounce,
 
     // async
-    delay,
 
     // events
     xf,
 
     // format
-    toNumber,
-    toFixed,
     toBool,
     dataviewToArray,
-    dataviewToString,
     stringToCharCodes,
 
     // bits
@@ -588,18 +566,6 @@ describe('stringToCharCodes', () => {
     });
 });
 
-//
-// TextDecoder is not available in Jest, but if it was that's the function usage:
-//
-// describe('dataviewToString', () => {
-//     let uint8 = new Uint8Array([70, 117, 110, 99, 116, 105, 111, 110, 115]);
-//     let dataview = new DataView(uint8.buffer);
-//
-//     test('dataview to string', () => {
-//         expect(dataviewToString(dataview)).toBe('Functions');
-//     });
-// });
-
 describe('xor', () => {
     test('xor', () => {
         let uint8 = new Uint8Array([70, 117, 110, 99, 116, 105, 111, 110, 115]);
@@ -665,8 +631,3 @@ describe('Print debug-logging gate', () => {
     });
 });
 
-// describe('', () => {
-//     test('', () => {
-//         expect().toBe();
-//     });
-// });

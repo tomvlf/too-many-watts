@@ -24,14 +24,11 @@ test('removes source map files and strips sourceMappingURL comments from the bui
 
     execFileSync(process.execPath, [join(process.cwd(), 'scripts/strip-source-maps.mjs')], {cwd: directory});
 
-    // No .map files remain.
     const remaining = require('node:fs').readdirSync(dist);
     expect(remaining.filter(name => name.endsWith('.map'))).toEqual([]);
 
-    // sourceMappingURL comments are gone from the JS bundles.
     expect(readFileSync(join(dist, 'app.js'), 'utf8')).toBe('console.log(1);\n');
     expect(readFileSync(join(dist, 'ui.js'), 'utf8')).toBe('console.log(2);\n');
 
-    // Non-JS assets are left untouched.
     expect(readFileSync(join(dist, 'style.css'), 'utf8')).toBe('body{color:red}');
 });

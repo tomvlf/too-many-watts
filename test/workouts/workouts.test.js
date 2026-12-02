@@ -8,11 +8,7 @@
  * @jest-environment jsdom
  */
 
-import { fileHandler } from '../../src/file.js';
-import { uuid } from '../../src/storage/uuid.js';
-import { zwo } from '../../src/workouts/zwo.js';
 
-import { idb } from '../../src/storage/idb.js';
 import indexedDB from 'fake-indexeddb';
 
 window.indexedDB = indexedDB;

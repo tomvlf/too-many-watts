@@ -33,7 +33,6 @@ export function microcycleForecast(projection) {
         recoverySessions, longestMinutes, roles};
 }
 
-/** Compare two projections and label only directly observable scheduling changes. */
 /**
  * Compare current and candidate projections with observable aggregate scheduling deltas.
  *

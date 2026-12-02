@@ -9,10 +9,10 @@
 // FITjs
 //
 
-import { print,  equals, first, dataviewToArray } from '../functions.js';
+import { print,  equals, first, } from '../functions.js';
 
 import { CRC } from './crc.js';
-import { HeaderType, RecordType } from './common.js';
+import { RecordType } from './common.js';
 import { fileHeader } from './file-header.js';
 import { recordHeader } from './record-header.js';
 import { definitionRecord } from './definition-record.js';
@@ -112,8 +112,7 @@ function FitRecord() {
 
 // Process an ordered file-sized record list using the shared single-record dispatcher.
 function FITjsParser() {
-    // const fitRecord = FitRecord();
-
+    
     // Allocate from the header's declared sizes and write records in order, skipping ones that exceed it.
     function encode(fitJS) {
         const header = first(fitJS);
@@ -187,7 +186,6 @@ const FITjs = FITjsParser();
 
 export {
     FITjs,
-    FitRecord,
     fitRecord,
 };
 

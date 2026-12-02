@@ -79,7 +79,6 @@ function Device(args = {}) {
         } catch(error) {
             _connected = false;
             _searching = false;
-            _searching = false;
             xf.dispatch(`${name}:disconnected`);
             xf.dispatch('ant:search:stopped');
             xf.dispatch('ui:modal:error:open', `ANT+ connection failed: ${error.message}`);
@@ -481,17 +480,4 @@ function Hrm() {
     });
 }
 
-// function Devices() {
-//     let hrm;
-//     let controllable;
-
-//     xf.sub('ant:driver:ready', function() {
-//         hrm = HRM();
-//         controllable = Controllable();
-
-//         hrm.start();
-//         controllable.start();
-//     });
-// }
-
-export { Device, Controllable, Hrm };
+export { Controllable, Hrm };

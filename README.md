@@ -161,10 +161,14 @@ authentication to operate. Node.js 22.18.0 or newer with npm is enough to develo
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund   # install from the lockfile, no install scripts
+npm run hooks:install                           # enable the tracked pre-push gate once per clone
 npm start        # development server with live reload
 npm run build    # browser-ready files in dist/
 npm test         # automated checks
 ```
+
+The pre-push gate runs the full `npm run check` sequence. When Docker is available, it also builds
+the release image locally; Trivy policy scanning remains authoritative in GitHub Actions.
 
 Serve `dist/` over HTTPS (or localhost) — Web Bluetooth requires a secure context. For an
 encrypted development server, `npm run starttls` expects local certificates at

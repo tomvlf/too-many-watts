@@ -103,6 +103,8 @@ lands on `#/settings`, and `#/plan` lands on `#/coach`.
 - Agent-authored commits (only when the user explicitly asks for a commit) use a short
   conventional message `<type>: <summary>` (for example `feat: coach taper factor per week`
   or `fix: ...`), with an optional body and no co-author trailers unless the user asks.
+- Whenever the user asks an agent to commit, run `npm run check:prepush` immediately before
+  staging or committing. Do not stage or commit if it fails.
 - Never commit, push, open a PR, or publish unless the user explicitly requests it.
 - Repository tooling for navigation and verification:
   - `npm run map` runs `scripts/module-map.mjs` and prints the `src/` module map.

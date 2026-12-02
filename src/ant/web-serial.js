@@ -13,8 +13,6 @@ import { SerialPort } from './web-serial-polyfill.js';
 
 const values = {
     dynastreamId:       4047, // 0x0FCF
-    ANT_USB_2_Stick_Id: 1008,
-    ANT_USB_m_Stick_Id: 1009,
     baudRate:           115200,
 };
 
@@ -29,7 +27,6 @@ const filters = {
  */
 function SerialDriver(args = {}) {
     const defaults = {
-        filter:   [{ usbVendorId: values.dynastreamId }],
         baudRate: 115200,
         onData:  defaultOnData,
         onClose: () => {},

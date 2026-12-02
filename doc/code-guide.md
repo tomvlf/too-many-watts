@@ -227,8 +227,6 @@ Some older files are explicit placeholders or skipped scenarios, including
 [watch.test.js](../test/watch/watch.test.js) and
 [workouts.test.js](../test/workouts/workouts.test.js). A placeholder assertion
 or a skipped test is not coverage of the named feature.
-[simulation-scripts.js](../test/simulation-scripts.js) is a historical manual
-sketch, not an automatically executed test or a ready-to-run hardware simulator.
 
 Automated tests use simulated pages, storage and device/provider responses.
 They do not prove live Bluetooth support, real-device compatibility, every

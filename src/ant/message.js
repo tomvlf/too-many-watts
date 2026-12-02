@@ -1101,31 +1101,10 @@ function AcknowledgedData() {
 }
 
 // Reserved for multi-packet transfers; both operations deliberately throw until implemented.
-function BurstTransferData() {
 
-    function encode() {
-        throw new Error('not implemented');
-    }
-
-    function decode() {
-        throw new Error('not implemented');
-    }
-
-    return Object.freeze({
-        encode,
-        decode
-    });
-}
 
 // Reserved for the faster burst format; encoding deliberately throws until implemented.
-function AdvancedBurstData() {
 
-    function encode() {
-        throw new Error('not implemented');
-    }
-
-    return Object.freeze({ encode });
-}
 
 /**
  * Adapter notices such as channel closure or delivery completion. These share
@@ -1192,7 +1171,6 @@ function ChannelEvent() {
 
     // Use message length to decide whether optional ID and user-data fields are present.
     function decode(dataview) {
-        const sync          = dataview.getUint8(0, true);
         const contentLength = dataview.getUint8(1, true);
         const id            = dataview.getUint8(2, true);
         const channelNumber = dataview.getUint8(3, true);
@@ -1270,8 +1248,6 @@ function ChannelResponse() {
     }
 
     function decode(dataview) {
-        const sync          = dataview.getUint8(0, true);
-        const contentLength = dataview.getUint8(1, true);
         const id            = dataview.getUint8(2, true);
         const channelNumber = dataview.getUint8(3, true);
         const initMsgId     = dataview.getUint8(4, true);
@@ -1350,8 +1326,6 @@ function ChannelStatus() {
     }
 
     function decode(dataview) {
-        const sync          = dataview.getUint8(0, true);
-        const contentLength = dataview.getUint8(1, true);
         const id            = dataview.getUint8(2, true);
         const channelNumber = dataview.getUint8(3, true);
         const status        = dataview.getUint8(4, true);
@@ -1373,9 +1347,7 @@ function ChannelStatus() {
 }
 
 // A requested channel-ID reply uses the same field layout as the command that sets it.
-function ChannelId() {
-    return SetChannelId();
-}
+
 
 /**
  * Describes the adapter's capacity and optional features. Paired encode/decode
@@ -1645,9 +1617,6 @@ function isBroadcast(dataview) {
     return message.data.isBroadcast(dataview);
 }
 
-function isAcknowledged(dataview) {
-    return message.data.isAcknowledged(dataview);
-}
 
 function isEvent(dataview) {
     return message.channelEvent.isEvent(dataview);
@@ -1675,7 +1644,6 @@ const message = {
     openChannel:          OpenChannel(),
     closeChannel:         CloseChannel(),
     requestMessage:       RequestMessage(),
-    requestChannelStatus: RequestMessage({requestedMessageId: ids.channelStatus}),
     openRxScanMode:       OpenRxScanMode(),
     sleep:                Sleep(),
 
@@ -1683,8 +1651,6 @@ const message = {
     data:                Data(),
     broadcastData:       BroadcastData(),
     acknowledgedData:    AcknowledgedData(),
-    burstTransferData:   BurstTransferData(),
-    advancedBurstData:   AdvancedBurstData(),
 
     // channel messages
     channelEvent:    ChannelEvent(),
@@ -1692,14 +1658,12 @@ const message = {
 
     // requested response messages
     channelStatus: ChannelStatus(),
-    channelId:     ChannelId(),
     capabilities:  Capabilities(),
     serialNumber:  SerialNumber(),
 
     // utils
     isExtended,
     isBroadcast,
-    isAcknowledged,
     isEvent,
     isResponse,
 };

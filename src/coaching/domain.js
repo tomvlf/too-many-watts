@@ -196,8 +196,6 @@ export function zoneReferenceValue(profile, zones) {
  */
 export const heartRateZonesAutoFor = (profile, sport) => profile?.heartRateZonesAuto?.[sport] !== false;
 
-// Two checks used while validating coaching rules: a number inside its allowed range, and a list
-// of numbers that must each be larger than the one before it.
 const bounded = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 const increasingThresholds = values => Array.isArray(values) && values.length > 0 &&
     values.every((value, i) => positive(value) && (i === 0 || value > values[i - 1]));

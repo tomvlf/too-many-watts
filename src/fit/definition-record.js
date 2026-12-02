@@ -7,10 +7,7 @@
 
 import { nth, isArray, } from '../functions.js';
 
-import {
-    HeaderType, RecordType,
-    ValueParser, identityParser,
-} from './common.js';
+import { RecordType } from './common.js';
 import { profiles } from './profiles/profiles.js';
 import { recordHeader } from './record-header.js';
 import { fieldDefinition } from './field-definition.js';
@@ -192,7 +189,6 @@ function DefinitionRecord(args = {}) {
     function toFITjs(productMessageDefinition = ['', []]) {
         const messageName    = nth(0, productMessageDefinition);
         const fields         = nth(1, productMessageDefinition);
-        // const fieldNames     = fields;
         const local_number   = nth(2, productMessageDefinition);
         const numberOfFields = fields.length;
         const length         = fixedContentLength + (numberOfFields * fieldLength);

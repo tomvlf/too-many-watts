@@ -147,11 +147,6 @@ function State(args = {}) {
         return equals(getRevs(), revs_2);
     }
 
-    function stillTime(time) {
-        // multiple transmissions of the same time
-        return equals(getTime(), time);
-    }
-
     // Hold the previous value for closely spaced/repeated readings, but only a limited number of times.
     function underRate(time) {
         if(equals(rateCount, maxRateCount)) {

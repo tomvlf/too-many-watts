@@ -17,7 +17,6 @@ describe('minimal', () => {
 
     test('decode', () => {
         expect(FITjs.decode(dataview)).toEqual(minimalFITjs);
-        // getUint16(new Uint8Array([123, 197]))
     });
 
     test('encode', () => {

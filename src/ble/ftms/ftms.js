@@ -11,9 +11,7 @@
 
 import { exists, expect, wait, } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
-import { ControlMode, } from '../enums.js';
 import { Service } from '../service.js';
-import { Characteristic } from '../characteristic.js';
 import { indoorBikeData as indoorBikeDataParser } from './indoor-bike-data.js';
 import { control as controlParser } from './control-point.js';
 

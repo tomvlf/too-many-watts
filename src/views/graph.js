@@ -147,12 +147,6 @@ function slopeToColor(slope) {
     }
     // end avg hex
 
-    // base hue
-    // const baseHue = 120;
-    // const hue = baseHue - (slope * 12);
-
-    // return `hsl(${hue}, 45%, 55%)`;
-    // end base hue
 }
 
 // Road gradient is a percentage (rise/run), not an angle measured in degrees.

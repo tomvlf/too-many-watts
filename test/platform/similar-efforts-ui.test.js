@@ -9,15 +9,8 @@
 import { launchPlatform } from '../../src/platform/ui.js';
 // The calendar hosts the merged activity list; upgrade the real element for list-view coverage.
 import '../../src/views/training-calendar.js';
-import { xf } from '../../src/functions.js';
-import { db } from '../../src/db.js';
-import intervals from '../../src/models/intervals.js';
 import { coachingData, coachingService } from '../../src/coaching/service.js';
-import { normalizeActivity } from '../../src/coaching/normalizer.js';
-import { models } from '../../src/models/models.js';
-import { idb } from '../../src/storage/idb.js';
 import { profile as coachingProfile } from '../coaching/fixtures.js';
-import { today } from '../../src/platform/format.js';
 
 /**
  * Signal app:ready without launching hardware/recording initialization. Other mocks below provide
@@ -65,13 +58,6 @@ jest.mock('../../src/functions.js', () => {
  * previous UI action.
  */
 const settle = async () => { for(let i = 0; i < 10; i++) await Promise.resolve(); };
-/** Update the desktop hash route, emit the navigation event and wait for the page update. */
-const go = async route => {
-    window.history.replaceState({}, '', `/#/${route}`);
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    await settle();
-};
-
 test('the Similar efforts button loads the section into its panel and the sort/goto controls work', async () => {
     window.innerWidth = 1024;
     window.history.replaceState({}, '', '/');

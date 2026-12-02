@@ -5,10 +5,8 @@
  * sharing a byte. Decoding checks translate those examples back to named fields.
  */
 
-import { equals, dataviewToArray, nthBitToBool, xor } from '../../src/functions.js';
-import { ids, events, channelTypes, values, keys } from '../../src/ant/constants.js';
-import { message, Message } from '../../src/ant/message.js';
-import { DataPage } from '../../src/ant/common.js';
+import { dataviewToArray } from '../../src/functions.js';
+import { message } from '../../src/ant/message.js';
 import { fec } from '../../src/ant/fec.js';
 
 global.console = {

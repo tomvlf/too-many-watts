@@ -65,5 +65,7 @@ This file centralizes repository-specific conventions. Prefer it over generic fr
 - Start with the action or data flow and the nearest meaningful test.
 - Update directly related documentation when behavior or commands change.
 - Do not commit unless explicitly requested.
+- Before any user-requested commit, run `npm run check:prepush` immediately before staging or
+  committing and stop if the gate fails.
 - Do not publish or alter GitHub settings unless explicitly requested.
 

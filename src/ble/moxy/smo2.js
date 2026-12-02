@@ -11,7 +11,6 @@
 import { expect, } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
-import { Characteristic } from '../characteristic.js';
 import { sensorData as smo2MeasurementParser } from './moxy.js';
 
 // Use Service's shared setup/start/stop methods for the discovered Moxy measurement channel.

@@ -44,7 +44,6 @@ function FIT(args = {}) {
 const fit = FIT();
 
 export {
-    FIT,
     fit,
 };
 

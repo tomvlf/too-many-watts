@@ -30,9 +30,6 @@ function isArray(x) {
     return Array.isArray(x);
 }
 
-function isArrayBuffer(x) {
-    return x instanceof ArrayBuffer;
-}
 
 function isDataView(x) {
     return x instanceof DataView;
@@ -620,7 +617,6 @@ function XF(args = {}) {
      * screen no longer reacts.
      */
     function unsub(eventType, handler, options = {}) {
-        // console.log(`unsub ${eventType}`, handler); // rmv
         window.removeEventListener(eventType, handler, Object.assign({capture: false}, options));
     }
 
@@ -923,7 +919,6 @@ export {
     existance,
     expect,
     isArray,
-    isArrayBuffer,
     isDataView,
     isObject,
     isString,

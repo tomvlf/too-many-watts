@@ -135,9 +135,6 @@ function Service(args = {}) {
             print.log(`rx: ${getName()} msg: `, msg);
             return msg;
         },
-        encode: (data = {}) => {
-            print.log(`tx: ${getName()} msg: `, data);
-        }
     };
     // end config
 

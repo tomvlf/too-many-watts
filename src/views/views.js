@@ -21,7 +21,6 @@ import './planned-list.js';
 import './training-calendar.js';
 import './coaching-panel.js';
 import './microcycle-review.js';
-import './active-list-item.js';
 import './activity-list.js';
 import './workout-graph.js';
 import './moxy-graph.js';

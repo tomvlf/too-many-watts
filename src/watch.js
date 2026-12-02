@@ -5,8 +5,7 @@
  * separate, allowing free riding before or after a workout.
  */
 
-import { equals, exists, empty, first, last, xf, avg, max, toFixed, print, } from './functions.js';
-import { kphToMps, mpsToKph, timeDiff, pad } from './utils.js';
+import { equals, exists, empty, xf, print, } from './functions.js';
 import { models } from './models/models.js';
 import { idb } from './storage/idb.js';
 import { ControlMode, } from './ble/enums.js';
@@ -143,14 +142,10 @@ class Watch {
     }
     isStarted()        { return this.state        === 'started'; };
     isPaused()         { return this.state        === 'paused'; };
-    isStopped()        { return this.state        === 'stopped'; };
     isWorkoutStarted() { return this.stateWorkout === 'started'; };
     isWorkoutDone()    { return this.stateWorkout === 'done'; };
     isIntervalType(type) {
         return equals(this.intervalType, type);
-    }
-    status() {
-        return this.state;
     }
     /**
      * Update automatic pause/start preferences while keeping the current value for preferences not
@@ -240,9 +235,6 @@ class Watch {
             xf.dispatch('watch:stepTime',         stepTime);
         }
 
-        if(exists(self.points)) {
-            self.intervalType = 'distance';
-        }
 
         if(!self.isStarted()) {
             self.start();
@@ -335,10 +327,6 @@ class Watch {
             this.hasBeenAutoPaused = false;
         }
     }
-    /**
-     * Advance elapsed time, update the interval countdown, request a warning beep near its end and
-     * move to the next step when needed.
-     */
     /**
      * Wall-clock elapsed seconds: the accumulated base plus the whole seconds since the clock
      * (re)started. Ticks only trigger this calculation; they never add time themselves, so a

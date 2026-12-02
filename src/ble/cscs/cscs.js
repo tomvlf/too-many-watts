@@ -11,7 +11,6 @@
 import { expect } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
-import { Characteristic } from '../characteristic.js';
 import { cscMeasurement as cscMeasurementParser } from './cycling-speed-cadence-measurement.js';
 
 // Use the shared Service lifecycle to start and stop the discovered sensor's updates.
@@ -25,7 +24,7 @@ function CSCS(args = {}) {
     //     isPrimary: Bool,
     // }
     const gattService = expect(
-        args.service, 'HRS needs BluetoothRemoteGATTService!'
+        args.service, 'CSCS needs BluetoothRemoteGATTService!'
     );
 
     const onData = args.onData;

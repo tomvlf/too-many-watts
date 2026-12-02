@@ -26,8 +26,6 @@ const FAMILY_LABELS = {
     durability: 'long endurance ride',
 };
 
-// Two checks reused below: whether a family counts as hard work, and whether a number is a
-// usable positive value.
 const isHardFamily = family => FAMILIES[family]?.hard === true;
 const isFinitePositive = value => Number.isFinite(value) && value > 0;
 

@@ -6,7 +6,7 @@
  */
 
 import { CoachingService } from '../../src/coaching/service.js';
-import { addDays, sum, VERSION } from '../../src/coaching/domain.js';
+import { addDays, VERSION } from '../../src/coaching/domain.js';
 import { validatePlan } from '../../src/coaching/planner.js';
 import { profile, goal, start, timestamp, history, memoryStorage } from './fixtures.js';
 

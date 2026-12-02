@@ -336,7 +336,6 @@ function FITjs(args = {}) {
                 {number: 2,   size: 1, base_type: 'enum'},   // type
                 {number: 3,   size: 1, base_type: 'enum'},   // event
                 {number: 4,   size: 1, base_type: 'enum'},   // event_type
-                // {number: 5,   size: 4, base_type: 'uint32'}, // local_timestamp
             ]
         },
         // data activity
@@ -352,7 +351,6 @@ function FITjs(args = {}) {
                 type: 0,
                 event: 26,
                 event_type: 1,
-                // local_timestamp: 1669140872000,
             }
         },
         // crc

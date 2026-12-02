@@ -76,4 +76,3 @@ class WakeLock {
 
 const lock = new WakeLock();
 
-export { lock };

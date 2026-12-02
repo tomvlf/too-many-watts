@@ -38,30 +38,6 @@ function RecordHeader() {
             'reserved',
     });
 
-    const bits = {
-        // 0 normal header, 1 Compressed Timestamp Header
-        'headerType':          {size: 1, default: 0, present: ((_) => true), parser: headerType},
-        // 0 data message, 1 definition message
-        'messageType':         {size: 1, default: 0, present: ((_) => true), parser: messageType},
-        // if definition message and set to 1 the message contains extended definitions for developer data
-        'messageTypeSpecific': {size: 1, default: 0, present: ((_) => true), parser: identityParser},
-        'reserved':            {size: 1, default: 0, present: ((_) => true), parser: identityParser},
-        // local message type/number
-        'localMessageType':    {size: 4, default: 0, present: ((_) => true), parser: identityParser},
-    };
-
-    const order = [
-        'headerType',
-        'messageType',
-        'messageTypeSpecific',
-        'reserved',
-        'localMessageType',
-    ];
-
-    // {headerType: String, messageType: String, messageTypeSpecific: String, localMessageType: Int}
-    // ->
-    // Int,
-    // Combine the local message number with the selected record-type and developer-data flags.
     function encode(definition) {
         let byte = 0b00000000 + (definition.localMessageType ?? 0);
         if(equals(definition.headerType, HeaderType.timestamp)) {

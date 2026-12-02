@@ -5,7 +5,6 @@
  * sensor that supports contact detection from one actually touching the rider.
  */
 
-import { uuids } from '../../src/ble/web-ble.js';
 import { heartRateMeasurement } from '../../src/ble/hrs/heart-rate-measurement.js';
 
 global.console = {

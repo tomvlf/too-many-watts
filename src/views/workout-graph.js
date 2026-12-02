@@ -30,7 +30,6 @@ import { html, setHTML } from '../html.js';
  */
 function powerToHeight(power, powerMax, viewPort) {
     const height = translate(power, 0, powerMax, 0, viewPort.height * 0.90);
-    // print.log(`${viewPort.height} -> ${height}`);
     if(height < (viewPort.height * 0.10)) {
         return viewPort.height * 0.14;
     }
@@ -167,7 +166,6 @@ class WorkoutGraph extends HTMLElement {
         this.abortController.abort();
     }
     getViewPort() {
-        // const rect = this.getBoundingClientRect();
         const rect = this.$graphCont.getBoundingClientRect();
 
         return {

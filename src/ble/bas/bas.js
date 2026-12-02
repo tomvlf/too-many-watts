@@ -11,7 +11,6 @@
 import { expect, exists, dataviewToArray, } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
-import { Characteristic } from '../characteristic.js';
 import { batteryLevel as batteryLevelParser } from './battery-level.js';
 
 // Require an already-discovered battery service; setup/start/stop come from the shared Service wrapper.
@@ -19,13 +18,7 @@ function BAS(args = {}) {
 
     // config
     const onData = args.onData;
-    // const onRead = args.onRead;
 
-    // BluetoothRemoteGATTService{
-    //     device: BluetoothDevice,
-    //     uuid: String,
-    //     isPrimary: Bool,
-    // }
     const gattService = expect(
         args.service, 'BAS needs BluetoothRemoteGATTService!'
     );
@@ -35,7 +28,6 @@ function BAS(args = {}) {
     const spec = {
         measurement: {
             uuid: uuids.batteryLevel,
-            // read: {callback: onData, parser: batteryLevelParser},
             notify: {callback: onData, parser: batteryLevelParser},
         },
     };

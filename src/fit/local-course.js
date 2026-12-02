@@ -5,7 +5,7 @@
  * point list supports the course graph alongside the original detail.
  */
 
-import { print,  exists, equals, first, toFixed, } from '../functions.js';
+import { print,  exists, equals, first, } from '../functions.js';
 import { FITjs } from './fitjs.js';
 import { g } from '../views/graph.js';
 
@@ -33,7 +33,6 @@ function toCourse(points, distance, name, description) {
             description: description,
             distance,
         },
-        // id: 0,
         points,
         pointsSimplified,
     };
@@ -52,16 +51,9 @@ function hasDistance(x) {
     return exists(x.fields.distance);
 }
 
-// Match the course-message shape used by the name lookup below.
-function isCourseDataMessage(x) {
-    return equals(x.type, 'data') && equals(x.message, 'course');
-}
-
-// Prefer a course-message name, otherwise tidy the filename by dropping .fit and separator characters.
+// Tidy the filename by dropping .fit and separator characters.
 function courseName(course, fileName) {
-    const courseDataMessage = course.find(isCourseDataMessage);
-    const name = courseDataMessage?.fields?.name ?? fileName;
-    return name.replace(/.fit/gi, '').replace(/_|-/gi, ' ');
+    return fileName.replace(/.fit/gi, '').replace(/_|-/gi, ' ');
 }
 
 // Decode the file, fill elevation gaps and derive horizontal distance from travelled distance.

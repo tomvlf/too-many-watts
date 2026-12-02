@@ -119,7 +119,6 @@ class WorkoutGraphViewModel {
 
         const initialInterval = {duration: 0, steps: [{duration: 0, power: 0}]};
         const initialStep = initialInterval.steps[0];
-        let stepPrev = initialStep;
         let points = '';
         let color  = '#328AFF'; // from css var(--zone-blue)
 
@@ -134,8 +133,6 @@ class WorkoutGraphViewModel {
             // TODO: handle ramps zone change, maybe with
             // - a mask
             // - a nested polygon element for each color change
-            // for(let j = 0; j < interval.steps.length; j++) {
-            // }
 
             powerStartRelative = Math.max(
                 first(interval.steps)?.power ?? 0, this.powerMin
@@ -231,7 +228,6 @@ class WorkoutGraph extends HTMLElement {
         const rect = target.getBoundingClientRect();
 
         const intervalLeft = rect.left;
-        const contLeft     = contRect.left;
         const contWidth    = contRect.width;
         const left         = intervalLeft;
         const bottom       = rect.height;
