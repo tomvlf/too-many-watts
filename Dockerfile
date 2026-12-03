@@ -11,12 +11,16 @@ COPY package.json package-lock.json ./
 # the image build. Verify `npm run build` after changing dependencies.
 RUN npm ci --ignore-scripts --no-audit --no-fund
 
+RUN apk add --no-cache git
+
 COPY . .
 ARG TOO_MANY_WATTS_BUILD_VERSION=development
 ARG TOO_MANY_WATTS_BUILD_REVISION=
 # Require passing tests before embedding the release label and building the app.
 # Security-header hashes must be regenerated whenever the built HTML changes.
-RUN npm test -- --runInBand \
+RUN git init -q \
+    && npm test -- --runInBand \
+    && rm -rf .git \
     && node scripts/write-build-info.mjs src/platform/build-info.json \
     && npm run build \
     && node scripts/write-security-headers.mjs dist/index.html /app/security-headers.conf
