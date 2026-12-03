@@ -167,6 +167,7 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
+| `docs/proposal-impacted-agent-workflow` | Proposal / repository test and agent workflow | Propose route-aware impacted tests plus dedicated Git worktrees for parallel agents; record evidence and trade-offs in [parallel-agent-impacted-tests](../proposals/parallel-agent-impacted-tests/README.md) | in progress |
 | `fix/segments-effort-enrichment-race` | Analysis of recorded rides (segments) | Deflake cooperative segment-effort enrichment tests by draining scheduled background work instead of relying on a fixed 20 ms wall-clock wait | in progress |
 | `feat/intervals-import-resilience` | Intervals.icu integration (`src/models/intervals*.js`, `src/platform/ui.js`) | Import more activities with fewer failed syncs per [intervals-import-resilience](../proposals/intervals-import-resilience/README.md): retry/backoff with Retry-After, longer timeouts for stream/map downloads, adaptive concurrency on 429, profile-sync failure no longer blocks history import, recording-time duration fallback, zone-less start dates, full-data probe when stream_types is missing | merged |
 | `master` (direct integration) | Analysis of recorded rides (segments) | Accepted [automatic-segments](../proposals/automatic-segments/README.md): full Intervals data, altitude/GPX fallback, recovery resync, repeated-route discovery and manual controls | merged |
@@ -207,4 +208,3 @@ dirty master.
 - IndexedDB upgrades use a named migration registry.
 - Backup restore now has validation, preparation, commit, and report stages.
 - Parcel builds generate a current build asset manifest for service-worker offline caching.
-
