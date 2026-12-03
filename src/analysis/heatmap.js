@@ -11,6 +11,49 @@ const LNG_OFFSET = 18_000_000;
 const LNG_CELL_COUNT = Math.floor(36_000_000 / 100) + 1;
 const CELL_SIZE = 100; // E5 units per cell side
 
+// Heat ramp, shared by the Leaflet map, the SVG fallback and the legend. Like Strava's heatmap,
+// counts are normalized non-linearly (log) so mid-traffic cells stay visible next to the single
+// most-ridden cell, and intensity is encoded as a warm color ramp (amber → route orange → red)
+// on top of an opacity floor, not as opacity alone on one hue.
+const HEAT_STOPS = [
+    {t: 0, rgb: [255, 210, 58]},   // amber
+    {t: 0.55, rgb: [252, 103, 25]}, // route orange
+    {t: 1, rgb: [224, 30, 27]},     // hot red
+];
+const HEAT_MIN_OPACITY = 0.4;
+
+/**
+ * Normalized 0..1 intensity of one cell: log-scaled so a cell ridden a fraction of the max is
+ * still clearly above the floor. Non-integer counts or a non-positive max map to 0.
+ */
+export function heatScale(count, max) {
+    if(!Number.isInteger(count) || !(max > 0)) return 0;
+    if(count >= max) return 1;
+    if(count <= 0) return 0;
+    return Math.log1p(count) / Math.log1p(max);
+}
+
+/** Fill opacity for one cell: 0.4 at the cold end, exactly 1 for the most-ridden cell. */
+export function heatOpacity(count, max) {
+    return HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * heatScale(count, max);
+}
+
+/** Ramp color for normalized intensity t in 0..1, interpolated between the heat stops. */
+export function heatRampColor(t) {
+    const x = Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0));
+    let i = 1;
+    while(i < HEAT_STOPS.length - 1 && x > HEAT_STOPS[i].t) i++;
+    const a = HEAT_STOPS[i - 1], b = HEAT_STOPS[i];
+    const f = (x - a.t) / Math.max(b.t - a.t, 1e-9);
+    const rgb = a.rgb.map((c, j) => Math.round(c + (b.rgb[j] - c) * f));
+    return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
+/** Ramp color for one cell's visit count, like heatOpacity but as a color. */
+export function heatColor(count, max) {
+    return heatRampColor(heatScale(count, max));
+}
+
 /** Count visits per cell across route signatures. Input: [{cells: number[]}]. */
 export function aggregateCells(signatures) {
     const counts = new Map();

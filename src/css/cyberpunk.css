@@ -1457,33 +1457,13 @@ body[data-route="coach"] #legacy-slot coaching-panel {
 
 #legacy-slot details > summary { color: var(--tmw-strong); }
 
+/* Training calendar in the brand theme layer. base.css already styles the whole
+   calendar from --tmw-* tokens so every scheme re-skins it; this block keeps only
+   the route-card shell, generic control theming and scrollbar tint. */
 .training-calendar--header,
 .training-calendar--day,
-.training-calendar--grid-wrap,
 .training-calendar--entry {
     color: var(--tmw-strong);
-}
-
-.device-card--header--label,
-.list--heading,
-.list--sub-heading,
-.device-card--tile--header {
-    color: var(--tmw-strong);
-}
-
-.device-card--tile,
-.device-card--tile--value,
-.list--row--outer,
-.list--row--inner {
-    color: var(--tmw-strong);
-    border-color: var(--platform-border);
-}
-
-.connection-switch--indicator.on,
-.connection-icon-switch--indicator.on,
-.connection-icon-switch--indicator.success {
-    background: var(--tmw-blue);
-    box-shadow: 0 0 0 3px rgba(18, 101, 255, .16);
 }
 
 #legacy-slot .training-calendar {
@@ -1511,277 +1491,14 @@ body[data-route="coach"] #legacy-slot coaching-panel {
 }
 
 #platform .training-calendar--navigation button:hover {
-    border-color: #9eb6c9;
+    border-color: var(--tmw-blue);
     background: var(--tmw-card-soft);
-}
-
-#platform .training-calendar--grid-wrap {
-    border-color: var(--platform-border);
-    border-radius: 14px;
-    background: var(--tmw-card);
-}
-
-#platform .training-calendar--grid th,
-#platform .training-calendar--grid td {
-    border-right-color: var(--platform-border);
-    border-bottom-color: var(--platform-border);
-}
-
-#platform .training-calendar--grid thead th {
-    background: var(--platform-surface);
-    color: var(--tmw-slate);
-}
-
-#platform .training-calendar--grid .calendar-week {
-    background: var(--tmw-card-soft);
-}
-
-#platform .training-calendar--grid .calendar-day {
-    background: var(--tmw-card);
-}
-
-#platform .training-calendar--grid .calendar-day.outside-month {
-    background: var(--tmw-card-soft);
-}
-
-#platform .training-calendar--grid .calendar-day.selected {
-    background: var(--tmw-tint);
-    box-shadow: inset 0 0 0 2px var(--tmw-blue);
-}
-
-#platform .training-calendar .calendar-day--select {
-    color: var(--tmw-strong);
-}
-
-.training-calendar--week-summary,
-.training-calendar--week-summary > div,
-.calendar-day--month,
-.training-calendar--source {
-    color: var(--platform-muted);
-}
-
-.training-calendar--week-summary h3,
-.training-calendar--week-summary strong {
-    color: var(--tmw-strong);
-}
-
-.calendar-day.today .calendar-day--number {
-    color: var(--tmw-blue);
 }
 
 #platform .training-calendar .activity-icon { color: var(--tmw-cyan-ink); }
-
-.training-calendar--day {
-    padding-top: 22px;
-    border-top: 1px solid var(--platform-border);
-}
-
-.training-calendar--day-count {
-    border-color: #c7d8e7;
-    background: var(--tmw-card-soft);
-    color: var(--tmw-slate);
-}
-
-.training-calendar--empty {
-    border-color: #c7d8e7;
-    background: var(--tmw-card-soft);
-}
-
-.training-calendar--empty strong { color: var(--tmw-strong); }
-.training-calendar--empty span { color: var(--platform-muted); }
-
-.training-calendar--entry {
-    border-color: var(--platform-border);
-    border-radius: 14px;
-    background: var(--tmw-card);
-    box-shadow: 0 8px 24px rgba(7, 24, 39, .05);
-}
-
-.training-calendar--entry.is-activity { border-color: #a8dfea; }
-.training-calendar--entry.is-activity {
-    border-color: #a8dfea;
-    background: var(--tmw-card-top);
-}
-.training-calendar--eyebrow { color: var(--tmw-blue); }
-.training-calendar--meta span {
-    border-color: #c7d8e7;
-    background: #f1f6fa;
-    color: var(--tmw-strong);
-}
-
-/* Prototype-17 view modes in the brand-light scheme: navy segmented switcher, electric-blue
-   plan/record markers, cyan Intervals.icu markers, hatched missed plans, load-tinted cells. */
-.training-calendar--header { border-bottom-color: var(--platform-border); }
-.training-calendar--legend { color: var(--platform-muted); }
-.training-calendar--legend .activity-icon { color: var(--tmw-slate); }
-.legend-swatch { background: var(--tmw-blue); }
-.legend-swatch.plan { border-color: var(--tmw-blue); }
-.legend-swatch.missed {
-    border-color: #9c3d25;
-    background: repeating-linear-gradient(135deg, transparent, transparent 3px, #b76851 3px, #b76851 4px);
-}
-.legend-swatch.intervals { background: var(--tmw-cyan); }
-.training-calendar--toolbar { border-bottom-color: var(--platform-border); }
-.training-calendar--note { color: var(--platform-muted); }
-#platform .training-calendar--view-switcher {
-    border-color: var(--platform-border);
-    background: var(--tmw-card);
-}
-#platform .training-calendar--view-switcher button { color: var(--tmw-strong); }
-#platform .training-calendar--view-switcher button:hover { background: var(--tmw-card-soft); }
-#platform .training-calendar--view-switcher button[aria-pressed="true"] {
-    background: var(--tmw-navy);
-    color: #ffffff;
-}
-#platform .training-calendar--week-nav button {
-    border-color: var(--platform-border);
-    background: var(--tmw-card);
-    color: var(--tmw-strong);
-}
-#platform .training-calendar--week-nav button:hover { border-color: #9eb6c9; background: var(--tmw-card-soft); }
-.training-calendar--range { color: var(--tmw-strong); }
-
-.calendar-marker { border-color: var(--tmw-blue); color: var(--tmw-blue); }
-.calendar-marker.record { background: var(--tmw-blue); color: #ffffff; }
-.calendar-marker.missed {
-    border-color: #9c3d25;
-    color: #9c3d25;
-    background: repeating-linear-gradient(135deg, #ffffff, #ffffff 2px, #b76851 2px, #b76851 3px);
-}
-.calendar-marker.intervals { border-color: var(--tmw-cyan); color: #0369a1; }
-.calendar-marker.record.intervals { background: var(--tmw-cyan); border-color: var(--tmw-cyan); color: var(--tmw-navy); }
-.calendar-load, .calendar-day--today, .today-tag { color: var(--tmw-blue); }
-.calendar-day--month, .entry-status, .event-meta, .empty, .activity-date small,
-.activity-meta, .activity-source, .training-calendar--detail-date, .day-label small {
-    color: var(--platform-muted);
-}
-.entry-status.missed { color: #9c3d25; }
-.entry-status.plan, .entry-status.record { color: var(--tmw-blue); }
-.event-name, .day-label { color: var(--tmw-strong); }
-
-#platform .training-calendar .calendar-day--select { color: var(--tmw-strong); }
-#platform .training-calendar .calendar-day--select:hover { background: var(--tmw-tint); }
-.calendar-day.today .calendar-day--number { color: var(--tmw-blue); }
-/* Cells show just the day number; the month label only appears on adjacent-month days. */
-#platform .training-calendar .calendar-day--month { display: none; }
-#platform .training-calendar--grid .calendar-day.outside-month .calendar-day--month { display: inline; }
-
-.training-calendar--content { gap: 24px; }
-.training-calendar--detail { border-left: 1px solid var(--platform-border); padding-left: 24px; }
-@media (max-width: 1150px) {
-    .training-calendar--detail { border-left: 0; padding-left: 0; }
-}
-.training-calendar--ledger { border-color: var(--platform-border); }
-.training-calendar--ledger-head { border-bottom-color: var(--platform-border); background: var(--platform-surface); color: var(--platform-muted); }
-.training-calendar--ledger-row { border-bottom-color: var(--platform-border); color: var(--tmw-strong); }
-.training-calendar--ledger-row:hover { background: var(--tmw-card-soft); }
-#platform .training-calendar--ledger-row[aria-pressed="true"] {
-    background: var(--tmw-tint);
-    box-shadow: inset 0 0 0 2px var(--tmw-blue);
-}
-.training-calendar--ledger-summary .training-calendar--week-summary { color: var(--platform-muted); }
-
-#platform .training-calendar--day-strip button {
-    border-color: var(--platform-border);
-    background: var(--tmw-card);
-    color: var(--tmw-strong);
-}
-#platform .training-calendar--day-strip button[aria-pressed="true"] {
-    background: var(--tmw-tint);
-    box-shadow: inset 0 0 0 1.5px var(--tmw-blue);
-}
-
-.training-calendar--activities-list { border-color: var(--platform-border); }
-.activity-row { border-bottom-color: var(--platform-border); color: var(--tmw-strong); }
-.activity-row:hover { background: var(--tmw-card-soft); }
-#platform .training-calendar .activity-row[aria-pressed="true"] {
-    background: var(--tmw-tint);
-    box-shadow: inset 0 0 0 2px var(--tmw-blue);
-}
-.activity-main .activity-icon { color: var(--tmw-cyan-ink); }
-
-.training-calendar--detail-section + .training-calendar--detail-section { border-top-color: var(--platform-border); }
-.training-calendar--detail-section h4 { color: var(--tmw-strong); }
+.activity-main .activity-type .activity-icon { color: var(--tmw-blue); }
 
 .training-calendar--year-scroll { scrollbar-color: var(--platform-muted) transparent; }
-.training-calendar--year-months { color: var(--platform-muted); }
-#platform .training-calendar .year-cell { border-color: var(--platform-border); color: var(--tmw-strong); }
-.year-cell.today { border-color: var(--tmw-blue); }
-.year-cell.selected { box-shadow: inset 0 0 0 2px var(--tmw-blue); }
-.year-cell.has-plan { border-color: var(--tmw-blue); }
-.year-cell.has-missed {
-    border-color: #9c3d25;
-    background: repeating-linear-gradient(135deg, #ffffff, #ffffff 3px, #f1d8ce 3px, #f1d8ce 5px);
-}
-.year-cell[data-load="1"] { background: #e4efff; }
-.year-cell[data-load="2"] { background: #c4dcff; }
-.year-cell[data-load="3"] { background: #92beff; }
-.year-cell[data-load="unknown"] { background: #f0f3f6; }
-.year-unknown { color: var(--platform-muted); }
-#platform .training-calendar .year-cell { background: var(--platform-surface); }
-#platform .training-calendar .year-cell[data-load="1"] { background: #e4efff; }
-#platform .training-calendar .year-cell[data-load="2"] { background: #c4dcff; }
-#platform .training-calendar .year-cell[data-load="3"] { background: #92beff; }
-#platform .training-calendar .year-cell[data-load="unknown"] { background: #f0f3f6; }
-
-/* Ledger and activity rows are quiet list rows, not primary buttons. */
-#platform .training-calendar--ledger-row {
-    background: var(--tmw-card);
-    border: 0;
-    border-bottom: 1px solid var(--platform-border);
-    border-radius: 0;
-    box-shadow: none;
-    color: var(--tmw-strong);
-}
-#platform .training-calendar .activity-row {
-    background: var(--tmw-card);
-    border: 0;
-    border-bottom: 1px solid var(--platform-border);
-    border-radius: 0;
-    box-shadow: none;
-    color: var(--tmw-strong);
-}
-
-/* Month grid as prototype-17 cells: a gap grid of bordered rounded cells, not a lined
-   table; load shading and selection move onto the cell button via the td's data-load. */
-#platform .training-calendar--grid-wrap { border: 0; border-radius: 0; background: transparent; }
-#platform .training-calendar--grid { min-width: 0; }
-#platform .training-calendar--grid th,
-#platform .training-calendar--grid td { border: 0; padding: 3px; }
-#platform .training-calendar--grid thead th {
-    background: transparent;
-    padding: 6px 3px;
-    border-bottom: 0;
-}
-#platform .training-calendar--grid .calendar-week { background: transparent; border: 0; }
-#platform .training-calendar--grid .calendar-day {
-    min-height: 0;
-    height: auto;
-    background: transparent;
-}
-#platform .training-calendar--grid .calendar-day.outside-month { background: transparent; }
-#platform .training-calendar .calendar-day--select {
-    border: 1px solid var(--platform-border);
-    border-radius: 8px;
-    background: var(--tmw-card);
-    min-height: 76px;
-    padding: 8px;
-}
-#platform .training-calendar--grid .calendar-day[data-load="1"] .calendar-day--select { background: #e4efff; }
-#platform .training-calendar--grid .calendar-day[data-load="2"] .calendar-day--select { background: #c4dcff; }
-#platform .training-calendar--grid .calendar-day[data-load="3"] .calendar-day--select { background: #92beff; }
-#platform .training-calendar--grid .calendar-day[data-load="unknown"] .calendar-day--select { background: #f0f3f6; }
-#platform .training-calendar--grid .calendar-day.selected .calendar-day--select {
-    background: var(--tmw-tint);
-    box-shadow: inset 0 0 0 2px var(--tmw-blue);
-}
-#platform .training-calendar--grid .calendar-day.outside-month .calendar-day--select {
-    background: var(--tmw-card-soft);
-    color: var(--platform-muted);
-}
-/* The td itself stays flat; shading/selection live on the cell button (see above). */
-#platform .training-calendar--grid .calendar-day.selected { background: transparent; box-shadow: none; }
-#platform .training-calendar--grid td.calendar-day[data-load] { background: transparent; }
 
 .auth-screen {
     padding: 32px;
@@ -1992,15 +1709,39 @@ body.platform-app[data-route="player"] .ride-profile-cursor span {
 }
 body.platform-app[data-route="player"] .ride-profile-times { color: var(--ride-muted); }
 body.platform-app[data-route="player"] #ride-progress { accent-color: var(--ride-zone); }
-body.platform-app[data-route="player"] .interval-context { color: var(--ride-muted); }
+/* Interval bar, next strip and TARGET/REMAINING row (proposal 21 layout). */
+body.platform-app[data-route="player"] .ride-interval-bar { border-bottom-color: var(--ride-border); }
+body.platform-app[data-route="player"] .ride-interval-bar--meta,
 body.platform-app[data-route="player"] #ride-position-label { color: var(--ride-muted); }
+body.platform-app[data-route="player"] #ride-interval,
+body.platform-app[data-route="player"] .ride-interval-count { color: var(--ride-text); }
+body.platform-app[data-route="player"] .ride-next-strip {
+    border-bottom-color: var(--ride-border);
+    border-left-color: var(--ride-zone);
+    color: var(--ride-muted);
+}
 body.platform-app[data-route="player"] #ride-next {
     color: var(--ride-text);
     font-size: 12px;
 }
-/* Unboxed hero metrics: power, interval left, cadence and heart rate share one hairline row. */
+body.platform-app[data-route="player"] .ride-cell-label { color: var(--ride-muted); }
+body.platform-app[data-route="player"] .ride-cell-value { color: var(--ride-text); }
+body.platform-app[data-route="player"] .ride-cell-value small { color: var(--ride-muted); }
+/* Centre hero: the zone chip follows the live zone colour (--ride-zone set by updateRide). */
+body.platform-app[data-route="player"] .ride-zone-chip {
+    border-color: color-mix(in srgb, var(--ride-zone) 45%, transparent);
+    background: color-mix(in srgb, var(--ride-zone) 12%, transparent);
+    color: var(--ride-zone);
+}
+body.platform-app[data-route="player"] .ride-delta-zero { background: var(--ride-text); }
+body.platform-app[data-route="player"] .ride-delta-scale { color: var(--ride-muted); }
+body.platform-app[data-route="player"] .ride-delta[data-dir="over"] #ride-delta,
+body.platform-app[data-route="player"] .ride-delta[data-dir="over"] .ride-delta-bar { color: var(--ride-ok-text); background: var(--ride-ok-text); }
+body.platform-app[data-route="player"] .ride-delta[data-dir="under"] #ride-delta,
+body.platform-app[data-route="player"] .ride-delta[data-dir="under"] .ride-delta-bar { color: var(--ride-info-text); background: var(--ride-info-text); }
+/* Unboxed cadence and heart-rate row under the hero. */
 body.platform-app[data-route="player"] .ride-metrics {
-    grid-template-columns: 1.15fr repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-top: 12px;
 }
 body.platform-app[data-route="player"] .ride-metric { color: var(--ride-text); }
@@ -2008,17 +1749,6 @@ body.platform-app[data-route="player"] .ride-metric-label { color: var(--ride-mu
 body.platform-app[data-route="player"] .ride-metric strong { color: var(--ride-text); }
 body.platform-app[data-route="player"] .ride-live-value strong { color: var(--ride-text); }
 body.platform-app[data-route="player"] .ride-live-value small { color: var(--ride-muted); }
-body.platform-app[data-route="player"] .ride-target-row { color: var(--ride-muted); }
-body.platform-app[data-route="player"] .ride-target-row b { color: var(--ride-text); font-size: 22px; }
-body.platform-app[data-route="player"] .ride-metric.countdown strong {
-    font-size: clamp(38px, 4.4vw, 62px);
-    line-height: 1;
-    letter-spacing: -.05em;
-}
-body.platform-app[data-route="player"] #ride-interval {
-    color: var(--ride-muted);
-    font-size: 12px;
-}
 body.platform-app[data-route="player"] #ride-cadence-prescription strong { font-size: clamp(28px, 3vw, 40px); }
 body.platform-app[data-route="player"] .ride-reading {
     color: var(--ride-muted);
@@ -2027,26 +1757,6 @@ body.platform-app[data-route="player"] .ride-reading {
 body.platform-app[data-route="player"] .ride-reading b {
     color: var(--ride-text);
     font-size: 24px;
-}
-/* Secondary readout row: time left in the workout. */
-body.platform-app[data-route="player"] .ride-summary {
-    margin: 0;
-    padding: 10px 0;
-    border: 0;
-    border-bottom: 1px solid var(--ride-border);
-    background: transparent;
-    color: var(--ride-muted);
-}
-body.platform-app[data-route="player"] .ride-summary > span { border-right: 0; min-width: 0; }
-body.platform-app[data-route="player"] .ride-summary small {
-    color: var(--ride-muted);
-    font-size: 10px;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-}
-body.platform-app[data-route="player"] .ride-summary strong {
-    color: var(--ride-text);
-    font-size: 15px;
 }
 /* A running ride stays visible from every other page and returns to the cockpit. */
 body.platform-app:not([data-route="player"]) #platform .ride-banner {
@@ -2207,20 +1917,20 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         flex-direction: column;
         min-width: 0;
     }
-    /* Ride-first order: live numbers on top, the profile fills the remaining height. */
+    /* Ride-first order: cadence/heart-rate row, then the profile strip fills the rest. */
     body.mobile-app[data-route="player"] .ride-metrics {
         order: 1;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    body.mobile-app[data-route="player"] .ride-summary { order: 2; }
     body.mobile-app[data-route="player"] .ride-profile-wrap {
-        order: 3;
+        order: 2;
         flex: 1;
         align-content: center;
     }
     body.mobile-app[data-route="player"] .ride-profile-plot { height: 92px; }
-    body.mobile-app[data-route="player"] .ride-live-value strong { font-size: clamp(46px, 13vw, 68px); }
-    body.mobile-app[data-route="player"] .ride-metric.countdown strong { font-size: clamp(28px, 8vw, 44px); }
+    body.mobile-app[data-route="player"] .ride-live-value strong { font-size: clamp(56px, 17vw, 88px); }
+    body.mobile-app[data-route="player"] .ride-interval-count { font-size: clamp(26px, 8vw, 40px); }
+    body.mobile-app[data-route="player"] .ride-cell-value { font-size: clamp(30px, 9vw, 42px); }
     body.mobile-app[data-route="player"] #ride-cadence-prescription strong { font-size: clamp(26px, 7vw, 36px); }
     body.mobile-app[data-route="player"] .ride-zone-stat strong { font-size: 13px; }
     body.mobile-app[data-route="player"] .ride-actions {
@@ -2501,8 +2211,9 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         color: #fff;
     }
     .mobile-app #platform .training-calendar .calendar-day.today .calendar-day--number {
-        box-shadow: inset 0 0 0 2px var(--tmw-blue);
-        color: var(--tmw-blue);
+        background: var(--tmw-blue);
+        box-shadow: none;
+        color: #fff;
     }
     .mobile-app #platform .training-calendar--navigation button:not(.secondary):not(.danger) {
         border-color: var(--platform-border);

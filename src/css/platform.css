@@ -244,11 +244,16 @@ body.platform-app, body:has(.auth-screen) { margin: 0; background: var(--platfor
 #platform .heatmap-toolbar .analysis-period { margin-bottom: 0; }
 #platform .heatmap-legend { display: flex; align-items: center; gap: 3px; margin: 6px 0 8px; color: var(--platform-muted); font-size: 12px; }
 #platform .heatmap-legend .heatmap-swatch { width: 12px; height: 12px; margin-right: 0; border-radius: 3px; }
-#platform .heatmap-map { position: relative; display: block; width: 100%; height: 420px; border: 1px solid var(--platform-border); border-radius: 10px; overflow: hidden; background: #101820; }
+#platform .heatmap-map { position: relative; display: block; width: 100%; min-height: 420px; flex: 1 1 auto; border: 1px solid var(--platform-border); border-radius: 10px; overflow: hidden; background: #101820; }
 #platform .heatmap-map .leaflet-container { background: #101820; font: inherit; }
-#platform .heatmap-map .analysis-chart { margin: 0; border: 0; border-radius: 0; }
+#platform .heatmap-map .analysis-chart { height: 100%; margin: 0; border: 0; border-radius: 0; }
 #platform .heatmap-map .analysis-chart svg { height: 100%; }
-#platform .mobile-app .heatmap-map { height: 320px; }
+/* The heatmap page fills the viewport height so the map uses all the space below the heading. */
+body[data-route="heatmap"] #main-content { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+body[data-route="heatmap"] #platform-content { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+body[data-route="heatmap"] #heatmap-panel { flex: 1; display: flex; min-height: 0; }
+body[data-route="heatmap"] .heatmap-page { flex: 1; display: flex; flex-direction: column; margin-bottom: 0; }
+body.mobile-app[data-route="heatmap"] #platform .heatmap-map { min-height: 300px; }
 #platform .settings-text { width: min(100%, 320px); padding: 6px 8px; border: 1px solid var(--platform-border); border-radius: 6px; background: var(--platform-surface); color: var(--platform-text); font-size: 13px; }
 .device-buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
 #platform .device-buttons button { flex: 1; min-width: 125px; flex-direction: column; font-size: 13px; }
@@ -289,19 +294,46 @@ body[data-route="devices"] #platform-content > .devices-source-heading { grid-co
 .ride-heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 #ride-status { position: relative; color: var(--platform-muted); font-size: 12px; text-transform: capitalize; }
 #ride-status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--platform-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--platform-accent) 14%, transparent); }
-.ride-metrics { display: grid; grid-template-columns: 1.15fr repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--platform-border); border-bottom: 1px solid var(--platform-border); }
+/* Interval bar: current interval and elapsed position left, big countdown right. */
+.ride-interval-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--platform-border); }
+.ride-interval-bar--meta { display: grid; gap: 1px; min-width: 0; font-size: 12px; color: var(--platform-muted); font-variant-numeric: tabular-nums; }
+#ride-interval { color: var(--platform-text); font-size: 14px; font-weight: 650; }
+.ride-interval-count { font-size: clamp(30px, 4.4vw, 50px); font-variant-numeric: tabular-nums; letter-spacing: -.05em; line-height: 1; color: var(--platform-text); }
+.ride-next-strip { padding: 8px 0 8px 12px; border-bottom: 1px solid var(--platform-border); border-left: 3px solid var(--platform-accent); font-size: 13px; color: var(--platform-muted); }
+#ride-next { color: var(--platform-text); font-size: 12px; }
+/* TARGET / REMAINING row with big values. */
+.ride-targets { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 14px 0 4px; }
+.ride-cell-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--platform-muted); margin-bottom: 2px; }
+.ride-cell-value { font-variant-numeric: tabular-nums; letter-spacing: -.04em; line-height: 1.05; color: var(--platform-text); font-size: clamp(34px, 5vw, 54px); font-weight: 800; }
+.ride-cell-value small { margin-left: 4px; font-size: 16px; font-weight: 500; color: var(--platform-muted); }
+.ride-target-cell--right { text-align: right; }
+/* Centre hero: zone chip, huge live reading, delta balance. */
+.ride-center { display: grid; justify-items: center; gap: 8px; padding: 18px 0; text-align: center; }
+.ride-zone-chip { padding: 3px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--platform-accent) 45%, transparent); background: color-mix(in srgb, var(--platform-accent) 12%, transparent); color: var(--platform-accent); font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+.ride-zone-chip[hidden] { display: none; }
+.ride-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--platform-border); border-bottom: 1px solid var(--platform-border); }
 .ride-metric { display: grid; align-content: center; justify-items: center; gap: 6px; min-width: 0; padding: 22px 14px; border: 0; background: transparent; text-align: center; }
 .ride-metric + .ride-metric { border-left: 1px solid var(--platform-border); }
 .ride-metric > span { font-size: 12px; color: var(--platform-muted); }
 .ride-metric-label { color: var(--platform-muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .ride-metric strong { font-variant-numeric: tabular-nums; letter-spacing: -.04em; line-height: 1.05; }
 .ride-metric small { margin-left: 6px; }
+.ride-metric.primary { display: grid; justify-items: center; gap: 10px; padding: 0; border: 0; }
 .ride-live-value { display: flex; align-items: baseline; justify-content: center; gap: 6px; }
-.ride-live-value strong { font-size: clamp(56px, 6.5vw, 96px); color: var(--platform-text); }
-.ride-live-value small { color: var(--platform-muted); font-size: 16px; }
-.ride-target-row { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; justify-content: center; color: var(--platform-muted); font-size: 13px; }
-.ride-target-row b { color: var(--platform-text); font-size: 20px; font-variant-numeric: tabular-nums; }
-.ride-target-row small { margin: 0; }
+.ride-live-value strong { font-size: clamp(64px, 9vw, 128px); color: var(--platform-text); }
+.ride-live-value small { color: var(--platform-muted); font-size: 18px; }
+/* Delta balance: signed delta as a bar left (under) / right (over) of the target line. */
+.ride-delta { display: grid; justify-items: center; gap: 8px; }
+.ride-delta[hidden] { display: none; }
+#ride-delta { font-size: clamp(22px, 3vw, 34px); font-variant-numeric: tabular-nums; }
+.ride-delta[data-dir="over"] #ride-delta { color: var(--ride-ok-text, #1d6b38); }
+.ride-delta[data-dir="under"] #ride-delta { color: var(--ride-info-text, #1a5bb8); }
+.ride-delta-balance { position: relative; width: min(420px, 80vw); }
+.ride-delta-zero { position: absolute; left: 50%; top: -7px; bottom: -7px; width: 2px; background: var(--platform-text); }
+.ride-delta-bar { position: absolute; top: 0; height: 16px; left: 50%; width: 0; border-radius: 4px; background: var(--platform-muted); transition: width .3s linear, left .3s linear, background .3s; }
+.ride-delta[data-dir="over"] .ride-delta-bar { background: var(--ride-ok-text, #1d6b38); }
+.ride-delta[data-dir="under"] .ride-delta-bar { background: var(--ride-info-text, #1a5bb8); }
+.ride-delta-scale { display: flex; justify-content: space-between; margin-top: 24px; font-size: 10px; letter-spacing: .08em; color: var(--platform-muted); font-variant-numeric: tabular-nums; }
 .ride-power-state { display: inline-flex; align-self: center; min-height: 26px; align-items: center; padding: 3px 10px; border: 1px solid var(--platform-border); border-radius: 999px; background: var(--tmw-card); color: var(--platform-muted) !important; font-weight: 700; white-space: nowrap; }
 .ride-metric.primary[data-target-state="on-target"] .ride-power-state { border-color: var(--ride-ok-border, rgba(87, 192, 87, .6)); background: var(--ride-ok-bg, #e9f8ee); color: var(--ride-ok-text, #1d6b38) !important; }
 .ride-metric.primary[data-target-state="low"] .ride-power-state { border-color: var(--ride-info-border, rgba(50, 138, 255, .55)); background: var(--ride-info-bg, #e9f2ff); color: var(--ride-info-text, #1a5bb8) !important; }
@@ -310,11 +342,6 @@ body[data-route="devices"] #platform-content > .devices-source-heading { grid-co
 .ride-reading { display: flex; align-items: baseline; justify-content: center; gap: 4px; color: var(--platform-muted); font-size: 12px; }
 .ride-reading b { color: var(--platform-text); font-size: 20px; font-variant-numeric: tabular-nums; }
 .ride-metric.heart .ride-reading b, #ride-cadence-prescription strong { color: var(--platform-text); font-size: clamp(30px, 3.2vw, 44px); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
-.ride-summary { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--platform-border); color: var(--platform-muted); }
-.ride-summary > span { display: flex; align-items: baseline; gap: 8px; }
-.ride-summary small { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
-.ride-summary strong { color: var(--platform-text); font-size: 15px; font-variant-numeric: tabular-nums; }
-.ride-summary b { font-size: 11px; font-weight: 500; }
 .ride-profile-wrap { display: grid; gap: 10px; }
 .ride-profile { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; }
 .ride-profile > p { grid-column: 1 / -1; }
@@ -326,7 +353,6 @@ body[data-route="devices"] #platform-content > .devices-source-heading { grid-co
 .ride-profile-cursor { position: absolute; top: -6px; bottom: 0; width: 2px; background: var(--platform-accent); pointer-events: none; }
 .ride-profile-cursor span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: var(--platform-accent); color: var(--platform-panel); border-radius: 4px; padding: 1px 6px; font-size: 10px; font-weight: 750; }
 .ride-profile-times { display: flex; justify-content: space-between; position: absolute; top: 100%; left: 0; right: 0; padding-top: 4px; color: var(--platform-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
-.interval-context { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; font-size: 12px; color: var(--platform-muted); }
 #ride-position-label { color: var(--platform-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 #ride-next { font-weight: 650; color: var(--platform-text); }
 #ride-progress { width: 100%; height: 6px; border-radius: 999px; accent-color: var(--platform-accent); display: block; }
@@ -737,22 +763,23 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app .ride-heading { margin-bottom: 12px; }
 .mobile-app .ride-sensors .device-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mobile-app #platform .ride-sensors button { min-width: 0; min-height: 44px; padding: 6px; font-size: 11px; }
-.mobile-app .ride-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 0; }
+.mobile-app .ride-interval-bar { padding: 8px 0; }
+.mobile-app .ride-interval-count { font-size: clamp(26px, 8vw, 40px); }
+.mobile-app .ride-next-strip { font-size: 12px; }
+.mobile-app .ride-cell-value { font-size: clamp(30px, 9vw, 42px); }
+.mobile-app .ride-center { padding: 12px 0; gap: 6px; }
+.mobile-app .ride-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 0; }
 .mobile-app .ride-metric { padding: 12px 6px; }
-.mobile-app .ride-metric.primary { grid-column: 1 / -1; border-left: 0; border-bottom: 1px solid var(--platform-border); padding: 18px 6px 14px; }
-.mobile-app .ride-metric.countdown { border-left: 0; }
 .mobile-app .ride-metric strong { font-size: clamp(28px, 8vw, 44px); }
-.mobile-app .ride-live-value strong { font-size: clamp(46px, 13vw, 68px); }
-.mobile-app .ride-target-row { gap: 3px; font-size: 11px; }
-.mobile-app .ride-target-row b { font-size: 16px; }
+.mobile-app .ride-live-value strong { font-size: clamp(56px, 17vw, 88px); }
 .mobile-app .ride-power-state { min-height: 22px; padding: 2px 8px; font-size: 10px !important; }
+.mobile-app #ride-delta { font-size: clamp(20px, 6vw, 28px); }
+.mobile-app .ride-delta-balance { width: min(320px, 82vw); }
 .mobile-app .ride-metric.heart .ride-reading b, .mobile-app #ride-cadence-prescription strong { font-size: clamp(26px, 7vw, 36px); }
 .mobile-app .ride-actions { gap: 8px; }
 .mobile-app[data-route="player"] .ride-actions { position: sticky; bottom: calc(var(--tab-bar-height) + 6px); z-index: 10; padding: 8px 0; background: transparent; }
 .mobile-app #platform .ride-actions button { font-size: 12px; min-height: 46px; padding: 8px 14px; }
 .mobile-app .ride-adjust { gap: 12px; font-size: 12px; }
-.mobile-app .interval-context { padding-top: 8px; }
-.mobile-app .ride-summary { justify-content: center; }
 .mobile-app .ride-profile-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .mobile-app #platform .session-row .button { flex: none; white-space: nowrap; font-size: 14px; }
 .mobile-app #main-content { padding: 14px 12px calc(var(--tab-bar-height) + 24px); }
@@ -849,13 +876,8 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #platform .ride-heading h2 { margin: 0; font-size: 16px; }
 .mobile-app .ride-metric { padding: 10px 4px; }
 .mobile-app .ride-metric strong { font-size: clamp(26px, 7vw, 44px); }
-.mobile-app .ride-summary { margin: 0; padding: 8px 0; }
-.mobile-app .ride-summary > span { padding: 0; }
-.mobile-app .ride-summary strong { font-size: 13px; }
-.mobile-app .ride-summary b { font-size: 9px; }
 .mobile-app .ride-profile { margin: 0; }
 .mobile-app .ride-profile-plot { height: clamp(70px, 13dvh, 110px); }
-.mobile-app .interval-context { padding-top: 6px; gap: 4px; }
 .mobile-app .ride-actions { margin-top: 10px; }
 .mobile-app .ride-settings { margin-top: 12px; padding-top: 8px; }
 .mobile-app #legacy-slot .wrapper { min-height: 0; font-family: inherit; }
@@ -923,7 +945,8 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #legacy-slot .training-calendar--week-summary strong { font-size: 15px; }
 .mobile-app #platform .training-calendar--grid .calendar-day { position: relative; height: auto; min-height: 52px; padding: 4px 0 6px; background: transparent; }
 .mobile-app #platform .training-calendar--grid .calendar-day.outside-month { background: transparent; }
-.mobile-app #platform .training-calendar--grid .calendar-day.selected { background: #eef5ff; box-shadow: none; }
+.mobile-app #platform .training-calendar--grid .calendar-day.selected { background: transparent; box-shadow: none; }
+.mobile-app #platform .training-calendar--grid .calendar-day.selected .calendar-day--select { background: var(--tmw-tint-soft, var(--tmw-tint)); box-shadow: inset 0 0 0 2px var(--tmw-blue, #1265ff); }
 .mobile-app #platform .training-calendar .calendar-day--select { position: static; justify-content: flex-start; align-items: center; flex-direction: column; min-height: 0; padding: 0; font-size: 14px; }
 .mobile-app #platform .training-calendar .calendar-day--select::after { content: ''; position: absolute; inset: 0; }
 .mobile-app #platform .training-calendar .calendar-day--select:focus-visible { outline: none; }
@@ -931,13 +954,14 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #platform .training-calendar .calendar-day--month { display: none; }
 .mobile-app #platform .training-calendar .calendar-day--number { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 14px; }
 .mobile-app #platform .training-calendar .outside-month .calendar-day--number { color: var(--platform-muted); font-weight: 400; }
-.mobile-app #platform .training-calendar .calendar-day.today .calendar-day--number { box-shadow: inset 0 0 0 2px var(--cyber-cyan, #78f5ec); color: var(--cyber-cyan, #78f5ec); text-decoration: none; }
-.mobile-app #platform .training-calendar .calendar-day.selected .calendar-day--number { background: var(--platform-accent); box-shadow: none; color: #09111b; }
+.mobile-app #platform .training-calendar .calendar-day.today .calendar-day--number { background: var(--tmw-blue, #1265ff); box-shadow: none; color: #fff; }
+.mobile-app #platform .training-calendar .calendar-day.selected .calendar-day--number { background: var(--tmw-blue, #1265ff); box-shadow: none; color: #fff; }
 .mobile-app #platform .training-calendar--grid .calendar-markers { justify-content: center; gap: 3px; margin: 4px 0 0; }
 .mobile-app #platform .training-calendar--grid .calendar-marker { width: 12px; height: 12px; border-radius: 3px; }
 .mobile-app #platform .training-calendar--grid .calendar-marker .activity-icon { width: 9px; height: 9px; }
 .mobile-app #platform .training-calendar--grid .calendar-load,
 .mobile-app #platform .training-calendar--grid .calendar-day--today { display: none; }
+.mobile-app #legacy-slot .training-calendar--detail { position: static; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .mobile-app #legacy-slot .training-calendar--day { margin: 12px 0 0; padding: 16px; border: 1px solid var(--platform-border); border-radius: 16px; background: var(--platform-panel); }
 .mobile-app #legacy-slot .training-calendar .mobile-details > summary { padding: 12px 2px; margin-bottom: 4px; }
 .mobile-app #platform .training-calendar--day-header { align-items: flex-start; margin-bottom: 10px; }
@@ -1070,13 +1094,11 @@ body.mobile-app[data-route="devices"] #legacy-slot .device-card--cont { padding:
     .ride-panel { padding: 0; }
     .ride-metrics { gap: 0; }
     .ride-metric { padding: 12px 6px; }
-    .ride-metric.primary { grid-column: 1 / -1; border-left: 0; border-bottom: 1px solid var(--platform-border); }
-    .ride-metric.countdown { border-left: 0; }
     .ride-metric strong { font-size: clamp(28px, 7vw, 48px); }
     .ride-metric > span { font-size: 11px; }
     .ride-reading b { font-size: 16px; }
     .ride-profile-plot { height: 110px; }
-    .ride-summary { font-size: 12px; }
+    .ride-live-value strong { font-size: clamp(56px, 17vw, 88px); }
     #platform .ride-actions button { padding: 10px 6px; font-size: 12px; }
     .auth-card { padding: 24px; }
 }

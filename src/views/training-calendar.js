@@ -1044,7 +1044,14 @@ class TrainingCalendar extends HTMLElement {
             <div class="training-calendar--year-scroll" role="region" tabindex="0" aria-label="${year} load heatmap">
                 <div class="training-calendar--year-months" aria-hidden="true">
                     ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-                        .map(name => `<span>${name}</span>`).join('')}
+                        .map((name, month) => {
+                            // Place each label on the week column where its month starts,
+                            // so labels line up with the heatmap cells below.
+                            const firstIndex = dates.findIndex(date =>
+                                Number(date.slice(5, 7)) === month + 1);
+                            const column = Math.floor((leading + Math.max(0, firstIndex)) / 7) + 1;
+                            return `<span style="grid-column: ${column}">${name}</span>`;
+                        }).join('')}
                 </div>
                 <div class="training-calendar--year-grid" aria-label="${year}">
                     ${cells.join('')}

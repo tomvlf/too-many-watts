@@ -9,18 +9,14 @@
 import { html, setHTML } from '../html.js';
 import { card, stat } from '../platform/markup.js';
 import { number } from '../platform/format.js';
-import { aggregateCells, cellBounds, heatmapView, summarizeCells } from '../analysis/heatmap.js';
+import { aggregateCells, cellBounds, heatmapView, summarizeCells, heatColor, heatOpacity, heatRampColor } from '../analysis/heatmap.js';
 import { heatmapSvg } from './analysis.js';
 import { routeHeatmapRecords } from '../storage/heatmap-cache.js';
 import { loadLeaflet, mapInitOptions, isValidTileLayerUrl, addMapChrome } from './interactive-map.js';
 
-const HEAT_COLOR = '#fc6719'; // same route orange as the activity map
-const MAX_HEATMAP_CELLS = 5000; // cap rendered rectangles, top cells by visits first
+export { heatColor, heatOpacity } from '../analysis/heatmap.js';
 
-/** Fill opacity for one cell on the shared less→more ramp (matches the SVG card). */
-export function heatOpacity(count, max) {
-    return 0.15 + 0.85 * (Number.isInteger(count) && max > 0 ? count / max : 0);
-}
+const MAX_HEATMAP_CELLS = 5000; // cap rendered rectangles, top cells by visits first
 
 /**
  * Aggregate stored route signatures into per-cell visit counts. records are decoded
@@ -54,13 +50,13 @@ export function heatmapSportSelect(model) {
         </select></label>`;
 }
 
-/** Less→more legend with the same opacity ramp the cells use. */
+/** Less→more legend with the same color+opacity ramp the cells use. */
 export function heatmapLegend(max) {
-    const stops = [0.2, 0.4, 0.6, 0.8, 1];
+    const stops = [0, 0.25, 0.5, 0.75, 1];
     return html`<p class="heatmap-legend" role="img"
-        aria-label="Heat legend: less ridden cells are fainter, the most-ridden cell was ridden ${max} times">
+        aria-label="Heat legend: less ridden cells are paler, the most-ridden cell was ridden ${max} times">
         <span>Less</span>${stops.map(stop =>
-            html`<i class="zone-swatch heatmap-swatch" style="background:${HEAT_COLOR};opacity:${stop}"></i>`)}<span>More · ${number(max)} rides</span></p>`;
+            html`<i class="zone-swatch heatmap-swatch" style="background:${heatRampColor(stop)};opacity:${(0.4 + 0.6 * stop).toFixed(2)}"></i>`)}<span>More · ${number(max)} rides</span></p>`;
 }
 
 /** Stats row for the filtered heatmap. */
@@ -86,8 +82,8 @@ export function renderHeatmapFallback(container, counts) {
 }
 
 /**
- * Mount the interactive Leaflet heatmap: one rectangle per visited route cell, fill opacity on
- * the shared ramp, plus the validated tile layer. Throws when Leaflet or the cells are
+ * Mount the interactive Leaflet heatmap: one rectangle per visited route cell, colored and
+ * faded on the shared log-scaled heat ramp, plus the validated tile layer. Throws when Leaflet or the cells are
  * unavailable so the caller can fall back to the SVG sketch.
  */
 export async function mountHeatmapMap(container, counts, tileLayerUrl) {
@@ -104,9 +100,8 @@ export async function mountHeatmapMap(container, counts, tileLayerUrl) {
         const cellBoundsLatLng = cellBounds(cell);
         bounds.push(cellBoundsLatLng);
         L.rectangle(cellBoundsLatLng, {
-            color: HEAT_COLOR,
             weight: 0,
-            fillColor: HEAT_COLOR,
+            fillColor: heatColor(count, max),
             fillOpacity: heatOpacity(count, max),
             interactive: false,
         }).addTo(map);

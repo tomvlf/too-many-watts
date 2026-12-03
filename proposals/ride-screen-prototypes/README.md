@@ -91,7 +91,7 @@ Hybrids that merge the strongest elements of earlier rounds:
 
 | # | File | Combines | What it encodes | Trade-offs |
 |---|---|---|---|---|
-| 21 | `21-cinematic-delta.html` | 10 (cinematic layout) + 14 (delta balance) + the app's mobile ride cockpit | Dark layout with huge gradient watts, the signed delta as a bar left/right of the target line at the centre, and the mobile cockpit structure (interval bar with countdown, next strip, TARGET/REMAINING row, zone chip, profile strip); responsive — phone column on narrow screens, full-width cockpit on desktop; flat, no particles, no glow | Clearest "am I on target?" reading on a bold layout; flatter than 10 so it loses the ambient energy field; delta clamps at ±30 W |
+| 21 | `21-cinematic-delta.html` | 10 (cinematic layout) + 14 (delta balance) + the app's mobile ride cockpit | Dark layout with huge gradient watts, the signed delta as a bar left/right of the target line at the centre, and the mobile cockpit structure (interval bar with countdown, next strip, TARGET/REMAINING row, zone chip, profile strip); responsive — phone column on narrow screens, full-width cockpit on desktop; flat, no particles, no glow | Clearest "am I on target?" reading on a bold layout; flatter than 10 so it loses the ambient energy field; delta clamps at ±30 W. **Implemented** as the live cockpit on branch `proposal/ride-screen-combo-21` (`player()`/`updateRide()` in `src/platform/ui.js`, ride CSS in `platform.css`/`cyberpunk.css`); the cockpit follows the active color scheme through the `--platform-*`/`--ride-*` tokens |
 
 ## Recommendation
 

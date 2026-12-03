@@ -295,6 +295,21 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(root.querySelector('#ride-target-zone')).toBeNull();
     expect(root.querySelector('#ride-elapsed')).toBeNull();
     expect(root.querySelector('#ride-power-state').textContent).toBe('20 W low');
+    // Prototype-21 cockpit structure: interval bar with countdown, TARGET/REMAINING row,
+    // zone chip and the delta balance under the hero reading.
+    expect(root.querySelector('.ride-interval-bar #ride-interval').textContent).toBe('Interval 1 / 2');
+    expect(root.querySelector('.ride-interval-bar #ride-countdown').textContent).toBe('1:00');
+    expect(root.querySelector('.ride-targets #ride-target').textContent).toBe('200');
+    expect(root.querySelector('#ride-target-pct').textContent).toBe('80%');
+    expect(root.querySelector('.ride-target-cell--right #ride-remaining').textContent).toBe('2:00');
+    expect(root.querySelector('#ride-zone-chip').textContent).toBe('Z3 · Tempo');
+    expect(root.querySelector('#ride-zone-chip').hidden).toBe(false);
+    expect(root.querySelector('#ride-delta').textContent).toBe('-20');
+    expect(root.querySelector('#ride-delta-wrap').dataset.dir).toBe('under');
+    expect(root.querySelector('#ride-delta-bar').style.width).toBe(`${20 / 30 * 50}%`);
+    expect(root.querySelector('#ride-delta-bar').style.left).toBe(`${50 - 20 / 30 * 50}%`);
+    // The cockpit accents itself with the live zone colour, so it follows the active scheme tokens.
+    expect(root.querySelector('.ride-panel').style.getPropertyValue('--ride-zone')).toBe('#44A5AB');
     expect(root.querySelector('#ride-cadence-target').textContent).toBe('88');
     expect(root.querySelector('#ride-cadence-prescription').hidden).toBe(false);
     expect(root.querySelector('#ride-cadence-label').textContent).toBe('Cadence target');

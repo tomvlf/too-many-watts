@@ -6,9 +6,9 @@
 
 /** @jest-environment jsdom */
 
-import { heatOpacity, heatmapModel, heatmapEntries, heatmapSportSelect, heatmapLegend,
+import { heatColor, heatOpacity, heatmapModel, heatmapEntries, heatmapSportSelect, heatmapLegend,
     renderHeatmap, renderHeatmapFallback, mountHeatmapMap, fillHeatmap } from '../../src/views/heatmap.js';
-import { aggregateCells } from '../../src/analysis/heatmap.js';
+import { aggregateCells, heatRampColor } from '../../src/analysis/heatmap.js';
 import { cellsFor } from '../../src/activity/route-signature.js';
 import { routeHeatmapRecords } from '../../src/storage/heatmap-cache.js';
 
@@ -61,12 +61,34 @@ beforeEach(() => {
     jest.clearAllMocks();
 });
 
-test('heatOpacity runs the shared 0.15..1 ramp and never fabricates intensity', () => {
-    expect(heatOpacity(10, 10)).toBe(1);
-    expect(heatOpacity(0, 10)).toBeCloseTo(0.15, 5);
-    expect(heatOpacity(5, 10)).toBeCloseTo(0.575, 5);
-    expect(heatOpacity(3, 0)).toBeCloseTo(0.15, 5);
-    expect(heatOpacity(1.5, 10)).toBeCloseTo(0.15, 5);
+test('heatOpacity runs the shared log-scaled 0.4..1 ramp and never fabricates intensity', () => {
+    expect(heatOpacity(10, 10)).toBe(1); // most-ridden cell is exactly opaque
+    expect(heatOpacity(0, 10)).toBeCloseTo(0.4, 5); // visible floor instead of near-invisible
+    expect(heatOpacity(5, 10)).toBeCloseTo(0.8483, 3); // log scale keeps mid-traffic cells visible
+    expect(heatOpacity(3, 0)).toBeCloseTo(0.4, 5);
+    expect(heatOpacity(1.5, 10)).toBeCloseTo(0.4, 5);
+});
+
+test('heatColor walks the amber→orange→red ramp with the same log scale', () => {
+    expect(heatColor(0, 10)).toBe('rgb(255, 210, 58)');
+    expect(heatColor(10, 10)).toBe('rgb(224, 30, 27)');
+    expect(heatColor(1.5, 10)).toBe('rgb(255, 210, 58)'); // non-integer count maps to the cold end
+    const mid = heatColor(5, 10);
+    expect(mid).toMatch(/^rgb\(\d+, \d+, \d+\)$/);
+    // higher counts never go back towards the cold end
+    const parse = c => c.match(/\d+/g).map(Number);
+    const [r5, r10] = [parse(mid), parse(heatColor(10, 10))];
+    expect(r10[0]).toBeLessThanOrEqual(r5[0]); // red channel drops as it gets hotter
+});
+
+test('heatRampColor clamps out-of-range input and interpolates between stops', () => {
+    expect(heatRampColor(0)).toBe('rgb(255, 210, 58)');
+    expect(heatRampColor(1)).toBe('rgb(224, 30, 27)');
+    expect(heatRampColor(0.55)).toBe('rgb(252, 103, 25)'); // exactly on the middle stop
+    expect(heatRampColor(NaN)).toBe('rgb(255, 210, 58)'); // non-finite input clamps to the cold end
+    expect(heatRampColor(-0.5)).toBe('rgb(255, 210, 58)');
+    expect(heatRampColor(2)).toBe('rgb(224, 30, 27)');
+    expect(heatRampColor(0.275)).toBe('rgb(254, 157, 42)'); // halfway between amber and orange
 });
 
 test('heatmapModel aggregates signatures, lists sports and applies the sport filter', () => {
@@ -129,6 +151,8 @@ test('mountHeatmapMap draws one rectangle per cell and adds only a valid tile la
     expect(drawnRectangles).toHaveLength(counts.size);
     expect(drawnRectangles[0].options.fillOpacity).toBeLessThanOrEqual(1);
     expect(drawnRectangles.some(r => r.options.fillOpacity === 1)).toBe(true); // most-ridden cell
+    expect(drawnRectangles.every(r => /^rgb\(/.test(r.options.fillColor))).toBe(true); // ramp color per cell
+    expect(new Set(drawnRectangles.map(r => r.options.fillColor)).size).toBeGreaterThan(1); // not one flat hue
     expect(tileLayers).toHaveLength(1);
     expect(tileLayers[0].url).toContain('openstreetmap.org');
     expect(tileLayers[0].options.referrerPolicy).toBe('origin');

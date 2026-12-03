@@ -811,9 +811,11 @@ export async function launchPlatform(root) {
         return html`<div id="segments-panel"></div>`;
     }
     /**
-     * Build the full-screen ride cockpit: a slim top bar, the workout power profile across the
-     * width, one unboxed row of live numbers and a secondary readout. The engine keeps running
-     * when the rider leaves this page; updateRide fills the placeholders.
+     * Build the full-screen ride cockpit (proposal 21: cinematic delta): a slim top bar, an
+     * interval bar with the big countdown, a next-interval strip, a TARGET/REMAINING row, the
+     * huge live reading with its delta balance at the centre, the workout profile strip and the
+     * cadence/heart-rate row. The engine keeps running when the rider leaves this page;
+     * updateRide fills the placeholders.
      */
     function player() {
         const run = isRunWorkout(db.workout);
@@ -836,24 +838,45 @@ export async function launchPlatform(root) {
             </header>
             <div class="ride-body">
                 ${db.workout?.trainNow ? html`<details class="ride-train-now"><summary>Why this workout?</summary><p>${db.workout.trainNow.reasoning}</p></details>` : ''}
+                <div class="ride-interval-bar">
+                    <div class="ride-interval-bar--meta"><span id="ride-interval"></span><span id="ride-position-label"></span></div>
+                    <strong id="ride-countdown" class="ride-interval-count">--</strong>
+                </div>
+                <div class="ride-next-strip"><strong id="ride-next"></strong></div>
+                <div class="ride-targets">
+                    <div class="ride-target-cell">
+                        <span class="ride-cell-label">Target · <span id="ride-target-pct">--</span></span>
+                        <div class="ride-cell-value"><b id="ride-target">--</b><small id="ride-target-unit">${run ? paceUnit : 'W'}</small></div>
+                    </div>
+                    <div class="ride-target-cell ride-target-cell--right">
+                        <span class="ride-cell-label">Remaining</span>
+                        <div class="ride-cell-value"><b id="ride-remaining">--</b></div>
+                    </div>
+                </div>
+                <div class="ride-center">
+                    <span id="ride-zone-chip" class="ride-zone-chip" hidden></span>
+                    <div class="ride-metric primary"><span class="ride-metric-label">${run ? 'Live pace' : 'Live power'}</span>
+                        <div class="ride-live-value"><strong id="ride-power">--</strong><small>${run ? paceUnit : 'W'}</small></div>
+                        <span id="ride-power-state" class="ride-power-state" role="status">${run ? 'Waiting for speed' : 'Waiting for power'}</span>
+                        <div id="ride-delta-wrap" class="ride-delta" ${run ? 'hidden' : ''}>
+                            <strong id="ride-delta">--</strong>
+                            <div class="ride-delta-balance">
+                                <div class="ride-delta-zero"></div>
+                                <div id="ride-delta-bar" class="ride-delta-bar"></div>
+                                <div class="ride-delta-scale"><span>−30 W under</span><span>on target</span><span>+30 W over</span></div>
+                            </div>
+                        </div></div>
+                </div>
                 <section class="ride-profile-wrap" aria-label="${run ? 'Workout target pace profile' : 'Workout target power profile'}">
                     <div id="ride-profile" class="ride-profile" role="img" aria-label="${run ? 'Workout target pace profile' : 'Workout target power profile'}">${run ? runProfile(timeline, profile?.unitSystem) : rideProfile(timeline)}</div>
                     <progress id="ride-progress" max="1" value="0" aria-label="Workout progress" ${timeline ? '' : 'hidden'}></progress>
-                    <div class="interval-context"><span id="ride-position-label"></span><strong id="ride-next"></strong></div>
                 </section>
                 <div class="ride-metrics">
-                    <div class="ride-metric primary"><span class="ride-metric-label">${run ? 'Live pace' : 'Live power'}</span>
-                        <div class="ride-live-value"><strong id="ride-power">--</strong><small>${run ? paceUnit : 'W'}</small></div>
-                        <div class="ride-target-row"><span>Target</span><b id="ride-target">--</b><small>${run ? paceUnit : 'W'}</small>
-                            <span id="ride-power-state" class="ride-power-state" role="status">${run ? 'Waiting for speed' : 'Waiting for power'}</span></div></div>
-                    <div class="ride-metric countdown"><span class="ride-metric-label">Interval left</span>
-                        <strong id="ride-countdown">--</strong><span id="ride-interval"></span></div>
                     <div class="ride-metric"><span id="ride-cadence-label" class="ride-metric-label">Cadence</span><div id="ride-cadence-prescription" hidden><strong id="ride-cadence-target"></strong><small id="ride-cadence-unit">rpm</small></div>
                         <span class="ride-reading">Actual <b id="ride-cadence">--</b> rpm</span></div>
                     <div class="ride-metric heart"><span class="ride-metric-label">Heart rate</span>
                         <span class="ride-reading"><b id="ride-hr">--</b> bpm</span></div>
                 </div>
-                <div class="ride-summary"><span><small>Workout left</small><strong id="ride-remaining">--</strong></span></div>
                 <p id="ride-instruction" class="ride-instruction" hidden></p>
                 <section id="ride-unsaved" role="alert" hidden><h3>Recording needs saving</h3>
                     <p>Keep this page open. Download your FIT file now, or retry local storage after freeing space.</p>
@@ -1143,7 +1166,7 @@ export async function launchPlatform(root) {
                 </form>
                 ${hrZonesBlock()}`)}
             ${settingsGroup('settings-appearance', 'Appearance', 'appearance', html`
-                <p class="settings-lede">Colors apply to this browser immediately and stay on this device. The ride cockpit keeps its fixed high-contrast layout during workouts.</p>
+                <p class="settings-lede">Colors apply to this browser immediately and stay on this device. The ride cockpit follows the selected color scheme during workouts.</p>
                 ${settingsRow('Color scheme', 'A palette for the whole interface. Saved and backed up with your other local settings.',
                     html`<select id="color-scheme" aria-describedby="color-scheme-help">
                         ${Object.entries(colorSchemeLabels).map(([value, label]) =>
@@ -1458,12 +1481,15 @@ export async function launchPlatform(root) {
     function updateRide() {
         if(!ready || route !== 'player') return;
         if(!rideDom) {
-            const valueKeys = ['power', 'target', 'power-state', 'countdown', 'cadence',
+            const valueKeys = ['power', 'target', 'target-pct', 'power-state', 'countdown', 'cadence',
                 'cadence-label', 'cadence-target', 'cadence-unit', 'hr', 'interval', 'next',
-                'remaining', 'position-label', 'status', 'adjust-value'];
+                'remaining', 'position-label', 'status', 'adjust-value', 'delta'];
             rideDom = {
                 values: Object.fromEntries(valueKeys.map(key => [key, root.querySelector(`#ride-${key}`)])),
                 powerMetric: root.querySelector('.ride-metric.primary'),
+                deltaWrap: root.querySelector('#ride-delta-wrap'),
+                deltaBar: root.querySelector('#ride-delta-bar'),
+                zoneChip: root.querySelector('#ride-zone-chip'),
                 progress: root.querySelector('#ride-progress'),
                 cadencePrescription: root.querySelector('#ride-cadence-prescription'),
                 instruction: root.querySelector('#ride-instruction'),
@@ -1520,6 +1546,10 @@ export async function launchPlatform(root) {
                     : !finished && step?.power != null ? `${Math.round(step.power * 100)}%`
                     : '--'
                 : targetWatts == null ? '--' : number(targetWatts),
+            'target-pct': run
+                ? !finished && step?.power != null ? `${Math.round(step.power * 100)}%` : '--'
+                : targetWatts != null && db.ftp > 0 ? `${Math.round(targetWatts / db.ftp * 100)}%` : '--',
+            delta: !run && delta != null ? `${delta >= 0 ? '+' : ''}${delta}` : '--',
             'power-state': run ? paceState : powerState,
             countdown: time(finished ? 0 : running || !timeline ? db.lapTime : timeline.intervals[db.intervalIndex]?.duration),
             cadence: connected('cadence') ? number(db.cadence) : '--',
@@ -1551,6 +1581,26 @@ export async function launchPlatform(root) {
         const targetState = delta == null ? 'waiting' : Math.abs(delta) <= tolerance
             ? 'on-target' : delta < 0 ? 'low' : 'high';
         if(powerMetric.dataset.targetState !== targetState) powerMetric.dataset.targetState = targetState;
+        // Delta balance (proposal 14 idiom): the signed delta becomes a bar growing left
+        // (under) or right (over) from the centre target line, clamped at ±30 W.
+        const deltaWrap = rideDom.deltaWrap;
+        if(deltaWrap) {
+            deltaWrap.hidden = run;
+            const bar = rideDom.deltaBar;
+            if(bar && !run) {
+                const d = delta == null ? 0 : Math.max(-30, Math.min(30, delta));
+                const w = Math.abs(d) / 30 * 50; // percent of half-width
+                bar.style.width = `${w}%`;
+                bar.style.left = d >= 0 ? '50%' : `${50 - w}%`;
+                deltaWrap.dataset.dir = delta == null ? '' : d >= 0 ? 'over' : 'under';
+            }
+        }
+        const zoneChip = rideDom.zoneChip;
+        if(zoneChip) {
+            const chipText = targetZone?.name || '';
+            if(zoneChip.textContent !== chipText) zoneChip.textContent = chipText;
+            zoneChip.hidden = !chipText;
+        }
         const cockpit = powerMetric.closest('.ride-panel');
         if(cockpit) {
             const zoneColor = targetZone?.color || '#00c8f8';
