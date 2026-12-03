@@ -22,3 +22,13 @@ test('release validation scans the exact image artifact and blocks fixed HIGH fi
     expect(workflow).toContain('--exit-code 1 \\');
     expect(workflow).toContain('--severity HIGH,CRITICAL \\');
 });
+
+test('container build provides the agent task tests with an isolated Git repository', () => {
+    const dockerignore = readFileSync('.dockerignore', 'utf8');
+
+    expect(dockerignore).toMatch(/^\.git$/m);
+    expect(dockerignore).toMatch(/^!\.github\/agent-work\/\*\*$/m);
+    expect(dockerfile).toMatch(/^RUN apk add --no-cache git$/m);
+    expect(dockerfile).toMatch(/git init -q[\s\\]+&& npm test -- --runInBand/);
+    expect(dockerfile).toMatch(/&& rm -rf \.git/);
+});
