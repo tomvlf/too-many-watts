@@ -2,6 +2,95 @@
     "version": 1,
     "description": "Machine-readable task routing for automatic agent and skill picking. Consumed by scripts/agent-route.mjs (npm run route) and by .github/agents/dispatcher.agent.md. Every agent must exist as .github/agents/<agent>.agent.md, every skill as .github/skills/<skill>/SKILL.md (frontmatter name must equal <skill>), every instruction as .github/instructions/<id>.instructions.md, and every docs/tests/paths entry must exist on disk. test/agentic/routing.test.js enforces this. signals are matched as lowercase word-boundary tokens; paths entries match when the task text mentions them (directories end with '/').",
     "dispatcher": "dispatcher",
+    "affectedPlanning": {
+        "sharedPaths": [
+            "src/platform/ui.js",
+            "src/platform/router.js",
+            "src/platform/start.js",
+            "src/db.js",
+            "src/state/events.js",
+            "package.json",
+            "package-lock.json",
+            "AGENTS.md",
+            ".github/agents/",
+            ".github/instructions/",
+            ".github/workflows/"
+        ],
+        "buildPaths": [
+            "src/index.html",
+            "src/index.js",
+            "src/platform/start.js",
+            "src/sw.js",
+            "src/manifest.webmanifest",
+            "package.json",
+            "package-lock.json",
+            "scripts/clean-build-output.mjs",
+            "scripts/rename-build-output.mjs",
+            "scripts/strip-source-maps.mjs",
+            "scripts/copy-service-worker.mjs",
+            "scripts/write-offline-manifest.mjs",
+            "scripts/write-security-headers.mjs"
+        ],
+        "e2ePaths": [
+            "src/platform/router.js",
+            "src/platform/start.js",
+            "src/platform/ui.js",
+            "test/e2e/",
+            "playwright.config.js"
+        ],
+        "contracts": [
+            {
+                "id": "agent-routing",
+                "paths": [
+                    ".github/agents/",
+                    ".github/skills/",
+                    "scripts/agent-route.mjs",
+                    "test/agentic/routing.test.js"
+                ],
+                "tests": [
+                    "test/agentic/routing.test.js"
+                ]
+            },
+            {
+                "id": "agent-workflow",
+                "paths": [
+                    ".github/agent-work/",
+                    "scripts/affected-checks.js",
+                    "scripts/affected-checks.mjs",
+                    "scripts/agent-task.js",
+                    "scripts/agent-task.mjs",
+                    "test/agentic/affected-checks.test.js",
+                    "test/agentic/agent-task.test.js"
+                ],
+                "tests": [
+                    "test/agentic/affected-checks.test.js",
+                    "test/agentic/agent-task.test.js"
+                ]
+            },
+            {
+                "id": "event-registry",
+                "paths": [
+                    "src/state/events.js",
+                    "src/state/",
+                    "test/state/events.test.js"
+                ],
+                "tests": [
+                    "test/state/events.test.js"
+                ]
+            },
+            {
+                "id": "trusted-html",
+                "paths": [
+                    "src/html.js",
+                    "eslint.config.js",
+                    "test/platform/html-sinks.test.js"
+                ],
+                "tests": [
+                    "test/platform/html-sinks.test.js"
+                ]
+            }
+        ]
+    },
     "routes": [
         {
             "id": "app-startup-routes",

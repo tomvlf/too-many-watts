@@ -1,0 +1,124 @@
+/** @jest-environment node */
+
+import {
+    commandInvocation,
+    pathMatches,
+    planAffectedChecks,
+} from '../../scripts/affected-checks.js';
+
+const manifest = {
+    routes: [
+        {
+            id: 'analysis-reports',
+            agent: 'app-engineer',
+            paths: ['src/analysis/'],
+            tests: ['test/analysis/'],
+        },
+        {
+            id: 'app-startup-routes',
+            agent: 'app-engineer',
+            paths: ['src/platform/ui.js'],
+            tests: ['test/platform/ui.test.js'],
+        },
+    ],
+    affectedPlanning: {
+        buildPaths: ['src/platform/start.js'],
+        e2ePaths: ['src/platform/ui.js', 'test/e2e/'],
+        contracts: [
+            {
+                id: 'state-contract',
+                paths: ['src/state/'],
+                tests: ['test/state/events.test.js'],
+            },
+        ],
+    },
+};
+
+test('directory patterns match descendants but not sibling prefixes', () => {
+    expect(pathMatches('src/analysis/eddington.js', 'src/analysis/')).toBe(true);
+    expect(pathMatches('src/analysis.js', 'src/analysis/')).toBe(false);
+});
+
+test('source changes select related and route tests without a build', () => {
+    const plan = planAffectedChecks(['src/analysis/eddington.js'], manifest, {
+        relatedTestsProvider: files => files.length > 0
+            ? ['test/analysis/eddington.test.js']
+            : [],
+    });
+
+    expect(plan.matchedRoutes).toEqual(['analysis-reports']);
+    expect(plan.tests).toEqual([
+        'test/analysis/',
+        'test/analysis/eddington.test.js',
+    ]);
+    expect(plan.commands.map(step => step.id)).toEqual(['lint', 'jest']);
+    expect(plan.commands.find(step => step.id === 'jest').args).toEqual([
+        'test',
+        '--',
+        '--runInBand',
+        'test/analysis/',
+        'test/analysis/eddington.test.js',
+    ]);
+});
+
+test('cross-cutting contracts are added once for affected state code', () => {
+    const plan = planAffectedChecks(['src/state/events.js'], manifest, {
+        relatedTestsProvider: () => [],
+    });
+
+    expect(plan.matchedContracts).toEqual(['state-contract']);
+    expect(plan.tests).toContain('test/state/events.test.js');
+    expect(plan.tests.filter(test => test === 'test/state/events.test.js')).toHaveLength(1);
+});
+
+test('documentation changes only select the link check', () => {
+    const plan = planAffectedChecks(['proposals/topic/README.md'], manifest, {
+        relatedTestsProvider: () => [],
+    });
+
+    expect(plan.matchedRoutes).toEqual([]);
+    expect(plan.tests).toEqual([]);
+    expect(plan.commands.map(step => step.id)).toEqual(['links']);
+});
+
+test('deleted source paths broaden to route tests without linting a missing file', () => {
+    const plan = planAffectedChecks(['src/analysis/deleted-module.js'], manifest, {
+        root: 'C:/missing-workspace',
+        relatedTestsProvider: () => {
+            throw new Error('missing files must not be inspected');
+        },
+    });
+
+    expect(plan.matchedRoutes).toEqual(['analysis-reports']);
+    expect(plan.lintFiles).toEqual([]);
+    expect(plan.tests).toEqual(['test/analysis/']);
+    expect(plan.commands.map(step => step.id)).toEqual(['jest']);
+});
+
+test('browser hotspots add build and E2E escalation without replacing route tests', () => {
+    const plan = planAffectedChecks([
+        'src/platform/start.js',
+        'src/platform/ui.js',
+    ], manifest, {
+        relatedTestsProvider: () => [],
+    });
+
+    expect(plan.commands.map(step => step.id)).toEqual(['lint', 'jest', 'build', 'e2e']);
+    expect(plan.tests).toContain('test/platform/ui.test.js');
+});
+
+test('package-manager commands execute through Node without a Windows shell', () => {
+    const npmCli = process.argv[1];
+    const invocation = commandInvocation({
+        executable: 'npm',
+        args: ['test', '--', '--runInBand'],
+    }, {npm_execpath: npmCli});
+
+    expect(invocation.executable).toBe(process.execPath);
+    expect(invocation.args).toEqual([
+        npmCli,
+        'test',
+        '--',
+        '--runInBand',
+    ]);
+});

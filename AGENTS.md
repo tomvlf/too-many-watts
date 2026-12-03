@@ -89,7 +89,19 @@ lands on `#/settings`, and `#/plan` lands on `#/coach`.
 
 ## Agent Workflow Hygiene
 
-- Work on a dedicated task branch per change, not on a dirty master. If a `proposals/`
+- Work on a dedicated task branch and isolated Git worktree per change, not on a dirty master
+  or a checkout shared with another agent. Plan the claim with `npm run agent:task -- plan`,
+  create the worktree with `npm run agent:task -- create`, and inspect overlap with
+  `npm run agent:task -- check`. Owned claim paths are literal files or directories; shared
+  route, configuration and contract files must be serialized through one coordinator.
+- During implementation, run `npm run check:affected -- --dry-run` to inspect the selected
+  lint, Jest, link, build and E2E commands, then run `npm run check:affected` for frequent
+  focused feedback. This development loop does not replace the complete `check:prepush`
+  integration gate.
+- Keep a claim active until its branch is complete, then mark it with
+  `npm run agent:task -- complete --id <task-id>`. Commit and push the claim with the task so
+  other coordinators can discover it through remote branch refs.
+- If a `proposals/`
   folder is missing, restore it or formally retire it (mark `Status: retired` in its
   `README.md`) before agent work, because `proposals/` is the record per
   `proposals/README.md`; `proposals/backgrounds/`, `proposals/hr-zones-settings/` and
@@ -97,9 +109,9 @@ lands on `#/settings`, and `#/plan` lands on `#/coach`.
   `deb57eb`, folders restored from `78d3db8` as record). Do not restore or delete anything
   on your own initiative; when you find such deletions, document the rule and escalate to
   the user.
-- Register in-flight work in the "In-Flight Work Registry" table in `doc/repository-ai-audit.md`
-  (branch, routing-table area, summary) so parallel agents can see which branch owns which area
-  before starting overlapping work.
+- Task claims are the active coordination lock. Keep the "In-Flight Work Registry" table in
+  `doc/repository-ai-audit.md` as a human-readable audit (branch, routing-table area,
+  summary), especially for merged or externally visible work.
 - Agent-authored commits (only when the user explicitly asks for a commit) use a short
   conventional message `<type>: <summary>` (for example `feat: coach taper factor per week`
   or `fix: ...`), with an optional body and no co-author trailers unless the user asks.

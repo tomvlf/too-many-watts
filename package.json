@@ -17,6 +17,8 @@
         "test": "jest",
         "test:coverage": "jest --coverage",
         "test:e2e": "playwright test",
+        "check:affected": "node scripts/affected-checks.mjs",
+        "agent:task": "node scripts/agent-task.mjs",
         "lint": "eslint src test scripts jest.config.js eslint.config.js playwright.config.js",
         "check:links": "node scripts/check-internal-links.mjs",
         "check:ratchet": "node scripts/check-coverage-ratchet.mjs",

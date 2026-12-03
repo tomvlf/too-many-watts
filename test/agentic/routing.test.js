@@ -96,6 +96,25 @@ describe('routing manifest structure', () => {
         const fallbacks = routes.filter(route => (route.signals || []).length === 0);
         expect(fallbacks.map(route => route.id)).toEqual(['general']);
     });
+
+    test('affected-check metadata references existing shared, risk, and contract paths', () => {
+        const planning = manifest.affectedPlanning;
+        expect(planning).toBeTruthy();
+        const standalonePaths = [
+            ...(planning.sharedPaths || []),
+            ...(planning.buildPaths || []),
+            ...(planning.e2ePaths || []),
+        ];
+        for (const entry of standalonePaths) expect(existsSync(join(root, entry))).toBe(true);
+        for (const rule of planning.contracts || []) {
+            expect(rule.id).toBeTruthy();
+            expect(rule.paths.length).toBeGreaterThan(0);
+            expect(rule.tests.length).toBeGreaterThan(0);
+            for (const entry of [...rule.paths, ...rule.tests]) {
+                expect(existsSync(join(root, entry))).toBe(true);
+            }
+        }
+    });
 });
 
 describe('dispatcher and entry-point docs', () => {

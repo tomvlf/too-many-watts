@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "taskId": "analysis-eddington-unavailable-input",
+  "title": "Preserve unavailable Eddington inputs",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "origin/master",
+  "branch": "feat/analysis-eddington-unavailable-input",
+  "worktree": "../too-many-watts-worktrees/analysis-eddington-unavailable-input",
+  "status": "claimed",
+  "claimedAt": "2026-12-03T09:00:00.000Z",
+  "ownedPaths": [
+    "src/analysis/eddington.js",
+    "test/analysis/eddington.test.js"
+  ],
+  "readOnlyPaths": [
+    "doc/code-guide.md",
+    "test/analysis/",
+    "src/analysis/"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Unavailable Eddington input stays distinct from zero.",
+    "The focused analysis tests pass."
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "command": "npx eslint src/analysis/eddington.js test/analysis/eddington.test.js"
+    },
+    {
+      "type": "jest",
+      "command": "npm test -- --runInBand test/analysis/eddington.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

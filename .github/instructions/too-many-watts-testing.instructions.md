@@ -23,6 +23,8 @@ description: Too Many Watts test strategy and assertion standards
 
 ## Running Tests
 
+- A worker's normal loop is `npm run check:affected -- --dry-run` followed by
+  `npm run check:affected`.
 - Nearest test: `npm test -- --runInBand test/platform/ride.test.js`
 - Name filter: `npm test -- --runInBand test/platform/ride.test.js -t "test name"`
 - Related area: `npm test -- --runInBand test/coaching test/platform`
@@ -34,6 +36,7 @@ description: Too Many Watts test strategy and assertion standards
 ## Quality Gates
 
 - Coverage thresholds are global and must not fall below statements 68%, branches 68%, functions 65%, or lines 69%.
+- The affected-check planner accelerates development; it is not a coverage or release gate.
 - Skipped tests are documented limitations, not passing coverage.
 - Security, CSP, PWA, backup, Docker, and service-worker changes require a build or runtime smoke check.
 - A browser-only unit test is not sufficient for real Bluetooth, provider, mobile viewport, or HTTPS behavior.

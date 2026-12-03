@@ -167,6 +167,7 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
+| `docs/parallel-agent-development` | Proposals / agent ecosystem | Define isolated worktrees, ownership claims, an affected-check planner and a serialized integration gate for safe multi-agent development; see [parallel-agent-development](../proposals/parallel-agent-development/README.md) | in progress |
 | `fix/segments-effort-enrichment-race` | Analysis of recorded rides (segments) | Deflake cooperative segment-effort enrichment tests by draining scheduled background work instead of relying on a fixed 20 ms wall-clock wait | in progress |
 | `feat/intervals-import-resilience` | Intervals.icu integration (`src/models/intervals*.js`, `src/platform/ui.js`) | Import more activities with fewer failed syncs per [intervals-import-resilience](../proposals/intervals-import-resilience/README.md): retry/backoff with Retry-After, longer timeouts for stream/map downloads, adaptive concurrency on 429, profile-sync failure no longer blocks history import, recording-time duration fallback, zone-less start dates, full-data probe when stream_types is missing | merged |
 | `master` (direct integration) | Analysis of recorded rides (segments) | Accepted [automatic-segments](../proposals/automatic-segments/README.md): full Intervals data, altitude/GPX fallback, recovery resync, repeated-route discovery and manual controls | merged |

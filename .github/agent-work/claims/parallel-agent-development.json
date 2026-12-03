@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "taskId": "parallel-agent-development",
+  "title": "Implement parallel agent workflow tooling",
+  "routeIds": [
+    "architecture-planning",
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "origin/master",
+  "branch": "docs/parallel-agent-development",
+  "worktree": ".",
+  "status": "completed",
+  "claimedAt": "2026-12-03T10:35:00.000Z",
+  "ownedPaths": [
+    ".github/agent-work",
+    ".github/agents/routing.json",
+    ".github/instructions/too-many-watts-standards.instructions.md",
+    ".github/instructions/too-many-watts-testing.instructions.md",
+    "AGENTS.md",
+    "doc/repository-ai-audit.md",
+    "package.json",
+    "proposals/parallel-agent-development",
+    "scripts/affected-checks.js",
+    "scripts/affected-checks.mjs",
+    "scripts/agent-task.js",
+    "scripts/agent-task.mjs",
+    "test/agentic"
+  ],
+  "readOnlyPaths": [
+    "doc/testing-strategy.md"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Task claims detect overlapping active write scopes.",
+    "Affected checks select focused tests and explicit risk escalations.",
+    "The full integration gate remains unchanged."
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint the changed agent workflow modules.",
+      "command": "npx eslint scripts/affected-checks.js scripts/affected-checks.mjs scripts/agent-task.js scripts/agent-task.mjs"
+    },
+    {
+      "type": "jest",
+      "reason": "Run route, claim, and affected-check contract tests plus directly selected route tests.",
+      "command": "npm test -- --runInBand test/agentic/affected-checks.test.js test/agentic/agent-task.test.js test/agentic/routing.test.js test/platform/security-headers.test.js test/platform/version-build.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Validate updated repository and proposal links.",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "build",
+      "reason": "Validate the package-script and agent-planning integration.",
+      "command": "npm run build"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-03T09:58:31.679Z"
+}
