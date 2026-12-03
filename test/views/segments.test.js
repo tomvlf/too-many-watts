@@ -43,6 +43,12 @@ const segments = [mkSegment('s1', 'River loop'), mkSegment('s2', 'Hill climb', 5
 beforeEach(() => {
     getAllSegments.mockReset();
     getAllActivityData.mockReset();
+    getActivityDataRevision.mockReset().mockReturnValue(0);
+    getSegmentsRevision.mockReset().mockReturnValue(0);
+});
+
+afterEach(() => {
+    jest.useRealTimers();
 });
 
 test('segmentMetrics measures polyline distance and reports gradient as unavailable', () => {
@@ -191,6 +197,7 @@ test('fillSegments loads storage and renders the overview, detail or an explicit
 });
 
 test('overview paints immediately with placeholder effort cells, then fills them in place', async () => {
+    jest.useFakeTimers();
     document.body.innerHTML = '<div id="host"></div>';
     const host = document.querySelector('#host');
     const mkRecord = id => ({id, map: {latlngs: segmentLatlngs},
@@ -209,7 +216,7 @@ test('overview paints immediately with placeholder effort cells, then fills them
     const rows = [...host.querySelectorAll('.segments-table tbody tr')];
     expect(rows).toHaveLength(2);
     // Effort cells filled after the background pass resolves.
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await jest.runAllTimersAsync();
     const first = host.querySelector('tr[data-row-id="s1"]');
     expect(first.querySelector('[data-cell="count"]').textContent).toBe('2');
     expect(first.querySelector('[data-cell="last"]').textContent).not.toBe('--');
@@ -224,6 +231,7 @@ test('overview paints immediately with placeholder effort cells, then fills them
 });
 
 test('overview cache survives fresh storage clones with unchanged semantic revisions', async () => {
+    jest.useFakeTimers();
     document.body.innerHTML = '<div id="host"></div>';
     const host = document.querySelector('#host');
     const mkRecord = id => ({id, map: {latlngs: segmentLatlngs},
@@ -235,7 +243,7 @@ test('overview cache survives fresh storage clones with unchanged semantic revis
     const data = {activities: [{id: 'cache-a1', day: '2026-11-01'}, {id: 'cache-a2', day: '2026-11-20'}]};
 
     await fillSegments(host, data, {filters: initialSegmentFilters()});
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await jest.runAllTimersAsync();
     expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('2');
 
     await fillSegments(host, structuredClone(data), {filters: initialSegmentFilters()});
