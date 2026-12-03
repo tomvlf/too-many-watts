@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 · Editorial paper — Too Many Watts home prototypes</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+    :root {
+        --bg: #f7f3ea; --surface: #fffdf7; --surface-2: #efe9db;
+        --ink: #22201a; --muted: #6f6a5c; --line: #ddd5c2;
+        --accent: #b3541e; --accent-ink: #fffdf7; --accent-soft: #f3e4d3;
+        --font: Georgia, "Iowan Old Style", "Times New Roman", serif;
+        --sans: "Inter", "Segoe UI", system-ui, sans-serif;
+    }
+    /* Broadsheet-style home: headline first, hairline rules, columns of facts. */
+    body { font-family: var(--font); }
+    .masthead { border-bottom: 3px double var(--line); padding-bottom: 14px; margin-bottom: 22px; }
+    .masthead .date { font-family: var(--sans); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+    .masthead h2 { font-size: clamp(38px, 6vw, 62px); margin: 10px 0 6px; line-height: 1.05; letter-spacing: -0.015em; font-weight: 700; }
+    .masthead .deck { font-size: 18px; color: var(--muted); max-width: 60ch; font-style: italic; }
+    .columns { display: grid; grid-template-columns: 2fr 1fr; gap: 32px; }
+    @media (max-width: 860px) { .columns { grid-template-columns: 1fr; } }
+    .story h3 { font-size: 24px; margin: 0 0 8px; }
+    .story p { margin: 0 0 12px; font-size: 16px; line-height: 1.65; }
+    .story .btn { font-family: var(--sans); }
+    .rule { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+    .fact-list { font-family: var(--sans); font-size: 14px; }
+    .fact-list div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .fact-list div:last-child { border-bottom: 0; }
+    .fact-list dt { color: var(--muted); } .fact-list dd { margin: 0; font-weight: 600; }
+    .aside h4 { font-family: var(--sans); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+    .aside .card { background: var(--surface); }
+    .profile-wrap { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 14px 0; margin: 18px 0; }
+</style>
+</head>
+<body>
+<main id="page">
+    <header class="masthead">
+        <div class="date"><span>Thursday edition</span><span>Indoor training gazette</span></div>
+        <h2>Two sweet spots stand between you and Saturday.</h2>
+        <p class="deck">Coach prescribes 75 minutes at 88–91% FTP today — quality, not quantity, while fatigue lingers.</p>
+    </header>
+
+    <div class="columns">
+        <article class="story">
+            <h3>Sweet Spot +2, 75 minutes</h3>
+            <p>The plan fits your readiness: chronic fitness of 231 against acute fatigue of 248 leaves form at −17, so today stays controlled. The next hard day is Saturday.</p>
+            <div class="profile-wrap" id="profile" style="height:110px"></div>
+            <p><button class="btn">Start training</button>
+            <a class="btn secondary" href="#" style="font-family:var(--sans)">View the full session</a></p>
+        </article>
+        <aside class="aside">
+            <section class="card" style="margin-bottom:20px">
+                <h4>The week in numbers</h4>
+                <dl class="fact-list">
+                    <div><dt>Ride time</dt><dd>4.2 h</dd></div>
+                    <div><dt>Rides</dt><dd>3</dd></div>
+                    <div><dt>Plan complete</dt><dd>67%</dd></div>
+                    <div><dt>Training load</dt><dd>272</dd></div>
+                    <div><dt>Form</dt><dd>−17</dd></div>
+                </dl>
+            </section>
+            <section class="card">
+                <h4>Noted</h4>
+                <dl class="fact-list">
+                    <div><dt>Streak</dt><dd>6 days</dd></div>
+                    <div><dt>Goal</dt><dd>Gran Fondo · 84 days</dd></div>
+                    <div><dt>Coach</dt><dd>Keep today honest</dd></div>
+                </dl>
+            </section>
+        </aside>
+    </div>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+    TMW.chrome('Overview');
+    document.getElementById('profile').innerHTML = TMW.profile(620, 110, '#b3541e');
+</script>
+</body>
+</html>

@@ -485,7 +485,7 @@ export async function launchPlatform(root) {
         <div class="overview-today-main">
             <p class="eyebrow">${label}</p>
             <h2 class="hero-title">${title}</h2>
-            <p class="overview-today-copy">${reason}</p>
+            ${reason ? html`<p class="overview-today-copy">${reason}</p>` : ''}
             ${snapshot}
         </div>
         <div class="button-row overview-today-actions">${actions}</div>
@@ -501,7 +501,7 @@ export async function launchPlatform(root) {
         const reason = visibleText(daily.reason);
         if(daily.status === 'planned' && daily.session) {
             const run = (daily.session.sport ?? 'cycling') === 'running';
-            return todayCard(`Today · ${escape(daily.session.family)} · ${minutes(daily.session.duration)}`, escape(title), escape(reason),
+            return todayCard(`Today · ${escape(daily.session.family)} · ${minutes(daily.session.duration)}`, escape(title), '',
                 run ? html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start run</button>
                         ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View run', 'button secondary')}`
                     : html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start training</button>

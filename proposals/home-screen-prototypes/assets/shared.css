@@ -1,0 +1,164 @@
+/*
+ * Shared chrome + primitives for the home-screen prototypes.
+ * Each prototype overrides the palette/typography tokens in its own <style>
+ * block and only authors the main content; the sidebar, top bar, mobile
+ * bottom bar, buttons and focus/motion rules come from here, mirroring the
+ * real app shell in src/css/platform.css + src/platform/ui.js.
+ */
+
+:root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-2: #eceef1;
+    --ink: #1c2430;
+    --muted: #5b6675;
+    --line: #dfe3e8;
+    --accent: #0e7a4f;
+    --accent-ink: #ffffff;
+    --accent-soft: #e2f3ea;
+    --warn: #9a6a00;
+    --radius: 14px;
+    --font: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+    --sidebar-w: 232px;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+}
+
+.skip-link {
+    position: absolute; left: 12px; top: -48px; z-index: 99;
+    background: var(--ink); color: var(--surface);
+    padding: 10px 16px; border-radius: 8px; transition: top .15s ease;
+}
+.skip-link:focus { top: 12px; }
+
+button, .btn { font: inherit; cursor: pointer; }
+
+:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+/* ---------- app shell ---------- */
+
+.app { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; }
+
+.sidebar {
+    background: var(--sidebar-bg, #141b26);
+    color: var(--sidebar-ink, #c9d4e2);
+    padding: 20px 14px;
+    display: flex; flex-direction: column; gap: 4px;
+    position: sticky; top: 0; height: 100vh;
+}
+.sidebar .brand {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; font-size: 16px; color: var(--sidebar-brand, #ffffff);
+    padding: 6px 10px 18px;
+}
+.sidebar .brand svg { flex: none; }
+.sidebar nav { display: flex; flex-direction: column; gap: 2px; }
+.sidebar nav a {
+    display: flex; align-items: center; gap: 10px;
+    color: inherit; text-decoration: none;
+    padding: 9px 10px; border-radius: 9px; min-height: 42px;
+    font-weight: 500;
+}
+.sidebar nav a:hover { background: rgba(127, 140, 155, .18); }
+.sidebar nav a[aria-current="page"] {
+    background: var(--accent); color: var(--accent-ink); font-weight: 600;
+}
+.sidebar .foot { margin-top: auto; font-size: 12px; opacity: .65; padding: 8px 10px; }
+
+.main { min-width: 0; display: flex; flex-direction: column; }
+
+.topbar {
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px 28px; border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    position: sticky; top: 0; z-index: 10;
+}
+.topbar h1 { font-size: 18px; margin: 0; font-weight: 650; }
+.topbar .spacer { flex: 1; }
+.topbar .device {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+    background: var(--surface);
+}
+.topbar .device i {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block;
+}
+
+.content { padding: 28px; max-width: 1240px; width: 100%; margin: 0 auto; }
+
+/* ---------- primitives ---------- */
+
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border-radius: 10px; border: 1px solid transparent;
+    padding: 10px 18px; min-height: 44px;
+    font-weight: 600; text-decoration: none;
+    background: var(--accent); color: var(--accent-ink);
+}
+.btn.secondary {
+    background: transparent; color: var(--ink);
+    border-color: var(--line);
+}
+.btn.secondary:hover { background: var(--surface-2); }
+.btn.ghost { background: transparent; color: var(--accent); padding: 10px 12px; }
+
+.card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+}
+.card h2, .card h3 { margin: 0 0 10px; }
+.eyebrow {
+    font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 6px;
+}
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* mobile bottom bar (mirrors the <700px layout in the real app) */
+.bottombar { display: none; }
+
+@media (max-width: 700px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .topbar { padding: 12px 16px; }
+    .content { padding: 16px 16px 96px; }
+    .bottombar {
+        display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+        background: var(--sidebar-bg, #141b26);
+        padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+        gap: 4px;
+    }
+    .bottombar a {
+        flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+        color: var(--sidebar-ink, #c9d4e2); text-decoration: none;
+        font-size: 11px; padding: 6px 2px; border-radius: 8px; min-height: 48px; justify-content: center;
+    }
+    .bottombar a[aria-current="page"] { color: var(--accent); font-weight: 700; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}

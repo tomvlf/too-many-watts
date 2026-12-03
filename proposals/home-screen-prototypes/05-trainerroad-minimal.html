@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 · One thing today (minimal) — Too Many Watts home prototypes</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+    :root { --accent: #1c2430; --accent-ink: #ffffff; --bg: #fafafa; --line: #e6e6e6; }
+    /* TrainerRoad / "Just The Watts" ethos: no gamification, one session, one button. */
+    .stage { max-width: 720px; margin: 8vh auto 0; text-align: center; padding: 0 8px; }
+    .stage .eyebrow { letter-spacing: .12em; }
+    .stage h2 { font-size: clamp(34px, 6vw, 54px); margin: 8px 0 10px; font-weight: 700; letter-spacing: -0.02em; }
+    .stage .why { color: var(--muted); max-width: 52ch; margin: 0 auto 28px; }
+    .profile-wrap {
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+        padding: 20px 20px 8px; margin-bottom: 28px;
+    }
+    .profile-wrap .meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .btn.big { font-size: 18px; padding: 16px 34px; min-height: 56px; border-radius: 12px; }
+    .after { margin-top: 22px; font-size: 13px; }
+    .after a { color: var(--muted); }
+</style>
+</head>
+<body>
+<main id="page">
+    <div class="stage">
+        <p class="eyebrow">Thursday · 75 minutes · sweet spot</p>
+        <h2>Sweet Spot +2</h2>
+        <p class="why">Quality session fits your readiness and this week's load. Next hard day is Saturday — Coach, evidence snapshot 12 Feb.</p>
+        <div class="profile-wrap">
+            <div class="meta"><span>Workout profile</span><span class="num">2 × 12 min @ 88–91% FTP</span></div>
+            <div id="profile" style="height:130px"></div>
+        </div>
+        <button class="btn big">Start training</button>
+        <p class="after"><a href="#">or choose a different workout</a> · streak 6 days · goal: Gran Fondo in 84 days</p>
+    </div>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+    TMW.chrome('Overview');
+    document.getElementById('profile').innerHTML = TMW.profile(640, 130, '#1c2430');
+</script>
+</body>
+</html>

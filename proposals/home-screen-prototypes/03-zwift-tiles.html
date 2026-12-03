@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 · Tile launcher — Too Many Watts home prototypes</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+    :root { --accent: #e8ff47; --accent-ink: #10130a; --bg: #0d0f14; --surface: #171a21; --surface-2: #20242e;
+           --ink: #f2f4f8; --muted: #9aa3b2; --line: #262b36;
+           --sidebar-bg: #0a0c10; --sidebar-ink: #c9d4e2; }
+    /* Zwift-style tile home: one big start tile, everything else one tap away. */
+    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 150px; gap: 16px; }
+    @media (max-width: 980px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .tiles { grid-template-columns: 1fr; grid-auto-rows: auto; } }
+    .tile {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+        padding: 18px; display: flex; flex-direction: column; text-decoration: none; color: inherit;
+        transition: transform .15s ease, border-color .15s ease;
+    }
+    .tile:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .tile.big { grid-column: span 2; grid-row: span 2; background: linear-gradient(160deg, #232833, #171a21 70%); }
+    .tile.wide { grid-column: span 2; }
+    .tile .t-label { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+    .tile .t-value { font-size: 30px; font-weight: 750; margin-top: auto; }
+    .tile.big .t-value { font-size: 34px; }
+    .tile .t-sub { font-size: 13px; color: var(--muted); }
+    .tile.big .cta {
+        align-self: flex-start; margin-top: 14px; background: var(--accent); color: var(--accent-ink);
+        border: 0; border-radius: 10px; padding: 12px 22px; min-height: 48px; font-weight: 700; font-size: 16px;
+    }
+    .tile .mini { margin-top: 8px; height: 44px; color: var(--accent); }
+    .heat-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: auto; }
+    .heat-cell { border-radius: 6px; padding: 6px 2px; text-align: center; background: var(--surface-2); display:flex; flex-direction:column; }
+    .heat-cell strong { font-size: 12px; } .heat-cell span { font-size: 9px; color: var(--muted); }
+    .heat-cell.h1 { background: #2c3a2e; } .heat-cell.h2 { background: #3f5c40; }
+    .heat-cell.h3 { background: #6f9c4f; } .heat-cell.h4 { background: var(--accent); color: var(--accent-ink); }
+    .heat-cell.h4 span { color: rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+<main id="page">
+    <div class="tiles">
+        <a class="tile big" href="#" aria-label="Start today's planned workout, Sweet Spot +2, 75 minutes">
+            <span class="t-label">Today · Sweet spot · 75 min</span>
+            <span class="t-value">Sweet Spot +2</span>
+            <span class="t-sub">Planned by Coach — next hard day is Saturday</span>
+            <button class="cta">Start training</button>
+        </a>
+        <a class="tile" href="#"><span class="t-label">Train now</span><span class="t-value" style="font-size:20px">Pick any workout</span><span class="t-sub">Ad-hoc session</span></a>
+        <a class="tile" href="#"><span class="t-label">This week</span><span class="t-value">4.2 h</span><span class="t-sub">3 rides · plan 67%</span></a>
+        <a class="tile" href="#"><span class="t-label">Streak</span><span class="t-value">6 days</span><span class="t-sub">Longest 11</span></a>
+        <a class="tile" href="#"><span class="t-label">Form</span><span class="t-value" style="color:#ff8a5c">−17</span><span class="t-sub">Weekly 272 · chronic 231</span></a>
+        <div class="tile wide"><span class="t-label">Last 7 days · load</span><div class="heat-strip" id="heat"></div></div>
+        <div class="tile wide"><span class="t-label">Today's profile</span><div class="mini" id="profile"></div></div>
+        <a class="tile" href="#"><span class="t-label">Goal</span><span class="t-value" style="font-size:18px">Gran Fondo</span><span class="t-sub">84 days remaining</span></a>
+        <a class="tile" href="#"><span class="t-label">Coach</span><span class="t-sub" style="margin-top:auto">Keep today honest; swap Saturday if form stays negative.</span></a>
+    </div>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+    TMW.chrome('Overview');
+    document.getElementById('heat').innerHTML = TMW.heat();
+    document.getElementById('profile').innerHTML = TMW.profile(520, 44, '#e8ff47');
+</script>
+</body>
+</html>

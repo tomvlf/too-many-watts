@@ -82,6 +82,7 @@ test('home dashboard renders the stats-first layout and keeps unavailable data e
     const strip = root.querySelector('.overview-today');
     expect(strip).not.toBeNull();
     expect(strip.querySelector('.overview-today-main .hero-title').textContent).toBe('Sweet Spot 3x12');
+    expect(strip.querySelector('.overview-today-copy')).toBeNull();
     expect(strip.querySelector('[data-action="start-workout"]')).not.toBeNull();
 
     // Streak card: 30 consecutive days including today.

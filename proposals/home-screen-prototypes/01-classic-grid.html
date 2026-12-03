@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 · Classic panel grid — Too Many Watts home prototypes</title>
+<link rel="stylesheet" href="assets/shared.css">
+<style>
+    /* Refined take on the current dashboard: same card inventory, clearer hierarchy. */
+    .hero {
+        display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap;
+        background: linear-gradient(135deg, var(--accent-soft), var(--surface) 60%);
+        border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; margin-bottom: 20px;
+    }
+    .hero h2 { font-size: 26px; margin: 4px 0 6px; }
+    .hero .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .grid .wide { grid-column: span 2; }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr 1fr; } .grid .wide { grid-column: span 2; } }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } .grid .wide { grid-column: span 1; } }
+    .stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; }
+    .stat span { font-size: 12px; color: var(--muted); }
+    .stat strong { font-size: 24px; font-weight: 700; }
+    .stats { display: flex; gap: 28px; flex-wrap: wrap; }
+    .heat-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 14px; }
+    .heat-cell { border-radius: 8px; padding: 8px 4px; text-align: center; background: var(--surface-2); display: flex; flex-direction: column; }
+    .heat-cell strong { font-size: 14px; }
+    .heat-cell span { font-size: 10px; color: var(--muted); }
+    .heat-cell.h1 { background: #cde8d8; } .heat-cell.h2 { background: #9ed4b8; }
+    .heat-cell.h3 { background: #5cb98a; } .heat-cell.h4 { background: var(--accent); color: #fff; }
+    .heat-cell.h4 span { color: rgba(255,255,255,.8); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    th { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .zone-chip { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+</style>
+</head>
+<body>
+<main id="page">
+    <section class="hero" aria-labelledby="today-h">
+        <div>
+            <p class="eyebrow">Today · Sweet spot · 75 min</p>
+            <h2 id="today-h">Sweet Spot +2</h2>
+            <p class="muted">Quality session fits your readiness and this week's load. Next hard day is Saturday.</p>
+        </div>
+        <div class="actions">
+            <button class="btn">Start training</button>
+            <a class="btn secondary" href="#">View training</a>
+        </div>
+    </section>
+
+    <div class="grid">
+        <section class="card">
+            <p class="eyebrow">Streak</p>
+            <div class="stat"><strong>6 days</strong><span>Current streak · longest 11</span></div>
+        </section>
+        <section class="card">
+            <p class="eyebrow">Cycling goal</p>
+            <div class="stat"><strong>100-mile Gran Fondo</strong><span>24 May · 84 days remaining</span></div>
+        </section>
+        <section class="card">
+            <p class="eyebrow">Coach guidance</p>
+            <p>Keep today's sweet spot honest — if form stays negative, swap Saturday's hard session for endurance.</p>
+            <p class="muted" style="font-size:12px">Conservative training guidance. Not medical advice.</p>
+        </section>
+        <section class="card wide">
+            <p class="eyebrow">Your momentum · This week</p>
+            <div class="stats">
+                <div class="stat"><span>Ride time</span><strong>4.2 h</strong></div>
+                <div class="stat"><span>Rides</span><strong>3</strong></div>
+                <div class="stat"><span>Plan complete</span><strong>67%</strong></div>
+            </div>
+            <div class="heat-strip" id="heat"></div>
+        </section>
+        <section class="card">
+            <p class="eyebrow">Training load · 8 weeks</p>
+            <div id="bars" style="height:120px"></div>
+            <p class="muted" style="font-size:13px">Weekly 272 · Acute 248 · Chronic 231 · <strong>Form −17</strong></p>
+        </section>
+        <section class="card wide">
+            <p class="eyebrow">Most recent activities</p>
+            <table>
+                <thead><tr><th>Date</th><th>Session</th><th>Duration</th><th>Load</th><th>Avg power</th><th>Intensity</th></tr></thead>
+                <tbody id="rows"></tbody>
+            </table>
+        </section>
+    </div>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+    TMW.chrome('Overview');
+    const d = TMW.data;
+    document.getElementById('heat').innerHTML = TMW.heat();
+    document.getElementById('bars').innerHTML = TMW.bars(d.loads8, 480, 120, '#0e7a4f');
+    const zoneColors = { 'Recovery': '#8ab4f8', 'Endurance': '#5cb98a', 'Tempo': '#e8c468', 'Sweet spot': '#ef8f4e', 'VO2 max': '#e05d5d' };
+    document.getElementById('rows').innerHTML = d.activities.map(a => `<tr>
+        <td>${a.day}</td><td>${a.name}</td><td>${a.duration}</td><td>${a.load}</td><td>${a.power}</td>
+        <td><span class="zone-chip" style="background:${zoneColors[a.zone] || '#999'}"></span>${a.zone}</td></tr>`).join('');
+</script>
+</body>
+</html>
