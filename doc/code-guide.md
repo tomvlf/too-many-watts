@@ -133,6 +133,15 @@ registration path is the platform path above, not the unused
 This is why "saved locally," "included in Coach history," "uploaded" and
 "backed up" are four different things.
 
+## Calendar layout
+
+The calendar uses a full-width overview followed by the selected day's details.
+Month rows show compact weekly totals; the selected week's complete metrics
+(including load and model estimates when available) appear below the grid.
+Sport names are written out instead of miniature icons. On mobile, compact
+status shapes keep date cells readable; selecting a date exposes the full names,
+profiles and actions below. The day strip belongs to that detail section.
+
 ## Events and storage: two distinctions worth remembering
 
 ### An event is an announcement, not automatically a network message

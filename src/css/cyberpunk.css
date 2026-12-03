@@ -2131,9 +2131,9 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         margin: 0 0 4px;
     }
     .mobile-app #legacy-slot .training-calendar--day {
-        border-color: var(--platform-border);
-        border-radius: 16px;
-        background: var(--tmw-card);
+        border: 0;
+        border-radius: 0;
+        background: transparent;
     }
     body.mobile-app[data-route="coach"] #legacy-slot coaching-panel { max-width: 100%; }
     .mobile-app #legacy-slot coaching-panel .coach-intro,

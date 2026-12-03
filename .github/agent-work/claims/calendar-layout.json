@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "taskId": "calendar-layout",
+  "title": "Calendar readability and layout",
+  "routeIds": [
+    "theming-mobile"
+  ],
+  "agent": "app-engineer",
+  "base": "HEAD",
+  "branch": "feat/calendar-layout",
+  "worktree": "../too-many-watts-worktrees/calendar-layout",
+  "status": "completed",
+  "claimedAt": "2026-12-03T12:43:54.176Z",
+  "ownedPaths": [
+    "doc/code-guide.md",
+    "src/css/base.css",
+    "src/css/cyberpunk.css",
+    "src/css/platform.css",
+    "src/views/training-calendar.js",
+    "test/e2e/app.spec.js",
+    "test/platform/design-review-fixes.test.js",
+    "test/views/training-calendar.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 3 changed JavaScript module(s).",
+      "command": "npx eslint src/views/training-calendar.js test/e2e/app.spec.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/e2e/ test/platform/activities.test.js test/platform/branding.test.js test/platform/mobile.test.js test/platform/similar-activities.test.js test/storage/activity-data.test.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: test/e2e/",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-03T13:12:11.528Z"
+}

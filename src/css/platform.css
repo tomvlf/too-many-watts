@@ -882,7 +882,7 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app .ride-settings { margin-top: 12px; padding-top: 8px; }
 .mobile-app #legacy-slot .wrapper { min-height: 0; font-family: inherit; }
 .mobile-app #legacy-slot .page { min-height: 0; padding-bottom: 0; }
-.mobile-app #legacy-slot #view--workouts-calendar { padding: 0; }
+.mobile-app #legacy-slot #view--workouts-calendar { padding: 12px; }
 .mobile-app #legacy-slot coaching-panel { font-size: 14px; line-height: 1.5; }
 .mobile-app #legacy-slot .coach-card { padding: 14px; margin-bottom: 12px; }
 .mobile-app #legacy-slot .coach-step, .mobile-app #legacy-slot .coach-intro,
@@ -898,24 +898,22 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #legacy-slot .coach-actions button { width: 100%; margin-left: 0 !important; }
 .mobile-app #legacy-slot .coach-ftp--row input { flex: 1 1 100%; }
 .mobile-app #legacy-slot .coach-ftp--row button { width: 100%; }
-/* Mobile calendar: a compact 7-day grid that fits the screen; tapping a day lists its sessions below.
-   The view itself is flat — no card around the calendar and no table lines around the month grid;
-   only the selected-day panel below stays a card. */
-.mobile-app #legacy-slot .training-calendar { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+/* Mobile calendar: a compact 7-day grid and unboxed day details inside a padded workspace. */
+.mobile-app #legacy-slot .training-calendar { padding: 12px; border: 0; border-radius: 16px; background: var(--tmw-card); box-shadow: none; }
 .mobile-app #legacy-slot .training-calendar--header { gap: 8px; margin-bottom: 8px; }
 .mobile-app #platform .training-calendar--header h2 { margin: 0; font-size: 20px; text-transform: none; }
-.mobile-app #platform .training-calendar--period-summary { gap: 5px; margin-top: 6px; }
-.mobile-app #platform .training-calendar--period-summary span { padding: 3px 6px; font-size: 9px; }
-.mobile-app #platform .training-calendar--period-summary strong { font-size: 11px; }
+.mobile-app #platform .training-calendar--period-summary { gap: 8px 16px; margin-top: 0; }
+.mobile-app #platform .training-calendar--period-summary span { padding: 0; font-size: 13px; }
+.mobile-app #platform .training-calendar--period-summary strong { font-size: 15px; }
 .mobile-app #platform .training-calendar--content { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 8px; }
 .mobile-app #platform .training-calendar--toolbar { padding: 8px 0 10px; margin-bottom: 10px; gap: 8px; }
 .mobile-app #platform .training-calendar--week-nav { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px auto; gap: 6px; width: 100%; }
 .mobile-app #platform .training-calendar--week-nav button { min-height: 44px; padding: 6px 10px; font-size: 14px; }
 .mobile-app #platform .training-calendar--week-nav button[aria-label] { font-size: 24px; line-height: 1; }
-.mobile-app #platform .training-calendar--range { min-width: 0; font-size: 14px; }
+.mobile-app #platform .training-calendar--range { min-width: 0; margin: 0; font-size: 16px; }
 .mobile-app #platform .training-calendar--view-switcher { width: 100%; margin-left: 0; }
 .mobile-app #platform .training-calendar--view-switcher button { flex: 1; min-height: 40px; }
-.mobile-app #legacy-slot .training-calendar--legend { gap: 4px 10px; font-size: 10px; }
+.mobile-app #legacy-slot .training-calendar--legend { gap: 8px 12px; font-size: 12px; }
 .mobile-app #legacy-slot .training-calendar--ledger-head { display: none; }
 .mobile-app #legacy-slot .training-calendar--ledger-row { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; min-height: 0; padding: 12px 4px; }
 .mobile-app #legacy-slot .training-calendar--ledger-row .day-label { grid-row: span 2; }
@@ -947,28 +945,28 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #platform .training-calendar--grid .calendar-day.outside-month { background: transparent; }
 .mobile-app #platform .training-calendar--grid .calendar-day.selected { background: transparent; box-shadow: none; }
 .mobile-app #platform .training-calendar--grid .calendar-day.selected .calendar-day--select { background: var(--tmw-tint-soft, var(--tmw-tint)); box-shadow: inset 0 0 0 2px var(--tmw-blue, #1265ff); }
-.mobile-app #platform .training-calendar .calendar-day--select { position: static; justify-content: flex-start; align-items: center; flex-direction: column; min-height: 0; padding: 0; font-size: 14px; }
-.mobile-app #platform .training-calendar .calendar-day--select::after { content: ''; position: absolute; inset: 0; }
-.mobile-app #platform .training-calendar .calendar-day--select:focus-visible { outline: none; }
-.mobile-app #platform .training-calendar .calendar-day--select:focus-visible::after { outline: 2px solid var(--tmw-focus-ring, #1265ff); outline-offset: -2px; }
-.mobile-app #platform .training-calendar .calendar-day--month { display: none; }
+.mobile-app #platform .training-calendar .calendar-day--select { position: relative; justify-content: flex-start; align-items: center; align-content: normal; flex-direction: column; flex-wrap: nowrap; gap: 2px; min-height: 56px; height: 100%; padding: 4px 0; font-size: 14px; }
+.mobile-app #platform .training-calendar .calendar-day--select:focus-visible { outline: 2px solid var(--tmw-focus-ring, #1265ff); outline-offset: -2px; }
+.mobile-app #platform .training-calendar .calendar-day--month,
+.mobile-app #platform .training-calendar--grid .calendar-day.outside-month .calendar-day--month { display: none; }
 .mobile-app #platform .training-calendar .calendar-day--number { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 14px; }
 .mobile-app #platform .training-calendar .outside-month .calendar-day--number { color: var(--platform-muted); font-weight: 400; }
 .mobile-app #platform .training-calendar .calendar-day.today .calendar-day--number { background: var(--tmw-blue, #1265ff); box-shadow: none; color: #fff; }
 .mobile-app #platform .training-calendar .calendar-day.selected .calendar-day--number { background: var(--tmw-blue, #1265ff); box-shadow: none; color: #fff; }
-.mobile-app #platform .training-calendar--grid .calendar-markers { justify-content: center; gap: 3px; margin: 4px 0 0; }
-.mobile-app #platform .training-calendar--grid .calendar-marker { width: 12px; height: 12px; border-radius: 3px; }
-.mobile-app #platform .training-calendar--grid .calendar-marker .activity-icon { width: 9px; height: 9px; }
+.mobile-app #platform .training-calendar--grid .calendar-markers { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 4px 0 0; }
+.mobile-app #platform .training-calendar--grid .calendar-marker { width: 8px; height: 8px; padding: 0; border-radius: 2px; }
+.mobile-app #platform .training-calendar--grid .calendar-marker.record { background: var(--tmw-blue); }
+.mobile-app #platform .training-calendar--grid .calendar-marker > span { display: none; }
 .mobile-app #platform .training-calendar--grid .calendar-load,
 .mobile-app #platform .training-calendar--grid .calendar-day--today { display: none; }
-.mobile-app #legacy-slot .training-calendar--detail { position: static; padding: 0; border: 0; border-radius: 0; background: transparent; }
-.mobile-app #legacy-slot .training-calendar--day { margin: 12px 0 0; padding: 16px; border: 1px solid var(--platform-border); border-radius: 16px; background: var(--platform-panel); }
+.mobile-app #legacy-slot .training-calendar--detail { padding: 20px 0 0; border: 0; border-top: 1px solid var(--platform-border); background: transparent; }
+.mobile-app #legacy-slot .training-calendar--day { margin: 0; padding: 0; border: 0; background: transparent; }
 .mobile-app #legacy-slot .training-calendar .mobile-details > summary { padding: 12px 2px; margin-bottom: 4px; }
 .mobile-app #platform .training-calendar--day-header { align-items: flex-start; margin-bottom: 10px; }
-.mobile-app #platform .training-calendar--day h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.mobile-app #platform .training-calendar--day h3 { margin: 0; font-size: 20px; font-weight: 700; }
 .mobile-app #platform .training-calendar--day-count { padding: 4px 8px; font-size: 11px; }
 .mobile-app #legacy-slot .training-calendar--entries { gap: 10px; }
-.mobile-app #legacy-slot .training-calendar--entry { padding: 12px; gap: 10px; font-size: 14px; border-radius: 0 12px 0 0; }
+.mobile-app #legacy-slot .training-calendar--entry { padding: 16px 0; gap: 12px; font-size: 14px; border-radius: 0; }
 .mobile-app #legacy-slot .training-calendar--name { font-size: 17px; }
 .mobile-app #legacy-slot .training-calendar--description { font-size: 13px; line-height: 1.5; color: var(--platform-muted); }
 .mobile-app #legacy-slot .training-calendar--entry-actions { gap: 8px; }
@@ -976,7 +974,7 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #legacy-slot .training-calendar--form label { grid-column: 1 / -1; margin: 0; color: var(--platform-muted); font-size: 13px; }
 .mobile-app #legacy-slot .training-calendar--form select { min-width: 0; }
 .mobile-app #legacy-slot .training-calendar--form button { font-size: 15px; }
-.mobile-app #legacy-slot .training-calendar--day .training-calendar--empty { padding: 12px 14px; color: var(--platform-muted); }
+.mobile-app #legacy-slot .training-calendar--day .training-calendar--empty { padding: 8px 0; color: var(--platform-muted); }
 /* Each device row stacks its identity above the source toggles, so four 43 px toggles and long device names fit on 320 px phones. */
 .mobile-app #legacy-slot .device-card { font-size: 13px; --font-size-value: 1em; --size--icon: 2em; --grid-template-columns--device-card--body--row: 40px repeat(4, minmax(0, 1fr)); }
 .mobile-app .devices-overview { align-items: flex-start; min-height: 0; margin: 0; padding: 16px; }
