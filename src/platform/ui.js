@@ -894,7 +894,7 @@ export async function launchPlatform(root) {
                         ? 'Follow the pace target on your treadmill; the workout advances on time. Connect a speed sensor and run to start. Pauses after 5 seconds without movement.'
                         : db.elapsed ? 'Ride recovered on this device. Reconnect sensors and pedal to resume.' : 'Connect a trainer and sensors, then pedal to start. Pauses after 5 seconds without pedaling.'}</p>
                 </div>
-                <p class="ride-library-link">${link('library', 'Choose a workout')}</p>
+                ${db.workout?.intervals?.length ? '' : html`<p class="ride-library-link">${link('library', 'Choose a workout')}</p>`}
             </div>
             <div class="ride-actions" role="group" aria-label="Ride controls">
                 <button class="secondary" data-action="ride-skip">Skip</button>

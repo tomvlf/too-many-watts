@@ -1892,12 +1892,12 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         margin: 0;
         padding: 0;
     }
-    body.mobile-app[data-route="player"] #platform-content { min-height: 100dvh; }
+    body.mobile-app[data-route="player"] #platform-content { height: 100dvh; }
     body.mobile-app[data-route="player"] .ride-panel {
         display: flex;
         flex-direction: column;
-        min-height: 100dvh;
-        padding: max(10px, env(safe-area-inset-top)) 14px calc(86px + env(safe-area-inset-bottom));
+        height: 100dvh;
+        padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
     }
     body.mobile-app[data-route="player"] .ride-topbar {
         gap: 8px;
@@ -1916,7 +1916,15 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         flex: 1;
         flex-direction: column;
         min-width: 0;
+        min-height: 0;
     }
+    body.mobile-app[data-route="player"] .ride-body > * { flex-shrink: 0; }
+    body.mobile-app[data-route="player"] .ride-targets { padding-top: 8px; }
+    body.mobile-app[data-route="player"] .ride-center { padding: clamp(2px, 1dvh, 12px) 0; }
+    body.mobile-app[data-route="player"] .ride-metric { padding: clamp(4px, 1dvh, 12px) 8px; }
+    body.mobile-app[data-route="player"] .ride-metric.primary { padding: 0; gap: clamp(2px, .7dvh, 8px); }
+    body.mobile-app[data-route="player"] #platform .ride-library-link { margin: 4px 0; }
+    body.mobile-app[data-route="player"] .ride-reading b { line-height: 1.1; }
     /* Ride-first order: cadence/heart-rate row, then the profile strip fills the rest. */
     body.mobile-app[data-route="player"] .ride-metrics {
         order: 1;
@@ -1927,19 +1935,17 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         flex: 1;
         align-content: center;
     }
-    body.mobile-app[data-route="player"] .ride-profile-plot { height: 92px; }
+    body.mobile-app[data-route="player"] .ride-profile-plot { height: clamp(28px, 9dvh, 92px); }
+    body.mobile-app[data-route="player"] .ride-profile { padding: 18px 0 20px; }
     body.mobile-app[data-route="player"] .ride-live-value strong { font-size: clamp(56px, 17vw, 88px); }
     body.mobile-app[data-route="player"] .ride-interval-count { font-size: clamp(26px, 8vw, 40px); }
     body.mobile-app[data-route="player"] .ride-cell-value { font-size: clamp(30px, 9vw, 42px); }
     body.mobile-app[data-route="player"] #ride-cadence-prescription strong { font-size: clamp(26px, 7vw, 36px); }
     body.mobile-app[data-route="player"] .ride-zone-stat strong { font-size: 13px; }
     body.mobile-app[data-route="player"] .ride-actions {
-        position: fixed;
-        right: 14px;
-        bottom: calc(10px + env(safe-area-inset-bottom));
-        left: 14px;
-        z-index: 20;
-        margin: 0;
+        position: static;
+        flex: none;
+        margin: 8px 0 0;
         padding: 0;
         background: none;
         justify-content: flex-end;
@@ -1949,6 +1955,71 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         padding: 8px 16px;
         font-size: 13px;
     }
+    /* Details may scroll independently; the live cockpit and its controls stay in view. */
+    body.mobile-app[data-route="player"] .ride-devices,
+    body.mobile-app[data-route="player"] #ride-unsaved {
+        position: absolute;
+        inset: max(64px, env(safe-area-inset-top)) 14px max(64px, env(safe-area-inset-bottom));
+        z-index: 30;
+        margin: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+
+@media (max-width: 700px) and (max-height: 740px) {
+    body.mobile-app[data-route="player"] .ride-topbar { margin-bottom: 6px; padding-bottom: 6px; }
+    body.mobile-app[data-route="player"] .ride-interval-bar { padding: 4px 0; }
+    body.mobile-app[data-route="player"] .ride-next-strip { padding-top: 4px; padding-bottom: 4px; }
+    body.mobile-app[data-route="player"] .ride-profile { padding-top: 14px; padding-bottom: 16px; }
+    body.mobile-app[data-route="player"] .ride-body {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+    }
+    body.mobile-app[data-route="player"] .ride-body > * { grid-column: 1 / -1; }
+    body.mobile-app[data-route="player"] .ride-interval-bar { grid-row: 1; }
+    body.mobile-app[data-route="player"] .ride-next-strip { grid-row: 2; }
+    body.mobile-app[data-route="player"] .ride-train-now { grid-row: 6; margin: 0; padding: 4px 8px; }
+    body.mobile-app[data-route="player"] .ride-train-now[open] {
+        position: absolute;
+        inset: auto 14px 64px;
+        z-index: 30;
+        max-height: calc(100dvh - 140px);
+        overflow-y: auto;
+    }
+    body.mobile-app[data-route="player"] .ride-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-column: 1; grid-row: 3; gap: 8px; }
+    body.mobile-app[data-route="player"] .ride-metrics { grid-column: 2; grid-row: 3; margin-top: 0; border-top: 0; }
+    body.mobile-app[data-route="player"] .ride-center { grid-row: 4; align-content: center; gap: 2px; padding: 2px 0; }
+    body.mobile-app[data-route="player"] .ride-zone-chip { padding: 2px 8px; font-size: 10px; line-height: 1.3; }
+    body.mobile-app[data-route="player"] .ride-metric.primary { gap: 2px; }
+    body.mobile-app[data-route="player"] .ride-delta { gap: 2px; }
+    body.mobile-app[data-route="player"] .ride-profile-wrap { grid-row: 5; grid-template-columns: minmax(0, 1fr); }
+    body.mobile-app[data-route="player"] .ride-library-link { grid-row: 6; }
+    body.mobile-app[data-route="player"] .ride-cell-value { font-size: clamp(20px, 5vw, 30px); }
+    body.mobile-app[data-route="player"] .ride-cell-label { letter-spacing: 0; font-size: 9px; }
+    body.mobile-app[data-route="player"] .ride-metric-label { font-size: 9px; letter-spacing: 0; }
+    body.mobile-app[data-route="player"] .ride-metric { gap: 2px; padding: 4px; }
+    body.mobile-app[data-route="player"] .ride-metric .ride-reading { margin-top: 0; font-size: 10px; }
+    body.mobile-app[data-route="player"] .ride-reading b,
+    body.mobile-app[data-route="player"] #ride-cadence-prescription strong { font-size: 20px; }
+    body.mobile-app[data-route="player"] .ride-live-value strong { font-size: clamp(40px, 9dvh, 66px); }
+    body.mobile-app[data-route="player"] .ride-profile-plot { height: 32px; }
+}
+
+@media (max-width: 700px) and (max-height: 440px) and (orientation: landscape) {
+    body.mobile-app[data-route="player"] .ride-body {
+        column-gap: 16px;
+        grid-template-rows: auto auto auto auto auto auto;
+    }
+    body.mobile-app[data-route="player"] .ride-interval-bar { grid-column: 1; grid-row: 1; padding: 2px 0; }
+    body.mobile-app[data-route="player"] .ride-next-strip { grid-column: 1; grid-row: 2; padding-top: 2px; padding-bottom: 2px; }
+    body.mobile-app[data-route="player"] .ride-targets { grid-column: 1; grid-row: 3; }
+    body.mobile-app[data-route="player"] .ride-metrics { grid-column: 1; grid-row: 4; }
+    body.mobile-app[data-route="player"] .ride-center { grid-column: 2; grid-row: 1 / 5; }
+    body.mobile-app[data-route="player"] .ride-topbar { margin-bottom: 4px; padding-bottom: 4px; }
+    body.mobile-app[data-route="player"] .ride-profile { padding-top: 14px; }
+    body.mobile-app[data-route="player"] .ride-library-link { margin: 0; }
 }
 
 @media (forced-colors: active) {

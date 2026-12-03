@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "taskId": "mobile-cockpit-viewport",
+  "title": "Fit mobile ride cockpit to viewport",
+  "routeIds": [
+    "ride-cockpit"
+  ],
+  "agent": "app-engineer",
+  "base": "HEAD",
+  "branch": "fix/mobile-cockpit-viewport",
+  "worktree": "../too-many-watts-worktrees/mobile-cockpit-viewport",
+  "status": "completed",
+  "claimedAt": "2026-12-03T12:58:57.412Z",
+  "ownedPaths": [
+    "doc/code-guide.md",
+    "src/css/cyberpunk.css",
+    "src/platform/ui.js",
+    "test/e2e/app.spec.js",
+    "test/platform/ride-cockpit.test.js",
+    "test/platform/ui.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 1 changed JavaScript module(s).",
+      "command": "npx eslint test/e2e/app.spec.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/e2e/ test/platform/branding.test.js test/platform/mobile.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: test/e2e/",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-03T13:17:56.673Z"
+}

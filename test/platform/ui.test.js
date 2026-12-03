@@ -286,9 +286,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(root.querySelector('#ride-advanced')).toBeNull();
     expect(document.querySelector('.wrapper').hidden).toBe(true);
     expect(root.querySelector('#ride-workout')).toBeNull();
-    const workoutLink = root.querySelector('.ride-library-link a');
-    expect(workoutLink.textContent).toBe('Choose a workout');
-    expect(workoutLink.getAttribute('href')).toBe('#/library');
+    expect(root.querySelector('.ride-library-link')).toBeNull();
     expect(root.querySelector('.ride-exit').getAttribute('href')).toBe('#/dashboard');
     expect(root.querySelector('#ride-power').textContent).toBe('180');
     expect(root.querySelector('#ride-target').textContent).toBe('200');
@@ -334,7 +332,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     db.elapsed = 30;
     db.lapTime = 30;
     xf.dispatch('db:elapsed', db);
-    expect(root.querySelector('.ride-library-link a').getAttribute('href')).toBe('#/library');
+    expect(root.querySelector('.ride-library-link')).toBeNull();
     expect(root.querySelector('#ride-progress').value).toBe(.25);
     expect(root.querySelector('#ride-profile-cursor').style.left).toBe('25%');
     expect(root.querySelector('#ride-profile-completed').getAttribute('width')).toBe('250');

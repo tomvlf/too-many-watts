@@ -59,6 +59,7 @@ test('leaving the cockpit keeps the session running and updates the return banne
     expect(document.body.dataset.route).toBe('player');
     expect(root.querySelector('.ride-exit').getAttribute('href')).toBe('#/dashboard');
     expect(root.querySelector('.ride-banner')).toBeNull();
+    expect(root.querySelector('.ride-library-link')).toBeNull();
 
     // Devices drawer opens and closes inside the cockpit.
     expect(root.querySelector('#ride-devices').hidden).toBe(true);
@@ -109,7 +110,7 @@ test('leaving the cockpit keeps the session running and updates the return banne
 });
 
 test('finish is usable for an accidentally started workout with zero elapsed time', async () => {
-
+    db.workout = null;
     window.history.replaceState({}, '', '/#/player');
     document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar></div>';
     const calendar = document.querySelector('training-calendar');
@@ -123,6 +124,7 @@ test('finish is usable for an accidentally started workout with zero elapsed tim
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
     await settle();
+    expect(root.querySelector('.ride-library-link').textContent).toBe('Choose a workout');
 
     const finish = () => root.querySelector('[data-action="ride-finish"]');
 

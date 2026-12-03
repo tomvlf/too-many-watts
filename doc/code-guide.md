@@ -259,6 +259,13 @@ The settings page stores a color scheme (`models.colorScheme`, localStorage key
 The ride cockpit (`data-route="player"`) is excluded and keeps its fixed
 high-contrast light surfaces in every scheme.
 
+On mobile, the ride cockpit fills `100dvh`, including safe-area padding and
+in-flow Skip/Finish controls, without scrolling the page. Short screens use
+compact metric rows; landscape screens place the live reading beside the
+interval details. The device drawer and unsaved-recording recovery panel scroll
+independently when opened, so their controls remain reachable.
+The "Choose a workout" link is shown only when no workout intervals are selected.
+
 Some configuration formats do not accept comments. Their purpose belongs here:
 
 | File | What it controls |

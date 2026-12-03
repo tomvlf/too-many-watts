@@ -124,4 +124,52 @@ test.describe('Too Many Watts critical browser journeys', () => {
             }
         });
     }
+
+    test('fits the mobile ride cockpit in the viewport without scrolling', async ({page}) => {
+        await page.emulateMedia({reducedMotion: 'reduce'});
+        await page.setViewportSize({width: 390, height: 844});
+        const cockpit = page.getByRole('region', {name: 'Ride cockpit', exact: true});
+        await page.goto('/#/workout/builtin-0');
+        await page.getByRole('button', {name: 'Start workout', exact: true}).click();
+        await expect(cockpit).toBeVisible();
+        await expect(cockpit.getByRole('link', {name: 'Choose a workout', exact: true})).toHaveCount(0);
+
+        for(const viewport of [
+            {width: 390, height: 844},
+            {width: 375, height: 667},
+            {width: 320, height: 568},
+            {width: 700, height: 390},
+        ]) {
+            await page.setViewportSize(viewport);
+            await expect.poll(() => page.evaluate(() => ({
+                width: document.documentElement.scrollWidth,
+                height: document.documentElement.scrollHeight,
+            }))).toEqual(viewport);
+            await expect.poll(() => page.locator('.ride-center').evaluate(center => {
+                const bounds = center.getBoundingClientRect();
+                return [...center.children].filter(child => !child.hidden).every(child => {
+                    const rect = child.getBoundingClientRect();
+                    return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+                });
+            })).toBe(true);
+            for(const selector of [
+                '#ride-countdown', '#ride-target', '#ride-remaining', '#ride-power',
+                '#ride-cadence', '#ride-hr', '#ride-profile',
+            ]) {
+                await expect(page.locator(selector)).toBeInViewport({ratio: 1});
+            }
+            await expect(page.getByRole('group', {name: 'Ride controls'})).toBeInViewport({ratio: 1});
+        }
+
+        await page.getByRole('button', {name: 'Devices', exact: true}).click();
+        await expect(page.getByRole('button', {name: 'Close', exact: true})).toBeInViewport({ratio: 1});
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBe(390);
+        await page.getByRole('button', {name: 'Close', exact: true}).click();
+        await page.setViewportSize({width: 701, height: 768});
+        await expect(page.locator('.sidebar')).toBeVisible();
+        await page.setViewportSize({width: 390, height: 844});
+        await page.getByRole('link', {name: 'Leave the ride screen. The session keeps running.'}).click();
+        await expect(page.locator('.sidebar')).toBeVisible();
+        await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).overflowY)).not.toBe('hidden');
+    });
 });
