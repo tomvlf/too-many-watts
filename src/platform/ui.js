@@ -26,9 +26,9 @@ import { describeRunPaces, formatPace, isRunWorkout, paceForIntensity } from '..
 import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-summary.js';
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
 import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, mobileDetails,
-    activityStreaks, weeklyLoadChart } from './format.js';
+    activityStreaks, weeklyLoadChart, pmcChart } from './format.js';
 import { html, raw, setHTML, insertHTML } from '../html.js';
-import { renderActivityStreamData, loadLabels } from './activities.js';
+import { renderActivityStreamData, renderActivityDetailPage, loadLabels } from './activities.js';
 import { initInteractiveMaps } from '../views/interactive-map.js';
 import { fillHeatmap } from '../views/heatmap.js';
 import { initialSegmentFilters, fillSegments } from '../views/segments.js';
@@ -481,20 +481,42 @@ export async function launchPlatform(root) {
      * Combine today's Coach, manual-calendar and imported sessions with recent cycling totals. A
      * missing Coach shows a recovery message while local riding remains available.
      */
-    const todayCard = (label, title, reason, actions, snapshot = '') => html`<section class="panel overview-today hero">
+    /**
+     * Home hero readiness ring (proposal 13): form (TSB) mapped onto a 0-100 ring centered at
+     * 50. An unavailable form stays "--" with an empty ring, never a fabricated readiness.
+     */
+    const readinessRing = () => {
+
+        const size = 132, stroke = 11, radius = (size - stroke) / 2, circumference = 2 * Math.PI * radius;
+        const form = Number.isFinite(state?.formBalance) ? state.formBalance : null;
+        const pct = form == null ? null : Math.max(0, Math.min(100, 50 + form));
+        return html`<div class="overview-ring">
+            <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img"
+                aria-label="${pct == null ? 'Readiness unavailable: no form data yet' : `Readiness ${Math.round(pct)} percent, from form ${number(form, 1)}`}">
+                <circle cx="${size / 2}" cy="${size / 2}" r="${radius}" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="${stroke}"/>
+                ${pct == null ? '' : html`<circle cx="${size / 2}" cy="${size / 2}" r="${radius}" fill="none" stroke="var(--platform-accent)"
+                    stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(circumference * pct / 100).toFixed(1)} ${circumference.toFixed(1)}"
+                    transform="rotate(-90 ${size / 2} ${size / 2})"/>`}
+            </svg>
+            <div class="overview-ring-center"><strong>${form == null ? '--' : number(form, 1)}</strong><span>form</span></div>
+        </div>`;
+    };
+    const todayCard = (label, title, reason, actions, snapshot = '', chips = '') => html`<section class="panel overview-today hero">
+        ${readinessRing()}
         <div class="overview-today-main">
             <p class="eyebrow">${label}</p>
             <h2 class="hero-title">${title}</h2>
             ${reason ? html`<p class="overview-today-copy">${reason}</p>` : ''}
             ${snapshot}
+            ${chips}
         </div>
         <div class="button-row overview-today-actions">${actions}</div>
     </section>`;
-    const dailyPrimaryView = (data, daily) => {
+    const dailyPrimaryView = (data, daily, chips = '') => {
         const unconfiguredActions = html`<button type="button" data-action="train-now">Train now</button>
             ${link('library', 'Browse workouts', 'button secondary')}`;
         if(!daily) return todayCard('Ready when you are', 'Make today count.',
-            'Start a focused ride now, or explore a workout that fits the time and energy you have.', unconfiguredActions);
+            'Start a focused ride now, or explore a workout that fits the time and energy you have.', unconfiguredActions, '', chips);
         const snapshot = daily.snapshotDate
             ? html`<p class="muted">Evidence snapshot: ${daily.snapshotDate}</p>` : '';
         const title = visibleText(daily.title);
@@ -505,22 +527,22 @@ export async function launchPlatform(root) {
                 run ? html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start run</button>
                         ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View run', 'button secondary')}`
                     : html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start training</button>
-                        ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View training', 'button secondary')}`, snapshot);
+                        ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View training', 'button secondary')}`, snapshot, chips);
         }
         if(daily.status === 'rest') {
             return todayCard('Recovery today', escape(title), escape(reason),
                 daily.canTrainNow
                     ? html`<button type="button" data-action="train-now" data-rest-day="true">Feeling like riding today?</button>
                         ${link('coach', 'Open full Coach', 'button secondary')}`
-                    : html`${link('library', 'Choose an easy session', 'button')}${link('coach', 'Open full Coach', 'button secondary')}`, snapshot);
+                    : html`${link('library', 'Choose an easy session', 'button')}${link('coach', 'Open full Coach', 'button secondary')}`, snapshot, chips);
         }
         if(!data?.goal && !data?.plan) return todayCard('Ready when you are', 'Make today count.',
-            'Start a focused ride in one click, or give Coach a goal and let it build the path ahead.', unconfiguredActions);
+            'Start a focused ride in one click, or give Coach a goal and let it build the path ahead.', unconfiguredActions, '', chips);
         const rideAction = data?.profile?.sport === 'running'
             ? link('library', 'Choose a workout', 'button')
             : html`<button type="button" data-action="train-now">Just ride</button>`;
         return todayCard('Your training', escape(title), escape(reason),
-            html`${rideAction}${link('coach', 'Open Coach', 'button secondary')}`, snapshot);
+            html`${rideAction}${link('coach', 'Open Coach', 'button secondary')}`, snapshot, chips);
     };
     function dashboard(data) {
         if(!data) return card('Training data unavailable', html`<p>${coachingError || 'Your local training data has not loaded.'}</p>
@@ -538,6 +560,17 @@ export async function launchPlatform(root) {
         const planWeek = (plan?.weeks || []).find(week => week.startDate <= day && day <= week.endDate) || null;
         const activities = Array.isArray(data?.activities) ? data.activities : null;
         const streak = activityStreaks(activities, day);
+        /**
+         * Key-number chips under the today hero (proposal 13): today's planned length, weekly
+         * load, streak and goal countdown. Each stays "--" when its source is unavailable.
+         */
+        const chip = (label, value) => html`<span class="overview-chip"><span>${label}</span><strong>${value}</strong></span>`;
+        const heroChips = html`<div class="overview-chips" aria-label="Key numbers">
+            ${chip('Today', daily?.session ? minutes(daily.session.duration) : '--')}
+            ${chip('Load', Number.isFinite(state?.weeklyLoad) ? number(state.weeklyLoad, 1) : '--')}
+            ${chip('Streak', streak.current == null ? '--' : `${streak.current} ${streak.current === 1 ? 'day' : 'days'}`)}
+            ${chip('Goal', data?.goal?.date ? `${remainingGoalDays(data.goal, day)} days` : '--')}
+        </div>`;
         /**
          * One progress bar per weekly target. An unknown actual or target stays -- rather than
          * rendering as 0%, because missing data is not zero progress.
@@ -596,20 +629,30 @@ export async function launchPlatform(root) {
         </section>`;
         const loadWeeks = weeklyLoadChart(state?.dailyLoad, day, 8);
         const maxWeekLoad = Math.max(1, ...loadWeeks.map(week => week.load ?? 0));
-        const loadCard = card('Training load', !loadWeeks.length
+        // Proposal 13: with enough measured weeks the load card becomes a PMC (fitness/fatigue/form)
+        // chart; otherwise it keeps the plain weekly bars so sparse history is not drawn as a trend.
+        const pmc = pmcChart(loadWeeks);
+        const loadCard = card(pmc ? 'Fitness · fatigue · form' : 'Training load', !loadWeeks.length
             ? html`<p class="muted">Set up your Coach profile to calculate weekly training load from your history. No load is shown without data.</p>`
             : html`<p class="eyebrow">Scale: ${state.loadSource} / confidence: ${state.loadConfidence}</p>
-                <div class="load-chart" role="img" aria-label="Weekly training load for the last eight weeks">
-                    ${loadWeeks.map(week => html`<div class="${week.partial ? 'partial' : ''}" title="${escape(`${week.start}: ${week.load == null ? 'no data' : `${number(week.load, 1)} load`}${week.partial ? ', partial' : ''}`)}">
-                        <i style="height:${Math.max(2, Math.round((week.load ?? 0) / maxWeekLoad * 100))}%"></i>
-                        <small>${new Date(`${week.start}T12:00:00`).toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}</small></div>`)}
-                </div>
-                <div class="load-legend">
-                    <span>Weekly ${number(state.weeklyLoad, 1)}</span>
-                    <span>Acute 7d ${number(state.acuteLoad, 1)}</span>
-                    <span>Chronic 42d ${number(state.chronicLoad, 1)}</span>
-                    <span>Form ${number(state.formBalance, 1)}</span>
-                </div>
+                ${pmc
+                    ? html`<div class="pmc-chart">${pmc}</div>
+                        <div class="load-legend">
+                            <span><i class="swatch swatch-ctl" aria-hidden="true"></i>Fitness (chronic)</span>
+                            <span><i class="swatch swatch-atl" aria-hidden="true"></i>Fatigue (acute)</span>
+                            <span><i class="swatch swatch-tsb" aria-hidden="true"></i>Form (TSB)</span>
+                        </div>`
+                    : html`<div class="load-chart" role="img" aria-label="Weekly training load for the last eight weeks">
+                        ${loadWeeks.map(week => html`<div class="${week.partial ? 'partial' : ''}" title="${escape(`${week.start}: ${week.load == null ? 'no data' : `${number(week.load, 1)} load`}${week.partial ? ', partial' : ''}`)}">
+                            <i style="height:${Math.max(2, Math.round((week.load ?? 0) / maxWeekLoad * 100))}%"></i>
+                            <small>${new Date(`${week.start}T12:00:00`).toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}</small></div>`)}
+                    </div>
+                    <div class="load-legend">
+                        <span>Weekly ${number(state.weeklyLoad, 1)}</span>
+                        <span>Acute 7d ${number(state.acuteLoad, 1)}</span>
+                        <span>Chronic 42d ${number(state.chronicLoad, 1)}</span>
+                        <span>Form ${number(state.formBalance, 1)}</span>
+                    </div>`}
                 <p class="muted">${state.loadExplanation}</p>`,
             'overview-load');
         const coachCard = card('Coach guidance', html`<p class="coach-note">${recommendation(data)}</p><p class="muted">Conservative training guidance. Not medical advice.</p>${link('coach', 'Open Coach', 'overview-text-link')}`, 'overview-coach', true);
@@ -644,7 +687,7 @@ export async function launchPlatform(root) {
             'overview-activities');
         return html`<div class="overview-page">
             ${dailyGoalEditor ? html`<div class="overview-editor">${goalPanel}</div>` : ''}
-            ${dailyPrimaryView(data, daily)}
+            ${dailyPrimaryView(data, daily, heroChips)}
             ${goalPreview}
             ${db.elapsed > 0 ? card('Ride recovery', html`<p>A ${time(db.elapsed)} ride is saved on this device. Reconnect your trainer before resuming.</p>${link('player', 'Return to ride', 'button')}`, 'overview-recovery') : ''}
             ${streakCard}
@@ -775,6 +818,21 @@ export async function launchPlatform(root) {
                 </section>
             </div>
         </article>`;
+    }
+    /**
+     * Show one recorded activity on its own page (#/activity/<id>), merging the Coach history
+     * entry with its locally cached FIT recording when both exist.
+     */
+    function activityDetail(data) {
+        const activity = [...(data?.activities || []), ...(db.activity || [])]
+            .find(item => String(item.id) === selectedId);
+        if(!activity) return empty('This activity is not available on this device.', 'calendar', 'Back to calendar');
+        const local = db.activity.find(item => String(item.id) === selectedId);
+        return renderActivityDetailPage(activity, local, {
+            connected: Boolean(intervals.status().connected),
+            profile: data?.profile,
+            timeZone: data?.profile?.timeZone,
+        });
     }
     /**
      * Show cycling-duration trends and available Coach estimates with their units and uncertainty,
@@ -1415,6 +1473,85 @@ export async function launchPlatform(root) {
         banner.querySelector('.ride-banner--text strong').textContent = running ? 'Ride in progress' : 'Ride paused';
         banner.querySelector('.ride-banner--text span').textContent = `${name} · ${time(db.elapsed)}`;
     };
+    let stormCanvas = null;
+    let stormFrame = 0;
+    let stormResize = null;
+    /** Remove the dashboard particle backdrop (proposal 13) and its animation/resize listeners. */
+    const stopOverviewStorm = () => {
+
+        if(stormFrame) cancelAnimationFrame(stormFrame);
+        stormFrame = 0;
+        if(stormResize) window.removeEventListener('resize', stormResize);
+        stormResize = null;
+        stormCanvas?.remove();
+        stormCanvas = null;
+    };
+    /**
+     * Ambient particle field behind the home dashboard (proposal 13). Purely decorative
+     * (aria-hidden), tinted from the active scheme tokens, and frozen to one static frame
+     * under prefers-reduced-motion.
+     */
+    const startOverviewStorm = () => {
+
+        if(stormCanvas) return;
+        const canvas = document.createElement('canvas');
+        canvas.className = 'overview-storm';
+        canvas.setAttribute('aria-hidden', 'true');
+        const ctx = canvas.getContext && canvas.getContext('2d');
+        content.prepend(canvas);
+        if(!ctx) {
+
+            canvas.remove();
+            return;
+        }
+        stormCanvas = canvas;
+        const styles = getComputedStyle(document.body);
+        const accent = styles.getPropertyValue('--platform-accent').trim() || '#65e4be';
+        const muted = styles.getPropertyValue('--platform-muted').trim() || '#8b98a9';
+        let particles = [];
+        const resize = () => {
+
+            canvas.width = content.clientWidth || window.innerWidth;
+            canvas.height = content.clientHeight || window.innerHeight;
+            particles = Array.from({length: 120}, () => ({
+
+                x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+                v: .15 + Math.random() * .5, r: Math.random() * 1.5 + .4,
+                c: Math.random() < .7 ? accent : muted
+            }));
+        };
+        resize();
+        stormResize = resize;
+        window.addEventListener('resize', resize);
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        let t = 0;
+        const draw = () => {
+
+            t += .006;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for(const p of particles) {
+
+                if(!reduced) {
+
+                    p.y -= p.v;
+                    p.x += Math.sin(t * 1.6 + p.y * .01) * .25;
+                    if(p.y < -4) {
+
+                        p.y = canvas.height + 4;
+                        p.x = Math.random() * canvas.width;
+                    }
+                }
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, 7);
+                ctx.globalAlpha = .06 + p.v * .18;
+                ctx.fillStyle = p.c;
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            if(!reduced) stormFrame = requestAnimationFrame(draw);
+        };
+        draw();
+    };
     /**
      * Draw the selected platform page or expose the existing calendar/Coach/device/editor elements.
      * Do nothing before engine startup and profile handling finish.
@@ -1432,12 +1569,15 @@ export async function launchPlatform(root) {
         setHTML(content, route === 'player' ? player() : route === 'dashboard' ? dashboard(data) : route === 'library' ? renderLibrary(db.workouts, libraryFilters,
             {page: libraryPage, pageSize: mobile ? 6 : Infinity})
             : route === 'pace-guide' ? renderRunningPaceGuide(data)
-            : route === 'workout' ? details(data) : route === 'progress' ? progress(data)
+            : route === 'workout' ? details(data) : route === 'activity' ? activityDetail(data)
+            : route === 'progress' ? progress(data)
             : route === 'heatmap' ? heatmap(data)
             : route === 'segments' ? segments(data)
                     : route === 'settings' ? settings()
                         : html``);
         rideDom = undefined;
+        stopOverviewStorm();
+        if(route === 'dashboard' && content.querySelector('.overview-page')) startOverviewStorm();
         updateRideBanner();
         updateMobileSections();
         if(route === 'settings') void refreshStorageStatus();

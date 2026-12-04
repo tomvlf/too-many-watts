@@ -130,9 +130,8 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     xf.dispatch('activity:save:success', {id: 'saved', duration: 90, averagePower: 200, averageHeartRate: 145});
     await waitFor(() => document.body.dataset.route === 'calendar');
     expect(document.body.dataset.route).toBe('calendar');
-    expect(root.textContent).toContain('Ride saved');
-    expect(root.textContent).toContain('1:30');
-    expect(root.textContent).toContain('200W');
+    expect(root.querySelector('.training-calendar--view-switcher')).not.toBeNull();
+    expect(root.textContent).toContain('No recordings yet.');
     expect(activeTab()).toBe('Calendar');
     root.querySelector('[data-tab="more"]').click();
     moreMenu().querySelector('a[href="#/settings"]').click();

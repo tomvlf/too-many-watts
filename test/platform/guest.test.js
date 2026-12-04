@@ -110,11 +110,13 @@ test('mobile guests can ride and use local features without a backend version di
     xf.dispatch('activity:save:success', {id: 'local-ride', duration: 60});
     await go('activities');
     expect(document.body.dataset.route).toBe('calendar');
-    expect(root.textContent).toContain('No account or upload is required');
+    expect(root.querySelector('.activity-row[data-entry="original-ride"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="This week activity totals"]')).toBeNull();
+    await go('activity/original-ride');
+    expect(document.body.dataset.route).toBe('activity');
     expect(root.textContent).toContain('Original FIT ride');
     expect(root.querySelector('[data-download="original-ride"]')).not.toBeNull();
-    expect(root.querySelector('.activity-local .power-profile--recorded')).not.toBeNull();
-    expect(root.querySelector('[aria-label="This week activity totals"]')).toBeNull();
+    expect(root.querySelector('.activity-page .power-profile--recorded')).not.toBeNull();
     await go('dashboard');
     window.dispatchEvent(new Event('focus'));
     await settle();

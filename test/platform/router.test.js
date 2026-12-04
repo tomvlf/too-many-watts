@@ -48,6 +48,12 @@ test('sends the retired training plan route to the Coach page', () => {
     expect(moreRoutes).not.toContain('plan');
 });
 
+test('routes the activity page and its per-activity detail addresses', () => {
+    expect(routes.activity).toEqual(['Activity', 'One session, every detail']);
+    expect(parsePlatformRoute('#/activity')).toEqual({route: 'activity', selectedId: ''});
+    expect(parsePlatformRoute('#/activity/ride-42')).toEqual({route: 'activity', selectedId: 'ride-42'});
+});
+
 test('sends the retired activities route to the calendar page', () => {
     expect(parsePlatformRoute('#/activities')).toEqual({route: 'calendar', selectedId: ''});
     expect(routes.activities).toBeUndefined();

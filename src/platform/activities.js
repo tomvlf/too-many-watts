@@ -419,3 +419,46 @@ export function renderActivityPage(data, lists, {timeZone, connected = false, st
             empty('Your activities will appear here after you finish a workout or connect Intervals.icu.', 'settings', 'Connect an integration'), 'activity-history')}
         <p class="muted">Missing measurements are shown as --, not estimated. FIT downloads are retained locally for the most recent seven rides.</p>`;
 }
+
+/**
+ * Compose the standalone activity page (#/activity/<id>): headline stats, the recorded power
+ * profile, every available metric, and the ride file actions. The stream and similar-effort
+ * panels sit inside a list item so the shared data-load handlers (closest('tr, li')) find them.
+ */
+export function renderActivityDetailPage(activity, local, {connected = false, profile = null, timeZone} = {}) {
+    if(!activity) return '';
+    const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
+    const day = activityDay(activity, timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const dateLabel = day
+        ? new Date(`${day}T12:00:00`).toLocaleDateString(undefined,
+            {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'})
+        : '';
+    const source = activity.source === 'intervals' ? 'Intervals.icu'
+        : activity.source === 'too-many-watts' ? 'Local recording' : String(activity.source || 'Recording');
+    return html`<article class="activity-page">
+        <header class="activity-page--hero">
+            <span class="activity-heading">${activityIcon(activity)}<h2>${activity.name || 'Activity'}</h2></span>
+            <p class="muted">${[dateLabel, activityTypeLabel(activity.activityType, activity.sport || 'cycling'), source]
+                .filter(Boolean).join(' · ')}</p>
+            <div class="stats">${stat('Duration', time(activity.duration))}
+                ${stat('Distance', measurement(activity.distance == null ? null : activity.distance / 1000, 'km', 1))}
+                ${stat('Avg power', measurement(activity.averagePower, 'W'))}
+                ${stat('Avg HR', measurement(activity.averageHeartRate, 'bpm'))}
+                ${stat('Load / feedback', loadAndFeedback(activity))}</div>
+            <div class="button-row">${link('calendar', 'Back to calendar', 'button secondary')}</div>
+        </header>
+        <ul class="activity-page--body"><li>
+            ${profileMarkup(activity, local)}
+            ${renderActivityDetails(activity, profile)}
+            <div class="button-row activity-file-actions">
+                ${local ? html`<button class="secondary" data-download="${activity.id}">Download FIT</button>` : ''}
+                ${local && connected ? html`<button class="secondary" data-upload-ride="${activity.id}">Send to Intervals.icu</button>` : ''}
+                ${connected && intervalsId ? html`<button class="secondary" data-load-activity="${intervalsId}" aria-expanded="false">Route &amp; data</button>` : ''}
+                ${connected && intervalsId ? html`<button class="secondary" data-load-similar="${activity.id}" aria-expanded="false">Similar efforts</button>` : ''}
+                ${activity.source === 'too-many-watts' ? html`<button class="secondary" data-delete-ride="${activity.id}">Delete</button>` : ''}
+            </div>
+            ${connected && intervalsId ? html`<div class="activity-stream-panel" hidden></div>` : ''}
+            ${connected && intervalsId ? html`<div class="activity-similar-panel" hidden></div>` : ''}
+        </li></ul>
+    </article>`;
+}

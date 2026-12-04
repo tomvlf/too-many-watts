@@ -20,13 +20,13 @@
         background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
         padding: 26px; backdrop-filter: blur(10px);
     }
-    .hero { display: grid; grid-template-columns: 200px 1fr; gap: 30px; align-items: center; }
+    .hero { display: grid; grid-template-columns: 150px 1fr; gap: 26px; align-items: center; }
     @media (max-width: 760px) { .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
-    .ring-wrap { position: relative; width: 180px; height: 180px; color: rgba(150,130,255,.18); }
+    .ring-wrap { position: relative; width: 132px; height: 132px; color: rgba(150,130,255,.18); }
     .ring-wrap .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-    .ring-wrap .center strong { font-size: 34px; font-variant-numeric: tabular-nums; }
+    .ring-wrap .center strong { font-size: 26px; font-variant-numeric: tabular-nums; }
     .ring-wrap .center span { font-size: 12px; color: var(--muted); }
-    .hero h2 { margin: 0 0 6px; font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -0.01em; }
+    .hero h2 { margin: 0 0 6px; font-size: clamp(21px, 2.8vw, 26px); letter-spacing: -0.01em; }
     .chips { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
     .chip {
         font-family: var(--mono); font-size: 12px; padding: 8px 14px; border-radius: 999px;
@@ -64,7 +64,6 @@
             <div>
                 <p class="eyebrow" style="color:var(--muted)">Thursday · form −17 · sweet spot · 75 min</p>
                 <h2 id="ring-h">A controlled day in the storm: Sweet Spot +2</h2>
-                <p class="muted" style="margin:0;max-width:58ch">Fitness 231 vs fatigue 248 — quality today, hard day Saturday. The plan fits; keep the blocks honest.</p>
                 <div class="chips" aria-label="Key numbers">
                     <span class="chip">TARGET <strong>225 W</strong></span>
                     <span class="chip">LOAD <strong>272</strong></span>
@@ -106,7 +105,7 @@
 <script>
     TMW.chrome('Overview');
     const d = TMW.data;
-    document.getElementById('ring').insertAdjacentHTML('afterbegin', TMW.ring(42, 180, 14, '#22d3ee'));
+    document.getElementById('ring').insertAdjacentHTML('afterbegin', TMW.ring(42, 132, 11, '#22d3ee'));
 
     // PMC (from 06): CTL/ATL areas + TSB dashed line
     const ctl = [180, 195, 205, 214, 220, 226, 229, 231];

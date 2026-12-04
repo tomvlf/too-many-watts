@@ -148,7 +148,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(root.querySelector('#platform-content').textContent.trim()).toBe('');
     await go('activities');
     expect(document.body.dataset.route).toBe('calendar');
-    expect(root.textContent).toContain('Your activities will appear here');
+    expect(root.textContent).toContain('No recordings yet.');
     await go('progress');
     expect(root.textContent).toContain('No inferred fitness score');
     await go('calendar');
@@ -496,10 +496,15 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     root.querySelector('[data-action="import-profile"]').click();
     await settle();
     expect(intervals.syncProfile).toHaveBeenCalledTimes(1);
-    db.activity = [{id: 'pending', name: 'Local recording', duration: 60, pendingSync: true}];
+    db.activity = [{id: 'pending', name: 'Local recording', duration: 60, pendingSync: true, timestamp: Date.now(), source: 'too-many-watts'}];
     await go('activities');
-    expect(root.textContent).toContain('Awaiting local coaching update');
-    expect(root.querySelector('[data-action="retry-rides"]')).not.toBeNull();
+    // The retired #/activities alias lands on the trimmed list: rows only, no file actions.
+    expect(root.querySelector('.activity-row[data-entry="pending"]')).not.toBeNull();
+    expect(root.querySelector('[data-download]')).toBeNull();
+    // File actions live on the dedicated activity page.
+    await go('activity/pending');
+    expect(document.body.dataset.route).toBe('activity');
+    expect(root.querySelector('.activity-page')).not.toBeNull();
     expect(root.querySelector('[data-download="pending"]')).not.toBeNull();
     expect(root.querySelector('[data-delete-ride="pending"]')).not.toBeNull();
 
@@ -511,7 +516,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     db.activity = [
         {id: 'synced', name: 'Synchronized ride', duration: 1800, timestamp: Date.now(),
             powerProfile: [120, 200, 240], ftp: 250, pendingSync: true},
-        {id: 'pending', name: 'Pending ride', duration: 600, timestamp: Date.now(),
+        {id: 'pending', name: 'Pending ride', duration: 600, timestamp: Date.now(), source: 'too-many-watts',
             powerProfile: [100, 150, 200], pendingSync: true},
     ];
     coachingData.mockReturnValue({activities: [synced], plan: null, profile: profileData});
@@ -520,10 +525,11 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     // The week/month totals cards are not part of the calendar page anymore.
     expect(root.querySelector('[aria-label="This week activity totals"]')).toBeNull();
     expect(root.querySelector('.activity-overview')).toBeNull();
-    expect(root.querySelectorAll('.power-profile--recorded')).toHaveLength(2);
-    expect(root.querySelector('.activity-history').textContent).toContain('RPE 6');
-    expect(root.querySelectorAll('[data-download="synced"]')).toHaveLength(1);
-    expect(root.querySelector('[data-download="pending"]')).not.toBeNull();
+    await go('activity/synced');
+    expect(root.querySelector('.activity-page').textContent).toContain('Synchronized ride');
+    expect(root.querySelectorAll('.power-profile--recorded')).toHaveLength(1);
+    expect(root.querySelector('.activity-history')).toBeNull();
+    expect(root.querySelector('[data-download="synced"]')).not.toBeNull();
     models.activity.download = jest.fn().mockResolvedValue();
     root.querySelector('[data-download="synced"]').click();
     await settle();
@@ -537,6 +543,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     coachingService.mockReturnValue(service);
     idb.removeChecked.mockResolvedValue();
     jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    await go('activity/pending');
     root.querySelector('[data-delete-ride="pending"]').click();
     await settle();
     expect(idb.removeChecked).not.toHaveBeenCalled();
@@ -551,6 +558,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
         service.data.activities = [];
         coachingData.mockReturnValue({activities: [], plan: null, profile: null});
     });
+    await go('activity/synced');
     root.querySelector('[data-delete-ride="synced"]').click();
     await settle();
     expect(idb.removeChecked).toHaveBeenCalledWith('activity', 'synced');

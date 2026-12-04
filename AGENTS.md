@@ -47,7 +47,8 @@ domain rule. Use these route and behavior boundaries before searching broadly.
 | Browser E2E behavior | `test/e2e/app.spec.js` and existing `test/platform/` coverage | `npm run test:e2e` |
 
 Retired route aliases in `src/platform/router.js`: `#/activities` lands on `#/calendar` (the
-calendar's List view carries the activity history table and ride file actions), `#/devices`
+calendar's List view is just the recording list; each recording opens `#/activity/<id>`, which
+carries the activity details and ride file actions), `#/devices`
 lands on `#/settings`, and `#/plan` lands on `#/coach`.
 
 ## Event and Storage Tracing

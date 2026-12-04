@@ -85,6 +85,21 @@ test('home dashboard renders the stats-first layout and keeps unavailable data e
     expect(strip.querySelector('.overview-today-copy')).toBeNull();
     expect(strip.querySelector('[data-action="start-workout"]')).not.toBeNull();
 
+    // Proposal 13 hero: readiness ring derived from form, plus the key-number chips.
+    const ring = strip.querySelector('.overview-ring svg');
+    expect(ring).not.toBeNull();
+    expect(ring.getAttribute('aria-label')).toMatch(/Readiness \d+ percent, from form -?\d/);
+    expect(strip.querySelector('.overview-ring-center strong').textContent).toMatch(/^-?\d/);
+    const chips = strip.querySelector('.overview-chips');
+    expect(chips.getAttribute('aria-label')).toBe('Key numbers');
+    expect(chips.textContent).toContain('Today');
+    expect(chips.textContent).toContain('75 min');
+    expect(chips.textContent).toContain('Load');
+    expect(chips.textContent).toContain('Streak');
+    expect(chips.textContent).toContain('30 days');
+    expect(chips.textContent).toContain('Goal');
+    expect(chips.textContent).toContain('60 days');
+
     // Streak card: 30 consecutive days including today.
     const streak = root.querySelector('.overview-streak');
     expect(streak.textContent).toContain('30 days');
@@ -101,10 +116,15 @@ test('home dashboard renders the stats-first layout and keeps unavailable data e
     expect(root.querySelectorAll('.overview-week .heat-strip .heat-cell')).toHaveLength(7);
     expect(root.querySelectorAll('.overview-week .heat-cell.today')).toHaveLength(1);
 
-    // Load card: eight weekly bars and the scale/confidence line.
-    expect(root.querySelectorAll('.overview-load .load-chart > div')).toHaveLength(8);
+    // Load card: with eight weeks of history it renders the PMC (fitness/fatigue/form) chart
+    // instead of bars, plus the scale/confidence line and the PMC legend.
+    const pmc = root.querySelector('.overview-load .pmc-chart svg');
+    expect(pmc).not.toBeNull();
+    expect(pmc.getAttribute('aria-label')).toMatch(/Fitness, fatigue and form over the last 8 weeks/);
+    expect(root.querySelector('.overview-load .load-chart')).toBeNull();
     expect(root.querySelector('.overview-load .eyebrow').textContent).toMatch(/Scale: \w+ \/ confidence: \w+/);
-    expect(root.querySelector('.overview-load .load-legend').textContent).toMatch(/Chronic 42d/);
+    expect(root.querySelector('.overview-load .load-legend').textContent).toMatch(/Fitness \(chronic\)/);
+    expect(root.querySelector('.overview-load .load-legend').textContent).toMatch(/Form \(TSB\)/);
 
     // Recent activities: today's planned session first, then newest rides with power and zone.
     const rows = root.querySelectorAll('.overview-activities tbody tr');
@@ -126,6 +146,10 @@ test('home dashboard renders the stats-first layout and keeps unavailable data e
     await settle();
     expect(root.querySelector('.overview-today')).not.toBeNull();
     expect(root.querySelector('[data-action="train-now"]')).not.toBeNull();
+    // Unavailable form and targets stay explicit: empty ring, "--" center and chips.
+    expect(root.querySelector('.overview-today .overview-ring svg').getAttribute('aria-label')).toContain('unavailable');
+    expect(root.querySelector('.overview-today .overview-ring-center strong').textContent).toBe('--');
+    expect(root.querySelector('.overview-today .overview-chips').textContent).toContain('--');
     expect(root.querySelector('.overview-streak').textContent).toContain('No recorded sessions yet');
     expect(root.querySelector('.overview-goals').textContent).toContain('Set a dated goal');
     expect(root.querySelector('.overview-goals [data-today-goal-card]')).not.toBeNull();
@@ -202,7 +226,7 @@ test('home dashboard renders the stats-first layout and keeps unavailable data e
     await settle();
     expect(root.querySelector('.overview-streak').textContent).toContain('Streak paused');
     expect(root.querySelector('.overview-streak').textContent).toContain('Longest run:');
-    expect(root.querySelector('.load-chart > div.partial')).not.toBeNull();
+    expect(root.querySelector('.overview-load .pmc-chart svg .partial-week')).not.toBeNull();
     const edgeRows = root.querySelectorAll('.overview-activities tbody tr');
     expect([...edgeRows].some(row => row.textContent.includes('--'))).toBe(true);
     expect(root.querySelector('.overview-week .heat-strip')).not.toBeNull();

@@ -1,10 +1,10 @@
 /**
  * Combines saved ride history, library workouts scheduled by the rider,
  * Intervals.icu plans, and coached sessions in a week/month calendar, with a
- * List view carrying the full activity history and ride file actions. Only
- * locally scheduled entries are saved here; provider and coaching data remain
- * owned by their services. Buttons can also start a ride, download or upload a
- * FIT recording, or export a file.
+ * List view of recordings. Only locally scheduled entries are saved here;
+ * provider and coaching data remain owned by their services. Selecting an
+ * activity or workout opens its dedicated details page; buttons can also
+ * start a ride or export a file.
  *
  * The constructor prepares state; connectedCallback reads storage and attaches
  * listeners when the custom tag joins the page; disconnectedCallback cancels them.
@@ -25,10 +25,8 @@ import { estimateState } from '../coaching/state.js';
 import { fileHandler } from '../file.js';
 import { accountStorage, accountKey } from '../storage/account.js';
 import intervals from '../models/intervals.js';
-import { activityLists, renderActivityPage } from '../platform/activities.js';
-import { renderPowerProfile } from './power-profile.js';
+import { activityLists } from '../platform/activities.js';
 import { activityTypeLabel } from './activity-icon.js';
-import { renderActivityDetails } from './activity-details.js';
 import { html, raw, setHTML } from '../html.js';
 
 const storageKey = 'training-calendar';
@@ -653,24 +651,16 @@ class TrainingCalendar extends HTMLElement {
         return metrics.length ? metrics : ['Workout'];
     }
 
-    // Select a recorded-watt trace or a planned-interval chart for the same card space.
-    renderEntryProfile(entry) {
-        return entry.source === 'activity'
-            ? renderPowerProfile({
-                samples: entry.activity.powerProfile || entry.activity.streams?.power || [],
-                ftp: this.ftp,
-                label: entry.name,
-            })
-            : renderPowerProfile({
-                intervals: entry.workout?.intervals || [],
-                ftp: this.ftp,
-                label: entry.name,
-            });
-    }
-
-    // Full day-detail card with only the actions appropriate to its source/status.
+    // Slim day-list card: the name opens the dedicated details page (activity or workout page);
+    // only start/remove/coaching actions stay inline, no profiles or file actions here.
     renderEntry(entry) {
-        const title = escapeHTML(entry.name || 'Workout');
+        const detailsHref = entry.source === 'activity'
+            ? `#/activity/${encodeURIComponent(String(entry.activity.id))}`
+            : entry.workout ? `#/workout/${encodeURIComponent(String(entry.workout.id))}`
+                : entry.source === 'coaching' ? '#/coach' : '';
+        const title = detailsHref
+            ? `<a class="training-calendar--entry-link" href="${detailsHref}">${escapeHTML(entry.name || 'Workout')}</a>`
+            : escapeHTML(entry.name || 'Workout');
         const metrics = this.workoutMetrics(entry);
         const source = entry.source === 'planned' ? 'Intervals'
             : entry.source === 'coaching' ? 'Coach'
@@ -678,14 +668,6 @@ class TrainingCalendar extends HTMLElement {
         const sport = entry.source === 'activity'
             ? activityTypeLabel(entry.activity.activityType, entry.activity.sport || 'cycling')
             : this.entrySport(entry) === 'running' ? 'Run' : 'Ride';
-        const profile = this.renderEntryProfile(entry);
-        const details = entry.source === 'activity' ? renderActivityDetails(entry.activity) : '';
-        const streamPanel = entry.source === 'activity' && this.intervalsConnected === true &&
-            entry.activity.source === 'intervals' && entry.activity.externalId
-            ? '<div class="activity-stream-panel" hidden></div>' : '';
-        const similarPanel = entry.source === 'activity' && this.intervalsConnected === true &&
-            entry.activity.source === 'intervals' && entry.activity.externalId
-            ? `<div class="activity-similar-panel" hidden></div>` : '';
 
         return `
             <li class="training-calendar--entry ${entry.source === 'activity' ? 'is-activity' : entry.source === 'coaching' ? 'is-coaching' : ''}">
@@ -701,10 +683,6 @@ class TrainingCalendar extends HTMLElement {
                             RPE ${entry.coaching.expectedRpe}. ${escapeHTML(entry.coaching.description)}
                             ${entry.coaching.sport === 'running' ? escapeHTML(this.runGuide(entry.coaching)) : ''}
                         </div>` : ''}
-                    ${profile}
-                    ${details}
-                    ${streamPanel}
-                    ${similarPanel}
                 </div>
                 <div class="training-calendar--entry-actions">
                     ${entry.workout &&
@@ -721,27 +699,9 @@ class TrainingCalendar extends HTMLElement {
                             ? `<button type="button" data-action="remove" data-entry="${escapeHTML(entry.id)}">Remove</button>`
                             : entry.source === 'planned'
                                 ? '<span class="training-calendar--source">Intervals.icu</span>'
-                                : this.activityActions(entry)}
+                                : ''}
                 </div>
             </li>`;
-    }
-
-    // Ride file actions for a completed activity, mirroring the history table's controls. A local
-    // FIT recording enables download and upload; only Too Many Watts recordings offer deletion.
-    activityActions(entry) {
-        const activity = entry.activity;
-        const id = String(activity.id);
-        const local = db.activity.some(item => String(item.id) === id);
-        const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
-        const connected = this.intervalsConnected === true;
-        const actions = [
-            local ? `<button type="button" class="secondary" data-download="${escapeHTML(id)}">Download FIT</button>` : '',
-            local && connected ? `<button type="button" class="secondary" data-upload-ride="${escapeHTML(id)}">Send to Intervals.icu</button>` : '',
-            connected && intervalsId ? `<button type="button" class="secondary" data-load-activity="${escapeHTML(intervalsId)}" aria-expanded="false">Route &amp; data</button>` : '',
-            connected && intervalsId ? `<button type="button" class="secondary" data-load-similar="${escapeHTML(id)}" aria-expanded="false">Similar efforts</button>` : '',
-            activity.source === 'too-many-watts' ? `<button type="button" class="secondary" data-delete-ride="${escapeHTML(id)}">Delete</button>` : '',
-        ].filter(Boolean);
-        return actions.length ? `<div class="button-row activity-file-actions">${actions.join('')}</div>` : '';
     }
 
     // Prefer coaching/imported activity details; add local rides only when their ID is absent.
@@ -1168,8 +1128,7 @@ class TrainingCalendar extends HTMLElement {
             </div>`;
     }
 
-    // Dreeve-style activities list (prototype 17): every recording, newest first. Selecting a
-    // row opens the same shared day detail as the Week, Month and Year views.
+    // Activities list: every recording, newest first. Selecting a row opens its activity page.
     renderActivitiesList(lists) {
         const plan = coachingData()?.plan;
         const rows = [...lists.history, ...lists.pending, ...lists.cached]
@@ -1197,9 +1156,8 @@ class TrainingCalendar extends HTMLElement {
                 distance,
                 Number.isFinite(load) ? `Load ${Math.round(load)}` : 'Load unavailable',
             ].filter(Boolean).join(' · ');
-            return `<button type="button" class="activity-row" data-date="${day}" data-entry="${escapeHTML(id)}"
-                    aria-pressed="${day === this.selectedDate}"
-                    aria-label="${escapeHTML(activity.name || 'Activity')}, ${escapeHTML(label)}. Inspect this day">
+            return `<button type="button" class="activity-row" data-action="open-activity" data-entry="${escapeHTML(id)}"
+                    aria-label="${escapeHTML(activity.name || 'Activity')}, ${escapeHTML(label)}. Open activity details">
                 <span class="activity-date">${dayDate.toLocaleDateString(undefined, {weekday: 'short'})}
                     <small>${dayDate.toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}</small></span>
                 <span class="activity-main"><span class="activity-sport">${escapeHTML(activityTypeLabel(activity.activityType, sport))}</span><strong>${escapeHTML(activity.name || 'Activity')}</strong></span>
@@ -1208,35 +1166,25 @@ class TrainingCalendar extends HTMLElement {
             </button>`;
         };
         return `<p class="training-calendar--note">${rows.length} ${rows.length === 1 ? 'recording' : 'recordings'}, newest first.
-                Select one to open its day in the detail panel; the full history with file actions is below.</p>
+                Select one to open its activity page.</p>
             <div class="training-calendar--activities-list">${rows.length ? rows.map(row).join('')
                 : '<p class="training-calendar--empty"><span>No recordings yet.</span></p>'}</div>`;
     }
 
-    // The Activities view: the newest-first list followed by the shared day detail,
-    // with the full history table and ride file actions below (the retired #/activities home).
+    // The Activities view: only the newest-first recording list; selecting one opens its
+    // dedicated activity page, so no day detail or history table is rendered below.
     renderListView() {
         const data = coachingData();
         const lists = activityLists(data, db.activity, false);
-        const timeZone = data?.profile?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
         return `
             <header class="training-calendar--header">
                 <div class="training-calendar--heading"><h2 class="list--sub-heading">Activities</h2></div>
                 ${this.renderLegend()}
             </header>
             <div class="training-calendar--toolbar">${this.renderViewSwitcher()}</div>
-            <div class="training-calendar--content">
-                <section class="training-calendar--panel" aria-label="Recorded activities">
-                    ${this.renderActivitiesList(lists)}
-                </section>
-                <div class="training-calendar--detail">${this.renderDayStrip()}${this.renderSelectedDate()}</div>
-            </div>
-            ${renderActivityPage(data, lists, {
-                timeZone,
-                connected: this.intervalsConnected === true,
-                lastRide: this.lastRide,
-                overview: false,
-            }).toString()}`;
+            <section class="training-calendar--panel" aria-label="Recorded activities">
+                ${this.renderActivitiesList(lists)}
+            </section>`;
     }
 
     // Save scroll position, selection, and focus before replacing HTML, then find their
@@ -1410,6 +1358,9 @@ class TrainingCalendar extends HTMLElement {
             this.selectedDate = isoDate();
             this.plannedWorkouts = [];
             this.loadPlannedMonth();
+        } else if(action.dataset.action === 'open-activity') {
+            window.location.hash = `/activity/${encodeURIComponent(action.dataset.entry)}`;
+            return;
         } else if(action.dataset.action === 'remove') {
             const entries = this.getStoredEntries();
             if(!entries) return;

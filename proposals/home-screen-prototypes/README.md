@@ -106,5 +106,12 @@ live `dashboard()` renders; no server needed). Mock rider: FTP 250 W, planned "S
 
 ## Status
 
-Proposed. Not implemented; no `src/` changes. Re-runnable artifacts: `index.html` +
-`01..13-*.html` + `assets/shared.css` + `assets/mock.js` in this folder.
+Prototype **13 is implemented** on branch `proposal/home-screen-prototypes`: the home hero now
+carries the readiness ring (form/TSB mapped onto a 0-100 ring, `--` when unavailable) and the
+key-number chips (Today / Load / Streak / Goal), the load card renders the PMC chart
+(`pmcChart()` in `src/platform/format.js`) when at least four of the eight weekly buckets have
+measured load and falls back to the weekly bars otherwise, and a theme-tinted particle backdrop
+runs behind `#/dashboard` only (single static frame under `prefers-reduced-motion`). Tests:
+`test/platform/dashboard-home.test.js`. Prototypes 01-12 remain proposed; no other `src/`
+changes. Re-runnable artifacts: `index.html` + `01..13-*.html` + `assets/shared.css` +
+`assets/mock.js` in this folder.

@@ -7,7 +7,7 @@
  */
 
 import {
-    activityLists, historyActivityRow, localActivityRow, renderActivityOverview,
+    activityLists, historyActivityRow, localActivityRow, renderActivityDetailPage, renderActivityOverview,
     renderActivityStreamData, summarizeActivityPeriods,
 } from '../../src/platform/activities.js';
 
@@ -269,4 +269,30 @@ test('activity route renders the SVG sketch by default and a mount point only wh
     expect(payload.path).toMatch(/^M /);
     expect(payload.start).toHaveLength(2);
     expect(payload.finish).toHaveLength(2);
+});
+
+test('renders the standalone activity page with metrics and file actions', () => {
+    const activity = ride('ride-42', '2026-03-01', {
+        name: 'Morning ride', source: 'too-many-watts', averagePower: 210,
+        averageHeartRate: 140, rpe: 6, powerProfile: [120, 200, 240],
+    });
+    const local = {id: 'ride-42', powerProfile: [120, 200, 240], ftp: 250};
+    const container = document.createElement('div');
+    container.innerHTML = renderActivityDetailPage(activity, local, {connected: true, profile: {timeZone: 'UTC'}});
+
+    expect(container.querySelector('.activity-page h2').textContent).toBe('Morning ride');
+    expect(container.querySelector('.activity-page--hero').textContent).toContain('2026');
+    expect(container.querySelector('[data-download="ride-42"]')).not.toBeNull();
+    expect(container.querySelector('[data-upload-ride="ride-42"]')).not.toBeNull();
+    expect(container.querySelector('[data-delete-ride="ride-42"]')).not.toBeNull();
+    // An Intervals-sourced activity gets the on-demand panels instead of local file actions.
+    const imported = ride('ext-1', '2026-03-02', {source: 'intervals', externalId: 'i-9'});
+    const other = document.createElement('div');
+    other.innerHTML = renderActivityDetailPage(imported, null, {connected: true, profile: null});
+    expect(other.querySelector('[data-load-activity="i-9"]')).not.toBeNull();
+    expect(other.querySelector('[data-load-similar="ext-1"]')).not.toBeNull();
+    expect(other.querySelector('[data-delete-ride]')).toBeNull();
+    expect(other.querySelector('.activity-stream-panel').hidden).toBe(true);
+    expect(other.querySelector('a[href="#/calendar"]')).not.toBeNull();
+    expect(renderActivityDetailPage(null, null, {})).toBe('');
 });

@@ -119,6 +119,51 @@ export function weeklyLoadChart(dailyLoad, day, count = 8) {
 }
 
 /**
+ * Build a PMC-style fitness/fatigue/form line chart from weekly load buckets (the output of
+ * weeklyLoadChart): acute = the week's own load, chronic = trailing six-week mean, form = chronic
+ * minus acute. Weeks without load stay gaps in the lines; with fewer than four measured weeks
+ * there is not enough history for a meaningful chart and null is returned so the caller can
+ * fall back to the plain weekly bars instead of drawing a fabricated trend.
+ */
+export function pmcChart(weeks) {
+
+    if(!Array.isArray(weeks) || weeks.length < 2) return null;
+    const loads = weeks.map(week => Number.isFinite(week?.load) ? week.load : null);
+    if(loads.filter(load => load !== null).length < 4) return null;
+    const chronic = loads.map((_, index) => {
+
+        const window = loads.slice(Math.max(0, index - 5), index + 1).filter(load => load !== null);
+        return window.length >= 2 ? window.reduce((total, load) => total + load, 0) / window.length : null;
+    });
+    const w = 900, h = 190, padX = 16, padTop = 12, padBottom = 22;
+    const max = Math.max(1, ...loads.map((load, index) => Math.max(load ?? 0, chronic[index] ?? 0)));
+    const X = index => padX + index * (w - padX * 2) / (weeks.length - 1);
+    const Y = value => h - padBottom - value / max * (h - padTop - padBottom);
+    const segment = values => values.map((value, index) => value == null ? ''
+        : `${index ? 'L' : 'M'}${X(index).toFixed(1)},${Y(value).toFixed(1)}`).filter(Boolean).join(' ');
+    const label = week => new Date(`${week.start}T12:00:00`).toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
+    const acuteLines = loads.map((load, index) => load == null ? '' :
+        `<line x1="${X(index).toFixed(1)}" y1="${(h - padBottom).toFixed(1)}" x2="${X(index).toFixed(1)}" y2="${Y(load).toFixed(1)}"
+            stroke="#F8C73A" stroke-width="${weeks[index].partial ? 1.5 : 3}" stroke-opacity="${weeks[index].partial ? .45 : .9}"/>`).join('');
+    const partialMarks = weeks.map((week, index) => !week.partial || loads[index] == null ? '' :
+        `<circle class="partial-week" cx="${X(index).toFixed(1)}" cy="${Y(loads[index]).toFixed(1)}" r="4"
+            fill="none" stroke="#F8C73A" stroke-width="1.5"><title>Partial week: ${escape(label(week))}</title></circle>`).join('');
+    const weekLabels = weeks.map((week, index) =>
+        `<text x="${X(index).toFixed(1)}" y="${h - 6}" font-size="10" text-anchor="middle"
+            fill="currentColor" opacity=".55">${escape(label(week))}</text>`).join('');
+    return html`<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="none"
+            role="img" aria-label="Fitness, fatigue and form over the last ${weeks.length} weeks">
+        ${raw(acuteLines)}
+        ${raw(partialMarks)}
+        <path d="${segment(chronic)}" fill="none" stroke="var(--platform-accent)" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="${segment(loads)}" fill="none" stroke="#F8C73A" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="${segment(loads.map((load, index) => load == null || chronic[index] == null ? null : chronic[index] - load))}"
+            fill="none" stroke="#57C057" stroke-width="2" stroke-dasharray="5 4"/>
+        ${raw(weekLabels)}
+    </svg>`;
+}
+
+/**
  * Draw a workout-intensity preview, or an elevation preview for a course without timed steps. These
  * are prescribed/course data, not a graph of measured ride power.
  */

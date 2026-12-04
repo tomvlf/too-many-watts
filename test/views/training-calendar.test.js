@@ -105,7 +105,7 @@ describe('training calendar', () => {
         const detail = calendar.querySelector('.training-calendar--detail');
         expect(detail.textContent).toContain('Threshold');
         expect(detail.textContent).toContain('15 min');
-        expect(detail.querySelector('.power-profile--target')).not.toBeNull();
+        expect(detail.querySelector('a[href="#/workout/threshold-1"]')).not.toBeNull();
         expect(calendar.querySelector('button figure, button button')).toBeNull();
         expect(calendar.querySelector('[data-action="week"]')).not.toBeNull();
         // Prototype-17 chrome: legend, toolbar with range and segmented switcher, day strip.
@@ -132,7 +132,7 @@ describe('training calendar', () => {
         ]);
     });
 
-    test('shows a locally recorded ride and actual power profile in its calendar day', () => {
+    test('shows a locally recorded ride in its calendar day and links to its activity page', () => {
         const calendar = createCalendar();
         db.activity = [{
             id: 'ride-local',
@@ -159,7 +159,8 @@ describe('training calendar', () => {
         expect(detail.textContent).toContain('60 min');
         expect(detail.textContent).toContain('30.0 km');
         expect(detail.textContent).toContain('175 W');
-        expect(detail.querySelector('.power-profile--recorded')).not.toBeNull();
+        expect(detail.querySelector('a[href="#/activity/ride-local"]')).not.toBeNull();
+        expect(detail.querySelector('.power-profile')).toBeNull();
         const nextDay = calendar.querySelector('.calendar-day--select[data-date="2026-11-04"]').closest('td');
         expect(nextDay.querySelector('.calendar-marker')).toBeNull();
         const summary = calendar.querySelector('.training-calendar--ledger-summary .training-calendar--week-summary');
@@ -289,7 +290,7 @@ describe('training calendar', () => {
         expect(console.error).toHaveBeenCalled();
     });
 
-    test('adds ride file actions and stream panels to completed-activity day cards', () => {
+    test('links completed-activity day cards to the activity page instead of inline file actions', () => {
         db.activity = [{id: 'tmw-1', timestamp: new Date(2026, 10, 3, 12).getTime(), duration: 600}];
         coachingData.mockReturnValue({
             profile: {timeZone: 'UTC'},
@@ -308,29 +309,19 @@ describe('training calendar', () => {
         const entries = [...calendar.querySelectorAll('.training-calendar--entry.is-activity')];
         const saved = entries.find(entry => entry.textContent.includes('Saved ride'));
         const imported = entries.find(entry => entry.textContent.includes('Imported ride'));
-        expect(saved.querySelector('[data-download="tmw-1"]')).not.toBeNull();
-        expect(saved.querySelector('[data-upload-ride="tmw-1"]')).not.toBeNull();
-        expect(saved.querySelector('[data-delete-ride="tmw-1"]')).not.toBeNull();
-        expect(saved.querySelector('[data-load-activity]')).toBeNull();
-        expect(imported.querySelector('[data-download]')).toBeNull();
-        expect(imported.querySelector('[data-delete-ride]')).toBeNull();
-        expect(imported.querySelector('[data-load-activity="i-9"]').getAttribute('aria-expanded')).toBe('false');
-        expect(imported.querySelector('.activity-stream-panel').hidden).toBe(true);
-        expect(imported.querySelector('[data-load-similar="ext-1"]').getAttribute('aria-expanded')).toBe('false');
-        expect(imported.querySelector('.activity-similar-panel').hidden).toBe(true);
-
-        // Disconnected riders keep reading actions but lose provider uploads and stream panels.
-        calendar.intervalsConnected = false;
-        calendar.render();
+        // File actions live on the dedicated activity page; the calendar only links there.
+        expect(saved.querySelector('a[href="#/activity/tmw-1"]')).not.toBeNull();
+        expect(imported.querySelector('a[href="#/activity/ext-1"]')).not.toBeNull();
+        expect(calendar.querySelector('[data-download]')).toBeNull();
         expect(calendar.querySelector('[data-upload-ride]')).toBeNull();
+        expect(calendar.querySelector('[data-delete-ride]')).toBeNull();
         expect(calendar.querySelector('[data-load-activity]')).toBeNull();
         expect(calendar.querySelector('[data-load-similar]')).toBeNull();
+        expect(calendar.querySelector('.activity-stream-panel')).toBeNull();
         expect(calendar.querySelector('.activity-similar-panel')).toBeNull();
-        expect(calendar.querySelector('[data-download="tmw-1"]')).not.toBeNull();
-        expect(calendar.querySelector('[data-delete-ride="tmw-1"]')).not.toBeNull();
     });
 
-    test('switches to the activity list with history and recordings, and back to the grids', () => {
+    test('switches to the activity list and back to the grids', () => {
         db.activity = [{id: 'pending', pendingSync: true,
             timestamp: Date.parse('2026-11-01T10:00:00Z'), duration: 600}];
         coachingData.mockReturnValue({
@@ -345,9 +336,12 @@ describe('training calendar', () => {
 
         expect(calendar.view).toBe('list');
         expect(calendar.querySelector('.training-calendar--grid')).toBeNull();
-        expect(calendar.querySelector('.activity-history')?.textContent).toContain('Imported');
-        expect(calendar.querySelector('[data-download="pending"]')).not.toBeNull();
-        expect(calendar.querySelector('[data-action="retry-rides"]')).not.toBeNull();
+        expect(calendar.querySelector('.activity-row[data-entry="hist-1"]')).not.toBeNull();
+        expect(calendar.querySelector('.activity-row[data-entry="pending"]')).not.toBeNull();
+        // Nothing below the list: no history table, no file actions on this page.
+        expect(calendar.querySelector('.activity-history')).toBeNull();
+        expect(calendar.querySelector('[data-download]')).toBeNull();
+        expect(calendar.querySelector('.training-calendar--detail')).toBeNull();
         expect(calendar.querySelector('[aria-label="This week activity totals"]')).toBeNull();
         expect(calendar.querySelector('.activity-overview')).toBeNull();
 
@@ -357,9 +351,8 @@ describe('training calendar', () => {
         expect(calendar.querySelector('.training-calendar--grid')).not.toBeNull();
     });
 
-    // Prototype 17: the Activities view is a Dreeve-style newest-first list that opens the
-    // same shared day detail; the history table with file actions stays below it.
-    test('activities view lists every recording newest first and opens its day', () => {
+    // The Activities view is a newest-first list; selecting a row opens its activity page.
+    test('activities view lists every recording newest first and opens its activity page', () => {
         db.activity = [{id: 'pending', pendingSync: true,
             timestamp: Date.parse('2026-11-01T10:00:00Z'), duration: 600}];
         coachingData.mockReturnValue({
@@ -387,11 +380,8 @@ describe('training calendar', () => {
         expect(rows[2].querySelector('.activity-meta').textContent).toContain('Load unavailable');
 
         calendar.onClick({target: rows[1]});
-        expect(calendar.selectedDate).toBe('2026-11-03');
-        expect(calendar.querySelector('.activity-row[data-date="2026-11-03"]').getAttribute('aria-pressed'))
-            .toBe('true');
-        expect(calendar.querySelector('.training-calendar--detail').textContent).toContain('Imported');
-        expect(calendar.querySelector('.activity-history').textContent).toContain('Imported');
+        expect(window.location.hash).toBe('#/activity/hist-1');
+        window.location.hash = '#/calendar';
     });
 
     // Prototype 17: the Week view is the carbon-copy ledger pairing intention with reality.
@@ -570,7 +560,8 @@ describe('training calendar', () => {
         expect(explanation.textContent).toContain('RPE 3.');
         expect(explanation.textContent).toContain(description);
         expect(explanation.previousElementSibling.className).toBe('training-calendar--meta');
-        expect(explanation.nextElementSibling.classList.contains('power-profile')).toBe(true);
+        expect(copy.querySelector('.power-profile')).toBeNull();
+        expect(entry.querySelector('a[href="#/workout/salmon"]')).not.toBeNull();
         expect(actions.textContent).not.toContain(description);
         expect(actions.querySelector('[data-action="coach-export"]')).not.toBeNull();
         expect(actions.querySelector('[data-action="start"]') !== null).toBe(scenario === 'today');
@@ -755,7 +746,7 @@ describe('training calendar', () => {
             const day = calendar.querySelector(`[data-date="${futureDate}"]`);
             const dayText = `${day.getAttribute('aria-label')} ${day.querySelector('.calendar-marker')?.getAttribute('title') ?? ''} ${day.textContent}`;
             expect(dayText).toContain('Intervals workout');
-            expect(calendar.querySelector('.training-calendar--detail .power-profile--target')).not.toBeNull();
+            expect(calendar.querySelector('.training-calendar--detail a[href^="#/workout/"]')).not.toBeNull();
             expect(calendar.querySelector('[data-action="start"]')).not.toBeNull();
 
             const startedWorkouts = [];

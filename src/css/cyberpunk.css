@@ -331,6 +331,8 @@ body.platform-app::before {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 22px;
     max-width: 1280px;
+    position: relative;
+    z-index: 1;
 }
 
 .overview-page > .panel,
@@ -352,9 +354,9 @@ body.platform-app::before {
 
 .overview-streak { grid-column: span 3; }
 .overview-goals { grid-column: span 5; }
-.overview-week { grid-column: span 4; }
+.overview-week { grid-column: span 5; }
 .overview-load { grid-column: span 7; }
-.overview-coach { grid-column: span 5; }
+.overview-coach { grid-column: span 4; }
 
 /*
  * Today strip: a compact horizontal band instead of a full-height hero, so the stats cards
@@ -386,6 +388,11 @@ body.platform-app::before {
 .overview-today-main {
     flex: 1 1 380px;
     min-width: 0;
+}
+
+/* The readiness ring sits left of the text block in the today hero (proposal 13). */
+#platform .overview-today .overview-ring {
+    align-self: center;
 }
 
 #platform .overview-today .eyebrow {
