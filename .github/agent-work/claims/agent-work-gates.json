@@ -9,7 +9,7 @@
   "base": "13711ee9c98a3c7eae246411f8ec2305925d6e20",
   "branch": "feat/agent-work-gates",
   "worktree": ".",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-04T22:17:38.571Z",
   "ownedPaths": [
     ".githooks",
@@ -53,5 +53,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-04T22:31:41.392Z"
 }
