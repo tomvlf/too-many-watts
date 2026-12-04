@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import {
+    commandInvocation,
     normalizePath,
     planAffectedChecks,
 } from './affected-checks.js';
@@ -341,9 +342,15 @@ export function assertTaskCompletable(claim, {
         );
     }
     if (runPrepush) {
-        execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', [
-            'run', 'check:prepush',
-        ], {cwd, stdio: 'inherit', windowsHide: true});
+        const invocation = commandInvocation({
+            executable: 'npm',
+            args: ['run', 'check:prepush'],
+        });
+        execFileSync(invocation.executable, invocation.args, {
+            cwd,
+            stdio: 'inherit',
+            windowsHide: true,
+        });
     }
 }
 
