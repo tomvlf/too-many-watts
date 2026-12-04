@@ -123,9 +123,10 @@ function FITjsParser() {
 
         fitJS.reduce(function(acc, recordJS) {
             if((acc.i + recordJS.length) > viewSize) {
-                print.log(
+                // A record that does not fit would be silently dropped, leaving a CRC-valid
+                // but incomplete file; fail loudly instead.
+                throw new Error(
                     `LocalActivity encode view size error: ${viewSize}/${acc.i}, ${recordJS.name}:${recordJS.length}`);
-                return acc;
             }
 
             fitRecord.encode(recordJS, acc.view, acc.i);
@@ -144,18 +145,14 @@ function FITjsParser() {
         // - RGT uses the same local_number 0 for all definitions
         // - Zwift often produces unfinished files with broken file headers
 
-        // config
         const architecture = true;
-        // end config
 
         const byteLength = dataview.byteLength;
 
-        // state
         let i = 0;
         let records = [];
         let record;
         let definitions = new Map();
-        // end state
 
         // A crafted file must not create an unbounded record list or stall on a zero-length record.
         const maxRecords = 1000000;

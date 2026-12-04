@@ -5,7 +5,7 @@
  * unchanged messages to tolerate before treating the sensor as stopped.
  */
 
-import { print,  equals, existance, curry2, avg, clamp } from '../functions.js';
+import { print,  equals, existance, curry2, clamp } from '../functions.js';
 
 // Build field conversions from declared step sizes, defaults and bounds; no device I/O occurs here.
 function Spec(args = {}) {

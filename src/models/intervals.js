@@ -13,6 +13,7 @@ import { ACTIVITY_DATA_FORMAT_VERSION, encodeActivityData, decodeActivityData,
     evictActivityData, getActivityData, putActivityData } from '../storage/activity-data.js';
 import { signatureFor } from '../activity/route-signature.js';
 import { alignGpxAltitude } from './gpx.js';
+import { ACTION_EVENTS, INTERVALS_EVENTS, MODEL_EVENTS, UI_EVENTS } from '../state/events.js';
 
 const API = 'https://intervals.icu/api/v1';
 const KEY = 'too-many-watts-intervals-v1';
@@ -39,7 +40,13 @@ function storedEntry() {
 function saved() {
     const {value} = storedEntry();
     if(!value) return null;
-    const result = JSON.parse(value);
+    let result;
+    try {
+        result = JSON.parse(value);
+    } catch {
+        // A raw SyntaxError message can quote the stored JSON, which contains the API key.
+        throw new Error('Stored Intervals.icu connection is invalid. Disconnect and reconnect in Settings.');
+    }
     if(typeof result.apiKey !== 'string' || !result.apiKey || !validAthleteId(result.athleteId)) {
         throw new Error('Stored Intervals.icu connection is invalid. Disconnect and reconnect in Settings.');
     }
@@ -300,7 +307,7 @@ const athletePath = (connection = saved()) => {
 async function connect({apiKey, oldest, remember = true} = {}) {
     if(apiKey === undefined) {
         window.location.hash = '/settings';
-        xf.dispatch('ui:page-set', 'settings');
+        xf.dispatch(UI_EVENTS.pageSet, 'settings');
         return;
     }
     if(syncing) throw new Error('Wait for the current import before reconnecting.');
@@ -323,7 +330,7 @@ async function connect({apiKey, oldest, remember = true} = {}) {
     connection.athleteId = String(id);
     target.setItem(KEY, JSON.stringify(connection));
     other.removeItem(KEY);
-    xf.dispatch('services', {intervals: true});
+    xf.dispatch(MODEL_EVENTS.services, {intervals: true});
     return status();
 }
 
@@ -335,7 +342,7 @@ function disconnect() {
     if(syncing) throw new Error('Wait for the current import before disconnecting.');
     window.localStorage.removeItem(KEY);
     window.sessionStorage.removeItem(KEY);
-    xf.dispatch('services', {intervals: false});
+    xf.dispatch(MODEL_EVENTS.services, {intervals: false});
     return status();
 }
 
@@ -360,11 +367,11 @@ async function wod(oldest = isoDate(), newest = isoDate()) {
             query: {oldest, newest, category: 'WORKOUT', ext: 'zwo', resolve: 'true'},
         });
         if(!Array.isArray(events)) throw new Error('Intervals.icu returned an unexpected event list.');
-        xf.dispatch('action:planned', ':intervals:wod:success');
+        xf.dispatch(ACTION_EVENTS.planned, ':intervals:wod:success');
         return events.filter(event => event.workout_file_base64);
     } catch(error) {
-        xf.dispatch('action:planned', ':intervals:wod:fail');
-        xf.dispatch('ui:modal:error:open', error.message);
+        xf.dispatch(ACTION_EVENTS.planned, ':intervals:wod:fail');
+        xf.dispatch(UI_EVENTS.modalErrorOpen, error.message);
         throw error;
     }
 }
@@ -383,7 +390,7 @@ async function uploadWorkout(record) {
             query: {name: record.summary?.name || 'Too Many Watts workout', external_id: `too-many-watts:${record.id}`}});
         return ':success';
     } catch(error) {
-        xf.dispatch('ui:modal:error:open', error.message);
+        xf.dispatch(UI_EVENTS.modalErrorOpen, error.message);
         return ':fail';
     }
 }
@@ -404,11 +411,11 @@ function athleteToSettings(athlete = {}, defaults = {weight: 0, ftp: 0}) {
 async function getAthlete() {
     try {
         const result = athleteToSettings(await athlete());
-        xf.dispatch('action:athlete', ':intervals:athlete:success');
+        xf.dispatch(ACTION_EVENTS.athlete, ':intervals:athlete:success');
         return result;
     } catch(error) {
-        xf.dispatch('action:athlete', ':intervals:athlete:fail');
-        xf.dispatch('ui:modal:error:open', error.message);
+        xf.dispatch(ACTION_EVENTS.athlete, ':intervals:athlete:fail');
+        xf.dispatch(UI_EVENTS.modalErrorOpen, error.message);
         throw error;
     }
 }
@@ -429,7 +436,7 @@ async function syncProfile() {
     if(current?.apiKey !== connection.apiKey || current?.athleteId !== connection.athleteId) {
         throw new Error('The Intervals.icu connection changed while syncing your profile. Retry.');
     }
-    xf.dispatch('intervals:profile', profile);
+    xf.dispatch(INTERVALS_EVENTS.profile, profile);
     return profile;
 }
 

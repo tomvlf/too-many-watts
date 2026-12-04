@@ -15,7 +15,11 @@ function HeartRateMeasurement(args = {}) {
     const rrIntervalResolution = 1024;
 
     // Follow the flags to keep optional-field positions aligned, then collect all complete two-byte intervals.
+    // A truncated packet omits the fields that do not fit instead of throwing or shifting positions.
     function decode(dataview) {
+        const byteLength = dataview.byteLength;
+        if(byteLength < 1) return {};
+
         const flags = dataview.getUint8(0, true);
         const heartRateValueFormat    = ((flags >> 0) & 1) === 1;
         const sensorContactStatus     = ((flags >> 1) & 1) === 1;
@@ -24,19 +28,22 @@ function HeartRateMeasurement(args = {}) {
         const rrIntervalPresent       = ((flags >> 4) & 1) === 1;
 
         let i = 1;
-        let heartRate = 0;
+        let heartRate;
         let energyExpenditure;
         let rrInterval;
 
         if(heartRateValueFormat) {
+            if(i + 2 > byteLength) return { sensorContactSupported, sensorContactStatus };
             heartRate = dataview.getUint16(i, true);
             i += 2;
         } else {
+            if(i + 1 > byteLength) return { sensorContactSupported, sensorContactStatus };
             heartRate = dataview.getUint8(i, true);
             i += 1;
         }
 
         if(energyExpenditureStatus) {
+            if(i + 2 > byteLength) return { sensorContactSupported, sensorContactStatus, heartRate };
             energyExpenditure = dataview.getUint16(i, true);
             i += 2;
         }

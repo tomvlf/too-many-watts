@@ -31,20 +31,12 @@ function isArray(x) {
 }
 
 
-function isDataView(x) {
-    return x instanceof DataView;
-}
-
 /**
  * This legacy check means a JavaScript object that is not an array. JavaScript also calls null an
  * object, so callers must check existence separately when null is possible.
  */
 function isObject(x) {
     return equals(typeof x, 'object') && !(isArray(x));
-}
-
-function isCollection(x) {
-    return isArray(x) || isObject(x);
 }
 
 function isString(x) {
@@ -58,14 +50,6 @@ function isString(x) {
 function isNumber(x) {
     if(isNaN(x)) return false;
     return equals(typeof x, 'number');
-}
-
-/**
- * For this collection utility, an atomic value means a number or text, not every JavaScript
- * primitive type.
- */
-function isAtomic(x) {
-    return isNumber(x) || isString(x);
 }
 
 /**
@@ -182,63 +166,6 @@ function map(coll, fn) {
 
 
 /**
- * Visit nested object fields, passing each non-object value to an accumulator callback. Arrays are
- * treated as values here rather than recursively traversed.
- */
-function traverse(obj, fn = ((x) => x), acc = []) {
-
-    /**
-     * Walk the remaining keys, descend into nested objects and carry the accumulated result back to
-     * the next field.
-     */
-    function recur(fn, obj, keys, acc) {
-        if(empty(keys)) {
-            return acc;
-        } else {
-            let [k, ...ks] = keys;
-            let v = obj[k];
-
-            if(isObject(v)) {
-                acc = recur(fn, v, Object.keys(v), acc);
-                return recur(fn, obj, ks, acc);
-            } else {
-                acc = fn(acc, k, v, obj);
-                return recur(fn, obj, ks, acc);
-            }
-        }
-    }
-    return recur(fn, obj, Object.keys(obj), acc);
-}
-
-/**
- * Follow a list of keys to a nested value. Intermediate containers must exist; this is not an
- * optional-chaining replacement.
- */
-function getIn(...args) {
-    let [collection, ...path] = args;
-    return path.reduce((acc, key) => {
-        if(exists(acc[key])) return acc[key];
-        return undefined;
-    }, collection);
-}
-
-/** Write one property onto a collection and return the collection; the single-level step behind setIn. */
-function set(coll, k, v) {
-    coll = (coll || {});
-    coll[k] = v;
-    return coll;
-}
-
-/**
- * Create missing nested containers along a key path and write the final value, changing the
- * passed-in collection.
- */
-function setIn(coll={}, [k, ...keys], v) {
-    return keys.length ? set(coll, k, setIn(coll[k], keys, v)) : set(coll, k, v);
-}
-
-
-/**
  * Average numbers or one property from a list of records. This legacy helper returns zero for an
  * empty list; coaching uses its own missing-aware mean.
  */
@@ -284,11 +211,6 @@ function rand(min = 0, max = 10) {
     return Math.floor(Math.random() * (max - min + 1) + min);
 }
 
-/** Turn the first letter of some text into a capital letter. */
-function capitalize(str) {
-    return str.trim().replace(/^\w/, (c) => c.toUpperCase());
-}
-
 /**
  * Keep a numeric value between a lower and upper bound. This limits a valid number but does not
  * validate its type.
@@ -309,16 +231,6 @@ function compose2(f, g) {
     return function(...args) {
         return f(g(...args));
     };
-}
-
-/** Chain functions from right to left, allowing small transformations to be reused as one operation. */
-function compose(...fns) {
-    return fns.reduce(compose2);
-}
-
-/** Chain functions from left to right, in the order a reader sees them. */
-function pipe(...fns) {
-    return fns.reduceRight(compose2);
 }
 
 /**
@@ -684,29 +596,20 @@ function dataviewToArray(dataview) {
     return Array.from(new Uint8Array(dataview.buffer));
 }
 
-/**
- * Decode the entire underlying buffer as UTF-8 text; binary measurement packets need numeric
- * decoding instead.
- */
-function dataviewToString(dataview) {
-    let utf8decoder = new TextDecoder('utf-8');
-    return utf8decoder.decode(dataview.buffer);
-}
-
 /** Copy a whole raw binary buffer into a list of unsigned bytes. */
 function arrayBufferToArray(buffer) {
     return Array.from(new Uint8Array(buffer));
-}
-
-/** Turn text into the list of character-code numbers the letters stand for. */
-function stringToCharCodes(str) {
-    return str.split('').map(c => c.charCodeAt(0));
 }
 
 /**
  * Build a byte view from character codes for simple byte-oriented text, not a general UTF-8
  * encoder.
  */
+/** Turn text into the list of character-code numbers the letters stand for. */
+function stringToCharCodes(str) {
+    return str.split('').map(c => c.charCodeAt(0));
+}
+
 function stringToDataview(str) {
     let charCodes = stringToCharCodes(str);
     let uint8 = new Uint8Array(charCodes);
@@ -919,12 +822,9 @@ export {
     existance,
     expect,
     isArray,
-    isDataView,
     isObject,
     isString,
-    isCollection,
     isNumber,
-    isAtomic,
     validate,
 
     // collections
@@ -934,22 +834,15 @@ export {
     last,
     empty,
     map,
-    traverse,
-    getIn,
-    set,
-    setIn,
     avg,
     mavg,
     max,
     sum,
     rand,
-    capitalize,
     clamp,
 
     // functions
-    compose,
     compose2,
-    pipe,
     repeat,
     nth,
     curry2,
@@ -969,9 +862,7 @@ export {
     toFixed,
     toBool,
     dataviewToArray,
-    dataviewToString,
     arrayBufferToArray,
-    stringToCharCodes,
     time,
     formatDate,
     print,

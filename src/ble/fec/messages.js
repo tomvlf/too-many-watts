@@ -10,9 +10,8 @@
 // FEC3 Custom characteristic
 //
 
-import { getBits, dataviewToArray, print, } from '../../functions.js';
+import { getBits, print, } from '../../functions.js';
 
-// Use the field default, divide by its step size and add its stored offset; no range check is applied.
 function applyDefinition(field, value) {
     const _value = value ?? field.default;
     const _resolution = field.resolution ?? 1;
@@ -297,10 +296,6 @@ function DataPage16() {
     const length = 8;
     const architecture = true;
 
-    // elapsedTime
-    // distance
-    // speed
-    // heartRate
     function decode(dataview, start = 4, end = length) {
         return {
             speed: 0,
@@ -331,6 +326,9 @@ function DataPage25() {
     };
 
     function decode(dataview, start = 4, end = length) {
+        // A packet shorter than one full page yields no reading rather than a RangeError.
+        if(dataview.byteLength < start + length) return {};
+
         const dataPage  = dataview.getUint8( start+0, architecture);
         const cadence   = dataview.getUint8( start+2, architecture) ?? 0;
         const combined1 = dataview.getUint16(start+5, architecture);
@@ -357,6 +355,9 @@ function DataPage71() {
     const architecture = true;
 
     function decode(dataview, start = 4, end = length) {
+        // A packet shorter than one full page yields no reading rather than a RangeError.
+        if(dataview.byteLength < start + length) return {};
+
         const dataPage       = dataview.getUint8(start+0, architecture);
         const lastCommandId  = dataview.getUint8(start+1, architecture);
         const sequenceNumber = dataview.getUint8(start+2, architecture);

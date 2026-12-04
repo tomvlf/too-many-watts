@@ -40,12 +40,146 @@ export const WATCH_EVENTS = Object.freeze({
     start: 'ui:watchStart',
     stop: 'ui:watchStop',
     workoutStart: 'ui:workoutStart',
+    beep: 'watch:beep',
+    elapsed: 'watch:elapsed',
+    event: 'watch:event',
+    intervalDuration: 'watch:intervalDuration',
+    intervalIndex: 'watch:intervalIndex',
+    lap: 'watch:lap',
+    lapDuration: 'watch:lapDuration',
+    lapTime: 'watch:lapTime',
+    paused: 'watch:paused',
+    started: 'watch:started',
+    step: 'watch:step',
+    stepDuration: 'watch:stepDuration',
+    stepIndex: 'watch:stepIndex',
+    stepTime: 'watch:stepTime',
+    stopped: 'watch:stopped',
+    workoutTextEvent: 'watch:workoutTextEvent',
 });
 
 export const UI_EVENTS = Object.freeze({
     pageSet: 'ui:page-set',
     moreMenuClose: 'ui:more-menu-close',
     mapsSettingsSet: 'ui:maps-settings-set',
+    activityRetrySave: 'ui:activity:retry-save',
+    activitySave: 'ui:activity:save',
+    activityUploadById: 'ui:activity:upload:by:id',
+    antDriverSwitch: 'ui:ant:driver:switch',
+    antRequestSelected: 'ui:ant:request:selected',
+    autoStartCounter: 'ui:autoStartCounter',
+    cadenceTargetSet: 'ui:cadence-target-set',
+    coachingSelect: 'ui:coaching:select',
+    colorScheme: 'ui:color-scheme',
+    dataTileSwitchSet: 'ui:data-tile-switch-set',
+    distanceTargetSet: 'ui:distance-target-set',
+    dockModeSwitch: 'ui:dock-mode-switch',
+    ftpSet: 'ui:ftp-set',
+    lockSet: 'ui:lock-set',
+    lockToggle: 'ui:lock-toggle',
+    measurementSwitch: 'ui:measurement-switch',
+    modalErrorOpen: 'ui:modal:error:open',
+    modeSet: 'ui:mode-set',
+    plannedSelect: 'ui:planned:select',
+    powerTargetDec: 'ui:power-target-dec',
+    powerTargetInc: 'ui:power-target-inc',
+    powerTargetSet: 'ui:power-target-set',
+    resistanceTargetDec: 'ui:resistance-target-dec',
+    resistanceTargetInc: 'ui:resistance-target-inc',
+    resistanceTargetSet: 'ui:resistance-target-set',
+    slopeTargetDec: 'ui:slope-target-dec',
+    slopeTargetInc: 'ui:slope-target-inc',
+    slopeTargetSet: 'ui:slope-target-set',
+    themeSwitch: 'ui:theme-switch',
+    trainerReset: 'ui:trainer:reset',
+    volumeDown: 'ui:volume-down',
+    volumeMute: 'ui:volume-mute',
+    volumeUp: 'ui:volume-up',
+    watchBack: 'ui:watchBack',
+    watchLap: 'ui:watchLap',
+    watchPause: 'ui:watchPause',
+    watchResume: 'ui:watchResume',
+    weightSet: 'ui:weight-set',
+    workoutRemove: 'ui:workout:remove',
+    workoutSelect: 'ui:workout:select',
+    workoutUpload: 'ui:workout:upload',
+});
+
+export const ANT_EVENTS = Object.freeze({
+    driverClosed: 'ant:driver:closed',
+    driverConnected: 'ant:driver:connected',
+    driverConnecting: 'ant:driver:connecting',
+    driverDisable: 'ant:driver:disable',
+    driverEnable: 'ant:driver:enable',
+    driverError: 'ant:driver:error',
+    driverReady: 'ant:driver:ready',
+    driverTx: 'ant:driver:tx',
+    requestCancel: 'ant:request:cancel',
+    requestPair: 'ant:request:pair',
+    searchCancel: 'ant:search:cancel',
+    searchFound: 'ant:search:found',
+    searchPair: 'ant:search:pair',
+    searchStart: 'ant:search:start',
+    searchStarted: 'ant:search:started',
+    searchStopped: 'ant:search:stopped',
+});
+
+export const BLE_EVENTS = Object.freeze({
+    openBikeControlButtonState: 'ble:openBikeControl:buttonState',
+});
+
+export const KEY_EVENTS = Object.freeze({
+    down: 'key:down',
+    e: 'key:e',
+    l: 'key:l',
+    r: 'key:r',
+    s: 'key:s',
+    space: 'key:space',
+    up: 'key:up',
+});
+
+export const ACTION_EVENTS = Object.freeze({
+    athlete: 'action:athlete',
+    nav: 'action:nav',
+    oauth: 'action:oauth',
+    planned: 'action:planned',
+});
+
+export const INTERVALS_EVENTS = Object.freeze({
+    profile: 'intervals:profile',
+});
+
+export const LOCK_EVENTS = Object.freeze({
+    beforeunload: 'lock:beforeunload',
+    release: 'lock:release',
+});
+
+export const MODEL_EVENTS = Object.freeze({
+    altitude: 'altitude',
+    ascent: 'ascent',
+    cadence: 'cadence',
+    coreBodyTemperature: 'coreBodyTemperature',
+    index: 'course:index',
+    position: 'course:position',
+    distance: 'distance',
+    heartRate: 'heartRate',
+    power: 'power',
+    power1s: 'power1s',
+    power3s: 'power3s',
+    powerInZone: 'powerInZone',
+    rrInterval: 'rrInterval',
+    services: 'services',
+    skinTemperature: 'skinTemperature',
+    smo2: 'smo2',
+    sources: 'sources',
+    speed: 'speed',
+    speedVirtual: 'speedVirtual',
+    thb: 'thb',
+    workout: 'workout',
+    done: 'workout:done',
+    restore: 'workout:restore',
+    started: 'workout:started',
+    stopped: 'workout:stopped',
 });
 
 /**
@@ -70,47 +204,7 @@ export const DYNAMIC_EVENT_PATTERNS = Object.freeze([
 ]);
 
 /**
- * Legacy event names still passed as string literals in src/, not yet moved into a group above.
- * This list only shrinks: migrate an entry into a group, update its call sites, and remove it
- * here in the same change. The contract test fails on unregistered names and on entries that are
- * no longer used anywhere.
+ * Legacy allowlist, now empty: every event literal lives in a group above. New event names
+ * must be added to a group here before use; the contract test fails on unregistered names.
  */
-export const UNMIGRATED_EVENTS = Object.freeze([
-    'action:athlete', 'action:nav', 'action:oauth', 'action:planned',
-    'altitude', 'ant:driver:closed', 'ant:driver:connected', 'ant:driver:connecting',
-    'ant:driver:disable', 'ant:driver:enable', 'ant:driver:error', 'ant:driver:ready',
-    'ant:driver:tx', 'ant:request:cancel', 'ant:request:pair', 'ant:search:cancel',
-    'ant:search:found', 'ant:search:pair', 'ant:search:start', 'ant:search:started',
-    'ant:search:stopped', 'ascent', 'auth', 'ble:openBikeControl:buttonState',
-    'cadence', 'coreBodyTemperature', 'course:index', 'course:position',
-    'db:activity', 'db:antDeviceId', 'db:antSearchList', 'db:colorScheme',
-    'db:courseIndex', 'db:distance', 'db:elapsed', 'db:ftp',
-    'db:intervalDuration', 'db:intervalIndex', 'db:lapTime', 'db:lock',
-    'db:measurement', 'db:mode', 'db:page', 'db:power1s',
-    'db:powerTarget', 'db:resistanceTarget', 'db:services', 'db:slopeTarget',
-    'db:sources', 'db:speed', 'db:speedVirtual', 'db:stepDuration',
-    'db:stepIndex', 'db:stepTime', 'db:volume', 'db:watchStatus',
-    'db:weight', 'db:workout', 'db:workoutStatus', 'db:workouts',
-    'distance', 'heartRate', 'intervals:profile', 'key:down',
-    'key:e', 'key:l', 'key:r', 'key:s',
-    'key:space', 'key:up', 'lock:beforeunload', 'lock:release',
-    'power', 'power1s', 'power3s', 'powerInZone',
-    'rrInterval', 'services', 'skinTemperature', 'smo2',
-    'sources', 'speed', 'speedVirtual', 'thb',
-    'ui:activity:retry-save', 'ui:activity:save', 'ui:activity:upload:by:id', 'ui:ant:driver:switch',
-    'ui:ant:request:selected', 'ui:autoStartCounter', 'ui:cadence-target-set', 'ui:coaching:select',
-    'ui:color-scheme', 'ui:data-tile-switch-set', 'ui:distance-target-set', 'ui:dock-mode-switch',
-    'ui:ftp-set', 'ui:lock-set', 'ui:lock-toggle', 'ui:measurement-switch',
-    'ui:modal:error:open', 'ui:mode-set', 'ui:page-set', 'ui:planned:select',
-    'ui:power-target-dec', 'ui:power-target-inc', 'ui:power-target-set', 'ui:resistance-target-dec',
-    'ui:resistance-target-inc', 'ui:resistance-target-set', 'ui:slope-target-dec', 'ui:slope-target-inc',
-    'ui:slope-target-set', 'ui:theme-switch', 'ui:trainer:reset', 'ui:volume-down',
-    'ui:volume-mute', 'ui:volume-up', 'ui:watchBack', 'ui:watchLap',
-    'ui:watchPause', 'ui:watchResume', 'ui:weight-set', 'ui:workout:remove',
-    'ui:workout:select', 'ui:workout:upload', 'watch:beep', 'watch:elapsed',
-    'watch:event', 'watch:intervalDuration', 'watch:intervalIndex', 'watch:lap',
-    'watch:lapDuration', 'watch:lapTime', 'watch:paused', 'watch:started',
-    'watch:step', 'watch:stepDuration', 'watch:stepIndex', 'watch:stepTime',
-    'watch:stopped', 'watch:workoutTextEvent', 'workout', 'workout:done',
-    'workout:restore', 'workout:started', 'workout:stopped',
-]);
+export const UNMIGRATED_EVENTS = Object.freeze([]);

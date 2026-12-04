@@ -94,19 +94,6 @@ function FileHeader(args = {}) {
         'crc',
     ];
 
-    // FitRecord{
-    //  type: Record.header,
-    //  length: Int,
-    //  headerSize: Int,
-    //  protocolVersion: String,
-    //  profileVersion: String,
-    //  dataSize: Int,
-    //  dataType: String,
-    //  crc: Int
-    // },
-    // DataView,
-    // Int,
-    // -> DataView
     // Mutate the supplied view from byte zero; this file-header encoder does not use the i argument.
     function encode(definition, view, i = 0) {
         return order.reduce(function(acc, fieldName) {
@@ -120,18 +107,6 @@ function FileHeader(args = {}) {
         }, {i: 0, view: view}).view;
     };
 
-    // DataView
-    //->
-    // FitRecord{
-    //  type: Record.header,
-    //  length: Int,
-    //  headerSize: Int,
-    //  protocolVersion: String,
-    //  profileVersion: String,
-    //  dataSize: Int,
-    //  dataType: String,
-    //  crc: Int
-    // }
     // Read named metadata at start, including the optional CRC only when the size says 14.
     function decode(view, start = 0) {
         return order.reduce(function(acc, fieldName) {

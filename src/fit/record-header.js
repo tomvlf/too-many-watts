@@ -11,7 +11,7 @@ import {
 
 import {
     HeaderType, RecordType,
-    ValueParser, identityParser,
+    ValueParser,
 } from './common.js';
 
 // Encode/decode ordinary record headers; classification helpers accept either a byte or a decoded object.

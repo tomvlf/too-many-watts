@@ -43,20 +43,12 @@ function decodeButtonState(dataview) {
 // Subscribe to button-state updates through Service's shared setup/start/stop lifecycle.
 function OBC(args = {}) {
 
-    // config
     const onData = args.onData;
 
-    // BluetoothRemoteGATTService{
-    //     device: BluetoothDevice,
-    //     uuid: String,
-    //     isPrimary: Bool,
-    // }
     const gattService = expect(
         args.service, 'OBC needs BluetoothRemoteGATTService!'
     );
-    // end config
 
-    // service
     const spec = {
         measurement: {
             uuid: uuids.buttonState,
@@ -65,7 +57,6 @@ function OBC(args = {}) {
     };
 
     const service = Service({spec, service: gattService,});
-    // end service
 
     return Object.freeze({
         ...service,

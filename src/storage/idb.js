@@ -5,9 +5,6 @@
  * report failure to their caller.
  */
 
-//
-// IDB
-//
 
 import { print,  exists, existance, empty, } from '../functions.js';
 import { uuid } from './uuid.js';
@@ -54,8 +51,8 @@ function IDB(args = {}) {
     }
 
     /**
-     * Open the requested database version. The upgrade switch intentionally continues through
-     * successive cases so an older database receives every intervening update.
+     * Open the requested database version. Migrations live in migrations.js and are filtered by
+     * version explicitly, so an older database receives every intervening update there.
      */
     function open(name, version, storeNames) {
         print.log(`:idb :open :db '${name}' :store-name '${storeNames}' ...`);
@@ -117,27 +114,6 @@ function IDB(args = {}) {
         } else {
             console.warn(`:idb :error :createStore 'trying to create store with existing name: ${name}'`);
         }
-    }
-
-    /**
-     * Create each requested collection, using "id" when no alternative record-key field is
-     * supplied.
-     */
-    function createStores(storeNames, keyPaths = []) {
-        storeNames.forEach((storeName, i) => {
-            createStore(storeName, existance(keyPaths[i], 'id'));
-        });
-    }
-
-    /** During a version upgrade, add any requested collections that the older database did not have. */
-    async function update(storeNames) {
-        print.log(`:idb :update :stores ${storeNames}`);
-        // create IndexedDB > db > session, workouts
-        await createStores(storeNames);
-    }
-
-    function latest(storeNames) {
-        print.log(`:idb :latest :stores ${storeNames}`);
     }
 
     /**

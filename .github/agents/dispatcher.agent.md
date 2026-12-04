@@ -47,6 +47,11 @@ None of its own. It selects the skills of the role agent from the route (see bel
 | Playwright, browser journeys | `browser-e2e` | app-engineer | e2e-browser |
 | Review a PR or diff | `code-review` | reviewer | code-review |
 | Architecture, planning, proposals | `architecture-planning`, `proposal-investigation` | architect | proposal-record |
+| Performance, Web Vitals, bundle size | `web-performance` | app-engineer | web-perf |
+| Parcel bundler / build output | `parcel-build` | app-engineer | parcel-bundler |
+| Documentation, README | `documentation` | architect | docs, humanize-readme |
+| Dead code / cleanup | `dead-code-cleanup` | app-engineer | cleanup |
+| Lint / format config | `lint-config` | reviewer | linting-neostandard-eslint9, ultracite |
 | Anything else | `general` | app-engineer | feature-implementation, bug-fixing |
 
 ## Authority

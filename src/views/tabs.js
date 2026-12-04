@@ -13,21 +13,22 @@ import { xf } from '../functions.js';
 class TabBtn extends HTMLElement {
     constructor() {
         super();
+        this.abortController = new AbortController();
+        this.signal = { signal: this.abortController.signal };
     }
     connectedCallback() {
         this.state = '';
         this.effect = this.getAttribute('effect') || '';
         this.param = this.getAttribute('param') || '';
         this.prop = this.getAttribute('prop') || false;
-        this.addEventListener('pointerup', this.onEffect.bind(this));
+        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
 
         if(this.prop) {
-            xf.sub(`db:${this.prop}`, this.onUpdate.bind(this));
-            document.removeEventListener(`db:${this.prop}`, this.onUpdate);
+            xf.sub(`db:${this.prop}`, this.onUpdate.bind(this), this.signal);
         }
     }
     disconnectedCallback() {
-        this.removeEventListener('pointerup', this.onEffect);
+        this.abortController.abort();
     }
     onEffect(e) {
         xf.dispatch(`ui:${this.effect}`, this.param);
@@ -51,14 +52,16 @@ class TabGroup extends HTMLElement {
         this.tabAttr = this.defaultTabAttr();
         this.prop = this.getAttribute('prop') || '';
         this.tabs = this.querySelectorAll(this.tabClass);
+        this.abortController = new AbortController();
+        this.signal = { signal: this.abortController.signal };
     }
     defaultTabSelector() { return '.tab'; }
     defaultTabAttr() { return 'tab'; }
     connectedCallback() {
-        xf.sub(`db:${this.prop}`, this.onUpdate.bind(this));
+        xf.sub(`db:${this.prop}`, this.onUpdate.bind(this), this.signal);
     }
     disconnectedCallback() {
-        document.removeEventListener(`db:${this.prop}`, this.onUpdate);
+        this.abortController.abort();
     }
     onUpdate(param) {
         this.tabs.forEach(tab => {

@@ -9,9 +9,9 @@ tools: ['read', 'search', 'edit', 'execute', 'github']
 ## Skills
 
 - `docker-release`
+- `security-and-hardening`
 - `security-review`
 - `test-generation`
-
 ## Responsibilities
 
 - Maintain Docker, Compose, Caddy, Nginx, build scripts, release workflow, provenance, SBOM, signing, and validation.

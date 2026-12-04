@@ -8,9 +8,8 @@
  * disconnectedCallback cancels them when the element is removed.
  */
 
-import { xf, exists, first, last, } from '../functions.js';
+import { exists, first, last, } from '../functions.js';
 import { formatTime } from '../utils.js';
-import { listItemTemplate, } from './planned-list.js';
 import { models } from '../models/models.js';
 import { html, setHTML } from '../html.js';
 

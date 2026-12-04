@@ -47,7 +47,6 @@ function RevsOverTime(args = {}) {
     const isRolloverRevs = (revs_2) => revs_2 < getRevs();
     const rollOverTime = () => getTime() - maxTime;
     const rollOverRevs = () => getRevs() - maxRevs;
-    // coasting or not moving
     const stillRevs = (revs_2) => equals(getRevs(), revs_2);
 
     // Change how many unchanged/too-close samples may retain the previous reading.

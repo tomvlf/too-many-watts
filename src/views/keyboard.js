@@ -9,6 +9,7 @@
 
 import { xf, exists } from '../functions.js';
 import { ControlMode, } from '../ble/enums.js';
+import { DB_EVENTS, KEY_EVENTS, UI_EVENTS, WATCH_EVENTS } from '../state/events.js';
 
 // Install one window-level listener; the small isKey helpers recognize physical keys.
 function Keyboard() {
@@ -39,27 +40,27 @@ function Keyboard() {
 
         if(isKeyUp(code)) {
             e.preventDefault();
-            xf.dispatch('key:up');
+            xf.dispatch(KEY_EVENTS.up);
         }
         if(isKeyDown(code)) {
             e.preventDefault();
-            xf.dispatch('key:down');
+            xf.dispatch(KEY_EVENTS.down);
         }
         if(isKeyS(code)) {
-            xf.dispatch('key:s');
+            xf.dispatch(KEY_EVENTS.s);
         }
         if(isKeyR(code)) {
-            xf.dispatch('key:r');
+            xf.dispatch(KEY_EVENTS.r);
         }
         if(isKeyE(code)) {
-            xf.dispatch('key:e');
+            xf.dispatch(KEY_EVENTS.e);
         }
         if(isKeyL(code)) {
-            xf.dispatch('key:l');
+            xf.dispatch(KEY_EVENTS.l);
         }
         if(isKeySpace(code)) {
             e.preventDefault();
-            xf.dispatch('key:space');
+            xf.dispatch(KEY_EVENTS.space);
         }
     }
 }
@@ -68,57 +69,57 @@ function Keyboard() {
 // Route shortcuts to the same requests as the on-screen controls, without storing data here.
 function KeyboardControls() {
     let mode = ControlMode.erg;
-    xf.sub('db:mode', x => mode = x);
+    xf.sub(DB_EVENTS.field('mode'), x => mode = x);
 
     let watchStatus = 'stopped';
-    xf.sub('db:watchStatus', x => watchStatus = x);
+    xf.sub(DB_EVENTS.field('watchStatus'), x => watchStatus = x);
 
     // Modes Inc/Dec
-    xf.sub('key:up', e => {
+    xf.sub(KEY_EVENTS.up, e => {
         if(mode === ControlMode.erg) {
-            xf.dispatch('ui:power-target-inc');
+            xf.dispatch(UI_EVENTS.powerTargetInc);
         }
         if(mode === ControlMode.resistance) {
-            xf.dispatch('ui:resistance-target-inc');
+            xf.dispatch(UI_EVENTS.resistanceTargetInc);
         }
         if(mode === ControlMode.sim) {
-            xf.dispatch('ui:slope-target-inc');
+            xf.dispatch(UI_EVENTS.slopeTargetInc);
         }
     });
-    xf.sub('key:down', e => {
+    xf.sub(KEY_EVENTS.down, e => {
         if(mode === ControlMode.erg) {
-            xf.dispatch('ui:power-target-dec');
+            xf.dispatch(UI_EVENTS.powerTargetDec);
         }
         if(mode === ControlMode.resistance) {
-            xf.dispatch('ui:resistance-target-dec');
+            xf.dispatch(UI_EVENTS.resistanceTargetDec);
         }
         if(mode === ControlMode.sim) {
-            xf.dispatch('ui:slope-target-dec');
+            xf.dispatch(UI_EVENTS.slopeTargetDec);
         }
     });
 
     // Modes
-    xf.sub('key:e', e => {
-        xf.dispatch('ui:mode-set', ControlMode.erg);
+    xf.sub(KEY_EVENTS.e, e => {
+        xf.dispatch(UI_EVENTS.modeSet, ControlMode.erg);
     });
-    xf.sub('key:r', e => {
-        xf.dispatch('ui:mode-set', ControlMode.resistance);
+    xf.sub(KEY_EVENTS.r, e => {
+        xf.dispatch(UI_EVENTS.modeSet, ControlMode.resistance);
     });
-    xf.sub('key:s', e => {
-        xf.dispatch('ui:mode-set', ControlMode.sim);
+    xf.sub(KEY_EVENTS.s, e => {
+        xf.dispatch(UI_EVENTS.modeSet, ControlMode.sim);
     });
 
     // Watch
-    xf.sub('key:space', e => {
+    xf.sub(KEY_EVENTS.space, e => {
         if(watchStatus === 'paused' || watchStatus === 'stopped') {
-            xf.dispatch('ui:watchStart');
-            xf.dispatch('ui:workoutStart');
+            xf.dispatch(WATCH_EVENTS.start);
+            xf.dispatch(WATCH_EVENTS.workoutStart);
         } else {
-            xf.dispatch('ui:watchPause');
+            xf.dispatch(UI_EVENTS.watchPause);
         }
     });
-    xf.sub('key:l', e => {
-        xf.dispatch('ui:watchLap');
+    xf.sub(KEY_EVENTS.l, e => {
+        xf.dispatch(UI_EVENTS.watchLap);
     });
 }
 

@@ -58,6 +58,7 @@ describe('Control Point', () => {
             expect(view.getUint16(1, true)).toBe(200);
         });
 
+        // SetERG is a write-only command; it has no decode, so no decode round-trip exists.
         test.skip('decode', () => {
             const view = new DataView((new Uint8Array(3)).buffer);
             view.setUint8( 0, 0x42, true);

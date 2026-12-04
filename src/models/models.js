@@ -109,6 +109,7 @@ import { fit } from '../fit/fit.js';
 import { ControlMode, } from '../ble/enums.js';
 import { TimerStatus, } from '../activity/enums.js';
 import { fromRecordedRide } from '../coaching/normalizer.js';
+import { ACTION_EVENTS, ACTIVITY_EVENTS, DB_EVENTS, MODEL_EVENTS, WATCH_EVENTS } from '../state/events.js';
 
 /**
  * Reduce valid recorded power samples to at most the requested number of averages for a compact
@@ -317,7 +318,7 @@ class Sources extends Model {
     postInit(args = {}) {
         const self = this;
         self.state = self.default;
-        xf.sub('db:sources', value => self.state = value);
+        xf.sub(DB_EVENTS.field('sources'), value => self.state = value);
 
         const storageModel = {
             key: self.prop,
@@ -923,7 +924,7 @@ class Activity extends Model {
         this.pendingRecording = null;
         const summary = record.summary;
         this.add(summary, db.activity);
-        xf.dispatch('activity:add', summary);
+        xf.dispatch(ACTIVITY_EVENTS.add, summary);
         return record;
     }
     /**
@@ -1218,13 +1219,6 @@ class Workouts extends Model {
     }
 }
 
-/**
- * Report whether the timestamp falls on an earlier calendar day than today.
- */
-function yesterdayOrOlder(timestamp) {
-    return new Date().getDate() - new Date(timestamp).getDate() > 0;
-}
-
 // TODO:
 // - standardize the methods
 /**
@@ -1276,11 +1270,11 @@ class Planned {
         this.data = this.storage.restore();
 
         print.log(`:planned :up-to-date`);
-        xf.dispatch(`action:planned`, ':data');
+        xf.dispatch(ACTION_EVENTS.planned, ':data');
     }
     backup() {
         this.storage.set(this.data);
-        xf.dispatch(`action:planned`, ':data');
+        xf.dispatch(ACTION_EVENTS.planned, ':data');
     }
     // force refresh the wod data
     /**
@@ -1331,7 +1325,7 @@ class Planned {
         const next = {...this.data, workouts: [...retained, ...workouts]};
         this.storage.set(next);
         this.data = next;
-        xf.dispatch('action:planned', ':data');
+        xf.dispatch(ACTION_EVENTS.planned, ':data');
         return workouts;
     }
     /** Ask the Intervals.icu integration to refresh provider-managed FTP and body mass. */
@@ -1446,8 +1440,6 @@ function Session(args = {}) {
             powerTarget: db.powerTarget,
             resistanceTarget: db.resistanceTarget,
             slopeTarget: db.slopeTarget,
-
-            // sources: db.sources,
 
             // UI options
             powerSmoothing: db.powerSmoothing,
@@ -1933,7 +1925,7 @@ class PowerInZone {
             }
         }
 
-        xf.dispatch('powerInZone', this.state);
+        xf.dispatch(MODEL_EVENTS.powerInZone, this.state);
         return this.state;
     }
 }
@@ -1983,9 +1975,9 @@ class VirtualState extends MetaProp {
     }
     subs() {
         xf.reg(`${this.prop}`,  this.onUpdate.bind(this), this.signal);
-        xf.sub(`db:sources`,    this.onSources.bind(this), this.signal);
-        xf.sub(`db:weight`,     this.onWeight.bind(this), this.signal);
-        xf.sub('watch:started', this.onStarted.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('sources'),    this.onSources.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('weight'),     this.onWeight.bind(this), this.signal);
+        xf.sub(WATCH_EVENTS.started, this.onStarted.bind(this), this.signal);
     }
     /**
      * Switch between power-derived and trainer-speed movement, restarting the timing reference when
@@ -2035,10 +2027,10 @@ class VirtualState extends MetaProp {
 
         this.speed = speed;
 
-        xf.dispatch('speedVirtual', speed);
-        xf.dispatch('distance', distance);
-        xf.dispatch('altitude', altitude);
-        xf.dispatch('ascent', ascent);
+        xf.dispatch(MODEL_EVENTS.speedVirtual, speed);
+        xf.dispatch(MODEL_EVENTS.distance, distance);
+        xf.dispatch(MODEL_EVENTS.altitude, altitude);
+        xf.dispatch(MODEL_EVENTS.ascent, ascent);
     }
 }
 
@@ -2077,7 +2069,6 @@ class SpeedState extends VirtualState {
 
         const { distance, altitude, ascent } = this.cycling.trainerSpeed({
             slope:     db.slopeTarget / 100,
-            // speed:     db.speed / 3.6,
             speed:     db.speed,
             distance:  db.distance,
             altitude:  db.altitude,
@@ -2089,9 +2080,9 @@ class SpeedState extends VirtualState {
 
         this.speedPrev = speed;
 
-        xf.dispatch('distance', distance);
-        xf.dispatch('altitude', altitude);
-        xf.dispatch('ascent', ascent);
+        xf.dispatch(MODEL_EVENTS.distance, distance);
+        xf.dispatch(MODEL_EVENTS.altitude, altitude);
+        xf.dispatch(MODEL_EVENTS.ascent, ascent);
     }
 }
 

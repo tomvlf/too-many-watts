@@ -5,7 +5,7 @@
  * and the end-of-file check. Reading a stored CRC does not itself validate it.
  */
 
-import { equals, isDataView, } from '../functions.js';
+import { equals, } from '../functions.js';
 import { RecordType } from './common.js';
 
 // Create two-byte CRC readers/writers; the default byte order stores the low byte first.

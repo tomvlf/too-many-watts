@@ -5,7 +5,7 @@
  * model/storage calls, so changing a live reading alone does not save it.
  */
 
-import { print,  xf, exists, equals } from './functions.js';
+import { print,  xf, equals } from './functions.js';
 import { models } from './models/models.js';
 import { Sound } from './sound.js';
 import { idb } from './storage/idb.js';
@@ -18,7 +18,7 @@ import { toAppWorkout } from './coaching/workouts.js';
 import { accountDatabase } from './storage/account.js';
 import intervals from './models/intervals.js';
 import { syncRecordedRides } from './storage/ride-sync.js';
-import { APP_EVENTS, DB_EVENTS, COACH_EVENTS, ACTIVITY_EVENTS, UI_EVENTS } from './state/events.js';
+import { ACTIVITY_EVENTS, ANT_EVENTS, APP_EVENTS, BLE_EVENTS, COACH_EVENTS, DB_EVENTS, INTERVALS_EVENTS, LOCK_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from './state/events.js';
 
 
 let db = {
@@ -148,7 +148,7 @@ xf.reg(models.heartRate.prop, (heartRate, db) => {
     }
 });
 
-xf.reg('rrInterval', (rrInterval, db) => {
+xf.reg(MODEL_EVENTS.rrInterval, (rrInterval, db) => {
     db.rrInterval = rrInterval;
 });
 
@@ -176,15 +176,15 @@ xf.reg(models.thb.prop, (thb, db) => {
     db.thb = thb;
 });
 
-xf.reg(`coreBodyTemperature`, (coreBodyTemperature, db) => {
+xf.reg(MODEL_EVENTS.coreBodyTemperature, (coreBodyTemperature, db) => {
     db.coreBodyTemperature = coreBodyTemperature;
 });
 
-xf.reg(`skinTemperature`, (skinTemperature, db) => {
+xf.reg(MODEL_EVENTS.skinTemperature, (skinTemperature, db) => {
     db.skinTemperature = skinTemperature;
 });
 
-xf.reg('ble:openBikeControl:buttonState', (messages, db) => {
+xf.reg(BLE_EVENTS.openBikeControlButtonState, (messages, db) => {
     db.virtualGear = models.virtualGear.apply(db.virtualGear, messages);
 });
 
@@ -199,7 +199,7 @@ xf.reg(models.dockMode.prop, (value, db) => {
     models.dockMode.backup(db.dockMode);
 });
 
-xf.reg('power1s', (power, db) => {
+xf.reg(MODEL_EVENTS.power1s, (power, db) => {
     db.power1s = power;
 
     db.powerLap = models.powerLap.setState(power);
@@ -210,34 +210,34 @@ xf.reg('power1s', (power, db) => {
     db.powerAvgCount = models.powerAvg.count;
 });
 
-xf.reg('power3s', (power, db) => {
+xf.reg(MODEL_EVENTS.power3s, (power, db) => {
     db.power3s = power;
 });
 
-xf.reg('powerInZone', (powerInZone, db) => {
+xf.reg(MODEL_EVENTS.powerInZone, (powerInZone, db) => {
     db.powerInZone = powerInZone;
 });
 
-xf.reg('speedVirtual', (speedVirtual, db) => {
+xf.reg(MODEL_EVENTS.speedVirtual, (speedVirtual, db) => {
     db.speedVirtual = speedVirtual;
 });
 
-xf.reg('altitude', (altitude, db) => {
+xf.reg(MODEL_EVENTS.altitude, (altitude, db) => {
     db.altitude = altitude;
 });
 
-xf.reg('ascent', (ascent, db) => {
+xf.reg(MODEL_EVENTS.ascent, (ascent, db) => {
     db.ascent = ascent;
 });
 
-xf.reg('distance', (distance, db) => {
+xf.reg(MODEL_EVENTS.distance, (distance, db) => {
     if(equals(db.watchStatus, 'started')) {
         db.distance = distance;
     };
 });
 
 // Pages
-xf.reg('ui:page-set', (page, db) => {
+xf.reg(UI_EVENTS.pageSet, (page, db) => {
     db.page = models.page.set(page);
 });
 
@@ -246,68 +246,68 @@ xf.reg('ui:page-set', (page, db) => {
  * Switch trainer-control mode only when controls are unlocked, then resend the matching power,
  * resistance or slope target.
  */
-xf.reg('ui:mode-set', (mode, db) => {
+xf.reg(UI_EVENTS.modeSet, (mode, db) => {
     if(db.lock) return;
 
     db.mode = models.mode.set(mode);
 
     if(equals(mode, ControlMode.erg)) {
-        xf.dispatch(`ui:power-target-set`, db.powerTarget);
+        xf.dispatch(UI_EVENTS.powerTargetSet, db.powerTarget);
     }
     if(equals(mode, ControlMode.resistance)) {
-        xf.dispatch(`ui:resistance-target-set`, db.resistanceTarget);
+        xf.dispatch(UI_EVENTS.resistanceTargetSet, db.resistanceTarget);
     }
     if(equals(mode, ControlMode.sim)) {
-        xf.dispatch(`ui:slope-target-set`, db.slopeTarget);
+        xf.dispatch(UI_EVENTS.slopeTargetSet, db.slopeTarget);
     }
 });
 
-xf.reg('ui:lock-set', (_, db) => {
+xf.reg(UI_EVENTS.lockSet, (_, db) => {
     db.lock = !db.lock;
 });
 
-xf.reg('ui:lock-toggle', (_, db) => {
+xf.reg(UI_EVENTS.lockToggle, (_, db) => {
     db.lock = !db.lock;
 });
 
 
 // UI options
-xf.reg('ui:data-tile-switch-set', (index, db) => {
+xf.reg(UI_EVENTS.dataTileSwitchSet, (index, db) => {
     db.dataTileSwitch = index;
     models.dataTileSwitch.backup(db.dataTileSwitch);
 });
 
 // Targets
-xf.reg('ui:power-target-set', (powerTarget, db) => {
+xf.reg(UI_EVENTS.powerTargetSet, (powerTarget, db) => {
     db.powerTarget = models.powerTarget.set(powerTarget);
 });
-xf.reg('ui:power-target-inc', (_, db) => {
+xf.reg(UI_EVENTS.powerTargetInc, (_, db) => {
     db.powerTarget = models.powerTarget.inc(db.powerTarget);
 });
-xf.reg(`ui:power-target-dec`, (_, db) => {
+xf.reg(UI_EVENTS.powerTargetDec, (_, db) => {
     db.powerTarget = models.powerTarget.dec(db.powerTarget);
 });
-xf.reg('ui:cadence-target-set', (cadenceTarget, db) => {
+xf.reg(UI_EVENTS.cadenceTargetSet, (cadenceTarget, db) => {
     db.cadenceTarget = models.cadenceTarget.set(cadenceTarget);
 });
 
-xf.reg('ui:resistance-target-set', (resistanceTarget, db) => {
+xf.reg(UI_EVENTS.resistanceTargetSet, (resistanceTarget, db) => {
     db.resistanceTarget = models.resistanceTarget.set(resistanceTarget);
 });
-xf.reg('ui:resistance-target-inc', (_, db) => {
+xf.reg(UI_EVENTS.resistanceTargetInc, (_, db) => {
     db.resistanceTarget = models.resistanceTarget.inc(db.resistanceTarget);
 });
-xf.reg(`ui:resistance-target-dec`, (_, db) => {
+xf.reg(UI_EVENTS.resistanceTargetDec, (_, db) => {
     db.resistanceTarget = models.resistanceTarget.dec(db.resistanceTarget);
 });
 
-xf.reg('ui:slope-target-set', (slopeTarget, db) => {
+xf.reg(UI_EVENTS.slopeTargetSet, (slopeTarget, db) => {
     db.slopeTarget = models.slopeTarget.set(slopeTarget);
 });
-xf.reg('ui:slope-target-inc', (_, db) => {
+xf.reg(UI_EVENTS.slopeTargetInc, (_, db) => {
     db.slopeTarget = models.slopeTarget.inc(db.slopeTarget);
 });
-xf.reg(`ui:slope-target-dec`, (_, db) => {
+xf.reg(UI_EVENTS.slopeTargetDec, (_, db) => {
     db.slopeTarget = models.slopeTarget.dec(db.slopeTarget);
 });
 
@@ -320,25 +320,25 @@ function canEditProfile() {
     try {
         if(!intervals.status().connected) return true;
     } catch(error) {
-        xf.dispatch('ui:modal:error:open', error.message);
+        xf.dispatch(UI_EVENTS.modalErrorOpen, error.message);
         return false;
     }
-    xf.dispatch('ui:modal:error:open', 'FTP and body mass are managed by Intervals.icu. Change them there, or disconnect first.');
+    xf.dispatch(UI_EVENTS.modalErrorOpen, 'FTP and body mass are managed by Intervals.icu. Change them there, or disconnect first.');
     return false;
 }
-xf.reg('ui:ftp-set', (ftp, db) => {
+xf.reg(UI_EVENTS.ftpSet, (ftp, db) => {
     if(!canEditProfile()) return;
     db.ftp = models.ftp.set(ftp);
     models.ftp.backup(db.ftp);
     // The Coach profile follows the device FTP and the active plan recalculates automatically.
     followDeviceFtp(db.ftp);
 });
-xf.reg('ui:weight-set', (weight, db) => {
+xf.reg(UI_EVENTS.weightSet, (weight, db) => {
     if(!canEditProfile()) return;
     db.weight = models.weight.set(weight);
     models.weight.backup(db.weight);
 });
-xf.reg('intervals:profile', (profile, db) => {
+xf.reg(INTERVALS_EVENTS.profile, (profile, db) => {
     db.ftp = models.ftp.set(profile.ftp);
     db.weight = models.weight.set(profile.weight);
     models.ftp.backup(db.ftp);
@@ -355,17 +355,17 @@ function followDeviceFtp(ftp) {
     try {
         if(!coachingService().data.profile) return;
         void coachingService().syncDeviceFtp(ftp)
-            .catch(error => xf.dispatch('coaching:error', error.message));
+            .catch(error => xf.dispatch(COACH_EVENTS.error, error.message));
     } catch {
         // Coaching storage not initialized yet; the next sync picks the device FTP up anyway.
     }
 }
-xf.reg('ui:theme-switch', (_, db) => {
+xf.reg(UI_EVENTS.themeSwitch, (_, db) => {
     db.theme = models.theme.switch(db.theme);
     models.theme.backup(db.theme);
 });
 
-xf.reg('ui:color-scheme', (scheme, db) => {
+xf.reg(UI_EVENTS.colorScheme, (scheme, db) => {
     db.colorScheme = models.colorScheme.set(scheme);
     models.colorScheme.backup(db.colorScheme);
 });
@@ -380,37 +380,37 @@ xf.reg(UI_EVENTS.mapsSettingsSet, (payload, db) => {
     models.maps.backup(next);
 });
 
-xf.reg('ui:dock-mode-switch', (_, db) => {
+xf.reg(UI_EVENTS.dockModeSwitch, (_, db) => {
     db.theme = models.dockMode.switch(db.dockMode);
     models.dockMode.backup(db.dockMode);
 });
-xf.reg('ui:measurement-switch', (_, db) => {
+xf.reg(UI_EVENTS.measurementSwitch, (_, db) => {
     db.measurement = models.measurement.switch(db.measurement);
     models.measurement.backup(db.measurement);
 });
 
-xf.reg('ui:volume-mute', (_, db) => {
+xf.reg(UI_EVENTS.volumeMute, (_, db) => {
     db.volume = models.volume.mute();
     models.volume.backup(db.volume);
 });
-xf.reg('ui:volume-down', (_, db) => {
+xf.reg(UI_EVENTS.volumeDown, (_, db) => {
     db.volume = models.volume.dec(db.volume);
     models.volume.backup(db.volume);
 });
-xf.reg(`ui:volume-up`, (_, db) => {
+xf.reg(UI_EVENTS.volumeUp, (_, db) => {
     db.volume = models.volume.inc(db.volume);
     models.volume.backup(db.volume);
 });
 
 // Workouts
-xf.reg('workout', (workout, db) => {
+xf.reg(MODEL_EVENTS.workout, (workout, db) => {
     db.workout = models.workout.set(workout);
 });
 /**
  * Recheck a coaching start at the final entry point: current plan, today's unresolved session
  * and adult confirmation. A stale calendar selection must not bypass these checks.
  */
-xf.reg('ui:coaching:select', (workout, db) => {
+xf.reg(UI_EVENTS.coachingSelect, (workout, db) => {
     try {
         const data = coachingService().data, profile = data.profile;
         const current = data.plan?.workouts.find(w => w.id === workout.coachingWorkoutId);
@@ -425,27 +425,27 @@ xf.reg('ui:coaching:select', (workout, db) => {
             throw new Error('FTP is unavailable. Use duration/RPE guidance, or set FTP and regenerate for power-based execution.');
         }
         db.workout = models.workout.set(toAppWorkout(current));
-        xf.dispatch('ui:page-set', 'home');
+        xf.dispatch(UI_EVENTS.pageSet, 'home');
     } catch(error) {
         console.error('Unable to start coaching workout:', error);
-        xf.dispatch('coaching:error', error.message);
+        xf.dispatch(COACH_EVENTS.error, error.message);
     }
 });
-xf.reg('ui:workout:select', (id, db) => {
+xf.reg(UI_EVENTS.workoutSelect, (id, db) => {
     db.workout = models.workouts.get(db.workouts, id);
 });
-xf.reg('ui:planned:select', (id, db) => {
+xf.reg(UI_EVENTS.plannedSelect, (id, db) => {
     db.workout = models.planned.get(id);
 });
-xf.reg('ui:workout:remove', (id, db) => {
+xf.reg(UI_EVENTS.workoutRemove, (id, db) => {
     db.workouts = models.workouts.remove(db.workouts, id);
 });
-xf.reg('ui:workout:upload', async function(files, db) {
+xf.reg(UI_EVENTS.workoutUpload, async function(files, db) {
     for(let file of Object.values(files)) {
         const { result, name } = await models.workout.readFromFile(file);
         const workout = models.workout.parse(result, name);
         models.workouts.add(db.workouts, workout);
-        xf.dispatch('db:workouts', db);
+        xf.dispatch(DB_EVENTS.field('workouts'), db);
     }
 
 });
@@ -456,7 +456,7 @@ xf.reg('ui:workout:upload', async function(files, db) {
  */
 async function saveStoppedRide(_, db) {
     try {
-        xf.dispatch('activity:saving');
+        xf.dispatch(ACTIVITY_EVENTS.saving);
         const recording = models.activity.pendingRecording ? models.activity.retrySave(db)
             : models.activity.createFromCurrent(db);
         const record = await recording;
@@ -465,15 +465,15 @@ async function saveStoppedRide(_, db) {
             const sync = await syncRecordedRides(coach);
             db.activity = await models.activity.restore();
             if(!coach.syncPending && sync.planReviewRequired) await coach.advance();
-            xf.dispatch('coaching:changed');
+            xf.dispatch(COACH_EVENTS.changed);
         } catch(error) {
             console.error('Ride saved, but coaching could not be updated:', error);
-            xf.dispatch('coaching:error', `Ride saved on this device; the local coaching update is pending and will retry on reload: ${error.message}`);
+            xf.dispatch(COACH_EVENTS.error, `Ride saved on this device; the local coaching update is pending and will retry on reload: ${error.message}`);
         }
-        xf.dispatch('activity:save:success', record.ride);
+        xf.dispatch(ACTIVITY_EVENTS.saveSuccess, record.ride);
     } catch (err) {
         console.error(`Error on activity save: `, err);
-        xf.dispatch('activity:save:fail');
+        xf.dispatch(ACTIVITY_EVENTS.saveFail);
     }
 
 }
@@ -481,47 +481,44 @@ async function saveStoppedRide(_, db) {
  * Discard and save are distinct paths. A discard resets the live session without creating a new
  * activity; successful saves reset it only after persistence succeeds.
  */
-xf.reg('watch:stopped', (event, db) => {
+xf.reg(WATCH_EVENTS.stopped, (event, db) => {
     if(event?.discard) {
         models.session.reset(db);
-        xf.dispatch('activity:discarded');
+        xf.dispatch(ACTIVITY_EVENTS.discarded);
     } else {
         void saveStoppedRide(event, db);
     }
 });
-xf.reg('ui:activity:retry-save', saveStoppedRide);
-xf.reg('activity:save:success', (e, db) => {
+xf.reg(UI_EVENTS.activityRetrySave, saveStoppedRide);
+xf.reg(ACTIVITY_EVENTS.saveSuccess, (e, db) => {
     models.session.reset(db);
 });
-xf.sub('ui:activity:upload:by:id', (id) => {
+xf.sub(UI_EVENTS.activityUploadById, (id) => {
     models.activity.upload(id);
 });
-// download the current activity as a .fit file
-xf.reg('ui:activity:save', (_, db) => {
-    xf.dispatch(`ui:page-set`, 'workouts');
+xf.reg(UI_EVENTS.activitySave, (_, db) => {
+    xf.dispatch(UI_EVENTS.pageSet, 'workouts');
 });
 
-xf.reg('course:index', (index, db) => {
+xf.reg(MODEL_EVENTS.index, (index, db) => {
     db.courseIndex = index;
 });
 
-xf.reg('course:position', (position, db) => {
+xf.reg(MODEL_EVENTS.position, (position, db) => {
     db.position_lat = position.position_lat;
     db.position_long = position.position_long;
 });
 
 // Wake Lock
-xf.reg('lock:beforeunload', (e, db) => {
-    // backup session
+xf.reg(LOCK_EVENTS.beforeunload, (e, db) => {
     models.session.backup(db);
 });
-xf.reg('lock:release', (e, db) => {
-    // backup session
+xf.reg(LOCK_EVENTS.release, (e, db) => {
     models.session.backup(db);
 });
 
 // Request ANT+ Device
-xf.reg('ui:ant:request:selected', (x, db) => {
+xf.reg(UI_EVENTS.antRequestSelected, (x, db) => {
     db.antDeviceId = db.antSearchList.filter(d => {
         return d.deviceNumber === parseInt(x);
     })[0];
@@ -530,20 +527,18 @@ xf.reg('ui:ant:request:selected', (x, db) => {
 function includesDevice(devices, id) {
     return devices.some(d => d.deviceNumber === id.deviceNumber);
 }
-xf.reg(`ant:search:found`, (x, db) => {
+xf.reg(ANT_EVENTS.searchFound, (x, db) => {
     if(!x || x.deviceNumber === undefined) return;
     if(includesDevice(db.antSearchList, x)) return;
     db.antSearchList.push(x);
+    // push mutates the array in place, so the Proxy emits nothing; announce the change like other list updates.
+    xf.dispatch(DB_EVENTS.field('antSearchList'), db);
 });
-xf.reg(`ant:search:stopped`, (x, db) => {
+xf.reg(ANT_EVENTS.searchStopped, (x, db) => {
     db.antSearchList = [];
 });
 
-xf.reg('auth', (x, db) => {
-    // TODO: remove?
-});
-
-xf.reg('services', (x, db) => {
+xf.reg(MODEL_EVENTS.services, (x, db) => {
     db.services = Object.assign(db.services, x);
 });
 
@@ -578,7 +573,7 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
     try {
         await initializeCoaching();
         // Surface an automatic-replan failure to the rider instead of only logging it.
-        coachingService().onReplanFailure = message => xf.dispatch('coaching:error', message);
+        coachingService().onReplanFailure = message => xf.dispatch(COACH_EVENTS.error, message);
         // A device/provider FTP restored from settings must reach the Coach profile even when no
         // FTP change event fired this session; the removed mismatch guard relied on this sync.
         followDeviceFtp(db.ftp);
@@ -588,14 +583,14 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
         xf.dispatch(COACH_EVENTS.changed);
     } catch(error) {
         console.error('Unable to review coaching plan:', error);
-        xf.dispatch('coaching:error', error.message);
+        xf.dispatch(COACH_EVENTS.error, error.message);
     }
     db.workout = models.workout.restore(db);
     models.planned.restore();
 
     await models.session.restore(db);
-    xf.dispatch('workout:restore');
-    xf.dispatch('activity:restore');
+    xf.dispatch(MODEL_EVENTS.restore);
+    xf.dispatch(ACTIVITY_EVENTS.restore);
 
     models.kcal.restore(db);
     models.powerLap.restore(db);
@@ -610,7 +605,7 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
 
     xf.dispatch(APP_EVENTS.ready);
     // TODO: remove
-    // xf.dispatch(`ui:page-set`, 'workouts');
+    // xf.dispatch(UI_EVENTS.pageSet, 'workouts');
 
     } catch(error) {
         console.error('Application startup failed:', error);
@@ -624,7 +619,7 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
  */
 function start () {
     print.log('start db');
-    xf.dispatch('db:start');
+    xf.dispatch(DB_EVENTS.field('start'));
 
 }
 

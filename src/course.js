@@ -5,9 +5,9 @@
  * tracking.
  */
 
-import { print,  xf, equals, exists, first, } from './functions.js';
-import { models } from './models/models.js';
-import { Status, ControlMode, } from './ble/enums.js';
+import { print,  xf, exists, first, } from './functions.js';
+import { ControlMode, } from './ble/enums.js';
+import { DB_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from './state/events.js';
 
 /**
  * Set up one route follower with current distance, map-point and segment positions, then subscribe
@@ -18,11 +18,11 @@ function Course() {
     const abortController = new AbortController();
     const signal = {signal: abortController.signal};
 
-    xf.sub(`db:distance`,     onDistance.bind(this), signal);
-    xf.sub('db:workout',      onWorkout.bind(this), signal);
-    xf.sub('ui:workoutStart', onWatchStart.bind(this), signal);
-    xf.sub('ui:watchStart',   onWatchStart.bind(this), signal);
-    xf.sub('db:courseIndex',  onCourseIndex.bind(this), signal);
+    xf.sub(DB_EVENTS.field('distance'),     onDistance.bind(this), signal);
+    xf.sub(DB_EVENTS.field('workout'),      onWorkout.bind(this), signal);
+    xf.sub(WATCH_EVENTS.workoutStart, onWatchStart.bind(this), signal);
+    xf.sub(WATCH_EVENTS.start,   onWatchStart.bind(this), signal);
+    xf.sub(DB_EVENTS.field('courseIndex'),  onCourseIndex.bind(this), signal);
 
     let started = false;
     let distance = 0;
@@ -54,7 +54,6 @@ function Course() {
 
         while((pointIndex % maxPointIndex) < course.points.length) {
             if((value % courseDistance) > course.points[pointIndex].distance) {
-                // print.log(`< ${pointIndex}/${value} : ${pointIndex} ${course.points[pointIndex].distance}`);
                 pointIndex += 1;
             } else {
                 var p0 = course.points[pointIndex-1]?.distance ?? 0;
@@ -63,16 +62,14 @@ function Course() {
                 var p0d = Math.abs(p0 - value);
                 var p1d = Math.abs(p1 - value);
 
-                // print.log(`>= ${pointIndex}/${value} : ${p0} ~${p0d}, ${p1} ~${p1d}`);
-
                 if(p0d < p1d) {
-                    xf.dispatch('course:position', {
+                    xf.dispatch(MODEL_EVENTS.position, {
                         position_lat: course.points[pointIndex-1].position_lat,
                         position_long: course.points[pointIndex-1].position_long,
                     });
                     pointIndex = Math.max(pointIndex - 1, 0);
                 } else {
-                    xf.dispatch('course:position', {
+                    xf.dispatch(MODEL_EVENTS.position, {
                         position_lat: course.points[pointIndex].position_lat,
                         position_long: course.points[pointIndex].position_long,
                     });
@@ -87,11 +84,11 @@ function Course() {
 
         if((distance - segmentStart) >= r || (segmentStart > distance)) {
             const indexNext = (index + 1) % maxIndex;
-            xf.dispatch('course:index', indexNext);
+            xf.dispatch(MODEL_EVENTS.index, indexNext);
 
             setSegment(indexNext);
 
-            xf.dispatch(`ui:slope-target-set`, slope);
+            xf.dispatch(UI_EVENTS.slopeTargetSet, slope);
         }
     }
     /**
@@ -107,7 +104,7 @@ function Course() {
             setCourse(course);
             setSegment(index);
 
-            xf.dispatch('altitude', first(course.points).y);
+            xf.dispatch(MODEL_EVENTS.altitude, first(course.points).y);
         }
     }
     /**
@@ -127,11 +124,10 @@ function Course() {
         if(distance > 0) return;
         started = true;
 
-        // setWorkout
         setCourse(course);
         setSegment(index);
-        xf.dispatch(`ui:slope-target-set`, slope);
-        xf.dispatch(`ui:mode-set`, ControlMode.sim);
+        xf.dispatch(UI_EVENTS.slopeTargetSet, slope);
+        xf.dispatch(UI_EVENTS.modeSet, ControlMode.sim);
         print.log(`start a course ...`);
     }
     /** Cache the route's point/segment bounds and total distance for subsequent distance updates. */

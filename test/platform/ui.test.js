@@ -67,6 +67,7 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
         activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutRoute: 0,
     }),
 }));
+jest.mock('../../src/storage/erase.js', () => ({eraseLocalData: jest.fn()}));
 jest.mock('../../src/models/models.js', () => ({models: {
     ftp: {toAbsolute: (value, ftp) => value < 9 ? Math.round(value * ftp) : value},
     activity: {},
@@ -776,18 +777,19 @@ test('heatmap route renders the page shell and surfaces a storage failure as an 
     await settle();
     expect(document.body.dataset.route).toBe('heatmap');
     expect(root.querySelector('#route-title').textContent).toBe('Route heatmap');
-    // The idb double has no getAllChecked, so no records come back: the page must show its
-    // explicit empty state, never a blank or zeroed heatmap.
+    // The idb double has no getAllChecked, so the rebuild rejects: the page must surface the
+    // failure as an alert, never silently show an empty heatmap that looks like "no routes".
     const panel = root.querySelector('#heatmap-panel');
-    expect(panel.textContent).toContain('No recorded GPS routes yet');
-    // The sport filter re-fills the panel through the same action handler.
+    expect(panel.querySelector('[role="alert"]')).not.toBeNull();
+    expect(panel.textContent).toContain('Heatmap could not be loaded');
+    // The sport filter re-fills the panel through the same action handler and still reports it.
     const select = document.createElement('select');
     select.dataset.action = 'heatmap-sport';
     select.value = 'all';
     panel.append(select);
     select.dispatchEvent(new Event('change', {bubbles: true}));
     await settle();
-    expect(panel.textContent).toContain('No recorded GPS routes yet');
+    expect(panel.textContent).toContain('Heatmap could not be loaded');
 });
 
 test('segments route applies and resets filters and supports keyboard-focusable sorting', async () => {
@@ -897,4 +899,131 @@ test('segments route applies and resets filters and supports keyboard-focusable 
     await settle();
     expect(segmentNames()).toEqual(['Zulu loop', 'Alpha climb']);
     expect(document.activeElement.dataset.segmentSort).toBe('distance');
+});
+
+test('delete-all warns instead of reloading when a database is blocked by another tab', async () => {
+    const { eraseLocalData } = await import('../../src/storage/erase.js');
+    eraseLocalData.mockResolvedValue({failed: ['too-many-watts-coaching']});
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    await go('settings');
+    await settle();
+    window.prompt = jest.fn(() => 'DELETE');
+    db.watchStatus = 'stopped';
+    root.querySelector('[data-action="delete-all"]').click();
+    await settle();
+    expect(eraseLocalData).toHaveBeenCalledTimes(1);
+    const message = root.querySelector('#platform-message');
+    expect(message.getAttribute('role')).toBe('alert');
+    expect(message.textContent).toContain('could not be erased');
+    expect(message.textContent).toContain('too-many-watts-coaching');
+});
+
+test('delete-all reloads after a complete erase and the editor route renders an empty shell', async () => {
+    const { eraseLocalData } = await import('../../src/storage/erase.js');
+    eraseLocalData.mockClear();
+    eraseLocalData.mockResolvedValue({failed: []});
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    await go('settings');
+    await settle();
+    window.prompt = jest.fn(() => 'DELETE');
+    db.watchStatus = 'stopped';
+    root.querySelector('[data-action="delete-all"]').click();
+    await settle();
+    expect(eraseLocalData).toHaveBeenCalledTimes(1);
+    // A complete erase shows no partial-failure alert.
+    expect(root.querySelector('#platform-message').getAttribute('role')).not.toBe('alert');
+    // The editor detail route has no platform renderer and renders an empty content shell.
+    await go('editor');
+    await settle();
+    expect(document.body.dataset.route).toBe('editor');
+    expect(root.querySelector('#route-title').textContent).toBe('Workout editor');
+    expect(root.querySelector('#platform-content').textContent).toBe('');
+});
+
+test('library, workout detail, pace guide and dashboard routes render through the renderer map', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
+        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    for(const [route, title] of [['dashboard', 'Overview'], ['library', 'Workout library'],
+        ['workout/ride', 'Workout details'], ['pace-guide', 'Running pace guide']]) {
+        await go(route);
+        await settle();
+        expect(document.body.dataset.route).toBe(route.split('/')[0]);
+        expect(root.querySelector('#route-title').textContent).toBe(title);
+        expect(root.querySelector('#platform-content').children.length).toBeGreaterThan(0);
+    }
+});
+
+test('settings export, reload and pwa error reporting run their action branches', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
+        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    await go('settings');
+    await settle();
+    // Export history downloads the coaching JSON without throwing.
+    root.querySelector('[data-action="export"]').click();
+    await settle();
+    // Reload and ride-retry actions run their branches without throwing.
+    for(const action of ['reload', 'retry-rides']) {
+        const button = document.createElement('button');
+        button.dataset.action = action;
+        root.append(button);
+        button.click();
+        await settle();
+        button.remove();
+    }
+    // A service-worker cache error is surfaced as an alert.
+    window.dispatchEvent(new CustomEvent('pwa:error', {detail: 'cache failed'}));
+    await settle();
+    expect(root.querySelector('#platform-message').textContent).toContain('cache failed');
 });

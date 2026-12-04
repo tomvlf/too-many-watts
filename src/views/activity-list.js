@@ -16,6 +16,7 @@ import { coachingData } from '../coaching/service.js';
 import { estimateState } from '../coaching/state.js';
 import { localDay } from '../coaching/domain.js';
 import { renderPowerProfile } from './power-profile.js';
+import { ACTIVITY_EVENTS, COACH_EVENTS } from '../state/events.js';
 
 /**
  * Lists recent activities in a compact, browsable strip for the trainer and plan views.
@@ -30,7 +31,6 @@ class ActivityList extends HTMLElement {
     constructor() {
         super();
         this.capacity = 7;
-        this.index = 0;
         this.activities = [];
     }
     /**
@@ -41,9 +41,9 @@ class ActivityList extends HTMLElement {
         this.abortController = new AbortController();
         this.signal = { signal: self.abortController.signal };
 
-        xf.sub('activity:add', self.onAdd.bind(this), this.signal);
-        xf.sub('activity:restore', () => this.loadActivities(), this.signal);
-        xf.sub('coaching:changed', () => this.render(), this.signal);
+        xf.sub(ACTIVITY_EVENTS.add, self.onAdd.bind(this), this.signal);
+        xf.sub(ACTIVITY_EVENTS.restore, () => this.loadActivities(), this.signal);
+        xf.sub(COACH_EVENTS.changed, () => this.render(), this.signal);
     }
 
     /**

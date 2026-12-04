@@ -11,12 +11,15 @@ import { print,  xf, empty, last } from '../functions.js';
 import { html, insertHTML } from '../html.js';
 import { models } from '../models/models.js';
 import { utils } from '../ant/message.js';
+import { ANT_EVENTS, DB_EVENTS, UI_EVENTS } from '../state/events.js';
 
 // Owns the popup's selection highlight, discovered-device rows, and visibility.
 class Request extends HTMLElement {
     constructor() {
         super();
         this.state = {};
+        this.abortController = new AbortController();
+        this.signal = { signal: this.abortController.signal };
 
         this.list      = this.querySelector('#request-popup-list');
         this.status    = this.querySelector('#request-popup-status');
@@ -25,28 +28,20 @@ class Request extends HTMLElement {
     }
     connectedCallback() {
 
-        xf.sub(`db:antDeviceId`, this.onDeviceId.bind(this));
+        xf.sub(DB_EVENTS.field('antDeviceId'), this.onDeviceId.bind(this), this.signal);
 
-        xf.sub('db:antSearchList', this.onDeviceFound.bind(this));
+        xf.sub(DB_EVENTS.field('antSearchList'), this.onDeviceFound.bind(this), this.signal);
 
-        this.list.addEventListener('pointerup', this.onSelect.bind(this));
+        this.list.addEventListener('pointerup', this.onSelect.bind(this), this.signal);
 
-        xf.sub(`ant:search:started`, this.onSearchStarted.bind(this));
-        xf.sub(`ant:search:stopped`, this.onSearchStopped.bind(this));
+        xf.sub(ANT_EVENTS.searchStarted, this.onSearchStarted.bind(this), this.signal);
+        xf.sub(ANT_EVENTS.searchStopped, this.onSearchStopped.bind(this), this.signal);
 
-        xf.sub(`ant:request:pair`, this.onRequestPair.bind(this));
-        xf.sub(`ant:request:cancel`, this.onRequestCancel.bind(this));
+        xf.sub(ANT_EVENTS.requestPair, this.onRequestPair.bind(this), this.signal);
+        xf.sub(ANT_EVENTS.requestCancel, this.onRequestCancel.bind(this), this.signal);
     }
     disconnectedCallback() {
-        this.list.removeEventListener('pointerup', this.onSelect.bind(this));
-
-        document.removeEventListener(`db:antDeviceId`, this.onDeviceId);
-        document.removeEventListener(`db:antSearchList`, this.onDeviceId);
-
-        document.removeEventListener(`ant:search:started`, this.onSearchStarted);
-        document.removeEventListener(`ant:search:stopped`, this.onSearchStopped);
-        document.removeEventListener(`ant:request:pair`, this.onSearchStarted);
-        document.removeEventListener(`ant:request:cancel`, this.onSearchStopped);
+        this.abortController.abort();
     }
     onDeviceId(deviceId) {
         this.state.deviceId = deviceId;
@@ -87,7 +82,7 @@ class Request extends HTMLElement {
         els.forEach(el => el.style.backgroundColor = '#fff');
         el.style.backgroundColor = '#efefef';
         print.log(`:view :device-selected ${id}`);
-        xf.dispatch(`ui:ant:request:selected`, id);
+        xf.dispatch(UI_EVENTS.antRequestSelected, id);
     }
     show() {
         this.style.display = 'block';

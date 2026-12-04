@@ -1144,6 +1144,9 @@ const body = Body();
 
 /** Parse XML and reject the browser's error document before it reaches the workout converters. */
 function parseDocument(zwo) {
+    // Reject DTDs/entities before parsing, same as the GPX path: an internal entity could
+    // expand to a huge document inside DOMParser.
+    if(/<!DOCTYPE|<!ENTITY/i.test(zwo)) throw new Error('This workout file contains unsupported XML directives.');
     const doc = parseXML(zwo);
     if(doc.querySelector('parsererror')) throw new Error('This workout file is not valid ZWO XML.');
     return doc;

@@ -29,12 +29,10 @@ export const DAILY_HORIZONS = Object.freeze([
     {days: 365, label: 'Within 1 year'},
 ]);
 
-/** Return existing supported goal types for one sport. */
 export function quickGoalTypes(sport) {
     return Object.keys(sport === 'running' ? RUN_GOALS : GOALS);
 }
 
-/** Normalize a three-choice daily goal and reject invalid timeline input. */
 export function normalizeQuickGoal({sport, type, horizon, date: requestedDate, today}) {
     if(!['cycling', 'running'].includes(sport)) throw new Error('Choose cycling or running.');
     const registry = goalRegistry(sport);
@@ -64,13 +62,11 @@ export function normalizeQuickGoal({sport, type, horizon, date: requestedDate, t
     return goal;
 }
 
-/** Preserve existing profile fields and change only the selected sport. */
 export function quickProfile(profile, sport) {
     if(!profile) return null;
     return {...JSON.parse(JSON.stringify(profile)), sport};
 }
 
-/** Identify profile fields that prevent a safe quick-plan creation. */
 export function missingQuickProfileFields(profile) {
     if(!profile) return ['athlete profile', 'body weight', 'experience', 'weekly availability', 'adult confirmation'];
     const missing = [];

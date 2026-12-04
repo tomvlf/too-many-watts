@@ -20,7 +20,7 @@ const Fields = {
         resolution: 1, size: 1, type: 'Uint8', present: ((_) => true)
     },
     coreBodyTemperature: {
-        resolution: 0.01, size: 2, type: 'Int16', invalid: 0x7FFF, present: ((_) => true)
+        resolution: 0.01, size: 2, type: 'Int16', present: ((_) => true)
     },
     skinTemperature: {
         resolution: 0.01, size: 2, type: 'Int16', present: skinTemperaturePresent,
@@ -124,7 +124,7 @@ function CoreBodyTemperature(args = {}) {
         const coreBodyTemperature = Math.round(
             args.coreBodyTemperature /
                 Fields.coreBodyTemperature.resolution
-        ) ?? Fields.coreBodyTemperature.invalid;
+        );
 
         // construct based on what is present in args
         let flags = args.flags ?? 0b00000000;

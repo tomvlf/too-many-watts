@@ -3,7 +3,6 @@
 import { addDays, date } from './domain.js';
 import { FAMILIES } from './workouts.js';
 
-/** Default number of calendar days in a microcycle projection. */
 export const MICROCYCLE_DAYS = 7;
 /** Existing workout families mapped to presentation roles in microcycle views. */
 export const MICROCYCLE_ROLES = Object.freeze({recovery: 'recovery', endurance: 'endurance', tempo: 'quality',

@@ -33,20 +33,12 @@ function Crypto() {
 // Set up the shared service wiring; exported protocol is not passed into Service's setup sequence.
 function RCS(args = {}) {
 
-    // config
     const onData = args.onData;
 
-    // BluetoothRemoteGATTService{
-    //     device: BluetoothDevice,
-    //     uuid: String,
-    //     isPrimary: Bool,
-    // }
     const gattService = expect(
         args.service, 'RCS needs BluetoothRemoteGATTService!'
     );
-    // end config
 
-    // service
     const crypto = Crypto();
     const raceControllerMeasurementParser = RaceControllerMeasurement({crypto,});
 
@@ -88,7 +80,6 @@ function RCS(args = {}) {
     };
 
     const service = Service({spec, service: gattService,});
-    // end service
 
     return Object.freeze({
         ...service, // RCS will have all the public methods and properties of Service

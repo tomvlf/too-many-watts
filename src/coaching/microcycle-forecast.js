@@ -4,9 +4,7 @@
  * prediction, performance promise or new planning model.
  */
 
-/** Round aggregate values to one decimal place. */
 const round = value => Math.round(value * 10) / 10;
-/** Treat an unknown scheduled load as zero contribution. */
 const loadOf = session => Number.isFinite(session.scheduledLoad) ? session.scheduledLoad : 0;
 
 /**

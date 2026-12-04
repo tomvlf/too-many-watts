@@ -5,8 +5,6 @@
  * activity history.
  */
 
-import { sum } from '../coaching/domain.js';
-
 const DISTANCE_STEPS_KM = [100, 500, 1000, 5000, 10_000, 25_000, 50_000, 100_000];
 const ELEVATION_STEPS_M = [10_000, 50_000, 100_000, 250_000, 500_000];
 const DURATION_STEPS_S = [3600, 36_000, 360_000];

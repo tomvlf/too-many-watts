@@ -8,12 +8,39 @@ tools: ['read', 'search', 'edit', 'execute']
 
 ## Skills
 
-- `feature-implementation`
+- `accessibility`
+- `agent-browser`
+- `analysis-reports`
 - `bug-fixing`
-- `test-generation`
+- `cleanup`
+- `coach-plans`
+- `debug`
+- `design-skill`
+- `device-connectivity`
+- `diagnosing-bugs`
 - `e2e-browser`
-- Domain skills picked per task from `.github/agents/routing.json`: `coach-plans`, `workout-formats`, `fit-activities`, `device-connectivity`, `ride-cockpit`, `analysis-reports`, `intervals-icu`, `storage-backup`, `theming-brand`, `pwa-offline`
-
+- `e2e-testing-patterns`
+- `feature-implementation`
+- `fit-activities`
+- `frontend-design`
+- `impeccable`
+- `intervals-icu`
+- `javascript-testing-patterns`
+- `modern-javascript-patterns`
+- `parcel-bundler`
+- `playwright-best-practices`
+- `playwright-expert`
+- `pwa-offline`
+- `ride-cockpit`
+- `security-and-hardening`
+- `security-review`
+- `storage-backup`
+- `test-generation`
+- `theming-brand`
+- `ui-ux-pro-max`
+- `web-design-guidelines`
+- `web-perf`
+- `workout-formats`
 ## Responsibilities
 
 - Implement UI, ride engine, Coach, storage, Bluetooth/ANT, FIT, workout, PWA, and provider integration changes.

@@ -9,7 +9,7 @@
  * its listeners. Rendering only changes the page, not a saved workout library.
  */
 
-import { print,  xf, equals, exists, empty, first, second, last, toFixed } from '../functions.js';
+import { print,  xf, equals, exists, empty, first, second, toFixed } from '../functions.js';
 import { models, } from '../models/models.js';
 import { db } from '../db.js';
 import { coachingData } from '../coaching/service.js';
@@ -67,13 +67,9 @@ function Duration() {
     function decode(str) {
         return stringToSeconds(str);
     }
-    function valid(decoded) {
-        return decoded > 0;
-    }
     return Object.freeze({
         encode,
         decode,
-        valid,
     });
 }
 
@@ -173,10 +169,6 @@ function Row(args = {}) {
         return uuid();
     }
 
-    function setTime(value) {
-        state.time = fields.time.decode(value);
-    }
-
     function setDuration(value) {
         state.duration = fields.duration.decode(value);
     }
@@ -215,16 +207,8 @@ function Row(args = {}) {
         state.cadence = cadence;
     }
 
-    function getId() {
-        return state.id;
-    }
-
     function getSelect() {
         return state.select;
-    }
-
-    function getTime() {
-        return state.time;
     }
 
     function getDuration() {
@@ -318,7 +302,6 @@ function Row(args = {}) {
         setRamp,
         setSlope,
         setCadence,
-        getId,
         getSelect,
         getDuration,
         getPower,

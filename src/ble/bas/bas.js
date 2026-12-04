@@ -8,7 +8,7 @@
 // Battery Service
 //
 
-import { expect, exists, dataviewToArray, } from '../../functions.js';
+import { expect, exists, } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
 import { batteryLevel as batteryLevelParser } from './battery-level.js';

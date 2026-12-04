@@ -8,7 +8,6 @@ import { sum, round, date } from './domain.js';
 import { progressWorkout } from './workouts.js';
 import { prescribeWorkout } from './library.js';
 
-/** Clone JSON-compatible plans before applying bounded temporary disruptions. */
 const clone = value => JSON.parse(JSON.stringify(value));
 
 /**

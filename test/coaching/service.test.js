@@ -381,6 +381,33 @@ describe('guard rails and replan fallbacks', () => {
         expect(() => new CoachingService(storage)).toThrow(/Invalid coaching history/);
     });
 
+    test('rejects a stored goal with an unknown type or invalid date', () => {
+        const base = {version: VERSION, profile: null, activities: [], snapshots: [],
+            revisions: [], plan: null};
+        const storage = memoryStorage();
+        storage.setItem('too-many-watts-coaching-v1', JSON.stringify(
+            {...base, goal: {...goal, type: 'not-a-goal'}}));
+        expect(() => new CoachingService(storage)).toThrow(/Invalid coaching goal/);
+        storage.setItem('too-many-watts-coaching-v1', JSON.stringify(
+            {...base, goal: {...goal, date: 'not-a-date'}}));
+        expect(() => new CoachingService(storage)).toThrow();
+    });
+
+    test('caps snapshots, activities and revisions at commit on every path', async () => {
+        const {service} = await setup();
+        const next = JSON.parse(JSON.stringify(service.data));
+        next.snapshots = Array.from({length: 500}, (_, i) => ({id: `s${i}`}));
+        next.activities = Array.from({length: 2500}, (_, i) => ({id: `a${i}`}));
+        next.revisions = Array.from({length: 80}, (_, i) => ({id: `r${i}`, workouts: [], weeks: []}));
+        await service.commit(next);
+        expect(service.data.snapshots).toHaveLength(400);
+        expect(service.data.activities).toHaveLength(2000);
+        expect(service.data.revisions).toHaveLength(50);
+        // Oldest entries are dropped first.
+        expect(service.data.snapshots[0].id).toBe('s100');
+        expect(service.data.revisions[0].id).toBe('r30');
+    });
+
     test('rejects an incomplete quick-goal preview', async () => {
         const {service} = await setup();
         await expect(service.acceptQuickGoal({source: {planId: null, revision: 0, goalId: 'goal'}}))

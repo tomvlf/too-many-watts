@@ -1,8 +1,8 @@
 # Too Many Watts
 
 **Turn a browser tab into an indoor cycling cockpit.** Too Many Watts runs structured
-workouts, drives a smart trainer, records every ride and plans the weeks ahead — with no
-account, no cloud and no server sitting between you and your trainer.
+workouts, drives a smart trainer, records every ride and plans the weeks ahead. Everything
+runs locally in your browser, so your training data stays on this device.
 
 ![The ride screen during a Chili Pepper session: 127 W against a 126 W target, cadence target 80 rpm, heart rate 163 bpm, and the live position marker on the workout profile](doc/images/screenshots/ride.webp)
 
@@ -14,7 +14,7 @@ account, no cloud and no server sitting between you and your trainer.
 
 ## First ride in three steps
 
-1. **Set your reference.** In *Settings*, enter body mass and cycling FTP — the watts that
+1. **Set your reference.** In *Settings*, enter body mass and cycling FTP: the watts that
    scale every workout target.
 2. **Connect your gear.** Open *Devices* and pick your trainer or sensor. The browser asks
    for permission; no website can connect to your sensors silently.
@@ -44,9 +44,9 @@ recovery, tempo, sweet spot, threshold, VO2 max, sprints and race prep. Import `
 load `.FIT` courses, or build cycling and running sessions in the workout editor.
 
 **A Coach that works around your week.** Give it a goal, a date and the days you can train.
-It lays out the phases, picks the sessions and explains why — then adapts when life, illness
-or a missed ride gets in the way. It is deterministic, rule-based guidance: not a chatbot,
-and not medical advice.
+It lays out the phases, picks the sessions and explains why, then adapts when life, illness
+or a missed ride gets in the way. It is deterministic, rule-based guidance, and it is not
+medical advice.
 
 **Every ride is kept.** Finished sessions become FIT files on your device, alongside weekly
 and monthly totals, fitness/fatigue/form and observed power profiles. Upload to
@@ -58,33 +58,33 @@ and reopens from its cache when you are offline.
 
 ## A look inside
 
-### Overview — what to do today
+### Overview: what to do today
 
 ![Overview page showing today's Coach proposal, the current cycling goal with 84 days remaining, and this week's momentum](doc/images/screenshots/overview.webp)
 
-### Workout library — pick the shape of the effort
+### Workout library: pick the shape of the effort
 
 ![Workout library with 46 sessions, category and duration filters, and a power profile on every card](doc/images/screenshots/library.webp)
 
 Each card carries the category, duration, interval count, cadence prescription and a power
 profile drawn from the session's own targets.
 
-### Coach — goals, the whole plan and adjustments
+### Coach: goals, the whole plan and adjustments
 
 ![Coach page with the plan schedule, today's session review, the training goal card and the coming sessions](doc/images/screenshots/coach.webp)
 
 The Coach page holds the goal, the full plan week by week with a phase timeline, today's
 session, feedback and plan adjustments.
 
-### Calendar — the next session is always visible
+### Calendar: the next session is always visible
 
 ![Training calendar for January with planned Coach sessions on each training day](doc/images/screenshots/calendar.webp)
 
-### Activities — the work you actually did
+### Activities: the work you actually did
 
 ![Activities page with weekly and monthly totals, fitness/fatigue/form, and recorded rides with power profiles](doc/images/screenshots/activities.webp)
 
-### Settings — profile, integrations and backups
+### Settings: profile, integrations and backups
 
 ![Settings page with the rider profile, Intervals.icu connection, local backup and storage status](doc/images/screenshots/settings.webp)
 
@@ -101,7 +101,7 @@ and ride metrics that stay on screen. Open the HTTPS address in Chrome on Androi
   </tr>
 </table>
 
-## Coach, without the black box
+## The Coach, explained
 
 The Coach is a local rules engine, so you can always ask what it is thinking:
 
@@ -114,16 +114,17 @@ The Coach is a local rules engine, so you can always ask what it is thinking:
   ad-hoc session without changing the plan.
 - **Explanations you can check.** "Why this workout?" is shown on the ride screen and stored
   with the activity, together with the plan's current phase and objectives.
-- **Honest adaptation.** Missed sessions are reviewed rather than silently stacked onto
-  later days, and upcoming training can be made easier without being made up elsewhere.
+- **Honest adaptation.** Missed sessions are reviewed, not silently stacked onto later
+  days, and upcoming training can be made easier without being made up elsewhere.
 - **Stated limits.** It needs your FTP and, ideally, some history. With little evidence it
   stays conservative and says so. Running plans provide pace guidance, executable run workouts,
   local plan exports and treadmill-aware FIT recording; they do not issue trainer ERG commands.
 
 ## Your data stays in your browser
 
-There is no Too Many Watts login, no account server and no analytics pipeline. Workouts,
-recordings, plans and settings live in this browser's storage on this device.
+Workouts, recordings, plans and settings live in this browser's storage on this device.
+The app itself sends nothing anywhere, except the optional Intervals.icu upload described
+below.
 
 - **Backups are yours to keep.** *Settings → Local backup* downloads one JSON file with your
   coaching history, plans, workouts, recent FIT recordings, settings and calendar. It does
@@ -133,16 +134,16 @@ recordings, plans and settings live in this browser's storage on this device.
 - **Intervals.icu is optional.** Your personal API key is stored in this browser and sent
   only to `https://intervals.icu`; anyone with access to this browser profile can use it.
   Disconnecting keeps imported history. See the [Intervals.icu guide](doc/intervals-guide.md).
-- **Nothing is silently invented.** Missing sensor or provider readings show as `--`, never
-  as zero, and incomplete totals are labelled as known values.
+- **Missing data stays missing.** Sensor or provider readings that are not available show
+  as `--`, never as zero, and incomplete totals are labelled as known values.
 
 ## Connect your equipment
 
 Too Many Watts speaks the protocols indoor bikes and sensors already use:
 
-- **FTMS** over Bluetooth — trainers, indoor bikes and controllable resistance
-- **FE-C** over Bluetooth — FE-C trainers
-- **Wahoo WCPS** — vendor-specific control for Wahoo trainers
+- **FTMS** over Bluetooth: trainers, indoor bikes and controllable resistance
+- **FE-C** over Bluetooth: FE-C trainers
+- **Wahoo WCPS**: vendor-specific control for Wahoo trainers
 - **ANT+ FE-C** over a compatible USB ANT+ adapter
 - Heart-rate, speed/cadence and Moxy muscle-oxygen sensors
 
@@ -156,8 +157,9 @@ trainer needs, and the web version is not supported on iOS. On Linux you may nee
 
 ## Run your own copy
 
-Host it once and riders only need the address: there is no backend, database or
-authentication to operate. Node.js 22.18.0 or newer with npm is enough to develop locally.
+Host it once and riders only need the address. The app ships as static files, so there is
+no backend, database or login to operate. Node.js 22.18.0 or newer with npm is enough to
+develop locally.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund   # install from the lockfile, no install scripts
@@ -170,7 +172,7 @@ npm test         # automated checks
 The pre-push gate runs the full `npm run check` sequence. When Docker is available, it also builds
 the release image locally; Trivy policy scanning remains authoritative in GitHub Actions.
 
-Serve `dist/` over HTTPS (or localhost) — Web Bluetooth requires a secure context. For an
+Serve `dist/` over HTTPS (or localhost). Web Bluetooth requires a secure context. For an
 encrypted development server, `npm run starttls` expects local certificates at
 `dev_cert/cert.pem` and `dev_cert/key.pem`. Storage, hosting and migration details are in
 [browser-only deployment](doc/backend.md); focused test commands are in the
@@ -192,7 +194,7 @@ Build from your checkout instead of the published image:
 docker compose -f compose.yaml -f compose.server.yaml up --build -d
 ```
 
-Public HTTPS hosting with automatic certificates — replace `app.example.com` in the
+Public HTTPS hosting with automatic certificates. Replace `app.example.com` in the
 [Caddyfile](Caddyfile) with a hostname you control:
 
 ```sh
@@ -224,7 +226,8 @@ cosign verify ghcr.io/tomvlf/too-many-watts:latest \
 The build derives a Content Security Policy from the exact HTML it ships, so scripts are
 limited to hashed inline blocks and this origin plus Intervals.icu. Rebuild the policy with
 the app; do not loosen it to silence a browser warning. Other static hosts must configure
-equivalent headers themselves, and offline loading is best-effort rather than a backup.
+equivalent headers themselves, and offline loading is best-effort, so do not rely on it as
+a backup.
 
 ## Documentation
 

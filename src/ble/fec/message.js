@@ -5,7 +5,7 @@
  * incoming decoding currently reads the page without validating that checksum.
  */
 
-import { xor, dataviewToArray } from '../../functions.js';
+import { xor } from '../../functions.js';
 import messages from './messages.js';
 
 // Create the fixed channel-5 message format used by this Bluetooth FE-C connection.
@@ -62,6 +62,9 @@ function AcknowledgedData() {
 
     // Locate the page inside the packet and return its decoded fields plus the page number.
     function decode(dataview) {
+        // A packet too short to hold the page byte decodes to no fields.
+        if(dataview.byteLength < 5) return {};
+
         return order.reduce(function(acc, fieldName) {
             const field = fields[fieldName];
             if(field.type === 'DataPage') {
@@ -79,8 +82,9 @@ function AcknowledgedData() {
         return dataview[`get${type}`](i, architecture);
     }
 
-    // Dispatch the page body at byte 4; unrecognized pages contribute no decoded fields.
+    // Dispatch the page body at byte 4; unrecognized or truncated pages contribute no decoded fields.
     function decodeDataPage(dataview, dataPage) {
+        if(dataview.byteLength < 5) return {};
         return messages[`dataPage${dataPage}`]?.decode(dataview, 4, 12) ?? {};
     }
 

@@ -140,7 +140,7 @@ test('color scheme application also drives root color-scheme and the theme-color
     expect(ui).toMatch(/export function applyColorScheme\(scheme\)/);
     expect(ui).toMatch(/document\.documentElement\.style\.colorScheme = dark \? 'dark' : 'light'/);
     expect(ui).toMatch(/meta\[name="theme-color"\][^;]*setAttribute\('content', dark \? '#071827' : '#f4f7fa'\)/);
-    expect(ui).toMatch(/xf\.sub\('db:colorScheme', applyColorScheme\)/);
+    expect(ui).toMatch(/xf\.sub\(DB_EVENTS\.field\('colorScheme'\), applyColorScheme\)/);
     expect(ui).toMatch(/if\(db\.colorScheme\) applyColorScheme\(db\.colorScheme\)/);
 });
 

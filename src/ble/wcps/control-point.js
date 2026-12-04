@@ -81,11 +81,6 @@ function Grade() {
     const opCode = 0x46; // 70
     const length = 3;
 
-    // Format ????
-    // let norm = UInt16((min(1, max(-1, grade)) + 1.0) * 65535 / 2.0)
-    // int value = (gradient / 100.0 + 1.0) * 32768;
-    // Math.min(1, Math.max(-1, grade) + 1) * 32768
-
     const definitions = {
         grade: {
             resolution: 1,
@@ -205,9 +200,6 @@ function WindSpeed() {
     const opCode = 0x47; // 71
     const length = 3;
 
-    // Format ????
-    // int value = (int)((windSpeed + 32.768) * 1000.0);
-
     const definitions = {
         windSpeed: {
             resolution: 1,
@@ -271,9 +263,6 @@ function WheelCircumference() {
     const opCode = 0x48; // 72
     const length = 3;
 
-    // Format ????
-    // int value = (int)(wheelSize * 10.0);
-
     const definitions = {
         circumference: {
             resolution: 0.1,
@@ -322,11 +311,6 @@ function LoadIntensity() {
     // set Load Intensity
     const opCode = 0x40; // 64
     const length = 3;
-
-    // Format ????
-    // input value is between 0 and 1
-    // let norm = UInt16((1 - resistance) * 16383)
-    // int value = (1.0 - load) * 16383.0;
 
     const definitions = {
         intensity: {
@@ -386,9 +370,6 @@ function LoadLevel() {
     // set Load Level
     const opCode = 0x41; // 65
     const length = 2;
-
-    // Format ????
-    // input value is between 0 and 9
 
     const definitions = {
         level: {
@@ -501,6 +482,9 @@ function Response() {
     function decode(dataview) {
         const raw = dataviewToArray(dataview).slice(dataview.byteOffset);
         const res = {};
+
+        // Status and request each need one byte; a shorter reply decodes to no fields.
+        if(dataview.byteLength < 2) return res;
 
         res.status  = decodeStatus(dataview.getUint8(0, true));
         res.request = decodeRequest(dataview.getUint8(1, true));

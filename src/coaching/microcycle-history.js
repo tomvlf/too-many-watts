@@ -7,7 +7,6 @@ import { microcycleChangeSummary } from './microcycle-summary.js';
 import { microcycleForecast } from './microcycle-forecast.js';
 import { addDays } from './domain.js';
 
-/** Clone JSON-compatible history entries before returning them to callers. */
 const clone = value => JSON.parse(JSON.stringify(value));
 
 /**

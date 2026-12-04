@@ -508,7 +508,7 @@ async function finalizeCandidatesAsync(clusters, {
     return selectCandidatesAsync(candidates, {yieldControl, checkCancelled, onProgress});
 }
 
-export function discoverSegments(activities, {now = new Date()} = {}) {
+export function discoverSegments(activities) {
     const prepared = prepareDiscovery(activities);
     return finalizeCandidates(clustersFromSeeds(addSeeds(prepared)));
 }
@@ -518,7 +518,7 @@ export function discoverSegments(activities, {now = new Date()} = {}) {
  * comparison chunks, so cancellation and progress can be processed before persistence begins.
  */
 export async function discoverSegmentsAsync(activities, {
-    now = new Date(), signal = null, onProgress = () => {},
+    signal = null, onProgress = () => {},
 } = {}) {
     const yieldControl = () => new Promise(resolve => setTimeout(resolve, 0));
     const checkCancelled = () => {

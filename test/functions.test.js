@@ -20,16 +20,11 @@ import {
     last,
     empty,
     map,
-    traverse,
-    getIn,
-    set,
     avg,
     max,
     sum,
 
     // functions
-    compose,
-    pipe,
     repeat,
 
     // async
@@ -40,7 +35,6 @@ import {
     // format
     toBool,
     dataviewToArray,
-    stringToCharCodes,
 
     // bits
     nthBit,
@@ -285,34 +279,6 @@ describe('last element of Collection or String', () => {
     });
 });
 
-describe('traverse nested object', () => {
-
-    function accumulate(acc, k, v, obj) {
-        acc.push(v);
-        return acc;
-    }
-
-    test('empty object', () => {
-        expect(traverse({})).toEqual([]);
-    });
-
-    test('one entry object', () => {
-        expect(traverse({crc: true}, accumulate, [])).toEqual([true]);
-    });
-
-    test('one level object', () => {
-        expect(traverse({activity: true, session: true}, accumulate, [])).toEqual([true, true]);
-    });
-
-    test('many levels', () => {
-        let obj = {data: {file_id: true,
-                          event: {start: true,
-                                  stop: false}},
-                   crc: false};
-        expect(traverse(obj, accumulate, [])).toEqual([true, true, false, false]);
-    });
-});
-
 describe('map', () => {
     const inc = (n) => n + 1;
 
@@ -366,56 +332,6 @@ describe('max', () => {
     test('max of array of objects', () => {
         expect(max([{x: 0}], 'x')).toBe(0);
         expect(max([{x: 0}, {x: 3}, {x: 1},], 'x')).toBe(3);
-    });
-});
-
-describe('getIn', () => {
-    const data = {x: {a: {one: 1, two: 2}, b: {three: 3}}, y: {}};
-
-    test('', () => {
-        expect(getIn(data, 'x')).toStrictEqual({a: {one: 1, two: 2}, b: {three: 3}});
-        expect(getIn(data, 'y')).toStrictEqual({});
-        expect(getIn(data, 'x', 'a')).toStrictEqual({one: 1, two: 2});
-        expect(getIn(data, 'x', 'a', 'one')).toBe(1);
-        expect(getIn(data, 'x', 'a', 'two')).toBe(2);
-        expect(getIn(data, 'x', 'b', 'three')).toBe(3);
-        expect(getIn(data, 'z')).toBe(undefined);
-    });
-});
-
-describe('compose', () => {
-    const inc = (n) => n + 1;
-    const dec = (n) => n - 1;
-    const sqr = (n) => Math.pow(n, 2);
-
-    test('inc . dec = identity', () => {
-        expect(compose(dec, inc)(1)).toBe(1);
-    });
-
-    test('sqr . inc', () => {
-        expect(compose(inc, sqr)(3)).toBe(10);
-    });
-
-    test('inc . sqr', () => {
-        expect(compose(sqr, inc)(3)).toBe(16);
-    });
-});
-
-describe('pipe', () => {
-    const inc = (n) => n + 1;
-    const dec = (n) => n - 1;
-    const sqr = (n) => Math.pow(n, 2);
-
-    test('inc | dec = identity', () => {
-        expect(pipe(dec, inc)(1)).toBe(1);
-    });
-
-    test('sqr . inc', () => {
-        expect(pipe(sqr, inc)(3)).toBe(10);
-    });
-
-    test('inc . sqr', () => {
-        expect(pipe(inc, sqr)(3)).toBe(16);
     });
 });
 
@@ -559,12 +475,6 @@ describe('dataviewToArray', () => {
     });
 });
 
-
-describe('stringToCharCodes', () => {
-    test('string to char codes', () => {
-        expect(stringToCharCodes('Functions')).toStrictEqual([70, 117, 110, 99, 116, 105, 111, 110, 115]);
-    });
-});
 
 describe('xor', () => {
     test('xor', () => {

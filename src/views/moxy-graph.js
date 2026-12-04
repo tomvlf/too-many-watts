@@ -8,8 +8,7 @@
  * joins the page; disconnectedCallback cancels listeners when it leaves.
  */
 
-import { xf, exists, clamp, debounce } from '../functions.js';
-import { translate } from '../utils.js';
+import { xf, clamp } from '../functions.js';
 import { models } from '../models/models.js';
 
 // Holds recent screen coordinates and the latest sensor value for each coloured line.
@@ -70,9 +69,6 @@ class MoxyGraph extends HTMLElement {
             heartRate: '#FE340B',
             power: '#F8C73A',
         };
-        this.stroke = {
-            all: 1,
-        };
         this.handlers = {
             smo2:      (value) => self.smo2.value = value,
             heartRate: (value) => self.heartRate.value = value,
@@ -124,7 +120,6 @@ class MoxyGraph extends HTMLElement {
             this[key].min = value - 1;
             this[key].max = value + 1;
         }
-        // this[key].value = value;
         if(value < this[key].min) {
             this[key].min = value;
         }

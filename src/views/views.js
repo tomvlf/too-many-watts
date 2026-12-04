@@ -28,7 +28,6 @@ import './watch.js';
 import './ant-device-scan.js';
 import './keyboard.js';
 
-// Log a marker once every screen component file has been imported and registered.
 function start() {
     print.log('start views.');
 }

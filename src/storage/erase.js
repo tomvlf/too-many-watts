@@ -39,7 +39,9 @@ async function clearCaches() {
 
 /**
  * Remove all app data. Local and session storage belong to this standalone origin, so both are
- * cleared completely, including the Intervals.icu API key.
+ * cleared completely, including the Intervals.icu API key. Returns the names of any databases
+ * that could not be deleted (for example blocked by another open tab), so the caller can warn
+ * instead of reporting a full erase.
  */
 export async function eraseLocalData() {
     await closeCoachingDatabase();
@@ -52,9 +54,13 @@ export async function eraseLocalData() {
     } catch {
         // Fall back to the known names when enumeration is unavailable.
     }
-    for(const name of names) await deleteDatabase(name);
+    const failed = [];
+    for(const name of names) {
+        if(!await deleteDatabase(name)) failed.push(name);
+    }
     window.localStorage.clear();
     window.sessionStorage.clear();
     heatmapCacheReset();
     await clearCaches();
+    return {failed};
 }

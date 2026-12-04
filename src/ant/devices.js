@@ -14,6 +14,7 @@ import { fec } from './fec.js';
 import { hr } from './hr.js';
 import { Q } from './q.js';
 import { driver } from './driver.js';
+import { ANT_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS } from '../state/events.js';
 
 // Translate the app's sensor category into ANT+'s numeric device category.
 function profileToDeviceType(profile) {
@@ -54,11 +55,11 @@ function Device(args = {}) {
         const options = {signal: abortController.signal};
         print.log(`:ant :${profile} :start`);
         xf.sub(`ui:${name}:switch`, onSwitch, options);
-        xf.sub(`ant:search:pair`, onPair, options);
-        xf.sub('ant:search:cancel', onCancelSearch, options);
+        xf.sub(ANT_EVENTS.searchPair, onPair, options);
+        xf.sub(ANT_EVENTS.searchCancel, onCancelSearch, options);
         xf.sub(`ant:driver:${channelNumber}:rx`, onRx, options);
-        xf.sub('ant:driver:error', onDriverError, options);
-        xf.sub('ant:driver:closed', onDriverClosed, options);
+        xf.sub(ANT_EVENTS.driverError, onDriverError, options);
+        xf.sub(ANT_EVENTS.driverClosed, onDriverClosed, options);
     }
 
     function stop() {
@@ -80,8 +81,8 @@ function Device(args = {}) {
             _connected = false;
             _searching = false;
             xf.dispatch(`${name}:disconnected`);
-            xf.dispatch('ant:search:stopped');
-            xf.dispatch('ui:modal:error:open', `ANT+ connection failed: ${error.message}`);
+            xf.dispatch(ANT_EVENTS.searchStopped);
+            xf.dispatch(UI_EVENTS.modalErrorOpen, `ANT+ connection failed: ${error.message}`);
             console.error(`ANT+ ${profile} connection failed:`, error);
         }
     }
@@ -94,7 +95,7 @@ function Device(args = {}) {
             } catch(error) {
                 _connected = false;
                 xf.dispatch(`${name}:disconnected`);
-                xf.dispatch('ui:modal:error:open', `ANT+ pairing failed: ${error.message}`);
+                xf.dispatch(UI_EVENTS.modalErrorOpen, `ANT+ pairing failed: ${error.message}`);
                 console.error(`ANT+ ${profile} pairing failed:`, error);
             }
         }
@@ -109,7 +110,7 @@ function Device(args = {}) {
         } catch(error) {
             console.warn(`Unable to cancel ANT+ ${profile} search:`, error);
         }
-        xf.dispatch('ant:search:stopped');
+        xf.dispatch(ANT_EVENTS.searchStopped);
     }
 
     // Remember the selected sensor's radio address, then configure it without interleaving commands.
@@ -125,7 +126,7 @@ function Device(args = {}) {
             profile, channelNumber, status: 'searching'
         });
 
-        xf.dispatch('ant:search:start');
+        xf.dispatch(ANT_EVENTS.searchStart);
         xf.dispatch(`${name}:connecting`);
         _searching = true;
         print.log(`:channel :${channelNumber} :search `, config);
@@ -170,7 +171,7 @@ function Device(args = {}) {
         await write(message.openChannel.encode(config)); //75
         _connected = true;
         _searching = false;
-        xf.dispatch('ant:search:stopped');
+        xf.dispatch(ANT_EVENTS.searchStopped);
         xf.dispatch(`${name}:connected`);
     }
 
@@ -180,7 +181,7 @@ function Device(args = {}) {
         _connected = false;
         _searching = false;
         xf.dispatch(`${name}:disconnected`);
-        xf.dispatch('ant:search:stopped');
+        xf.dispatch(ANT_EVENTS.searchStopped);
     }
 
     function isConnected() {
@@ -218,7 +219,7 @@ function Device(args = {}) {
             if(!decoded.valid) return;
 
             if(exists(decoded.channelId)) {
-                xf.dispatch('ant:search:found', decoded.channelId);
+                xf.dispatch(ANT_EVENTS.searchFound, decoded.channelId);
             }
             onData(decoded.payload);
         }
@@ -247,14 +248,14 @@ function Device(args = {}) {
         _connected = false;
         _searching = false;
         xf.dispatch(`${name}:disconnected`);
-        xf.dispatch('ant:search:stopped');
+        xf.dispatch(ANT_EVENTS.searchStopped);
     }
 
     // Begin waiting before dispatching bytes, so even an immediate reply can find its command.
     async function write(dataview) {
         print.log(`[${time()}] :ant :tx ${dataviewToArray(dataview)}`);
         const response = q.push(dataview);
-        xf.dispatch('ant:driver:tx', dataview);
+        xf.dispatch(ANT_EVENTS.driverTx, dataview);
         return response;
     }
 
@@ -355,10 +356,10 @@ function Controllable() {
         const options = {signal: abortController.signal};
         device.start();
         print.log(':ant :controllable :start');
-        xf.sub('db:mode', onMode, options);
-        xf.sub('db:powerTarget', onPowerTarget, options);
-        xf.sub('db:resistanceTarget', onResistanceTarget, options);
-        xf.sub('db:slopeTarget', onSlopeTarget, options);
+        xf.sub(DB_EVENTS.field('mode'), onMode, options);
+        xf.sub(DB_EVENTS.field('powerTarget'), onPowerTarget, options);
+        xf.sub(DB_EVENTS.field('resistanceTarget'), onResistanceTarget, options);
+        xf.sub(DB_EVENTS.field('slopeTarget'), onSlopeTarget, options);
     }
 
     function stop() {
@@ -390,7 +391,7 @@ function Controllable() {
         try {
             await driver.runExclusive(() => setTarget(value));
         } catch(error) {
-            xf.dispatch('ui:modal:error:open', `ANT+ control failed: ${error.message}`);
+            xf.dispatch(UI_EVENTS.modalErrorOpen, `ANT+ control failed: ${error.message}`);
             console.error('ANT+ control command failed:', error);
         }
     }
@@ -418,15 +419,15 @@ function Controllable() {
         const data = existance(fec.decode(payload), {});
 
         if(exists(data.power)) {
-            xf.dispatch('power', data.power);
+            xf.dispatch(MODEL_EVENTS.power, data.power);
         }
 
         if(exists(data.cadence)) {
-            xf.dispatch('cadence', data.cadence);
+            xf.dispatch(MODEL_EVENTS.cadence, data.cadence);
         }
 
         if(exists(data.speed)) {
-            xf.dispatch('speed', data.speed);
+            xf.dispatch(MODEL_EVENTS.speed, data.speed);
         }
     }
 
@@ -466,7 +467,7 @@ function Hrm() {
         const data = existance(hr.decode(payload), {});
 
         if(exists(data.heartRate)) {
-            xf.dispatch('heartRate', data.heartRate);
+            xf.dispatch(MODEL_EVENTS.heartRate, data.heartRate);
         };
     }
 

@@ -22,7 +22,6 @@ import { userData } from '../userData.js';
 // Extend Service's setup/start/stop lifecycle with Wahoo load controls and reply sequencing.
 function WCPS(args = {}) {
 
-    // config
     const onData = args.onData;
     const txRate = 1000;
 
@@ -34,15 +33,11 @@ function WCPS(args = {}) {
     const gattService = expect(
         args.service, 'WCPS needs BluetoothRemoteGATTService!'
     );
-    // end config
 
-    // private state
     let controlMode = ControlMode.sim;
     let q = [];
     let msgSeqLock = false;
-    // end private state
 
-    // service
     // After simulation mode is accepted, send the waiting grade; retry mode setup on rejection.
     // Other replies release the ordinary busy flag.
     function onControlResponse(msg) {
@@ -95,9 +90,7 @@ function WCPS(args = {}) {
     };
 
     const service = Service({spec, protocol, service: gattService,});
-    // end service
 
-    // methods
 
     // Apply percent grade, entering simulation mode first if needed. Busy updates are ignored.
     function setSimulation(parameters = {}) {
@@ -183,7 +176,6 @@ function WCPS(args = {}) {
 
         return res;
     }
-    // end methods
 
     return Object.freeze({
         ...service, // WCPS will have all the public methods and properties of Service

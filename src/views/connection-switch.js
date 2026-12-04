@@ -11,6 +11,7 @@
 import { xf, equals, exists, existance, } from '../functions.js';
 import { models } from '../models/models.js';
 import { html, insertHTML } from '../html.js';
+import { ANT_EVENTS, UI_EVENTS } from '../state/events.js';
 
 /**
  * A reusable connect/disconnect control; its for attribute names the device topic.
@@ -51,18 +52,6 @@ class ConnectionSwitch extends HTMLElement {
     }
     disconnectedCallback() {
         this.abortController.abort();
-    }
-    defaultOnClass() {
-        return ;
-    }
-    defaultOffClass() {
-        return ;
-    }
-    defaultLoadingClass() {
-        return ;
-    }
-    defaultIndicatorClass() {
-        return ;
     }
     onEffect(e) {
         xf.dispatch(`ui:${this.for}:switch`);
@@ -209,9 +198,9 @@ class ANTDeviceRequest extends HTMLElement {
         this.$cancelBtn = this.querySelector(this.cancelSelector);
         this.$pairBtn   = this.querySelector(this.pairSelector);
 
-        xf.sub(`ant:search:start`,  this.onStart.bind(this), this.signal);
-        xf.sub(`ant:search:cancel`, this.onCancel.bind(this), this.signal);
-        xf.sub(`ant:search:found`,  this.onFound.bind(this), this.signal);
+        xf.sub(ANT_EVENTS.searchStart,  this.onStart.bind(this), this.signal);
+        xf.sub(ANT_EVENTS.searchCancel, this.onCancel.bind(this), this.signal);
+        xf.sub(ANT_EVENTS.searchFound,  this.onFound.bind(this), this.signal);
 
         this.$list.addEventListener(`pointerup`, this.onSelectAction.bind(this), this.signal);
         this.$cancelBtn.addEventListener(`pointerup`, this.onCancelAction.bind(this), this.signal);
@@ -226,15 +215,8 @@ class ANTDeviceRequest extends HTMLElement {
     onCancel() {
         this.close();
     }
-    onPair() {
-        this.pair();
-        this.close();
-    }
     onFound(channelId) {
         this.add(channelId);
-    }
-    onLost(device) {
-        this.remove(device);
     }
     // Resolve a tap on any child to its device row, then remember the full device ID.
     onSelectAction(e) {
@@ -250,7 +232,7 @@ class ANTDeviceRequest extends HTMLElement {
         this.select(parseInt(el.id));
     }
     onCancelAction() {
-        xf.dispatch(`ant:search:cancel`);
+        xf.dispatch(ANT_EVENTS.searchCancel);
     }
     onPairAction() {
         this.pair();
@@ -272,14 +254,14 @@ class ANTDeviceRequest extends HTMLElement {
     // Require a selection, close/reset the chooser, then hand the saved ID to pairing.
     pair() {
         if(!this.selected) {
-            xf.dispatch('ui:modal:error:open', 'Select an ANT+ device before pairing.');
+            xf.dispatch(UI_EVENTS.modalErrorOpen, 'Select an ANT+ device before pairing.');
             return;
         }
         const selected = this.selected;
         this.status = 'pairing';
         this.close();
-        xf.dispatch('ant:search:stopped');
-        xf.dispatch('ant:search:pair', selected);
+        xf.dispatch(ANT_EVENTS.searchStopped);
+        xf.dispatch(ANT_EVENTS.searchPair, selected);
     }
     // Display the search result's device number and type in a selectable row.
     deviceItemTemplate(args = { deviceNumber: '--', deviceType: '--'}) {

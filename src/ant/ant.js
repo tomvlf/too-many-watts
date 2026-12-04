@@ -8,6 +8,7 @@
 import { xf } from '../functions.js';
 import { Controllable, Hrm } from './devices.js';
 import { driver } from './driver.js';
+import { APP_EVENTS } from '../state/events.js';
 
 const devices = [Controllable(), Hrm()];
 let started = false;
@@ -28,5 +29,5 @@ async function stop() {
     await driver.stop();
 }
 
-xf.sub('app:start', start);
-xf.sub('app:stop', stop);
+xf.sub(APP_EVENTS.start, start);
+xf.sub(APP_EVENTS.stop, stop);

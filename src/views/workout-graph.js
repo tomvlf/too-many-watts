@@ -14,6 +14,7 @@ import { formatTime, translate } from '../utils.js';
 import { models } from '../models/models.js';
 import { g } from './graph.js';
 import { html, setHTML } from '../html.js';
+import { DB_EVENTS } from '../state/events.js';
 
 
 
@@ -148,18 +149,17 @@ class WorkoutGraph extends HTMLElement {
         };
 
 
-        xf.sub(`db:workout`, this.onWorkout.bind(this), this.signal);
-        xf.sub(`db:ftp`, this.onFTP.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('workout'), this.onWorkout.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('ftp'), this.onFTP.bind(this), this.signal);
 
-        xf.sub('db:intervalIndex', this.onIntervalIndex.bind(this), this.signal);
-        xf.sub('db:distance', this.onDistance.bind(this), this.signal);
-        xf.sub('db:page', this.onPage.bind(this), this.signal);
-        xf.sub('db:lapTime', this.onLapTime.bind(this), this.signal);
-        xf.sub('db:workoutStatus', this.onWorkoutStatus.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('intervalIndex'), this.onIntervalIndex.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('distance'), this.onDistance.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('page'), this.onPage.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('lapTime'), this.onLapTime.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('workoutStatus'), this.onWorkoutStatus.bind(this), this.signal);
 
         this.addEventListener('mouseover', this.onHover.bind(this), this.signal);
         this.addEventListener('mouseout', this.onMouseOut.bind(this), this.signal);
-        // window.addEventListener('resize', this.debounced.onWindowResize.bind(this), this.signal);
         window.addEventListener('resize', this.onWindowResize.bind(this), this.signal);
     }
     disconnectedCallback() {
@@ -222,7 +222,7 @@ class WorkoutGraph extends HTMLElement {
     }
     // Choose time-based bars or a distance-based route from the workout's available data.
     onWorkout(value) {
-        this.workout = value; // this.workout = Object.assign({}, value);
+        this.workout = value;
 
         if(exists(value.intervals)) {
             this.type = 'workout';
@@ -341,11 +341,6 @@ function Segment(points, prop) {
     }, {min: 0, max: 0, start: 0, end: 0,});
 }
 
-// Express a value as a percentage of its chosen maximum.
-function scale(value, max = 100) {
-    return 100 * (value/max);
-}
-
 /**
  * Return a route's elevation picture from distance/elevation points.
  * Full points define the bounds; simplified points draw fewer slope-coloured
@@ -363,8 +358,6 @@ function courseToGraph(course, viewPort) {
     const altitudeScale = yScale * ((flatness < 100) ? 0.2 : 0.7);
 
     const viewBox = { width: distanceTotal, height: yMax, };
-
-    // console.table({distanceTotal, yMax, aspectRatio, yScale, flatness, altitudeScale, altitudeSpec});
 
     const track = course.pointsSimplified.map((p, i, xs) => {
         const color = g.slopeToColor(p.slope);

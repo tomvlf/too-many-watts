@@ -5,6 +5,7 @@
  */
 import { xf } from '../functions.js';
 import intervals from './intervals.js';
+import { MODEL_EVENTS } from '../state/events.js';
 
 /**
  * Return the shared integration and lifecycle hooks. start announces its saved connection status;
@@ -14,7 +15,7 @@ export default function API() {
     return Object.freeze({
         intervals,
         start() {
-            xf.dispatch('services', {intervals: intervals.status().connected});
+            xf.dispatch(MODEL_EVENTS.services, {intervals: intervals.status().connected});
         },
         stop() {},
     });

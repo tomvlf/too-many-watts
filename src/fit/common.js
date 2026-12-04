@@ -19,7 +19,6 @@ const RecordType = {
     crc:        'crc',
 };
 
-// Base Type To DataView accessor method
 const uint8   = [0, 2, 7, 10, 13, 'enum', 'uint8', 'string', 'byte'];
 const uint16  = [132, 139, 'uint16', 'uint16z'];
 const uint32  = [134, 140, 'uint32', 'uint32z'];
@@ -48,7 +47,6 @@ function typeToAccessor(basetype, method = 'set') {
 
     return `${method}Uint8`;
 }
-// END Base Type To DataView accessor method
 
 // Read at byte position i using either a FIT type or an explicit DataView type name.
 function getView(type, dataview, i = 0, architecture = true, useBaseType = true) {
@@ -160,10 +158,12 @@ function FitTimestamp() {
 
 // Scale ordinary numeric fields while preserving an explicitly supplied "invalid/missing" marker.
 function FitNumber() {
-    // Store (measurement + offset) × scale; absent measurements become zero.
+    // Store (measurement + offset) × scale; a missing measurement keeps the field's
+    // invalid marker instead of being fabricated as zero.
     function apply(scale, offset, value, invalid) {
+        if(value == null) return invalid;
         if(invalid !== undefined && value === invalid) return value;
-        return ((value ?? 0) * (scale ?? 1)) + ((offset ?? 0) * (scale ?? 1));
+        return (value * (scale ?? 1)) + ((offset ?? 0) * (scale ?? 1));
     }
 
     // Reverse scaling into the measurement's unit, leaving the missing-data marker untouched.

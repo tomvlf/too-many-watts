@@ -57,6 +57,9 @@ function SensorData(args = {}) {
     //
     // Apply tenths-of-percent and hundredths-of-g/dl scaling while retaining the sample counter/time flag.
     function decode(dataview) {
+        // The page is a fixed nine bytes; a shorter packet yields no reading rather than a RangeError.
+        if(dataview.byteLength < 9) return {};
+
         const sensorCount                 = dataview.getUint16(0, true);
         const currentSaturatedHemoglobin  = spec.decodeField(
             'currentSaturatedHemoglobin',

@@ -11,7 +11,7 @@
 // 4.16 Fitness Machine Control Point (characteristic)
 //
 
-import { Spec, hex, dataviewToArray, print, } from '../../functions.js';
+import { Spec, hex, print, } from '../../functions.js';
 
 /**
  * Road simulation settings: wind in m/s, grade in percent, rolling resistance
@@ -310,7 +310,6 @@ function Response() {
         const requestCode = dataview.getUint8(1, true) ?? 0xFF;
         const resultCode  = dataview.getUint8(2, true) ?? 0xFF;
 
-        // const raw = dataviewToArray(dataview).slice(dataview.byteOffset);
         const request = requests[hex(requestCode)]?.definition ?? '';
         const result = results[hex(resultCode)]?.msg ?? '';
 

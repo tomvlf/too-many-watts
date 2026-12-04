@@ -12,7 +12,7 @@
  *   L54     const devices - friendly labels for controllable devices
  *   L59     const stepSignature - power/cadence/slope key used to compare steps
  *   L66     function workoutBlocks - flat steps collapsed into ramp/repeat display blocks
- *   L132    export async function launchPlatform - platform shell, navigation and route bootstrap entry point
+ *   L160    export async function launchPlatform - platform shell, navigation and route bootstrap entry point
  */
 
 import { xf } from '../functions.js';
@@ -46,7 +46,7 @@ import { ridePowerZone, rideTimeline, ridePosition, rideProfile, runTimeline, ru
 import { mountVersions, versionMarkup } from './version.js';
 import { requestPersistentStorage, storageStatus } from '../storage/persist.js';
 import { routes, mobileTabs, moreRoutes, openOnMobile, parsePlatformRoute } from './router.js';
-import { APP_EVENTS, COACH_EVENTS, ACTIVITY_EVENTS, UI_EVENTS } from '../state/events.js';
+import { ACTION_EVENTS, ACTIVITY_EVENTS, APP_EVENTS, COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from '../state/events.js';
 /**
  * Draw the small line icons used in navigation, settings and cards. `icon` wraps path data in a
  * shared svg shell; `dot` adds the round marks some icons are built from.
@@ -166,7 +166,7 @@ export async function launchPlatform(root) {
      * Apply the stored color scheme to the shell; the selector on the settings page and the
      * startup restore both dispatch db:colorScheme through the engine.
      */
-    xf.sub('db:colorScheme', applyColorScheme);
+    xf.sub(DB_EVENTS.field('colorScheme'), applyColorScheme);
     /**
      * Build either desktop page links or mobile tabs plus the More menu; resizing replaces only
      * this navigation, not the ride engine.
@@ -330,7 +330,7 @@ export async function launchPlatform(root) {
     const refresh = async () => {
         if(coachingService().syncPending) return;
         await coachingService().advance();
-        xf.dispatch('coaching:changed');
+        xf.dispatch(COACH_EVENTS.changed);
     };
     const deviceState = id => sensorStatus[id]?.startsWith('Connected') ? 'connected'
         : sensorStatus[id]?.startsWith('Connecting') ? 'connecting' : 'disconnected';
@@ -1330,7 +1330,7 @@ export async function launchPlatform(root) {
         integrationLoading = true;
         try {
             integration = intervals.status();
-            xf.dispatch('services', {intervals: integration.connected});
+            xf.dispatch(MODEL_EVENTS.services, {intervals: integration.connected});
             if(route === 'settings' && !root.querySelector('#intervals-connect:focus-within')) render();
             if(integration.error || integration.status === 'error') {
                 report(integration.error || 'Intervals.icu sync failed. Retry in Settings > Integrations.', true);
@@ -1368,12 +1368,12 @@ export async function launchPlatform(root) {
                     ? await intervals.resync(coachingService(), resyncOptions, current => {
                         integration = current;
                         if(route === 'settings') render();
-                        xf.dispatch('coaching:changed');
+                        xf.dispatch(COACH_EVENTS.changed);
                     })
                     : await intervals.sync(coachingService(), current => {
                         integration = current;
                         if(route === 'settings') render();
-                        xf.dispatch('coaching:changed');
+                        xf.dispatch(COACH_EVENTS.changed);
                     });
                 integration = providerSync;
                 coachingService().syncPending = false;
@@ -1566,15 +1566,21 @@ export async function launchPlatform(root) {
         document.body.dataset.route = route;
         const showLegacy = ['calendar', 'coach', 'editor'].includes(route);
         legacy.hidden = !showLegacy;
-        setHTML(content, route === 'player' ? player() : route === 'dashboard' ? dashboard(data) : route === 'library' ? renderLibrary(db.workouts, libraryFilters,
-            {page: libraryPage, pageSize: mobile ? 6 : Infinity})
-            : route === 'pace-guide' ? renderRunningPaceGuide(data)
-            : route === 'workout' ? details(data) : route === 'activity' ? activityDetail(data)
-            : route === 'progress' ? progress(data)
-            : route === 'heatmap' ? heatmap(data)
-            : route === 'segments' ? segments(data)
-                    : route === 'settings' ? settings()
-                        : html``);
+        // One renderer per route; unknown routes render nothing.
+        const routeRenderers = {
+            player: () => player(),
+            dashboard: () => dashboard(data),
+            library: () => renderLibrary(db.workouts, libraryFilters,
+                {page: libraryPage, pageSize: mobile ? 6 : Infinity}),
+            'pace-guide': () => renderRunningPaceGuide(data),
+            workout: () => details(data),
+            activity: () => activityDetail(data),
+            progress: () => progress(data),
+            heatmap: () => heatmap(data),
+            segments: () => segments(data),
+            settings: () => settings(),
+        };
+        setHTML(content, (routeRenderers[route] ?? (() => html``))());
         rideDom = undefined;
         stopOverviewStorm();
         if(route === 'dashboard' && content.querySelector('.overview-page')) startOverviewStorm();
@@ -1889,7 +1895,7 @@ export async function launchPlatform(root) {
             void run(async () => {
                 try {
                     await coachingService().setHeartRateZonesAuto(sport, enabled);
-                    xf.dispatch('coaching:changed');
+                    xf.dispatch(COACH_EVENTS.changed);
                     report(enabled
                         ? `Heart-rate zones for ${sport === 'running' ? 'running' : 'cycling'} are calculated from your history again.`
                         : `Heart-rate zones for ${sport === 'running' ? 'running' : 'cycling'} are fixed now and will not be recalculated.`);
@@ -1900,8 +1906,8 @@ export async function launchPlatform(root) {
             });
             return;
         }
-        if(event.target.id === 'ride-mode') xf.dispatch('ui:mode-set', event.target.value);
-        if(event.target.id === 'color-scheme') xf.dispatch('ui:color-scheme', event.target.value);
+        if(event.target.id === 'ride-mode') xf.dispatch(UI_EVENTS.modeSet, event.target.value);
+        if(event.target.id === 'color-scheme') xf.dispatch(UI_EVENTS.colorScheme, event.target.value);
         if(event.target.id === 'maps-interactive' || event.target.id === 'maps-tile-url') {
             xf.dispatch(UI_EVENTS.mapsSettingsSet, {
                 interactive: document.getElementById('maps-interactive')?.checked ?? db.maps?.interactive,
@@ -1944,7 +1950,7 @@ export async function launchPlatform(root) {
                     const workout = models.workout.parse(result, name);
                     await models.workouts.save(workout);
                     db.workouts.push(workout);
-                    xf.dispatch('db:workouts', db);
+                    xf.dispatch(DB_EVENTS.field('workouts'), db);
                 }
                 render();
                 report('Workout files imported.');
@@ -1992,13 +1998,13 @@ export async function launchPlatform(root) {
                 }
                 await coachingService().setHeartRateZones(sport, zones);
                 hrZonesSport = null;
-                xf.dispatch('coaching:changed');
+                xf.dispatch(COACH_EVENTS.changed);
                 render();
                 report(`Heart-rate zones saved for ${sport === 'running' ? 'running' : 'cycling'}.`);
             } else if(form.id === 'profile-form') {
                 if(intervals.status().connected) throw new Error('FTP and body mass are managed by Intervals.icu. Change them there, or disconnect first.');
-                xf.dispatch('ui:ftp-set', Number(values.get('ftp')));
-                xf.dispatch('ui:weight-set', Number(values.get('weight')));
+                xf.dispatch(UI_EVENTS.ftpSet, Number(values.get('ftp')));
+                xf.dispatch(UI_EVENTS.weightSet, Number(values.get('weight')));
                 report('Device profile saved.');
             } else {
                 const apiKey = values.get('apiKey');
@@ -2121,7 +2127,7 @@ export async function launchPlatform(root) {
                         throw new Error(`Activity history could not be deleted; retry. Any local FIT recording has already been removed: ${error.message}`);
                     }
                 }
-                xf.dispatch('coaching:changed');
+                xf.dispatch(COACH_EVENTS.changed);
                 render();
                 report('Activity deleted. External uploads and previous plan decisions were not changed.');
             });
@@ -2320,7 +2326,7 @@ export async function launchPlatform(root) {
         if(action === 'ftp-use-estimate') {
             const watts = Number(event.target.closest('[data-watts]')?.dataset.watts);
             if(Number.isFinite(watts) && watts > 0) {
-                xf.dispatch('ui:ftp-set', Math.round(watts));
+                xf.dispatch(UI_EVENTS.ftpSet, Math.round(watts));
                 report(`FTP set to ${Math.round(watts)} W from the 20-minute estimate.`);
             }
             return;
@@ -2492,7 +2498,7 @@ export async function launchPlatform(root) {
                 await coachingService().acceptQuickGoal(dailyGoalPreview);
                 dailyGoalEditor = false;
                 dailyGoalPreview = null;
-                xf.dispatch('coaching:changed');
+                xf.dispatch(COACH_EVENTS.changed);
                 render();
                 root.querySelector('[data-today-goal-card]')?.focus();
                 report('The goal change was accepted and the plan was revised.');
@@ -2539,7 +2545,7 @@ export async function launchPlatform(root) {
                 const sport = hrZonesSport && SPORTS.includes(hrZonesSport) ? hrZonesSport : sportOf(profile);
                 await coachingService().setHeartRateZones(sport, null);
                 hrZonesSport = null;
-                xf.dispatch('coaching:changed');
+                xf.dispatch(COACH_EVENTS.changed);
                 render();
                 report(`Heart-rate zones for ${sport === 'running' ? 'running' : 'cycling'} are automatic again and were recalculated from your history.`);
                 return;
@@ -2572,10 +2578,10 @@ export async function launchPlatform(root) {
                 // An ad-hoc session is not a planned session: record it as unplanned.
                 workout.coachingWorkoutId = null;
                 workout.trainNow = result.workout.trainNow;
-                xf.dispatch('workout', workout);
+                xf.dispatch(MODEL_EVENTS.workout, workout);
                 window.location.hash = '/player';
-                xf.dispatch('ui:watchStart');
-                xf.dispatch('ui:workoutStart');
+                xf.dispatch(WATCH_EVENTS.start);
+                xf.dispatch(WATCH_EVENTS.workoutStart);
                 return;
             }
             if(action === 'start-workout') {
@@ -2593,23 +2599,23 @@ export async function launchPlatform(root) {
                         : startBlocker(data, planned);
                     if(blocked) throw new Error(blocked);
                     const previous = db.workout;
-                    xf.dispatch('ui:coaching:select', workout);
+                    xf.dispatch(UI_EVENTS.coachingSelect, workout);
                     // The engine reports its own rejection through coaching:error; never start the previous workout instead.
                     if(db.workout === previous || db.workout?.coachingWorkoutId !== workout.coachingWorkoutId) return;
-                } else xf.dispatch('workout', workout);
+                } else xf.dispatch(MODEL_EVENTS.workout, workout);
                 window.location.hash = '/player';
-                xf.dispatch('ui:watchStart');
-                xf.dispatch('ui:workoutStart');
+                xf.dispatch(WATCH_EVENTS.start);
+                xf.dispatch(WATCH_EVENTS.workoutStart);
             } else if(action === 'recover-download') {
                 const record = engineModels.activity.pendingRecording;
                 const {fileHandler} = await import('../file.js');
                 fileHandler.download()(record.blob, engineModels.activity.fileName(record.summary.timestamp),
                     'application/octet-stream');
-            } else if(action === 'recover-save') xf.dispatch('ui:activity:retry-save');
-            else if(action === 'ride-skip') xf.dispatch('ui:watchLap');
+            } else if(action === 'recover-save') xf.dispatch(UI_EVENTS.activityRetrySave);
+            else if(action === 'ride-skip') xf.dispatch(UI_EVENTS.watchLap);
             else if(action === 'ride-finish') {
-                if(db.watchStatus === 'started') xf.dispatch('ui:watchPause');
-                xf.dispatch('ui:watchStop');
+                if(db.watchStatus === 'started') xf.dispatch(UI_EVENTS.watchPause);
+                xf.dispatch(WATCH_EVENTS.stop);
             } else if(action === 'target-up' || action === 'target-down') {
                 if(isRunWorkout(db.workout)) return;
                 const target = db.mode === 'erg' ? 'power' : db.mode === 'resistance' ? 'resistance' : 'slope';
@@ -2645,7 +2651,11 @@ export async function launchPlatform(root) {
                 const confirmation = window.prompt('This erases all Too Many Watts data on this device, including any saved Intervals.icu key. Type DELETE to continue.');
                 if(confirmation !== 'DELETE') return;
                 const {eraseLocalData} = await import('../storage/erase.js');
-                await eraseLocalData();
+                const {failed} = await eraseLocalData();
+                if(failed.length) {
+                    report(`Some data could not be erased because another tab holds it open (${failed.join(', ')}). Close the other tabs and delete again.`, true);
+                    return;
+                }
                 window.location.replace('/');
                 return;
             } else if(action === 'reload') window.location.reload();
@@ -2679,7 +2689,7 @@ export async function launchPlatform(root) {
                     const selection = id === 'controllable' ? {control: source, power: source, cadence: source, speed: source}
                         : id === 'powerMeter' ? {power: source}
                             : id === 'speedCadenceSensor' ? {cadence: source, speed: source} : {heartRate: source};
-                    xf.dispatch('sources', selection);
+                    xf.dispatch(MODEL_EVENTS.sources, selection);
                 }
                 if(label !== 'Connecting...') requestedDevices.delete(id);
                 queueMicrotask(updateRide);
@@ -2698,11 +2708,11 @@ export async function launchPlatform(root) {
             });
         }
     });
-    xf.sub('db:page', page => {
+    xf.sub(DB_EVENTS.field('page'), page => {
         if(!ready) return;
         if(page === 'home' && route !== 'player') window.location.hash = '/player';
     });
-    xf.sub('coaching:error', error => { coachingError = error; report(error, true); });
+    xf.sub(COACH_EVENTS.error, error => { coachingError = error; report(error, true); });
     /**
      * Discard older asynchronous state-calculation results when a newer coaching update arrives,
      * and avoid rebuilding active ride/settings/Coach forms unnecessarily.
@@ -2744,8 +2754,8 @@ export async function launchPlatform(root) {
         if(route !== 'player') window.location.hash = '/player';
         else updateRide();
     });
-    xf.sub('action:planned', () => { if(ready && route === 'dashboard') render(); });
-    xf.sub('db:workouts', () => { if(ready && route === 'library') render(); });
+    xf.sub(ACTION_EVENTS.planned, () => { if(ready && route === 'dashboard') render(); });
+    xf.sub(DB_EVENTS.field('workouts'), () => { if(ready && route === 'library') render(); });
     for(const key of ['elapsed', 'lapTime', 'power1s', 'powerTarget', 'cadence', 'cadenceTarget', 'heartRate', 'watchStatus', 'speed',
         'workoutStatus', 'intervalIndex', 'stepIndex', 'workoutTextEvent', 'mode', 'resistanceTarget', 'slopeTarget', 'sources']) xf.sub(`db:${key}`, updateRide);
     for(const key of ['elapsed', 'watchStatus', 'workout']) xf.sub(`db:${key}`, updateRideBanner);
@@ -2760,7 +2770,7 @@ export async function launchPlatform(root) {
         catch(error) { profileSyncError = error.message; report(error.message, true); }
         legacy.querySelectorAll('[effect="ftp-set"], [effect="weight-set"]').forEach(control => { control.disabled = locked; });
     };
-    xf.sub('services', updateProfileLock);
+    xf.sub(MODEL_EVENTS.services, updateProfileLock);
     window.addEventListener('storage', () => {
         updateProfileLock();
         if(ready && route === 'settings') void loadIntegration();

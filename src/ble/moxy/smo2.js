@@ -16,20 +16,12 @@ import { sensorData as smo2MeasurementParser } from './moxy.js';
 // Use Service's shared setup/start/stop methods for the discovered Moxy measurement channel.
 function SMO2(args = {}) {
 
-    // config
     const onData = args.onData;
 
-    // BluetoothRemoteGATTService{
-    //     device: BluetoothDevice,
-    //     uuid: String,
-    //     isPrimary: Bool,
-    // }
     const gattService = expect(
         args.service, 'SMO2 needs BluetoothRemoteGATTService!'
     );
-    // end config
 
-    // service
     const spec = {
         measurement: {
             uuid: uuids.smo2SensorData,
@@ -38,7 +30,6 @@ function SMO2(args = {}) {
     };
 
     const service = Service({spec, service: gattService,});
-    // end service
 
     return Object.freeze({
         ...service, // SMO2 will have all the public methods and properties of Service

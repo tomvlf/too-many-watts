@@ -231,11 +231,9 @@ the first console message: some tests deliberately provoke and check errors.
 real Parcel build in a temporary directory and checks its embedded version
 label. It cleans up that directory and does not publish the app.
 
-Some older files are explicit placeholders or skipped scenarios, including
-[timer.test.js](../test/watch/timer.test.js),
-[watch.test.js](../test/watch/watch.test.js) and
-[workouts.test.js](../test/workouts/workouts.test.js). A placeholder assertion
-or a skipped test is not coverage of the named feature.
+Some older files contain explicit skipped scenarios, such as
+[watch.test.js](../test/watch/watch.test.js). A skipped test is not coverage
+of the named feature.
 
 Automated tests use simulated pages, storage and device/provider responses.
 They do not prove live Bluetooth support, real-device compatibility, every

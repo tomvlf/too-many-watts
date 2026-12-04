@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
+
 import { extname, resolve, dirname, sep } from 'node:path';
 
 const ignoredDirectories = new Set(['.git', '.parcel-cache', 'node_modules', 'dist', 'coverage', 'test-results', 'playwright-report']);
@@ -16,15 +17,28 @@ function filesUnder(directory) {
     });
 }
 
+// Drop fenced code blocks before scanning: examples inside fences are illustrative
+// (selectors, sample file names, regex literals), not links to repo files.
+function stripCodeFences(text) {
+    const out = [];
+    let fenced = false;
+    for(const line of text.split('\n')) {
+        if(line.startsWith('```') || line.startsWith('~~~')) { fenced = !fenced; continue; }
+        if(!fenced) out.push(line);
+    }
+    return out.join('\n');
+}
+
 function targetsFrom(text) {
     const targets = [];
-    for(const match of text.matchAll(/(?:\[[^\]]*\]\(([^)]+)\)|(?:href|src)=["']([^"']+)["'])/g)) {
+    for(const match of stripCodeFences(text).matchAll(/(?:\[[^\]]*\]\(([^)]+)\)|(?:href|src)=["']([^"']+)["'])/g)) {
         targets.push(match[1] || match[2]);
     }
     return targets.map(target => target.trim());
 }
 
 const failures = [];
+
 for(const file of filesUnder(process.cwd())) {
     const text = readFileSync(file, 'utf8');
     for(const target of targetsFrom(text, file)) {

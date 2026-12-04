@@ -80,14 +80,12 @@ function LocalActivity(args = {}) {
         // fallbacks
         if(empty(events)) {
             if(records.length > 1) {
-                // if no events are recorded fallback to first and last record
                 return type.timestamp.elapsed(
                     // TODO: handle record is not guaranteed to be a Record
                     findFirstRecord(records)?.timestamp,
                     findLastRecord(records)?.timestamp
                 );
             } else {
-                // if no events are recorded and no more than one record return 0
                 console.warn(`fit: calcTotalTimerTime: 'not enough records'`);
                 return 0;
             }
@@ -131,22 +129,6 @@ function LocalActivity(args = {}) {
 
 
 
-    // {
-    //     timestamp: Int,
-    //     start_time: Int,
-    //     totalElapsedTime: Int,
-    //     avgPower: Int,
-    //     maxPower: Int,
-    //     avgCadence: Double,
-    //     avgHeartRate: Double,
-    //     saturated_hemoglobin_percent: Double,
-    //     total_hemoglobin_conc: Double,
-    //     core_temperature: Double,
-    //     skin_temperature: Double
-    // },
-    // [{ timestamp: Int, type: EventType, }]
-    // ->
-    // Int
     // Subtract pauses that begin inside this lap, clipping their end to the lap boundary.
     // Bound the pause deduction so the resulting riding time cannot be negative.
     function calcLapTotalTimerTime(lap, events) {
@@ -181,29 +163,11 @@ function LocalActivity(args = {}) {
     }
 
 
-    // {
-    //     timestamp: Int,
-    //     start_time: Int,
-    //     totalElapsedTime: Int,
-    //     avgPower: Int,
-    //     maxPower: Int,
-    //     avgCadence: Double,
-    //     avgHeartRate: Double,
-    //     saturated_hemoglobin_percent: Double,
-    //     total_hemoglobin_conc: Double,
-    //     core_temperature: Double,
-    //     skin_temperature: Double
-    // },
-    // ->
-    // Int
     // Whole seconds from this lap's start to finish, including any pauses.
     function calcLapTotalElapsedTime(lap) {
         return type.timestamp.elapsed(lap.start_time, lap.timestamp);
     }
 
-    // {records: [Record], total_timer_time: Int}
-    // ->
-    // Stats
     // Average timestamped samples equally, collect maxima and take the last distance.
     // total_calories uses the existing estimate average watts × riding seconds / 1000.
     function calcStats(args = {}) {
@@ -251,17 +215,6 @@ function LocalActivity(args = {}) {
         return stats;
     }
 
-    // Mutate diagnostic copies so selected millisecond timestamps print as readable dates.
-    function timestampToDate(x) {
-        const timeKeys = ['time_created', 'start_time', 'timestamp'];
-        for(let timeKey of timeKeys) {
-            if(x[timeKey]) {
-                x[timeKey] = new Date(x[timeKey]);
-            }
-        }
-        return x;
-    }
-
     function toFITjs(args = {}) {
         const records = args.records ?? [];
         const laps = args.laps ?? [];
@@ -277,7 +230,6 @@ function LocalActivity(args = {}) {
         const total_timer_time = calcTotalTimerTime({records, events});
         const stats = calcStats({records, total_timer_time});
 
-        // structure: FITjs
         const structure = [
             // file header
             FileHeader(),
@@ -383,8 +335,6 @@ function LocalActivity(args = {}) {
         return structure;
     }
 
-    // {records: [{<field>: Any}], laps: [{<field>: Any}]}
-    // -> Dataview
     // Build the activity record list and return its binary DataView, ready for the file/download layer.
     function encode(args = {}) {
         const fitjs = toFITjs(args);
@@ -397,7 +347,6 @@ function LocalActivity(args = {}) {
     });
 }
 
-// Special Data Messages
 // Use the shared file-header defaults; the completed record list supplies its data size later.
 function FileHeader() {
     return fileHeader.toFITjs();
@@ -479,7 +428,6 @@ function Session(args = {}) {
         threshold_power:    args.threshold_power,
     };
 }
-// END Special Data Messages
 
 const localActivity = LocalActivity();
 

@@ -6,7 +6,7 @@
  */
 
 import { html, setHTML } from '../html.js';
-import { addDays, sum } from '../coaching/domain.js';
+import { sum } from '../coaching/domain.js';
 import { card, link, stat } from './markup.js';
 import { number, time, today } from './format.js';
 import { getAllActivityData, decodeActivityData } from '../storage/activity-data.js';

@@ -101,7 +101,6 @@ function binnedCurve(power, heartRate, bins) {
     return points;
 }
 
-/** Best (highest) sliding-window average of a one-second heart-rate stream. */
 function bestWindowAverage(stream, windowSeconds) {
     if(stream.length < windowSeconds) return null;
     let total = 0;

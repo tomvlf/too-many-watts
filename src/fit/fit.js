@@ -35,7 +35,6 @@ function FIT(args = {}) {
         fitRecord,
         FITjs,
 
-        // remove those from the general library
         localActivity,
         localCourse,
     };

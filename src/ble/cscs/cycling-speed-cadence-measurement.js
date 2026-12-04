@@ -9,7 +9,6 @@
 // Cycling Speed and Cadence Measurement Characteristic
 //
 
-import { toFixed } from '../../functions.js';
 import { RevsOverTime, RateAdjuster } from './revs-over-time.js';
 
 // Presence checks determine which fields occupy space in this particular message.

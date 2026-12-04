@@ -8,7 +8,7 @@
  * The cache is derived data, excluded from backups, and cleared with the rest of the local data.
  */
 import { accountStorage } from './account.js';
-import { getAllActivityData, decodeActivityData } from './activity-data.js';
+import { getAllActivityDataChecked, decodeActivityData } from './activity-data-codec.js';
 
 export const HEATMAP_CACHE_KEY = 'route-heatmap-cache';
 const CACHE_VERSION = 1;
@@ -69,7 +69,8 @@ function schedulePersist() {
 /** Rebuild the cache from the activity-data store, decoding signatures only. */
 async function buildFromStore() {
     const map = new Map();
-    for(const record of await getAllActivityData()) {
+    // Checked read: a storage failure must propagate, never rebuild as an empty cache.
+    for(const record of await getAllActivityDataChecked()) {
         // Signature-only decode: streams and the GPS route stay packed.
         const cells = decodeActivityData(record, {streams: [], includeRoute: false})?.signature?.cells;
         if(Array.isArray(cells) && cells.length && cells.every(Number.isInteger)) {
@@ -85,8 +86,14 @@ async function ensureLoaded() {
     if(!loadingPromise) {
         loadingPromise = (async () => {
             const persisted = parseCache(accountStorage.getItem(HEATMAP_CACHE_KEY));
-            records = persisted ?? await buildFromStore();
-            if(!persisted) persistNow();
+            if(persisted) {
+                records = persisted;
+            } else {
+                // A failed rebuild propagates with records still null: nothing is persisted,
+                // and the next access retries the rebuild instead of reusing an empty cache.
+                records = await buildFromStore();
+                persistNow();
+            }
             return records;
         })().finally(() => { loadingPromise = null; });
     }

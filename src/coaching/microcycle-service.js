@@ -6,9 +6,9 @@ import { buildMicrocycleCandidate } from './microcycle-candidate.js';
 import { markAutomaticReview } from './microcycle-triggers.js';
 import { MICROCYCLE_ERROR_CODES, recordMicrocycleEvent } from './microcycle-diagnostics.js';
 
-/** Clone JSON-compatible CoachingService data for isolated review calculations. */
+import { pushRevision } from './service.js';
+
 const clone = value => JSON.parse(JSON.stringify(value));
-/** Compare JSON-compatible values for stale or tampered candidate detection. */
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
 /**
@@ -107,7 +107,7 @@ export async function acceptMicrocycle(service, review) {
     }
     next.snapshots.push(clone(review.state));
     next.plan = clone(review.candidatePlan);
-    next.revisions.push(clone(review.candidatePlan));
+    pushRevision(next, review.candidatePlan);
     if(review.automaticTrigger?.fingerprint) {
         next.microcycleReviews = (next.microcycleReviews || []).filter(entry =>
             entry.fingerprint !== review.automaticTrigger.fingerprint);

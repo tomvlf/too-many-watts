@@ -11,24 +11,26 @@
 
 import { xf, exists, equals } from '../functions.js';
 import { models } from '../models/models.js';
+import { DB_EVENTS, UI_EVENTS } from '../state/events.js';
 
 // Whole-number input synchronized with app data; subclasses customize parsing/display.
 class IntInput extends HTMLInputElement {
     constructor() {
         super();
         this.state = 0;
+        this.abortController = new AbortController();
+        this.signal = { signal: this.abortController.signal };
         this.prop = this.getAttribute('prop');
         this.effect = this.getAttribute('effect');
         this.postInit();
     }
     postInit() { return; }
     connectedCallback() {
-        this.addEventListener('change', this.onChange.bind(this));
-        xf.sub(`db:${this.prop}`, this.onUpdate.bind(this));
+        this.addEventListener('change', this.onChange.bind(this), this.signal);
+        xf.sub(`db:${this.prop}`, this.onUpdate.bind(this), this.signal);
     }
     disconnectedCallback() {
-        document.removeEventListener(`db:${this.prop}`, this.onUpdate);
-        this.removeEventListener('change', this.onChange);
+        this.abortController.abort();
     }
     onUpdate(value) {
         if(!equals(value, this.state)) {
@@ -63,7 +65,10 @@ class FloatInput extends IntInput {
 class WeightInput extends IntInput {
     postInit() {
         this.measurement = models.measurement.default;
-        xf.sub(`db:measurement`, this.onMeasurement.bind(this));
+    }
+    connectedCallback() {
+        super.connectedCallback();
+        xf.sub(DB_EVENTS.field('measurement'), this.onMeasurement.bind(this), this.signal);
     }
     onMeasurement(measurement) {
         this.measurement = measurement;
@@ -106,12 +111,14 @@ class EffectButton extends HTMLButtonElement {
     constructor() {
         super();
         this.effect = this.getAttribute('effect');
+        this.abortController = new AbortController();
+        this.signal = { signal: this.abortController.signal };
     }
     connectedCallback() {
-        this.addEventListener('pointerup', this.onEffect.bind(this));
+        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
     }
     disconnectedCallback() {
-        this.removeEventListener('pointerup', this.onEffect);
+        this.abortController.abort();
     }
     onEffect(e) {
         xf.dispatch(`ui:${this.effect}`);
@@ -127,13 +134,15 @@ class SetButton extends HTMLButtonElement {
         this.effect = this.getAttribute('effect');
         this.prop = this.getAttribute('prop');
         this.state = 0;
+        this.abortController = new AbortController();
+        this.signal = { signal: this.abortController.signal };
     }
     connectedCallback() {
-        xf.sub(`db:${this.prop}`, this.onUpdate.bind(this));
-        this.addEventListener('pointerup', this.onEffect.bind(this));
+        xf.sub(`db:${this.prop}`, this.onUpdate.bind(this), this.signal);
+        this.addEventListener('pointerup', this.onEffect.bind(this), this.signal);
     }
     disconnectedCallback() {
-        this.removeEventListener('pointerup', this.onEffect);
+        this.abortController.abort();
     }
     onEffect(e) {
         xf.dispatch(`ui:${this.effect}`, parseInt(this.state));
@@ -149,16 +158,18 @@ customElements.define('set-button', SetButton, {extends: 'button'});
 class Upload extends HTMLInputElement {
     constructor() {
         super();
+        this.abortController = new AbortController();
+        this.signal = { signal: this.abortController.signal };
     }
     connectedCallback() {
-        this.addEventListener('change', this.onSubmit.bind(this));
+        this.addEventListener('change', this.onSubmit.bind(this), this.signal);
     }
     disconnectedCallback() {
-        this.removeEventListener(`pointerup`, this.onSubmit);
+        this.abortController.abort();
     }
     onSubmit(e) {
         const files = e.target.files;
-        xf.dispatch('ui:workout:upload', files);
+        xf.dispatch(UI_EVENTS.workoutUpload, files);
     }
 }
 

@@ -7,6 +7,7 @@
 
 import { xf } from '../functions.js';
 import { SerialDriver, SerialPolyfillDriver } from './web-serial.js';
+import { ANT_EVENTS, UI_EVENTS } from '../state/events.js';
 
 let _driver;
 let _abortController;
@@ -19,14 +20,14 @@ function setup() {
     if(navigator.serial?.requestPort) {
         _driver = SerialDriver({
             onData: onRx,
-            onClose: () => xf.dispatch('ant:driver:closed'),
+            onClose: () => xf.dispatch(ANT_EVENTS.driverClosed),
         });
         return {available: true, driver: 'web-serial'};
     }
     if(navigator.usb?.requestDevice) {
         _driver = SerialPolyfillDriver({
             onData: onRx,
-            onClose: () => xf.dispatch('ant:driver:closed'),
+            onClose: () => xf.dispatch(ANT_EVENTS.driverClosed),
         });
         return {available: true, driver: 'web-usb'};
     }
@@ -39,8 +40,8 @@ function start() {
     if(_started) return;
     _abortController = new AbortController();
     const options = {signal: _abortController.signal};
-    xf.sub('ui:ant:driver:switch', onSwitch, options);
-    xf.sub('ant:driver:tx', onTx, options);
+    xf.sub(UI_EVENTS.antDriverSwitch, onSwitch, options);
+    xf.sub(ANT_EVENTS.driverTx, onTx, options);
     _started = true;
 }
 
@@ -71,9 +72,9 @@ function init() {
 
     if(result.available) {
         start();
-        xf.dispatch('ant:driver:enable', result.driver);
+        xf.dispatch(ANT_EVENTS.driverEnable, result.driver);
     } else {
-        xf.dispatch('ant:driver:disable');
+        xf.dispatch(ANT_EVENTS.driverDisable);
     }
     return result;
 }
@@ -87,11 +88,11 @@ async function open() {
     if(_driver.isOpen()) return;
     if(_opening) return _opening;
 
-    xf.dispatch('ant:driver:connecting');
+    xf.dispatch(ANT_EVENTS.driverConnecting);
     _opening = _driver.open(onOpen)
         .catch(error => {
-            xf.dispatch('ant:driver:error', error);
-            xf.dispatch('ant:driver:closed');
+            xf.dispatch(ANT_EVENTS.driverError, error);
+            xf.dispatch(ANT_EVENTS.driverClosed);
             throw error;
         })
         .finally(() => {
@@ -103,7 +104,7 @@ async function open() {
 // Announce closure even when no adapter was open, so device state can be cleared.
 async function close() {
     if(_driver?.isOpen()) await _driver.close();
-    else xf.dispatch('ant:driver:closed');
+    else xf.dispatch(ANT_EVENTS.driverClosed);
 }
 
 // Translate the rider's adapter switch into open/close, keeping failures in the event flow.
@@ -118,8 +119,8 @@ async function onSwitch() {
 
 // Tell device handlers they may begin configuration and tell the UI the adapter is connected.
 function onOpen() {
-    xf.dispatch('ant:driver:ready');
-    xf.dispatch('ant:driver:connected');
+    xf.dispatch(ANT_EVENTS.driverReady);
+    xf.dispatch(ANT_EVENTS.driverConnected);
 }
 
 // Reject incomplete packets before using their channel number; checksum checks happen later.
@@ -151,7 +152,7 @@ async function onTx(dataview) {
         if(!_driver?.isOpen()) throw new Error('ANT+ adapter is not open.');
         await _driver.write(dataview);
     } catch(error) {
-        xf.dispatch('ant:driver:error', error);
+        xf.dispatch(ANT_EVENTS.driverError, error);
         console.error('Unable to write to ANT+ adapter:', error);
     }
 }

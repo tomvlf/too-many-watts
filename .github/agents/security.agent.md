@@ -8,10 +8,10 @@ tools: ['read', 'search', 'edit', 'execute', 'github']
 
 ## Skills
 
-- `security-review`
-- `migration-work`
 - `code-review`
-
+- `security-and-hardening`
+- `security-review`
+- `test-generation`
 ## Responsibilities
 
 - Trace untrusted data through HTML sinks, XML/FIT/ZWO/backup parsers, providers, storage, and CI.

@@ -6,7 +6,7 @@
  * Decoded readings go to callbacks; app-event routing lives in ReactiveConnectable.
  */
 
-import { equals, exists, expect, compose2, print, } from '../functions.js';
+import { equals, exists, compose2, print, } from '../functions.js';
 import { Characteristic } from './characteristic.js';
 import { Service, serviceToString, gattListToObject, } from './service.js';
 import FTMS from './ftms/ftms.js';
@@ -114,6 +114,10 @@ function Connectable(args = {}) {
         args.onDisconnect ?? ((x) => x),
         defaultOnDisconnect
     );
+    const onDisconnecting = compose2(
+        args.onDisconnecting ?? ((x) => x),
+        defaultOnDisconnecting
+    );
 
     // Characteristics notify/indicate callbacks
     // onData(), will be attached to the each service measurement characteristic
@@ -135,32 +139,30 @@ function Connectable(args = {}) {
 
     // default callback implementations
 
-    // Void -> Void
     function defaultOnConnecting() {
         print.log(`ble: connecting: to: ${getName()} ...`);
     }
 
-    // Void -> Void
     function defaultOnConnected() {
         print.log(`ble: connected: to: ${getName()} ${getDeviceType()}`);
     }
 
-    // Void -> Void
     function defaultOnConnectFail() {
         print.log(`ble: connection-fail: from: ${getName()}`);
     }
 
-    // Void -> Void
     function defaultOnDisconnect() {
         print.log(`ble: disconnected: from: ${getName()}`);
     }
 
-    // {} -> Void
+    function defaultOnDisconnecting() {
+        print.log(`ble: disconnecting: from: ${getName()} ...`);
+    }
+
     function defaultOnData(msg) {
         print.log(`ble: rx: from: ${getName()} `, msg);
     }
 
-    // {} -> Void
     function defaultOnControl(msg) {
         print.log(`ble: rx: from: ${getName()} `, msg);
     }
@@ -324,6 +326,9 @@ function Connectable(args = {}) {
         }
         // end guard
 
+        // Abort the previous generation's listeners before replacing the controller, so a
+        // reconnect never stacks stale gattserverdisconnected handlers.
+        if(abortController) abortController.abort();
         abortController = new AbortController();
         signal = { signal: abortController.signal };
 
@@ -366,7 +371,6 @@ function Connectable(args = {}) {
     // request a device by using the configured filter
     // can throw an error handle it outside
     //
-    // Void -> GATTDevice?
     async function request() {
         const device = await navigator.bluetooth.requestDevice(filter);
         return device;
@@ -393,12 +397,12 @@ function Connectable(args = {}) {
             reject();
         }, timeout);
 
-        const abortController = new AbortController();
+        // Use the instance controller (no shadowing) so disconnect() also cancels a pending watch.
         device.addEventListener(
             'advertisementreceived',
             onAdvertisementReceived,
             {
-                signal: abortController.signal,
+                signal: signal.signal,
                 once: true,
             }
         );
@@ -412,7 +416,7 @@ function Connectable(args = {}) {
             resolve(e.device);
         }
 
-        await device.watchAdvertisements({signal: abortController.signal});
+        await device.watchAdvertisements({signal: signal.signal});
 
         return maybeDevice;
     }
@@ -422,8 +426,7 @@ function Connectable(args = {}) {
         if(!_connected) { return; }
 
         _status = Status.disconnecting;
-        // TODO: implement Disconnecting
-        onConnecting();
+        onDisconnecting();
 
         if(services?.trainer?.reset ?? false) {
             await services.trainer.reset();

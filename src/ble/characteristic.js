@@ -5,7 +5,7 @@
  * decoder turns them into measurements. This layer manages browser calls only.
  */
 
-import { exists, arrayBufferToArray, wait, time, print, } from '../functions.js';
+import { exists, arrayBufferToArray, wait, print, } from '../functions.js';
 import { webBle } from './web-ble.js';
 
 /**
@@ -14,56 +14,37 @@ import { webBle } from './web-ble.js';
  * responseTimeout and retry delays are milliseconds.
  */
 function Characteristic(args = {}) {
-    //
-    // config
-    //
-    // BluetoothRemoteGATTCharacteristic
     const _characteristic = args.characteristic;
 
-    // Uuid
     const uuid = _characteristic.uuid;
 
-    // String
     const name = args.name ?? webBle.uuidToName(_characteristic.uuid);
 
-    // Function
     // some browsers don't have writeValueWithResponse,
     // but writeValue is depricated, so try the first or fallback to last.
     const writterFn = exists(_characteristic.writeValueWithResponse) ?
           'writeValueWithResponse' :
           'writeValue';
 
-    // Int, ms
     const responseTimeout = args.responseTimeout ?? 1000;
 
     // end  config
 
-    //
-    // state
-    //
     // private state
 
     // Int
     let _responseTimeoutId;
 
-    // Bool
     let _ready = true;
 
     let abortController;
     let signal;
 
-    // end private state
-    // end state
 
-    // accesor methods
     function isReady() {
         return _ready;
     }
-    // end accesor methods
 
-    //
-    // methods
-    //
 
     // Subscribe to device updates and pass their DataView to handler; return false on browser errors.
     async function startNotifications(handler) {
@@ -73,7 +54,14 @@ function Characteristic(args = {}) {
 
             await _characteristic.startNotifications();
             _characteristic.addEventListener(
-                'characteristicvaluechanged', (e) => handler(e.target.value), signal
+                'characteristicvaluechanged', (e) => {
+                    // A malformed packet must not kill the stream: skip the bad value and keep listening.
+                    try {
+                        handler(e.target.value);
+                    } catch(error) {
+                        console.error(`rx: notifications: decode failed: on: name: ${name} uuid: ${uuid}`, error);
+                    }
+                }, signal
             );
 
             print.log(`tx: notifications: started: on: ${name} ${uuid}.`);
@@ -169,7 +157,6 @@ function Characteristic(args = {}) {
         clearTimeout(_responseTimeoutId);
         _ready = true;
     }
-    // end methods
 
     return Object.freeze({
         startNotifications,

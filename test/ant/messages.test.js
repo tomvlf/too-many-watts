@@ -826,6 +826,31 @@ describe('ChannelEvent', () => {
                 valid: true,
             });
         });
+
+        test('packet shorter than the header decodes as invalid without throwing', () => {
+            const view = new DataView(new Uint8Array([164, 3, 64]).buffer);
+            const res = message.channelEvent.decode(view);
+            expect(res).toEqual({ valid: false });
+        });
+
+        test('declared encryption ID field does not fit a 9-byte packet', () => {
+            // contentLength 5 declares an optional field, but getUint32(6) needs 10 bytes.
+            const view = new DataView(new Uint8Array([164, 5, 64, 1, 1, 0, 0, 0, 0]).buffer);
+            const res = message.channelEvent.decode(view);
+            expect(res.encryptionId).toBeUndefined();
+            expect(res.id).toBe(64);
+        });
+
+        test('packet shorter than its declared length decodes as invalid without throwing', () => {
+            const view = message.channelEvent.encode({
+                channelNumber: 1,
+                eventCode: 0,
+                encryptionId: 1
+            });
+            const truncated = new DataView(view.buffer.slice(0, view.byteLength - 2));
+            const res = message.channelEvent.decode(truncated);
+            expect(res.valid).toBe(false);
+        });
     });
 });
 

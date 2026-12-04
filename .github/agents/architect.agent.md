@@ -8,11 +8,14 @@ tools: ['read', 'search', 'edit', 'execute']
 
 ## Skills
 
-- `migration-work`
-- `feature-implementation`
 - `code-review`
+- `docs`
+- `feature-implementation`
+- `humanize-readme`
+- `migration-work`
+- `modern-javascript-patterns`
+- `plan`
 - `proposal-record`
-
 ## Responsibilities
 
 - Interpret requirements against the browser-only architecture and existing domain rules.

@@ -9,10 +9,11 @@ import { equals, exists, empty, xf, print, } from './functions.js';
 import { models } from './models/models.js';
 import { idb } from './storage/idb.js';
 import { ControlMode, } from './ble/enums.js';
-import { TimerStatus, EventType, } from './activity/enums.js';
+import { EventType, } from './activity/enums.js';
 import { stopRide } from './activity/stop.js';
 import { evaluatePedalState } from './activity/pedal.js';
 import { timer } from './timer-worker.js';
+import { COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from './state/events.js';
 
 /**
  * Keep the current ride clock, interval position and automatic pause/start counters. Constructor
@@ -35,9 +36,7 @@ class Watch {
         this.state            = 'stopped';
         this.stateWorkout     = 'stopped';
 
-        // Distance
         this.intervalType      = 'duration';
-        // end Distance
 
         this.intervals         = [];
         this.textEvents        = [];
@@ -58,20 +57,20 @@ class Watch {
         const self = this;
 
         // Data subs
-        xf.sub('db:elapsed',       elapsed => {
+        xf.sub(DB_EVENTS.field('elapsed'),       elapsed => {
             self.elapsed = elapsed;
             // While the clock is not running (after a stop or a session restore) the announced
             // value is the accumulated base the wall clock resumes from.
             if(!self.isStarted()) self.elapsedBase = elapsed;
         });
-        xf.sub('db:lapTime',          time => { self.lapTime       = time; });
-        xf.sub('db:stepTime',         time => { self.stepTime      = time; });
-        xf.sub('db:intervalDuration', time => { self.lapDuration   = time; });
-        xf.sub('db:stepDuration',     time => { self.stepDuration  = time; });
-        xf.sub('db:intervalIndex',   index => { self.intervalIndex = index; });
-        xf.sub('db:stepIndex',       index => { self.stepIndex     = index; });
-        xf.sub('db:watchStatus',     state => { self.state         = state; });
-        xf.sub('db:workoutStatus',   state => {
+        xf.sub(DB_EVENTS.field('lapTime'),          time => { self.lapTime       = time; });
+        xf.sub(DB_EVENTS.field('stepTime'),         time => { self.stepTime      = time; });
+        xf.sub(DB_EVENTS.field('intervalDuration'), time => { self.lapDuration   = time; });
+        xf.sub(DB_EVENTS.field('stepDuration'),     time => { self.stepDuration  = time; });
+        xf.sub(DB_EVENTS.field('intervalIndex'),   index => { self.intervalIndex = index; });
+        xf.sub(DB_EVENTS.field('stepIndex'),       index => { self.stepIndex     = index; });
+        xf.sub(DB_EVENTS.field('watchStatus'),     state => { self.state         = state; });
+        xf.sub(DB_EVENTS.field('workoutStatus'),   state => {
             self.stateWorkout = state;
 
             if(!self.isWorkoutStarted()) {
@@ -79,28 +78,28 @@ class Watch {
             }
 
             if(self.isWorkoutDone()) {
-                xf.dispatch('watch:lap');
+                xf.dispatch(WATCH_EVENTS.lap);
                 // reset to slope mode 0% when workout is done
-                xf.dispatch('ui:slope-target-set', 0);
-                xf.dispatch('ui:mode-set', ControlMode.sim);
+                xf.dispatch(UI_EVENTS.slopeTargetSet, 0);
+                xf.dispatch(UI_EVENTS.modeSet, ControlMode.sim);
                 print.log(`Workout done!`);
             }
         });
-        xf.sub('db:workout',       workout => {
+        xf.sub(DB_EVENTS.field('workout'),       workout => {
             self.intervals  = workout.intervals;
             self.textEvents = flattenMessages(self.intervals);
             if(workout.meta.category?.toLowerCase().includes("test")) {
                 self.workoutType = "test";
                 // force turn off auto pausing for Test Category workouts
-                xf.dispatch(`sources`, {autoPause: false});
+                xf.dispatch(MODEL_EVENTS.sources, {autoPause: false});
             } else {
                 self.workoutType = "workout";
             }
             print.log(`:workout :type ${self.workoutType}`);
             self.dispatchTextEvent();
         });
-        xf.sub('db:power1s', self.onPower1s.bind(this));
-        xf.sub('db:sources', self.onSources.bind(this));
+        xf.sub(DB_EVENTS.field('power1s'), self.onPower1s.bind(this));
+        xf.sub(DB_EVENTS.field('sources'), self.onSources.bind(this));
         timer.addEventListener('message', e => {
             // Ticks carry a wall-clock timestamp; fall back to now for a legacy plain tick.
             const ts = (e.data && exists(e.data.ts)) ? e.data.ts : Date.now();
@@ -116,14 +115,14 @@ class Watch {
         }
 
         // UI subs
-        xf.sub('ui:workoutStart', e => { self.startWorkout();   });
-        xf.sub('ui:watchStart',   e => { self.start();          });
-        xf.sub('workout:restore', e => { self.restoreWorkout(); });
-        xf.sub('ui:watchPause',   e => { self.pause();          });
-        xf.sub('ui:watchResume',  e => { self.resume();         });
-        xf.sub('ui:watchLap',     e => { self.lap();            });
-        xf.sub('ui:watchBack',    e => { self.back();           });
-        xf.sub('ui:watchStop', async e => {
+        xf.sub(WATCH_EVENTS.workoutStart, e => { self.startWorkout();   });
+        xf.sub(WATCH_EVENTS.start,   e => { self.start();          });
+        xf.sub(MODEL_EVENTS.restore, e => { self.restoreWorkout(); });
+        xf.sub(UI_EVENTS.watchPause,   e => { self.pause();          });
+        xf.sub(UI_EVENTS.watchResume,  e => { self.resume();         });
+        xf.sub(UI_EVENTS.watchLap,     e => { self.lap();            });
+        xf.sub(UI_EVENTS.watchBack,    e => { self.back();           });
+        xf.sub(WATCH_EVENTS.stop, async e => {
             if(self.stopping) return;
             self.stopping = true;
             try {
@@ -134,7 +133,7 @@ class Watch {
                     stop: discard => self.stop(discard),
                 });
             } catch(error) {
-                xf.dispatch('coaching:error', `Could not discard the ride: ${error.message}`);
+                xf.dispatch(COACH_EVENTS.error, `Could not discard the ride: ${error.message}`);
             } finally {
                 self.stopping = false;
             }
@@ -169,15 +168,15 @@ class Watch {
         });
         this.autoPauseCounter = next.idleSeconds;
         if(next.action === 'pause') {
-            xf.dispatch('ui:watchPause');
+            xf.dispatch(UI_EVENTS.watchPause);
             this.hasBeenAutoPaused = true;
         } else if(next.action === 'resume') {
-            xf.dispatch('ui:watchResume');
+            xf.dispatch(UI_EVENTS.watchResume);
         } else if(next.action === 'start') {
             this.autoStartCounter = -1;
-            xf.dispatch('ui:watchStart');
-            xf.dispatch('ui:workoutStart');
-            xf.dispatch('ui:autoStartCounter', -1);
+            xf.dispatch(WATCH_EVENTS.start);
+            xf.dispatch(WATCH_EVENTS.workoutStart);
+            xf.dispatch(UI_EVENTS.autoStartCounter, -1);
         }
     }
     /**
@@ -191,9 +190,9 @@ class Watch {
         } else {
             self.startStamp = Date.now();
             timer.postMessage('start');
-            xf.dispatch('watch:started');
+            xf.dispatch(WATCH_EVENTS.started);
 
-            xf.dispatch('watch:event', {
+            xf.dispatch(WATCH_EVENTS.event, {
                 timestamp: Date.now(),
                 type: EventType.start,
             });
@@ -208,7 +207,7 @@ class Watch {
 
         // in case of pressing play button during auto start countdown
         this.autoStartCounter = -1;
-        xf.dispatch(`ui:autoStartCounter`, -1);
+        xf.dispatch(UI_EVENTS.autoStartCounter, -1);
 
         if(self.isWorkoutStarted() || (
             // check for intervalIndex allows for multiple workouts in one session
@@ -224,15 +223,15 @@ class Watch {
             intervalTime = self.intervals[0]?.duration ?? 0;
             stepTime     = self.intervals[0]?.steps[0].duration ?? 0;
 
-            xf.dispatch('watch:intervalIndex',  0);
-            xf.dispatch('watch:stepIndex', 0);
+            xf.dispatch(WATCH_EVENTS.intervalIndex,  0);
+            xf.dispatch(WATCH_EVENTS.stepIndex, 0);
 
-            xf.dispatch('workout:started');
+            xf.dispatch(MODEL_EVENTS.started);
 
-            xf.dispatch('watch:intervalDuration', intervalTime);
-            xf.dispatch('watch:stepDuration',     stepTime);
-            xf.dispatch('watch:lapTime',          intervalTime);
-            xf.dispatch('watch:stepTime',         stepTime);
+            xf.dispatch(WATCH_EVENTS.intervalDuration, intervalTime);
+            xf.dispatch(WATCH_EVENTS.stepDuration,     stepTime);
+            xf.dispatch(WATCH_EVENTS.lapTime,          intervalTime);
+            xf.dispatch(WATCH_EVENTS.stepTime,         stepTime);
         }
 
 
@@ -250,7 +249,7 @@ class Watch {
         const self = this;
 
         if(self.isWorkoutStarted()) {
-            xf.dispatch('workout:started');
+            xf.dispatch(MODEL_EVENTS.started);
         }
         if(self.isStarted()) {
             self.pause();
@@ -265,9 +264,9 @@ class Watch {
         if(!self.isStarted()) {
             self.startStamp = Date.now();
             timer.postMessage('start');
-            xf.dispatch('watch:started');
+            xf.dispatch(WATCH_EVENTS.started);
 
-            xf.dispatch('watch:event', {
+            xf.dispatch(WATCH_EVENTS.event, {
                 timestamp: Date.now(),
                 type: EventType.start,
             });
@@ -283,9 +282,9 @@ class Watch {
         // Fold the wall-clock elapsed into the base before the ticks stop.
         this.elapsedBase = this.wallElapsed(Date.now());
         timer.postMessage('pause');
-        xf.dispatch('watch:paused');
+        xf.dispatch(WATCH_EVENTS.paused);
 
-        xf.dispatch('watch:event', {
+        xf.dispatch(WATCH_EVENTS.event, {
             timestamp: Date.now(),
             type: EventType.stop,
         });
@@ -301,27 +300,27 @@ class Watch {
             this.elapsedBase = 0;
             this.startStamp  = 0;
 
-            xf.dispatch('watch:event', {
+            xf.dispatch(WATCH_EVENTS.event, {
                 timestamp: Date.now(),
                 type: EventType.stop,
             });
 
 
             if(self.isWorkoutStarted()) {
-                xf.dispatch('workout:stopped');
+                xf.dispatch(MODEL_EVENTS.stopped);
             }
 
             self.lap();
 
             // should be called after event and lap are created
-            xf.dispatch('watch:stopped', {discard});
+            xf.dispatch(WATCH_EVENTS.stopped, {discard});
 
             if(exists(self.intervals)) {
-                xf.dispatch('watch:intervalIndex', 0);
-                xf.dispatch('watch:stepIndex',     0);
+                xf.dispatch(WATCH_EVENTS.intervalIndex, 0);
+                xf.dispatch(WATCH_EVENTS.stepIndex,     0);
             }
-            xf.dispatch('watch:elapsed', 0);
-            xf.dispatch('watch:lapTime', 0);
+            xf.dispatch(WATCH_EVENTS.elapsed, 0);
+            xf.dispatch(WATCH_EVENTS.lapTime, 0);
             this.autoPauseCounter = 0;
             this.autoStartCounter = 3;
             this.hasBeenAutoPaused = false;
@@ -365,11 +364,11 @@ class Watch {
         }
 
         if(equals(lapTime, 4) && stepTime > 0) {
-            xf.dispatch('watch:beep', 'interval');
+            xf.dispatch(WATCH_EVENTS.beep, 'interval');
         }
-        xf.dispatch('watch:elapsed',  elapsed);
-        xf.dispatch('watch:lapTime',  lapTime);
-        xf.dispatch('watch:stepTime', stepTime);
+        xf.dispatch(WATCH_EVENTS.elapsed,  elapsed);
+        xf.dispatch(WATCH_EVENTS.lapTime,  lapTime);
+        xf.dispatch(WATCH_EVENTS.stepTime, stepTime);
 
         if(self.isWorkoutStarted() &&
            (stepTime <= 0) &&
@@ -402,7 +401,7 @@ class Watch {
         if(equals(message, this.textEvent)) return;
 
         this.textEvent = message;
-        xf.dispatch('watch:workoutTextEvent', message);
+        xf.dispatch(WATCH_EVENTS.workoutTextEvent, message);
     }
     /**
      * During a workout, skip to the next interval or finish playback; during free riding, mark a
@@ -424,11 +423,11 @@ class Watch {
                 self.nextInterval(intervals, i, s);
                 self.nextStep(intervals, i, s);
             } else {
-                xf.dispatch('workout:done');
+                xf.dispatch(MODEL_EVENTS.done);
             }
         } else {
-            xf.dispatch('watch:lap');
-            xf.dispatch('watch:lapTime', 0);
+            xf.dispatch(WATCH_EVENTS.lap);
+            xf.dispatch(WATCH_EVENTS.lapTime, 0);
         }
     }
     /**
@@ -454,7 +453,7 @@ class Watch {
             self.nextInterval(intervals, i, s);
             self.nextStep(intervals, i, s);
         } else {
-            xf.dispatch('workout:done');
+            xf.dispatch(MODEL_EVENTS.done);
         }
     }
     /**
@@ -496,8 +495,8 @@ class Watch {
                 self.nextStep(intervals, i, s);
             }
         } else {
-            xf.dispatch('watch:lap');
-            xf.dispatch('watch:lapTime', 0);
+            xf.dispatch(WATCH_EVENTS.lap);
+            xf.dispatch(WATCH_EVENTS.lapTime, 0);
         }
     }
 
@@ -525,38 +524,38 @@ class Watch {
      * timing and recording listeners aligned.
      */
     dispatchInterval(intervalDuration, intervalIndex) {
-        xf.dispatch('watch:intervalDuration', intervalDuration);
-        xf.dispatch('watch:lapTime',          intervalDuration);
-        xf.dispatch('watch:intervalIndex',    intervalIndex);
-        xf.dispatch('watch:lap');
+        xf.dispatch(WATCH_EVENTS.intervalDuration, intervalDuration);
+        xf.dispatch(WATCH_EVENTS.lapTime,          intervalDuration);
+        xf.dispatch(WATCH_EVENTS.intervalIndex,    intervalIndex);
+        xf.dispatch(WATCH_EVENTS.lap);
     }
     /**
      * Announce step length and countdown before its index, since index listeners immediately choose
      * the next trainer targets.
      */
     dispatchStep(stepDuration, stepIndex) {
-        xf.dispatch('watch:stepDuration', stepDuration);
-        xf.dispatch('watch:stepTime',     stepDuration);
-        xf.dispatch('watch:stepIndex',    stepIndex);
-        xf.dispatch('watch:step');
+        xf.dispatch(WATCH_EVENTS.stepDuration, stepDuration);
+        xf.dispatch(WATCH_EVENTS.stepTime,     stepDuration);
+        xf.dispatch(WATCH_EVENTS.stepIndex,    stepIndex);
+        xf.dispatch(WATCH_EVENTS.step);
     }
 }
 
 // These regs have access to the global db state and can mutate it
-xf.reg('watch:lapDuration',    (time, db) => db.intervalDuration = time);
-xf.reg('watch:stepDuration',   (time, db) => db.stepDuration     = time);
-xf.reg('watch:lapTime',        (time, db) => db.lapTime          = time);
-xf.reg('watch:stepTime',       (time, db) => db.stepTime         = time);
-xf.reg('watch:workoutTextEvent', (message, db) => {
+xf.reg(WATCH_EVENTS.lapDuration,    (time, db) => db.intervalDuration = time);
+xf.reg(WATCH_EVENTS.stepDuration,   (time, db) => db.stepDuration     = time);
+xf.reg(WATCH_EVENTS.lapTime,        (time, db) => db.lapTime          = time);
+xf.reg(WATCH_EVENTS.stepTime,       (time, db) => db.stepTime         = time);
+xf.reg(WATCH_EVENTS.workoutTextEvent, (message, db) => {
     db.workoutTextEvent = message;
 });
-xf.reg('watch:intervalIndex', (index, db) => db.intervalIndex    = index);
+xf.reg(WATCH_EVENTS.intervalIndex, (index, db) => db.intervalIndex    = index);
 /**
  * Translate the chosen step into trainer commands. Slope takes simulation mode; power without slope
  * takes ERG mode. Absent cadence/power targets are cleared so the previous step cannot leak into
  * this one.
  */
-xf.reg('watch:stepIndex',     (index, db) => {
+xf.reg(WATCH_EVENTS.stepIndex,     (index, db) => {
     db.stepIndex         = index;
     const intervalIndex  = db.intervalIndex;
     const powerTarget    = db.workout.intervals[intervalIndex].steps[index].power;
@@ -565,43 +564,43 @@ xf.reg('watch:stepIndex',     (index, db) => {
     const distanceTarget = db.workout.intervals[intervalIndex].steps[index].distance;
 
     if(exists(slopeTarget)) {
-        xf.dispatch('ui:slope-target-set', slopeTarget);
+        xf.dispatch(UI_EVENTS.slopeTargetSet, slopeTarget);
         if(!equals(db.mode, ControlMode.sim)) {
-            xf.dispatch('ui:mode-set', ControlMode.sim);
+            xf.dispatch(UI_EVENTS.modeSet, ControlMode.sim);
         }
     }
     if(exists(distanceTarget)) {
-        xf.dispatch('ui:distance-target-set', distanceTarget);
+        xf.dispatch(UI_EVENTS.distanceTargetSet, distanceTarget);
     }
     if(exists(cadenceTarget)) {
-        xf.dispatch('ui:cadence-target-set', cadenceTarget);
+        xf.dispatch(UI_EVENTS.cadenceTargetSet, cadenceTarget);
     } else {
-        xf.dispatch('ui:cadence-target-set', 0);
+        xf.dispatch(UI_EVENTS.cadenceTargetSet, 0);
     }
     if(exists(powerTarget)) {
-        xf.dispatch('ui:power-target-set', models.ftp.toAbsolute(powerTarget, db.ftp));
+        xf.dispatch(UI_EVENTS.powerTargetSet, models.ftp.toAbsolute(powerTarget, db.ftp));
         if(!exists(slopeTarget) && !equals(db.mode, ControlMode.erg)) {
-            xf.dispatch('ui:mode-set', ControlMode.erg);
+            xf.dispatch(UI_EVENTS.modeSet, ControlMode.erg);
         }
     } else {
-        xf.dispatch('ui:power-target-set', 0);
+        xf.dispatch(UI_EVENTS.powerTargetSet, 0);
     }
 });
-xf.reg('workout:started', (x, db) => db.workoutStatus = 'started');
-xf.reg('workout:stopped', (x, db) => db.workoutStatus = 'stopped');
-xf.reg('workout:done',    (x, db) => db.workoutStatus = 'done');
-xf.reg('watch:started',   (x, db) => {
+xf.reg(MODEL_EVENTS.started, (x, db) => db.workoutStatus = 'started');
+xf.reg(MODEL_EVENTS.stopped, (x, db) => db.workoutStatus = 'stopped');
+xf.reg(MODEL_EVENTS.done,    (x, db) => db.workoutStatus = 'done');
+xf.reg(WATCH_EVENTS.started,   (x, db) => {
     db.watchStatus = 'started';
     if(db.lapStartTime === false) {
         db.lapStartTime = Date.now(); // if first lap
     }
 });
-xf.reg('watch:paused',  (x, db) => db.watchStatus = 'paused');
-xf.reg('watch:stopped', (x, db) => db.watchStatus = 'stopped');
+xf.reg(WATCH_EVENTS.paused,  (x, db) => db.watchStatus = 'paused');
+xf.reg(WATCH_EVENTS.stopped, (x, db) => db.watchStatus = 'stopped');
 
-xf.reg('watch:elapsed', models.session.elapsed);
-xf.reg('watch:lap', models.session.lap);
-xf.reg('watch:event', models.session.event);
+xf.reg(WATCH_EVENTS.elapsed, models.session.elapsed);
+xf.reg(WATCH_EVENTS.lap, models.session.lap);
+xf.reg(WATCH_EVENTS.event, models.session.event);
 
 const defaultDuration = 10;
 

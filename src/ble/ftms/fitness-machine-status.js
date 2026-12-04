@@ -9,7 +9,7 @@
 // 4.17 Fitness Machine Status (characteristic)
 //
 
-import { print,  equals, exists, existance } from '../../functions.js';
+import { print, exists, existance } from '../../functions.js';
 import { hex } from '../../utils.js';
 
 import { control } from './control-point.js';

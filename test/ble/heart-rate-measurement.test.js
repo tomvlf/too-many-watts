@@ -138,4 +138,39 @@ describe('HeartRateMeasurement', () => {
             expect(res).toEqual(expected);
         });
     });
+    describe('truncated packets', () => {
+
+        test('flags-only packet omits heart rate instead of throwing', () => {
+            const data = new DataView(new Uint8Array([0b00000000]).buffer);
+            const res = heartRateMeasurement.decode(data);
+            expect(res).toEqual({
+                sensorContactSupported: false,
+                sensorContactStatus: false,
+            });
+        });
+
+        test('empty packet decodes to no fields', () => {
+            const data = new DataView(new Uint8Array([]).buffer);
+            expect(heartRateMeasurement.decode(data)).toEqual({});
+        });
+
+        test('missing energy bytes are omitted, heart rate kept', () => {
+            const data = new DataView(new Uint8Array([0b00001000, 67]).buffer);
+            const res = heartRateMeasurement.decode(data);
+            expect(res).toEqual({
+                sensorContactSupported: false,
+                sensorContactStatus: false,
+                heartRate: 67,
+            });
+        });
+
+        test('uint16 heart rate field that does not fit is omitted', () => {
+            const data = new DataView(new Uint8Array([0b00000001, 67]).buffer);
+            const res = heartRateMeasurement.decode(data);
+            expect(res).toEqual({
+                sensorContactSupported: false,
+                sensorContactStatus: false,
+            });
+        });
+    });
 });

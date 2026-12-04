@@ -9,77 +9,14 @@
  * Watched attributes call attributeChangedCallback; render updates the visible
  * text or styling. textContent displays words literally, not as HTML instructions.
  *
- * Section map (line numbers shift as the file changes; regenerate with: grep -nE "^(export )?(async )?(function|class|const) " src/views/data-views.js):
- *   L103    class DataView - base live readout custom element
- *   L172    class AutoStartCounter - auto-start countdown display, -1 hides it
- *   L211    class ModeLockToggle - trainer mode lock button with icon swap
- *   L249    class TimerTime - elapsed ride seconds as a clock
- *   L268    class IntervalTime - current interval/lap seconds as mm:ss
- *   L286    class SpeedValue - speed converted to km/h or mph
- *   L319    class SpeedVirtual - calculated virtual speed readout
- *   L331    class SpeedSwitch - switches measured vs virtual speed source
- *   L362    class DistanceValue - distance in metric or imperial units
- *   L408    class AltitudeValue - current elevation with one decimal
- *   L423    class AscentValue - accumulated climbing with one decimal
- *   L438    class CadenceValue - current cadence in whole rpm
- *   L452    class CadenceLapValue - lap average cadence
- *   L466    class CadenceAvgValue - whole-ride average cadence
- *   L481    class CadenceTarget - requested cadence, zero displays nothing
- *   L500    class CadenceGroup - highlights measured/target cadence pair when active
- *   L525    class HeartRateValue - current heart rate in whole bpm
- *   L540    class HeartRateLapValue - lap average heart rate
- *   L554    class HeartRateAvgValue - whole-ride average heart rate
- *   L568    class HeartRateMaxValue - highest heart rate of the ride
- *   L583    class SmO2Value - muscle oxygen percentage, one decimal
- *   L613    class THbValue - total haemoglobin to two decimals
- *   L632    class CoreBodyTemperatureValue - core temperature with Celsius/Fahrenheit switch
- *   L672    class SkinTemperatureValue - skin temperature readout, two decimals
- *   L690    class WorkoutTextEvent - current workout instruction text
- *   L714    class WorkoutName - workout title label
- *   L729    class PowerTarget - current trainer power target in watts
- *   L740    class PowerTargetFTP - power target as percent of FTP
- *   L764    class CompanionGroup - tap restyles a main/secondary readout pair
- *   L797    class ZStack - cycles overlapping readouts and remembers the choice
- *   L866    class SlopeTarget - target gradient percent, one decimal
- *   L885    class PowerTargetControl - numeric target input with plus/minus buttons
- *   L936    class ResistanceTargetControl - whole-number resistance target control
- *   L957    class SlopeTargetControl - decimal slope target control
- *   L981    class PowerValue - current watts, zone coloured
- *   L999    class PowerAvg - whole-ride average watts
- *   L1016   class PowerLap - lap average watts
- *   L1033   class KcalAvg - estimated energy expenditure in kcal
- *   L1050   class VirtualGearValue - virtual gear number, zero shows --
- *   L1069   class PowerInZone - time spent per power zone with unit toggle
- *   L1133   class LapsList - newest-first lap summaries
- *   L1219   function scale - reading as percent of chart maximum
- *   L1224   class InstantPowerGraph - scrolling power history bars coloured by zone
- *   L1297   class SwitchGroup - indexed-choice control base class
- *   L1372   class DataTileSwitchGroup - ride data tile switcher
- *   L1422   class NavigationStack - top-level and nested panel navigation
- *   L1548   class ViewAction - tap-to-action button base
- *   L1586   class BatteryLevel - battery bar with low/critical flags
- *   L1626   class NavigationAction - keyboard-activatable navigation action
- *   L1655   class OAuth - provider connect/disconnect controls
- *   L1716   class ModalError - blocking plain-text error dialog
- *   L1751   class MeasurementUnit - kilograms or pounds label
- *   L1773   class ThemeValue - theme name text label
- *   L1784   class MeasurementValue - metric/imperial text label
- *   L1796   class VirtualStateSource - power vs speed source toggle
- *   L1833   class AutoPause - automatic pausing on/off toggle
- *   L1869   class AutoStart - automatic starting on/off toggle
- *   L1881   class Theme - dark/light/auto appearance cycle
- *   L1919   class DockModeDefault - default dock mode toggle
- *   L1953   class DockModeBtn - button that opens the docked display
- *   L1966   class SoundControl - mute/volume control with percentage display
- *   L2009   class CompatibilityCheck - guidance when Bluetooth is unavailable
  */
 
-import { print,  xf, exists, existance, validate, equals, isNumber, last, empty, avg, toFixed, formatDate, } from '../functions.js';
+import { print,  xf, exists, existance, validate, equals, isNumber, last, empty, toFixed, } from '../functions.js';
 import { formatTime } from '../utils.js';
 import { models } from '../models/models.js';
-import { DialogMsg } from '../models/enums.js';
 import { webBle } from '../ble/web-ble.js';
 import { html, insertHTML, setHTML } from '../html.js';
+import { ACTION_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS } from '../state/events.js';
 
 
 //
@@ -179,7 +116,7 @@ class AutoStartCounter extends HTMLElement {
         this.abortController = new AbortController();
         this.signal = { signal: self.abortController.signal };
 
-        xf.sub('ui:autoStartCounter', this.onUpdate.bind(this), this.signal);
+        xf.sub(UI_EVENTS.autoStartCounter, this.onUpdate.bind(this), this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -221,7 +158,7 @@ class ModeLockToggle extends HTMLElement {
         this.$use = this.querySelector('use');
 
         this.addEventListener('pointerup', this.onPointerup.bind(this), this.signal);
-        xf.sub('db:lock', this.onUpdate.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('lock'), this.onUpdate.bind(this), this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -231,7 +168,7 @@ class ModeLockToggle extends HTMLElement {
         this.render();
     }
     onPointerup() {
-        xf.dispatch('ui:lock-set');
+        xf.dispatch(UI_EVENTS.lockSet);
     }
     render() {
         if(this.isOn) {
@@ -295,7 +232,7 @@ class SpeedValue extends DataView {
     }
     subs() {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        xf.sub(`db:measurement`, this.onMeasurement.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('measurement'), this.onMeasurement.bind(this), this.signal);
     }
     onMeasurement(measurement) {
         this.measurement = measurement;
@@ -339,10 +276,10 @@ class SpeedSwitch extends SpeedValue {
         };
     }
     subs() {
-        xf.sub(`db:speed`,        this.onSpeed.bind(this), this.signal);
-        xf.sub(`db:speedVirtual`, this.onSpeedVirtual.bind(this), this.signal);
-        xf.sub(`db:measurement`,  this.onMeasurement.bind(this), this.signal);
-        xf.sub(`db:sources`,      this.onSources.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('speed'),        this.onSpeed.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('speedVirtual'), this.onSpeedVirtual.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('measurement'),  this.onMeasurement.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('sources'),      this.onSources.bind(this), this.signal);
     }
     onSpeed(value) {
         if(equals(this.source, 'speed')) this.onUpdate(value);
@@ -371,7 +308,7 @@ class DistanceValue extends DataView {
     }
     subs() {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        xf.sub(`db:measurement`, this.onMeasurement.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('measurement'), this.onMeasurement.bind(this), this.signal);
     }
     onMeasurement(measurement) {
         this.measurement = measurement;
@@ -631,7 +568,7 @@ class CoreBodyTemperatureValue extends DataView {
     }
     subs() {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        xf.sub(`db:measurement`, this.onMeasurement.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('measurement'), this.onMeasurement.bind(this), this.signal);
     }
     onMeasurement(measurement) {
         this.measurement = measurement;
@@ -735,7 +672,7 @@ class PowerTargetFTP extends DataView {
     }
     subs() {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
-        xf.sub(`db:ftp`,       this.onFTP.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('ftp'),       this.onFTP.bind(this), this.signal);
     }
     onFTP(ftp) {
         this.ftp = ftp;
@@ -807,7 +744,7 @@ class ZStack extends HTMLElement {
         }
 
         if(this.persistance) {
-            xf.sub(`db:sources`, this.onSources.bind(this), this.signal);
+            xf.sub(DB_EVENTS.field('sources'), this.onSources.bind(this), this.signal);
         }
     }
     disconnectedCallback() {
@@ -831,7 +768,7 @@ class ZStack extends HTMLElement {
     backup() {
         const update = {};
         update[this.key] = this.activeIndex;
-        xf.dispatch(`sources`, update);
+        xf.dispatch(MODEL_EVENTS.sources, update);
     }
     // Wrap the selection back to the first item, including when the stack is empty.
     incrementActive() {
@@ -1460,7 +1397,7 @@ class NavigationStack extends HTMLElement {
                 }
             },
         };
-        xf.sub(`action:nav`, this.onAction.bind(this), this.signal);
+        xf.sub(ACTION_EVENTS.nav, this.onAction.bind(this), this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -1620,7 +1557,7 @@ class NavigationAction extends ViewAction {
         this.addEventListener('keydown', (event) => {
             if(event.key !== 'Enter' && event.key !== ' ') return;
             event.preventDefault();
-            xf.dispatch('action:nav', this.getAttribute('action'));
+            xf.dispatch(ACTION_EVENTS.nav, this.getAttribute('action'));
         }, this.signal);
     }
     disconnectedCallback() {
@@ -1649,8 +1586,8 @@ class OAuth extends HTMLElement {
         this.$intervalsButton = self.querySelector('#intervals--connect--button');
         this.$tpButton = self.querySelector('#tp--connect--button');
 
-        xf.sub('action:oauth', self.onAction.bind(this), this.signal);
-        xf.sub('db:services', self.onServices.bind(this), this.signal);
+        xf.sub(ACTION_EVENTS.oauth, self.onAction.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('services'), self.onServices.bind(this), this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -1709,7 +1646,7 @@ class ModalError extends HTMLElement {
         this.$dismissBtn = this.querySelector(`.dialog--dismiss--btn`);
         this.$message = this.querySelector(`.dialog--message`);
 
-        xf.sub(`ui:modal:error:open`, this.onOpen.bind(this), this.signal);
+        xf.sub(UI_EVENTS.modalErrorOpen, this.onOpen.bind(this), this.signal);
         this.$dismissBtn.addEventListener('pointerup', this.onClose.bind(this), this.signal);
     }
     disconnectedCallback() {
@@ -1972,13 +1909,13 @@ class SoundControl extends DataView {
         xf.sub(`${this.prop}`, this.onUpdate.bind(this), this.signal);
     }
     onMute() {
-        xf.dispatch(`ui:volume-mute`);
+        xf.dispatch(UI_EVENTS.volumeMute);
     }
     onDown() {
-        xf.dispatch(`ui:volume-down`);
+        xf.dispatch(UI_EVENTS.volumeDown);
     }
     onUp() {
-        xf.dispatch(`ui:volume-up`);
+        xf.dispatch(UI_EVENTS.volumeUp);
     }
     render() {
         this.$volume.textContent = `${this.state}%`;

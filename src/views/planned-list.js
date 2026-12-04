@@ -14,6 +14,7 @@ import { isoDate, isoDateToWeekDay } from '../utils.js';
 import { html, raw, setHTML } from '../html.js';
 import { models } from '../models/models.js';
 import { WorkoutGraphViewModel, } from './workout-graph-svg.js';
+import { ACTION_EVENTS, DB_EVENTS, UI_EVENTS } from '../state/events.js';
 
 
 // TODO:
@@ -43,11 +44,10 @@ class PlannedList extends HTMLElement {
             `.planned--actions .connection-icon-switch--indicator.tp`
         );
 
-        xf.sub(`db:ftp`,      this.onFTP.bind(this), this.signal);
-        xf.sub('action:planned', self.onAction.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('ftp'),      this.onFTP.bind(this), this.signal);
+        xf.sub(ACTION_EVENTS.planned, self.onAction.bind(this), this.signal);
 
         // TODO: maybe debounce the resize
-        // window.addEventListener('resize', this.onWindowResize.bind(this), this.signal);
 
         self.size = self.getSize();
         this.render();
@@ -100,7 +100,6 @@ class PlannedList extends HTMLElement {
         const parent = document.querySelector('#workouts-page');
         const em = 8;
         const px = parseFloat(window.getComputedStyle(parent).fontSize);
-        // .getPropertyValue('font-size')
         const height = px * em;
         const width = self.getBoundingClientRect().width ?? window.innerWidth;
         return { width, height };
@@ -108,8 +107,6 @@ class PlannedList extends HTMLElement {
     onFTP(ftp) {
         this.ftp = ftp;
         this.render();
-    }
-    onWindowResize() {
     }
     // Turn one planned workout into a dated row with a power/route graph and details.
     toListItem(workout, ftp, size) {
@@ -218,7 +215,7 @@ class PlannedListItem extends HTMLElement {
         this.$selectable = this.querySelector('.selectable');
 
         xf.sub(`action:li:${self.wid}`, self.onAction.bind(self), self.signal);
-        xf.sub('db:workout',  self.onWorkout.bind(self), self.signal);
+        xf.sub(DB_EVENTS.field('workout'),  self.onWorkout.bind(self), self.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -255,7 +252,7 @@ class PlannedListItem extends HTMLElement {
     onSelect() {
         if(this.selected) return;
         this.select();
-        xf.dispatch(`ui:planned:select`, this.wid);
+        xf.dispatch(UI_EVENTS.plannedSelect, this.wid);
     }
     select() {
         this.$selectable.classList.add('active');

@@ -63,7 +63,6 @@ function decode(view, fileName) {
     print.log(courseJS);
 
     const name = courseName(courseJS, fileName);
-    const author = `n/a`;
     const description = ``;
 
     let distanceTotal = 0;

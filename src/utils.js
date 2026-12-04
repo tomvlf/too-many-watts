@@ -5,21 +5,8 @@
  * formatting. None of these helpers stores training data.
  */
 
-import { print,  exists, existance, first, last, equals, isObject, isFunction, isArray } from './functions.js';
-
-/**
- * Turn text characters that have a special meaning in HTML into harmless character references. Use
- * this before inserting names or imported descriptions into an HTML template.
- */
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, character => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;',
-    })[character]);
-}
+import { print,  exists, existance, first, last, equals, isObject, isFunction, isArray, hex, rand } from './functions.js';
+import { escapeHTML } from './html.js';
 
 // format
 /**
@@ -82,7 +69,7 @@ function time() {
     const hours = (date.getHours()).toString().padStart(2,'0');
     const minutes = (date.getMinutes()).toString().padStart(2,'0');
     const seconds = (date.getSeconds()).toString().padStart(2,'0');
-    const milliseconds = (date.getSeconds().toString()).padStart(4,'0');
+    const milliseconds = (date.getMilliseconds().toString()).padStart(4,'0');
     return `${hours}:${minutes}:${seconds}:${milliseconds}`;
 }
 
@@ -176,7 +163,6 @@ function mpsToKph(mps) {
 
 // Async
 
-// var res = await backoff({max: 4, wait: 1000, fn: maybeFailOp, msg: 'debug'});
 // needs a way to be canceled
 /**
  * Attempt an asynchronous operation and retry failures after a delay. max counts retries after the
@@ -238,11 +224,6 @@ function digits(n) {
     return Math.log(n) * Math.LOG10E + 1 | 0;
 }
 
-/** Pick a random whole number between min and max, both ends included. */
-function rand(min = 0, max = 10) {
-    return Math.floor(Math.random() * (max - min + 1) + min);
-}
-
 // Plain comparisons used by sort and filter callbacks: each reports whether a relates to b.
 function gte(a, b) { return a >= b; }
 function lte(a, b) { return a <= b; }
@@ -288,7 +269,6 @@ function translate(value, leftMin, leftMax, rightMin, rightMax) {
  * These two helpers translate between hexadecimal colour text and numeric red/green/blue channel
  * lists for chart colour calculations.
  */
-// Convert a CSS hex color such as "#65e4be" to its red/green/blue number parts and back.
 function hexColorToArray(hex) {
     return hex.replace('#','').match(/.{1,2}/g).map(x => parseInt(x, 16));
 }
@@ -306,14 +286,6 @@ function avgColor(hex1, hex2) {
 }
 // end Graphs
 
-// WebBLE
-function hex(n) {
-    let h = parseInt(n).toString(16).toUpperCase();
-    if(h.length === 1) {
-        h = '0'+ h;
-    }
-    return '0x' + h;
-}
 // end WebBLE
 
 // ANT+ and .FIT

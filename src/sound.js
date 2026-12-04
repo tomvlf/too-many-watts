@@ -5,6 +5,7 @@
  */
 
 import { equals, exists, xf } from './functions.js';
+import { DB_EVENTS, WATCH_EVENTS } from './state/events.js';
 
 const notes = [
     {}, // 0
@@ -38,27 +39,27 @@ function Sound(args) {
         abortController = new AbortController();
         let signal = { signal: abortController.signal };
 
-        xf.sub(`db:volume`, x => {
+        xf.sub(DB_EVENTS.field('volume'), x => {
             volume = x;
         }, signal);
 
-        xf.sub('watch:started', _ => {
+        xf.sub(WATCH_EVENTS.started, _ => {
             if(!exists(audioContext)) {
                 audioContext = new AudioContext();
             }
         }, signal);
 
-        xf.sub('watch:beep', _ => {
+        xf.sub(WATCH_EVENTS.beep, _ => {
             interval();
         }, signal);
 
-        xf.sub('watch:paused', _ => {
+        xf.sub(WATCH_EVENTS.paused, _ => {
             if(exists(oscillator)) {
                 audioContext.suspend();
             }
         }, signal);
 
-        xf.sub('watch:started', _ => {
+        xf.sub(WATCH_EVENTS.started, _ => {
             if(exists(audioContext) && exists(oscillator)) {
                 if(equals(audioContext.state, 'suspended')) {
                     audioContext.resume();
@@ -67,8 +68,6 @@ function Sound(args) {
         }, signal);
     }
 
-    // one standart triange wave,
-    // gain is turned up and down to produce beeps,
     /**
      * Schedule four short pulses over about four seconds, raising the final note to mark the
      * interval change, then stop the tone generator.

@@ -11,7 +11,7 @@
 //
 
 import { equals } from '../../functions.js';
-import { RevsOverTime, RateAdjuster } from '../cscs/revs-over-time.js';
+import { RevsOverTime } from '../cscs/revs-over-time.js';
 
 // Flag predicates decide whether an optional field occupies bytes in this message.
 const pedalPowerBalancePresent       = (flags) => ((flags >>  0) & 1) === 1;
@@ -42,8 +42,6 @@ const fields = {
     maximumTorqueMagnitude:     {resolution: (1/32),   unit: '',    size: 2,   type: 'Int16',  present: extremeTorqueMagnitudesPresent},
     minimumTorqueMagnitude:     {resolution: (1/32),   unit: '',    size: 2,   type: 'Int16',  present: extremeTorqueMagnitudesPresent},
     extreamAngles:              {resolution: 1,        unit: 'deg', size: 3,   type: 'Uint24', present: extremeAnglesPresent},
-    // maximumAngle:               {resolution: 1,        unit: 'deg', size: 1.5, type: 'Uint12', present: extremeAnglesPresent},
-    // minimumAngle:               {resolution: 1,        unit: 'deg', size: 1.5, type: 'Uint12', present: extremeAnglesPresent},
     topDeadSpotAngle:           {resolution: 1,        unit: 'deg', size: 2,   type: 'Uint16', present: topDeadSpotAnglePresent},
     bottomDeadSpotAngle:        {resolution: 1,        unit: 'deg', size: 2,   type: 'Uint16', present: bottomDeadSpotAnglePresent},
     accumulatedEnergy:          {resolution: 1,        unit: 'kJ',  size: 2,   type: 'Uint16', present: accumulatedEnergyPresent},
@@ -105,13 +103,6 @@ function CyclingPowerMeasurement(args = {}) {
         maxTime:    (2**16) * fields.lastCrankEventTime.resolution, // 1024
         // revs per second to revs per 60 seconds
         format:     (x) => Math.round(x * 60),
-    });
-
-    const rateAdjuster = RateAdjuster({
-        sensor: 'powerMeter',
-        onDone: function(maxRateCount) {
-            cadence.setMaxRateCount(maxRateCount);
-        }
     });
 
     // Read present fields that fit in the packet and calculate cadence once both crank values are known.

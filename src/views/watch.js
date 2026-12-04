@@ -8,6 +8,7 @@
  */
 
 import { xf } from '../functions.js';
+import { DB_EVENTS, UI_EVENTS, WATCH_EVENTS } from '../state/events.js';
 
 // The render methods select the button set for each ride state, not the clock text.
 class Watch extends HTMLElement {
@@ -26,7 +27,6 @@ class Watch extends HTMLElement {
             lap:     document.querySelector('#watch-lap'),
             stop:    document.querySelector('#watch-stop'),
             save:    document.querySelector('#activity-save'),
-            // workout: document.querySelector('#start-workout'),
         };
 
         this.dom.start.addEventListener('pointerup', this.onStart, this.signal);
@@ -38,23 +38,22 @@ class Watch extends HTMLElement {
 
         this.renderInit(this.dom);
 
-        xf.sub(`db:watchStatus`, this.onWatchStatus.bind(this), this.signal);
-        xf.sub(`db:workoutStatus`, this.onWorkoutStatus.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('watchStatus'), this.onWatchStatus.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('workoutStatus'), this.onWorkoutStatus.bind(this), this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
     }
     // Starting a ride also starts or resumes the selected structured workout.
     onStart(e) {
-        xf.dispatch('ui:watchStart');
-        xf.dispatch('ui:workoutStart');
+        xf.dispatch(WATCH_EVENTS.start);
+        xf.dispatch(WATCH_EVENTS.workoutStart);
     }
-    onPause(e) { xf.dispatch('ui:watchPause'); }
-    onBack(e)  { xf.dispatch('ui:watchBack'); }
-    onLap(e)   { xf.dispatch('ui:watchLap'); }
-    onStop(e)  { xf.dispatch('ui:watchStop'); }
-    onSave(e)  { xf.dispatch('ui:activity:save'); }
-    onWorkoutStart(e) { xf.dispatch('ui:workoutStart'); }
+    onPause(e) { xf.dispatch(UI_EVENTS.watchPause); }
+    onBack(e)  { xf.dispatch(UI_EVENTS.watchBack); }
+    onLap(e)   { xf.dispatch(UI_EVENTS.watchLap); }
+    onStop(e)  { xf.dispatch(WATCH_EVENTS.stop); }
+    onSave(e)  { xf.dispatch(UI_EVENTS.activitySave); }
     onWatchStatus(status) {
         if(status === 'started') { this.renderStarted(this.dom); }
         if(status === 'paused')  { this.renderPaused(this.dom);  }
@@ -62,7 +61,6 @@ class Watch extends HTMLElement {
     }
     onWorkoutStatus(status) {
         if(status === 'started') { this.renderWorkoutStarted(this.dom); }
-        if(status === 'done')    {  }
     }
     renderInit(dom) {
         dom.pause.style.display = 'none';
@@ -78,11 +76,9 @@ class Watch extends HTMLElement {
         dom.lap.style.display    = 'inline-block';
         dom.back.style.display   = 'inline-block';
         dom.stop.style.display   = 'none';
-        // dom.stop.style.display  = 'inline-block';
     };
     renderPaused(dom) {
         dom.pause.style.display    = 'none';
-        // dom.back.style.display = 'none';
         dom.lap.style.display      = 'none';
         dom.start.style.display    = 'inline-block';
         dom.stop.style.display     = 'inline-block';
@@ -93,11 +89,9 @@ class Watch extends HTMLElement {
         dom.back.style.display   = 'none';
         dom.stop.style.display   = 'none';
         dom.save.style.display   = 'inline-block';
-        // dom.workout.style.display = 'inline-block';
         dom.start.style.display  = 'inline-block';
     };
     renderWorkoutStarted(dom) {
-        // dom.workout.style.display = 'none';
     };
 }
 

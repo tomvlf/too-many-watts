@@ -5,9 +5,6 @@
  * synchronization.
  */
 
-//
-// LocalStorageItem
-//
 
 import { equals, exists, existance } from '../functions.js';
 import { accountStorage } from './account.js';

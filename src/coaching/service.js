@@ -5,7 +5,7 @@
  * not a remote AI. Methods that save return Promises and must be awaited before reporting success.
  */
 
-import { VERSION, DEFAULTS, SPORTS, localDay, sportOf, goalRegistry, validateProfile,
+import { VERSION, DEFAULTS, SPORTS, localDay, sportOf, goalRegistry, GOALS, RUN_GOALS, validateProfile,
     validateGoal, validateCoachingConfig, date, positive, heartRateZonesAutoFor } from './domain.js';
 import { normalizeActivity } from './normalizer.js';
 import { estimateHeartRateZones } from './hr-estimate.js';
@@ -26,10 +26,24 @@ const isPlainObject = value => Boolean(value) && typeof value === 'object' && !A
 /** Plan history is capped so a long-lived install cannot grow its saved state without bound. */
 const MAX_REVISIONS = 50;
 
+/** Dated state snapshots are capped at roughly a year of daily estimates. */
+const MAX_SNAPSHOTS = 400;
+
+/** Imported activity history is capped; the oldest entries are dropped first. */
+const MAX_ACTIVITIES = 2000;
+
 /** Append a deep copy of a plan to the revision history, keeping at most MAX_REVISIONS entries. */
-function pushRevision(next, plan) {
+export function pushRevision(next, plan) {
     next.revisions.push(JSON.parse(JSON.stringify(plan)));
     if(next.revisions.length > MAX_REVISIONS) next.revisions.splice(0, next.revisions.length - MAX_REVISIONS);
+}
+
+/** Enforce the growth caps on a state before it is stored, whatever path built it. */
+function capState(next) {
+    if(next.snapshots.length > MAX_SNAPSHOTS) next.snapshots.splice(0, next.snapshots.length - MAX_SNAPSHOTS);
+    if(next.activities.length > MAX_ACTIVITIES) next.activities.splice(0, next.activities.length - MAX_ACTIVITIES);
+    if(next.revisions.length > MAX_REVISIONS) next.revisions.splice(0, next.revisions.length - MAX_REVISIONS);
+    return next;
 }
 
 /** Validate the Coach state shape before it reaches rendering or planning logic. */
@@ -59,6 +73,16 @@ export function validateCoachingState(state) {
         throw new Error('Invalid coaching history; export or repair it before continuing.');
     }
     if(state.profile) validateProfile(state.profile);
+    if(state.goal) {
+        // Structural check only: a stored goal may legitimately be near or past its date,
+        // so the plan-relative checks in validateGoal do not apply at load time.
+        const goal = state.goal;
+        if(!goal.id || !goal.name || !(Object.hasOwn(GOALS, goal.type) || Object.hasOwn(RUN_GOALS, goal.type)) ||
+           !['A', 'B', 'C'].includes(goal.priority) || goal.active === false) {
+            throw new Error('Invalid coaching goal; export or repair it before continuing.');
+        }
+        date(goal.date);
+    }
     const validPlan = plan => typeof plan.id === 'string' && plan.id.length > 0 &&
         Array.isArray(plan.workouts) && Array.isArray(plan.weeks);
     if(state.plan && !validPlan(state.plan)) {
@@ -107,6 +131,7 @@ export class CoachingService {
         if(this.saving) throw new Error('Another coaching update is saving; retry when it finishes.');
         this.saving = true;
         try {
+            capState(next);
             await this.storage.setItem(KEY, JSON.stringify(next));
             this.data = next;
             return next;

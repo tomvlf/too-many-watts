@@ -5,9 +5,7 @@ import { projectMicrocycle } from './microcycle.js';
 import { applyMicrocycleDisruptions, normalizeDisruptions } from './microcycle-disruptions.js';
 import { recordMicrocycleEvent } from './microcycle-diagnostics.js';
 
-/** Deep-clone JSON-compatible Coach values without mutating their sources. */
 const clone = value => JSON.parse(JSON.stringify(value));
-/** Compare JSON-compatible values in canonical object insertion order. */
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
 /**

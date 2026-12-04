@@ -137,7 +137,7 @@ function Model(args = { use: {}}) {
         const mass           = args.mass ?? defaults.mass;
         const windSpeed      = args.windSpeed ?? defaults.windSpeed;
         const acceleration   = args.acceleration ?? 0;
-        const drivetrainLoss = args.drivetrainLoss ?? 0; //defaults.drivetrainLoss;
+        const drivetrainLoss = args.drivetrainLoss ?? 0;
 
         const cosBeta = CosBeta(slope);
         const sinBeta = SinBeta(slope, cosBeta);

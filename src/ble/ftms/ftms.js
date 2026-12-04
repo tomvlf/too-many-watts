@@ -18,18 +18,11 @@ import { control as controlParser } from './control-point.js';
 // Wrap an existing trainer service and extend Service's setup/start/stop with load-control methods.
 function FTMS(args = {}) {
 
-    // config
     const onData = args.onData;
 
-    // BluetoothRemoteGATTService{
-    //     device: BluetoothDevice,
-    //     uuid: String,
-    //     isPrimary: Bool,
-    // }
     const gattService = expect(
         args.service, 'FTMS needs BluetoothRemoteGATTService!'
     );
-    // end config
 
     // Service
     // Any received command response releases the simulation write gate; result codes are not checked here.
@@ -79,9 +72,7 @@ function FTMS(args = {}) {
     };
 
     const service = Service({service: gattService, spec, protocol, });
-    // end sevice
 
-    // methods
     // this service has special write methods
 
     // Send road grade (%), wind (m/s), rolling resistance and drag settings.
@@ -125,7 +116,6 @@ function FTMS(args = {}) {
         );
         return res;
     }
-    // end methods
 
     // expose public methods and properties
     return Object.freeze({

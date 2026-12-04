@@ -18,23 +18,13 @@ import { userData } from '../userData.js';
 // Extend the shared Service lifecycle with FE-C targets; onData receives decoded measurement/status pages.
 function FEC(args = {}) {
 
-    // config
     const onData = args.onData;
     const txRate = 1000;
 
-    // BluetoothRemoteGATTService{
-    //     device: BluetoothDevice,
-    //     uuid: String,
-    //     isPrimary: Bool,
-    // }
     const gattService = expect(
         args.service, 'FEC needs BluetoothRemoteGATTService!'
     );
-    // end config
 
-    //
-    // service
-    //
 
     // takes decoded msg from onData and returns it,
     // while releasing the block on write if the received message is a response message
@@ -76,11 +66,7 @@ function FEC(args = {}) {
     };
 
     const service = Service({spec, protocol, service: gattService,});
-    // end service
 
-    //
-    // methods
-    //
 
     // Send a watt target as FE-C page 49, retrying failed Bluetooth writes.
     async function setPowerTarget(args = {}) {
@@ -123,7 +109,6 @@ function FEC(args = {}) {
     }
 
 
-    // Send rider and bike kilograms, falling back to the app's in-memory weights.
     async function setUserData(args = {}) {
         const control = service.characteristics.control;
         // TODO: validate the input

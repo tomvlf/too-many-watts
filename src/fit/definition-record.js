@@ -62,17 +62,6 @@ function DefinitionRecord(args = {}) {
         return 0;
     }
 
-    // {
-    //     type: RecordType,
-    //     name: String,
-    //     local_number: Int,
-    //     architecture: Int,
-    //     length: Int,
-    //     data_record_length: Int,
-    //     fields: [{number: Int, size: Int, base_type: BaseType}]
-    //     dev_fields?: [{number: Int, size: Int, base_type: BaseType}]?
-    // }
-    // -> DataView
     // Write the layout into the supplied view, adding developer descriptors when supplied.
     function encode(definition, view, i = 0) {
         const hasDeveloperFields = (definition.dev_fields?.length ?? 0) > 0;
@@ -114,19 +103,6 @@ function DefinitionRecord(args = {}) {
         return view;
     }
 
-    // DataView,
-    // Int
-    // ->
-    // {
-    //     type: RecordType
-    //     name: String,
-    //     architecture: Int,
-    //     local_number: Int,
-    //     length: Int,
-    //     data_record_length: Int,
-    //     fields:      [{number: Int, size: Int, base_type: BaseTypes}],
-    //     dev_fields?: [{number: Int, size: Int, base_type: BaseTypes}]?
-    // }
     // Respect the file's declared byte order and calculate how far the next data record must advance.
     function decode(view, start = 0) {
         const header            = recordHeader.decode(view.getUint8(start, true));
@@ -172,18 +148,6 @@ function DefinitionRecord(args = {}) {
         };
     }
 
-    // ['message_name', ['field_name'], Int] |
-    // ['message_name', [['field_name', Int]], Int]
-    // ->
-    // {
-    //     type: RecordType
-    //     architecture: Int,
-    //     name: String,
-    //     local_number: Int,
-    //     length: Int,
-    //     data_record_length: Int,
-    //     fields: [{number: Int, size: Int, base_type: base_type}]
-    // }
     // Expand [message, fields, local number] from the app's export list.
     // A [field name, size] entry overrides the usual width for arrays or fixed-size text.
     function toFITjs(productMessageDefinition = ['', []]) {

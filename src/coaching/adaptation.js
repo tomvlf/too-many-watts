@@ -340,7 +340,6 @@ export function adaptPlan({plan, profile, state, trigger, date, timestamp, worko
     };
     for(const week of next.weeks) {
         const members = next.workouts.filter(w => w.weekId === week.id);
-        const frozen = members.filter(w => w.status !== 'scheduled');
         const future = members.filter(w => w.date >= date && w.status === 'scheduled');
         const planned = w => w.date >= date && w.status === 'scheduled' && w.original ? w.original : w;
         const originalMinutes = sum(members.map(w => planned(w).duration / 60));

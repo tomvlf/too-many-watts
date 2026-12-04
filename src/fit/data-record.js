@@ -21,20 +21,6 @@ function DataRecord(args = {}) {
     const _type            = RecordType.data;
     const recordHeaderSize = recordHeader.size;
 
-    // {
-    //     type: RecordType
-    //     architecture: Int,
-    //     name: String,
-    //     local_number: Int,
-    //     length: Int,
-    //     data_record_length: Int,
-    //     fields: [{number: Int, size: Int, base_type: BaseType}]
-    // },
-    // {fields: {field_name: Any}} | {field_name: Any},
-    // DataView,
-    // Int
-    // ->
-    // DataView
     // Mutate the caller's view using this layout; data may be a fields object or a complete FITjs record.
     function encode(definition, data, view, start = 0) {
         const architecture = definition.architecture ?? 0;
@@ -56,18 +42,14 @@ function DataRecord(args = {}) {
             const base_type_size = profiles.baseTypeToSize(field.base_type);
 
             if(type.string.isString(field.base_type)) {
-                // string
                 type.string.encode(field, value, view, acc.i, endian);
             } else if(size > base_type_size) {
-                // array
                 for(let j = 0, k = 0; j < size; j+=base_type_size, k+=1) {
                     type.number.encode(_field, value[k], view, acc.i+j, endian, value % 0xFF === 0);
                 }
             } else if(type.timestamp.isTimestamp(_field.type)) {
-                // timestamp
                 type.timestamp.encode(field, value, view, acc.i, endian);
             } else {
-                // number
                 type.number.encode(_field, value, view, acc.i, endian);
             }
 
@@ -76,25 +58,6 @@ function DataRecord(args = {}) {
         }, {view, i: (start + recordHeaderSize)}).view;
     }
 
-    // {
-    //     type: RecordType
-    //     architecture: Int,
-    //     name: String,
-    //     local_number: Int,
-    //     length: Int,
-    //     data_record_length: Int,
-    //     fields: [{number: Int, size: Int, base_type: base_type}]
-    // }
-    // DataView,
-    // Int
-    // ->
-    // {
-    //     type: RecordType,
-    //     name: String,
-    //     local_number: Int,
-    //     length: Int,
-    //     fields: {field_name: Any,}
-    // }
     // Read typed values in layout order and return a record whose length lets the file parser skip extensions.
     function decode(definition, view, start = 0) {
         const header       = recordHeader.decode(view.getUint8(start, true));
@@ -119,20 +82,16 @@ function DataRecord(args = {}) {
                 let value;
 
                 if(type.string.isString(field.base_type)) {
-                    // string
                     value = type.string.decode(field, view, acc.i, endian);
                 } else if(size > base_type_size) {
-                    // array
                     value = [];
                     for(let j = 0; j < size; j+=base_type_size) {
                         const v = type.number.decode(_field, view, acc.i+j, endian);
                         value.push(v);
                     }
                 } else if(type.timestamp.isTimestamp(_field.type)) {
-                    // timestamp
                     value = type.timestamp.decode(field, view, acc.i, endian);
                 } else {
-                    // number
                     value = type.number.decode(_field, view, acc.i, endian);
                 }
 

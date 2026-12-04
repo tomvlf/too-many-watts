@@ -6,7 +6,7 @@
  * The spec below says which incoming values to decode and where to deliver them.
  */
 
-import { equals, exists, expect, compose2, dataviewToArray, print, } from '../functions.js';
+import { exists, expect, compose2, dataviewToArray, print, } from '../functions.js';
 import { webBle, uuids } from './web-ble.js';
 import { Characteristic } from './characteristic.js';
 
@@ -110,7 +110,6 @@ function Service(args = {}) {
     // to receive unlock message before it will start transmitting and responding
     // this is the place to add service specific init code.
     //
-    // Void -> Bool
     const protocol = args.protocol ?? defaultProtocol;
 
     // Most measurement-only services need no handshake after notifications start.
@@ -169,12 +168,10 @@ function Service(args = {}) {
 
     // accessors
 
-    // Void -> String
     function getName() {
         return _name;
     }
 
-    // Void -> String
     function isStarted() {
         return _started;
     }
@@ -188,7 +185,6 @@ function Service(args = {}) {
 
     // Wrap each configured value and connect its decoder to its update callback.
     //
-    // Void -> Bool
     async function start() {
         for(const key in spec) {
             characteristics[key] = Characteristic({
@@ -211,7 +207,6 @@ function Service(args = {}) {
 
     // Stop each configured stream of updates before marking the service inactive.
     //
-    // Void -> Bool
     async function stop() {
         print.log(`:ble :tx :service ${_name} :stoping`);
         for(const key in spec) {
@@ -226,7 +221,6 @@ function Service(args = {}) {
     // - start notifications
     // - do any service specific work in the protocol method
     //
-    // Void -> Bool
     async function setup() {
         try {
             let resChars = await getCharacteristics();
@@ -249,7 +243,6 @@ function Service(args = {}) {
     };
 }
 
-// think of the following as static methods
 
 // Produce a readable diagnostic label for a browser service, with an unknown-name fallback.
 function serviceToString(service) {

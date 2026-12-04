@@ -5,6 +5,7 @@
  */
 
 import { print,  xf } from './functions.js';
+import { LOCK_EVENTS } from './state/events.js';
 
 /**
  * Track browser support, initial visibility and whether a screen-awake request is active.
@@ -29,7 +30,7 @@ class WakeLock {
         document.addEventListener('visibilitychange', self.onVisibilityChange.bind(self));
 
         window.addEventListener('beforeunload', e => {
-            xf.dispatch('lock:beforeunload');
+            xf.dispatch(LOCK_EVENTS.beforeunload);
         });
     }
     checkVisibility() {
@@ -64,7 +65,7 @@ class WakeLock {
 
                 lock.addEventListener('release', e => {
                     self.isLocked = false;
-                    xf.dispatch('lock:release');
+                    xf.dispatch(LOCK_EVENTS.release);
                     print.log(`Wake lock released.`);
                 });
             } catch(e) {

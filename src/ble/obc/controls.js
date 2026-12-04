@@ -7,6 +7,7 @@
 
 import { xf, isArray, equals } from '../../functions.js';
 import { ControlMode } from '../enums.js';
+import { BLE_EVENTS } from '../../state/events.js';
 
 // Keep action selection testable separately from dispatching events that change the app.
 function OpenBikeControl() {
@@ -100,7 +101,7 @@ function OpenBikeControl() {
         }
     }
 
-    xf.reg('ble:openBikeControl:buttonState', (messages, db) => {
+    xf.reg(BLE_EVENTS.openBikeControlButtonState, (messages, db) => {
         dispatchActions(controlsFor(messages, {
             mode: db ? db.mode : '',
             watchStatus: db ? db.watchStatus : '',

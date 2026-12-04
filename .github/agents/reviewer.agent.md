@@ -8,11 +8,16 @@ tools: ['read', 'search', 'execute']
 
 ## Skills
 
+- `accessibility`
 - `code-review`
-- `test-generation`
+- `javascript-testing-patterns`
+- `linting-neostandard-eslint9`
+- `security-and-hardening`
 - `security-review`
+- `test-generation`
+- `ultracite`
+- `web-perf`
 - Plus the domain skill of the reviewed area, picked from `.github/agents/routing.json`
-
 ## Responsibilities
 
 - Review changes against shared standards and nearest tests.

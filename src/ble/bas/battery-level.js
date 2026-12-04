@@ -9,13 +9,13 @@
 // Battery Level (characteristic)
 //
 
-import { dataviewToArray, } from '../../functions.js';
-
 // A stateless decoder: each call reads the supplied value, with no device access or saved history.
 function BatteryLevel() {
 
     function decode(dataview) {
-        const batteryLevel = dataview.getUint8(0, true); // 0-100, %
+        if(dataview.byteLength < 1) return {};
+
+        const batteryLevel = dataview.getUint8(0, true);
 
         return {
             batteryLevel,

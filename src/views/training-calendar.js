@@ -16,7 +16,7 @@ import { xf } from '../functions.js';
 import { models } from '../models/models.js';
 import { isoDate } from '../utils.js';
 import { db } from '../db.js';
-import { ACTIVITY_EVENTS } from '../state/events.js';
+import { ACTION_EVENTS, ACTIVITY_EVENTS, COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from '../state/events.js';
 import { coachingService, coachingData } from '../coaching/service.js';
 import { toAppWorkout, exportZwo } from '../coaching/workouts.js';
 import { localDay } from '../coaching/domain.js';
@@ -175,9 +175,9 @@ class TrainingCalendar extends HTMLElement {
         this.addEventListener('submit', this.onSubmit.bind(this), this.signal);
         window.addEventListener('storage', this.onStorage.bind(this), this.signal);
         // db.activity is the single ride-recording source; these events only trigger redraws.
-        xf.sub('activity:restore', () => this.render(), this.signal);
-        xf.sub('activity:add', () => this.render(), this.signal);
-        xf.sub('db:activity', () => {
+        xf.sub(ACTIVITY_EVENTS.restore, () => this.render(), this.signal);
+        xf.sub(ACTIVITY_EVENTS.add, () => this.render(), this.signal);
+        xf.sub(DB_EVENTS.field('activity'), () => {
             this.lastRide = null;
             this.render();
         }, this.signal);
@@ -186,20 +186,20 @@ class TrainingCalendar extends HTMLElement {
             this.view = 'list';
             this.render();
         }, this.signal);
-        xf.sub('db:workouts', (workouts) => {
+        xf.sub(DB_EVENTS.field('workouts'), (workouts) => {
             this.workouts = workouts;
             this.render();
         }, this.signal);
-        xf.sub('db:ftp', (ftp) => {
+        xf.sub(DB_EVENTS.field('ftp'), (ftp) => {
             if(Number.isFinite(ftp) && ftp > 0) {
                 this.ftp = ftp;
                 this.render();
             }
         }, this.signal);
-        xf.sub('db:watchStatus', (status) => {
+        xf.sub(DB_EVENTS.field('watchStatus'), (status) => {
             this.watchStatus = status;
         }, this.signal);
-        xf.sub('db:services', (services) => {
+        xf.sub(DB_EVENTS.field('services'), (services) => {
             const wasConnected = this.intervalsConnected;
             this.intervalsConnected = Boolean(
                 services?.services?.intervals ?? services?.intervals,
@@ -213,9 +213,9 @@ class TrainingCalendar extends HTMLElement {
                 this.loadPlannedMonth();
             }
         }, this.signal);
-        xf.sub('action:planned', () => this.render(), this.signal);
-        xf.sub('coaching:changed', () => this.render(), this.signal);
-        xf.sub('action:nav', (action) => {
+        xf.sub(ACTION_EVENTS.planned, () => this.render(), this.signal);
+        xf.sub(COACH_EVENTS.changed, () => this.render(), this.signal);
+        xf.sub(ACTION_EVENTS.nav, (action) => {
             if(action === 'workouts:calendar') this.loadPlannedMonth();
         }, this.signal);
         this.render();
@@ -285,7 +285,7 @@ class TrainingCalendar extends HTMLElement {
         return {oldest: dates[0], newest: dates[dates.length - 1]};
     }
 
-    // Prototype-17 view switcher: Activities / Week / Month / Year. Plans and recordings
+    // View switcher: Activities / Week / Month / Year. Plans and recordings
     // are always shown together in every view; the switcher changes the lens, not the data.
     renderViewSwitcher() {
         const views = [['list', 'Activities'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']];
@@ -331,7 +331,7 @@ class TrainingCalendar extends HTMLElement {
             </header>`;
     }
 
-    // Caption under the grids: what the load shading and the markers mean (prototype 17 heat key).
+    // Caption under the grids: what the load shading and the markers mean (heat key).
     renderHeatKey() {
         return `<p class="training-calendar--note">Shading shows recorded training load. ? = load unavailable.
             Select a day for full session details and actions below.</p>`;
@@ -838,7 +838,7 @@ class TrainingCalendar extends HTMLElement {
         </div>`;
     }
 
-    // Week view as the prototype-17 carbon-copy ledger: each day pairs its intention
+    // Week view ledger: each day pairs its intention
     // column with the "what happened" column; plans and recordings always show together.
     renderWeek() {
         const dates = this.weekDates();
@@ -932,7 +932,7 @@ class TrainingCalendar extends HTMLElement {
         return built;
     }
 
-    // Full-year heatmap in the prototype-17 style: a Monday-first, week-column matrix with a
+    // Full-year heatmap: a Monday-first, week-column matrix with a
     // month-label row, recorded-load shading, and one status marker per entry. The month
     // grid and day strip below give larger date targets; selecting a day opens the shared detail.
     buildYearView() {
@@ -1008,7 +1008,7 @@ class TrainingCalendar extends HTMLElement {
             <div class="training-calendar--ledger-summary">${this.weekSummary(this.weekDates())}</div>`;
     }
 
-    // The shared day-detail panel (prototype 17): "The intention" versus "What happened",
+    // The shared day-detail panel: "The intention" versus "What happened",
     // with the full entry cards, error messages, and the library scheduling form.
     renderSelectedDate() {
         const entries = this.entriesForDate(this.selectedDate);
@@ -1230,7 +1230,7 @@ class TrainingCalendar extends HTMLElement {
         nextFocus?.focus({preventScroll: true});
     }
 
-    // Scroll the year heatmap so the selected day's week is in view (prototype 17 reveals the
+    // Scroll the year heatmap so the selected day's week is in view (reveals the
     // current period instead of leaving the rider at the start of the year).
     revealYearSelection() {
         const scroll = this.querySelector('.training-calendar--year-scroll');
@@ -1271,7 +1271,7 @@ class TrainingCalendar extends HTMLElement {
                         trigger: action.dataset.action === 'coach-substitute' ? 'substituted' :
                             action.dataset.action === 'coach-failed' ? 'failed' : 'missed',
                         activityId: action.dataset.action === 'coach-substitute' ? select?.value : null});
-                    xf.dispatch('coaching:changed');
+                    xf.dispatch(COACH_EVENTS.changed);
                 }
             } catch(error) {
                 console.error('Coaching calendar action failed:', error);
@@ -1379,13 +1379,13 @@ class TrainingCalendar extends HTMLElement {
 
             this.actionMessage = '';
             if(entry.source === 'coaching') {
-                xf.dispatch('ui:coaching:select', workout);
+                xf.dispatch(UI_EVENTS.coachingSelect, workout);
                 return;
             }
-            xf.dispatch('workout', workout);
-            xf.dispatch('ui:page-set', 'home');
-            xf.dispatch('ui:watchStart');
-            xf.dispatch('ui:workoutStart');
+            xf.dispatch(MODEL_EVENTS.workout, workout);
+            xf.dispatch(UI_EVENTS.pageSet, 'home');
+            xf.dispatch(WATCH_EVENTS.start);
+            xf.dispatch(WATCH_EVENTS.workoutStart);
             return;
         } else {
             return;

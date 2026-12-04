@@ -198,7 +198,7 @@ export async function commitBackupRestore(prepared) {
         settingsRestored: false,
         calendarRestored: false,
         segmentsRestored: false,
-        coachingRestored: prepared.version === 1,
+        coachingRestored: false, // set only when a v2 backup actually restores coaching data
         plannedRestored: prepared.planned !== null,
     };
     try {

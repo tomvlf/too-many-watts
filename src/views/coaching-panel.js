@@ -20,6 +20,7 @@ import { planCsv, planIcs, printablePlan } from '../coaching/plan-export.js';
 import { fileHandler, safeDownloadName } from '../file.js';
 import { renderPlanSchedule } from './plan-schedule.js';
 import { html, raw, setHTML } from '../html.js';
+import { COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS } from '../state/events.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
     ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -89,11 +90,11 @@ class CoachingPanel extends HTMLElement {
         this.addEventListener('click', event => this.click(event), options);
         this.addEventListener('change', event => { if(event.target.name === 'type') this.syncSport(); }, options);
         this.addEventListener('input', () => this.clearWizardError(), options);
-        xf.sub('coaching:changed', () => this.render(), options);
-        xf.sub('db:ftp', () => this.render(), options);
-        xf.sub('db:weight', () => this.render(), options);
-        xf.sub('services', () => this.render(), options);
-        xf.sub('coaching:error', message => { this.error = message; this.render(); }, options);
+        xf.sub(COACH_EVENTS.changed, () => this.render(), options);
+        xf.sub(DB_EVENTS.field('ftp'), () => this.render(), options);
+        xf.sub(DB_EVENTS.field('weight'), () => this.render(), options);
+        xf.sub(MODEL_EVENTS.services, () => this.render(), options);
+        xf.sub(COACH_EVENTS.error, message => { this.error = message; this.render(); }, options);
         this.render();
     }
     disconnectedCallback() { this.controller.abort(); }
@@ -732,7 +733,7 @@ class CoachingPanel extends HTMLElement {
     changed() {
         this.error = '';
         const notice = this.notice;
-        xf.dispatch('coaching:changed');
+        xf.dispatch(COACH_EVENTS.changed);
         this.notice = notice;
         this.render();
         this.querySelector('.coach-notice')?.scrollIntoView?.({behavior: 'smooth', block: 'center'});
@@ -833,7 +834,7 @@ class CoachingPanel extends HTMLElement {
                 this.render({keepInput: true});
                 return;
             }
-            xf.dispatch('ui:ftp-set', ftp);
+            xf.dispatch(UI_EVENTS.ftpSet, ftp);
             this.notice = `FTP updated to ${ftp} W.`;
             this.changed();
             return;

@@ -12,8 +12,8 @@
 
 import { print,  xf, exists, empty, equals, debounce } from '../functions.js';
 import { html, raw, setHTML } from '../html.js';
-import { models } from '../models/models.js';
 import { intervalsToGraph, courseToGraph, renderInfo } from './workout-graph.js';
+import { DB_EVENTS, UI_EVENTS } from '../state/events.js';
 
 const radioOff = html`
         <svg class="radio radio-off">
@@ -78,9 +78,9 @@ class WorkoutList extends HTMLElement {
         this.abortController = new AbortController();
         this.signal = { signal: self.abortController.signal };
 
-        xf.sub(`db:workouts`, this.onWorkouts.bind(this), this.signal);
-        xf.sub('db:workout',  this.onWorkout.bind(this), this.signal); // ?
-        xf.sub(`db:ftp`,      this.onFTP.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('workouts'), this.onWorkouts.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('workout'),  this.onWorkout.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('ftp'),      this.onFTP.bind(this), this.signal);
     }
     disconnectedCallback() {
         this.abortController.abort();
@@ -186,7 +186,7 @@ class WorkoutListItem extends HTMLElement {
         this.dom.cont = this.querySelector('.workout-list--graph-cont');
         this.viewPort = this.getViewPort();
 
-        xf.sub('db:workout', this.onWorkout.bind(this), this.signal);
+        xf.sub(DB_EVENTS.field('workout'), this.onWorkout.bind(this), this.signal);
         this.summary.addEventListener('pointerup', this.toggleExpand.bind(this), this.signal);
         this.optionsBtn.addEventListener('pointerup', this.toggleOptions.bind(this), this.signal);
         this.selectBtn.addEventListener('pointerup', this.onRadio.bind(this), this.signal);
@@ -263,17 +263,11 @@ class WorkoutListItem extends HTMLElement {
     // Stop the tap reaching the summary, which would also expand/collapse the row.
     onRadio(e) {
         e.stopPropagation();
-        xf.dispatch('ui:workout:select', this.id);
+        xf.dispatch(UI_EVENTS.workoutSelect, this.id);
     }
     onRemove(e) {
         print.log(`:ui :workout :remove :id '${this.id}'`);
-        xf.dispatch('ui:workout:remove', this.id);
-    }
-    onUpdate(value) {
-        if(!equals(value, this.state)) {
-            this.state = value;
-            this.render();
-        }
+        xf.dispatch(UI_EVENTS.workoutRemove, this.id);
     }
     // Read the hovered SVG bar's stored targets and position a tooltip inside the graph.
     onHover(e) {
@@ -316,7 +310,6 @@ class WorkoutListItem extends HTMLElement {
     onWindowResize(e) {
         this.viewPort = this.getViewPort();
     }
-    render() {}
     renderInfo(args = {}) {
         renderInfo(args);
     }

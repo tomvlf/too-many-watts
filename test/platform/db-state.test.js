@@ -127,14 +127,21 @@ test('device connection events update connectedDevices', () => {
 });
 
 test('ant scan list deduplicates device numbers and clears on stop', () => {
+    const found = record('db:antSearchList');
     xf.dispatch('ant:search:found', {deviceNumber: 1234, name: 'HRM'});
     xf.dispatch('ant:search:found', {deviceNumber: 1234, name: 'HRM'});
     xf.dispatch('ant:search:found', {deviceNumber: undefined});
     expect(db.antSearchList).toEqual([{deviceNumber: 1234, name: 'HRM'}]);
     xf.dispatch('ant:search:found', {deviceNumber: 5678});
     expect(db.antSearchList).toHaveLength(2);
+    // In-place pushes announce the field (subscribers receive the live array);
+    // duplicates and invalid discoveries do not announce.
+    expect(found).toHaveLength(2);
+    expect(found[0]).toHaveLength(2);
     xf.dispatch('ant:search:stopped');
     expect(db.antSearchList).toEqual([]);
+    expect(found).toHaveLength(3);
+    expect(found[2]).toEqual([]);
 });
 
 test('services merge into the stored provider flags', () => {

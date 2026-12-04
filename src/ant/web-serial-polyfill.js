@@ -1,22 +1,3 @@
-/*
- * web-serial-polyfill.js: front-end client module.
- *
- * Why this exists:
- * This file is part of Too Many Watts and is kept separate so the application can be understood
- * as a set of focused responsibilities instead of one large unstructured script.
- * The code here is intentionally organized around one job so a new contributor can
- * follow the data flow and the reason for each step without reading unrelated code.
- *
- * What it does:
- * implements the ANT+ transport and message protocol used to communicate with trainers and sensors.
- *
- * Developer note:
- * Read this file as the boundary of the problem it solves: inputs, transformations,
- * persistence, and outputs. If a change affects the behaviour of this module, update
- * the tests and the surrounding callers in the same review.
- */
-
-import { print } from '../functions.js';
 
 const kSetLineCoding = 0x20;
 const kSetControlLineState = 0x22;
@@ -280,7 +261,6 @@ class SerialPort {
                 await this.device_.claimInterface(this.transferInterface_.interfaceNumber);
             }
 
-            // await this.setLineCoding();
             await this.setSignals({dataTerminalReady: true});
         } catch (error) {
             if (this.device_.opened) {

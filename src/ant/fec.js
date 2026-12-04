@@ -7,7 +7,7 @@
  * special numbers meaning "not available"; no function here sends radio data.
  */
 
-import { print,  equals, existance, curry2, xor,
+import { print,  equals, existance, curry2,
          nthBit, nthBitToBool } from '../functions.js';
 import { format } from '../utils.js';
 import { DataPage } from './common.js';
