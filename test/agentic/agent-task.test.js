@@ -2,6 +2,7 @@
 
 import {
     buildClaim,
+    deduplicateClaims,
     findClaimOverlaps,
     normalizeScope,
     scopesOverlap,
@@ -78,4 +79,20 @@ test('active claims block owned path overlap while completed claims do not', () 
         },
     ]);
     expect(findClaimOverlaps(candidate, [{...other, status: 'completed'}])).toEqual([]);
+});
+
+test('claim discovery deduplicates the same task branch while preferring active state', () => {
+    const completed = {
+        taskId: 'calendar',
+        branch: 'feat/calendar',
+        status: 'completed',
+        claimRef: 'master',
+    };
+    const active = {
+        ...completed,
+        status: 'claimed',
+        claimFile: 'worktree/.github/agent-work/claims/calendar.json',
+    };
+
+    expect(deduplicateClaims([completed, active, completed])).toEqual([active]);
 });

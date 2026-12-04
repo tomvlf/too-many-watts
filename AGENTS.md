@@ -99,9 +99,14 @@ lands on `#/settings`, and `#/plan` lands on `#/coach`.
   lint, Jest, link, build and E2E commands, then run `npm run check:affected` for frequent
   focused feedback. This development loop does not replace the complete `check:prepush`
   integration gate.
+- Install the shared repository hooks with `npm run hooks:install`. The pre-commit hook blocks
+  direct commits on `master`/`main`, files outside the active claim, and visual snapshot-only
+  updates. The pre-push hook runs the full integration gate.
 - Keep a claim active until its branch is complete, then mark it with
-  `npm run agent:task -- complete --id <task-id>`. Commit and push the claim with the task so
-  other coordinators can discover it through remote branch refs.
+  `npm run agent:task -- complete --id <task-id>`. Completion requires a clean committed
+  worktree, a branch based on current `master`, and a successful `npm run check:prepush`.
+  Commit and push the resulting claim-only change with the task so other coordinators can
+  discover it through remote branch refs.
 - If a `proposals/`
   folder is missing, restore it or formally retire it (mark `Status: retired` in its
   `README.md`) before agent work, because `proposals/` is the record per

@@ -86,7 +86,12 @@ describe('routing manifest structure', () => {
 
     test('every docs, tests, and paths entry exists on disk', () => {
         for (const route of routes) {
-            for (const entry of [...(route.docs || []), ...(route.tests || []), ...(route.paths || [])]) {
+            for (const entry of [
+                ...(route.docs || []),
+                ...(route.tests || []),
+                ...(route.e2eTests || []),
+                ...(route.paths || []),
+            ]) {
                 expect(existsSync(join(root, entry))).toBe(true);
             }
         }

@@ -55,16 +55,21 @@
                 "id": "agent-workflow",
                 "paths": [
                     ".github/agent-work/",
+                    ".githooks/",
                     "scripts/affected-checks.js",
                     "scripts/affected-checks.mjs",
+                    "scripts/agent-guard.js",
+                    "scripts/agent-guard.mjs",
                     "scripts/agent-task.js",
                     "scripts/agent-task.mjs",
                     "test/agentic/affected-checks.test.js",
-                    "test/agentic/agent-task.test.js"
+                    "test/agentic/agent-task.test.js",
+                    "test/agentic/agent-guard.test.js"
                 ],
                 "tests": [
                     "test/agentic/affected-checks.test.js",
-                    "test/agentic/agent-task.test.js"
+                    "test/agentic/agent-task.test.js",
+                    "test/agentic/agent-guard.test.js"
                 ]
             },
             {
@@ -285,6 +290,9 @@
                 "test/platform/activities.test.js",
                 "test/platform/similar-activities.test.js",
                 "test/storage/activity-data.test.js"
+            ],
+            "e2eTests": [
+                "test/e2e/app.spec.js"
             ],
             "branchPrefix": "feat"
         },
@@ -736,6 +744,9 @@
             "tests": [
                 "test/platform/mobile.test.js",
                 "test/platform/branding.test.js"
+            ],
+            "e2eTests": [
+                "test/e2e/visual-matrix.spec.js"
             ],
             "branchPrefix": "feat"
         },

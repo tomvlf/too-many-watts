@@ -119,7 +119,19 @@ export function readClaims(cwd = root) {
             seen.add(key);
         }
     }
-    return claims.sort((left, right) => left.taskId.localeCompare(right.taskId));
+    return deduplicateClaims(claims).sort((left, right) => left.taskId.localeCompare(right.taskId));
+}
+
+export function deduplicateClaims(claims) {
+    const byBranchAndTask = new Map();
+    for (const claim of claims) {
+        const key = `${claim.branch}\0${claim.taskId}`;
+        const current = byBranchAndTask.get(key);
+        if (!current || (current.status === 'completed' && claim.status === 'claimed')) {
+            byBranchAndTask.set(key, claim);
+        }
+    }
+    return [...byBranchAndTask.values()];
 }
 
 export function validateClaim(claim, manifest) {
@@ -277,7 +289,7 @@ function createTask(options, manifest) {
         throw new Error(`Task claim already exists: ${claim.taskId}`);
     }
     assertNoConflicts(claim, claims);
-    git(['rev-parse', '--verify', `${claim.base}^{commit}`]);
+    claim.base = git(['rev-parse', '--verify', `${claim.base}^{commit}`]);
     const worktreePath = path.resolve(root, claim.worktree);
     if (existsSync(worktreePath)) throw new Error(`Worktree path already exists: ${worktreePath}`);
     mkdirSync(path.dirname(worktreePath), {recursive: true});
@@ -289,6 +301,52 @@ function createTask(options, manifest) {
     return {claim, claimFile};
 }
 
+function isAncestor(ancestor, descendant, cwd) {
+    try {
+        execFileSync('git', ['merge-base', '--is-ancestor', ancestor, descendant], {
+            cwd,
+            stdio: 'ignore',
+        });
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function assertTaskCompletable(claim, {
+    cwd = root,
+    runPrepush = true,
+} = {}) {
+    const branch = git(['branch', '--show-current'], cwd);
+    if (claim.branch !== branch) {
+        throw new Error(
+            `Task "${claim.taskId}" belongs to ${claim.branch}, but current branch is ${branch}.`,
+        );
+    }
+    if (git(['status', '--porcelain'], cwd)) {
+        throw new Error(
+            `Task "${claim.taskId}" must have a clean worktree before completion. ` +
+            'Commit all source and test changes first.',
+        );
+    }
+    if (!isAncestor(claim.base, 'HEAD', cwd)) {
+        throw new Error(`Task "${claim.taskId}" no longer contains its recorded base commit.`);
+    }
+    if (Number(git(['rev-list', '--count', `${claim.base}..HEAD`], cwd)) < 1) {
+        throw new Error(`Task "${claim.taskId}" has no commits after its recorded base.`);
+    }
+    if (!isAncestor('master', 'HEAD', cwd)) {
+        throw new Error(
+            `Task "${claim.taskId}" is stale: merge or rebase the current master before completion.`,
+        );
+    }
+    if (runPrepush) {
+        execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', [
+            'run', 'check:prepush',
+        ], {cwd, stdio: 'inherit', windowsHide: true});
+    }
+}
+
 function completeTask(taskId) {
     const matches = readClaims().filter(claim => claim.taskId === taskId && claim.claimFile);
     if (matches.length !== 1) {
@@ -296,6 +354,8 @@ function completeTask(taskId) {
     }
     const claim = matches[0];
     const claimFile = claim.claimFile;
+    const claimWorktree = path.resolve(path.dirname(claimFile), '..', '..', '..');
+    assertTaskCompletable(claim, {cwd: claimWorktree});
     claim.status = 'completed';
     claim.completedAt = new Date().toISOString();
     delete claim.claimFile;

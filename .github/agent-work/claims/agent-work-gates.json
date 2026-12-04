@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "taskId": "agent-work-gates",
+  "title": "Enforce agent work scope and completion gates",
+  "routeIds": [
+    "architecture-planning"
+  ],
+  "agent": "architect",
+  "base": "13711ee9c98a3c7eae246411f8ec2305925d6e20",
+  "branch": "feat/agent-work-gates",
+  "worktree": ".",
+  "status": "claimed",
+  "claimedAt": "2026-12-04T22:17:38.571Z",
+  "ownedPaths": [
+    ".githooks",
+    ".github/agent-work",
+    ".github/agents/routing.json",
+    ".github/instructions/too-many-watts-standards.instructions.md",
+    ".github/workflows/publish-image.yml",
+    "AGENTS.md",
+    "package.json",
+    "scripts/affected-checks.js",
+    "scripts/agent-guard.js",
+    "scripts/agent-guard.mjs",
+    "scripts/agent-task.js",
+    "scripts/install-git-hooks.mjs",
+    "test/agentic"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint changed governance JavaScript.",
+      "command": "npx eslint scripts/affected-checks.js scripts/agent-guard.js scripts/agent-guard.mjs scripts/agent-task.js scripts/install-git-hooks.mjs test/agentic"
+    },
+    {
+      "type": "jest",
+      "reason": "Run agent workflow contracts and routing coverage.",
+      "command": "npm test -- --runInBand test/agentic"
+    },
+    {
+      "type": "links",
+      "reason": "Check updated Markdown.",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

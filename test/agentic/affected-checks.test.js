@@ -107,6 +107,30 @@ test('browser hotspots add build and E2E escalation without replacing route test
     expect(plan.tests).toContain('test/platform/ui.test.js');
 });
 
+test('E2E spec changes select only the affected browser spec', () => {
+    const plan = planAffectedChecks(['test/e2e/app.spec.js'], manifest, {
+        relatedTestsProvider: () => [],
+    });
+
+    expect(plan.commands.find(step => step.id === 'e2e').args)
+        .toEqual(['run', 'test:e2e', '--', 'test/e2e/app.spec.js']);
+});
+
+test('route-specific browser coverage avoids the full E2E matrix', () => {
+    const scopedManifest = {
+        ...manifest,
+        routes: manifest.routes.map(route => route.id === 'analysis-reports'
+            ? {...route, e2eTests: ['test/e2e/app.spec.js']}
+            : route),
+    };
+    const plan = planAffectedChecks(['src/analysis/result.js'], scopedManifest, {
+        relatedTestsProvider: () => [],
+    });
+
+    expect(plan.commands.find(step => step.id === 'e2e').args)
+        .toEqual(['run', 'test:e2e', '--', 'test/e2e/app.spec.js']);
+});
+
 test('package-manager commands execute through Node without a Windows shell', () => {
     const npmCli = process.argv[1];
     const invocation = commandInvocation({

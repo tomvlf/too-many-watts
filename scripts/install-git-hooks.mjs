@@ -6,10 +6,11 @@ const root = process.cwd();
 const hooksDirectory = path.resolve(root, execFileSync(
     'git', ['rev-parse', '--git-path', 'hooks'], {encoding: 'utf8'},
 ).trim());
-const source = path.join(root, '.githooks', 'pre-push');
-const destination = path.join(hooksDirectory, 'pre-push');
-
 mkdirSync(hooksDirectory, {recursive: true});
-copyFileSync(source, destination);
-chmodSync(destination, 0o755);
-console.log(`Installed pre-push hook at ${path.relative(root, destination)}.`);
+for (const name of ['pre-commit', 'pre-push']) {
+    const source = path.join(root, '.githooks', name);
+    const destination = path.join(hooksDirectory, name);
+    copyFileSync(source, destination);
+    chmodSync(destination, 0o755);
+    console.log(`Installed ${name} hook at ${path.relative(root, destination)}.`);
+}

@@ -65,6 +65,8 @@ This file centralizes repository-specific conventions. Prefer it over generic fr
 - Start with the action or data flow and the nearest meaningful test.
 - Parallel tasks use separate Git worktrees and `npm run agent:task` claims with non-overlapping
   literal owned paths. Run `npm run agent:task -- check` before editing a claimed scope.
+- Install repository hooks with `npm run hooks:install`. Pre-commit enforces protected branches,
+  claim ownership and visual snapshot provenance; pre-push runs the integration gate.
 - Use `npm run check:affected -- --dry-run` to inspect frequent development validation and
   `npm run check:affected` to execute it. Do not treat focused checks as the final merge gate.
 - Update directly related documentation when behavior or commands change.

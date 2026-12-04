@@ -110,6 +110,21 @@ export function planAffectedChecks(files, manifest, options = {}) {
         changedFiles.some(file => pathMatches(file, pattern)));
     const e2eMatches = (planning.e2ePaths || []).filter(pattern =>
         changedFiles.some(file => pathMatches(file, pattern)));
+    const directE2eTests = changedFiles.filter(file =>
+        /^test\/e2e\/.*\.spec\.js$/i.test(file) && pathExists(file));
+    const snapshotE2eTests = changedFiles.some(file =>
+        /^test\/e2e\/.*snapshots\/.*\.png$/i.test(file))
+        ? ['test/e2e/visual-matrix.spec.js']
+        : [];
+    const routeE2eTests = matchedRoutes.flatMap(route => route.e2eTests || []);
+    const targetedE2eTests = unique([
+        ...directE2eTests,
+        ...snapshotE2eTests,
+        ...routeE2eTests,
+    ]);
+    const fullE2eRequired = e2eMatches.some(pattern =>
+        changedFiles.some(file =>
+            pathMatches(file, pattern) && !/^test\/e2e\//i.test(file)));
     const linkMatches = changedFiles.filter(file => /\.md$/i.test(file));
     const commands = [];
 
@@ -149,12 +164,19 @@ export function planAffectedChecks(files, manifest, options = {}) {
             ['run', 'build'],
         ));
     }
-    if (e2eMatches.length > 0) {
+    if (fullE2eRequired) {
         commands.push(commandStep(
             'e2e',
             `Run browser journeys because a route or E2E path changed: ${e2eMatches.join(', ')}`,
             'npm',
             ['run', 'test:e2e'],
+        ));
+    } else if (e2eMatches.length > 0 || targetedE2eTests.length > 0) {
+        commands.push(commandStep(
+            'e2e',
+            `Run affected browser specs: ${targetedE2eTests.join(', ')}`,
+            'npm',
+            ['run', 'test:e2e', '--', ...targetedE2eTests],
         ));
     }
 

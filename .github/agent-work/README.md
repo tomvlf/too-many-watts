@@ -9,7 +9,9 @@ Each task claim:
 - records route IDs, dependencies, acceptance criteria and development checks;
 - becomes non-conflicting only after `npm run agent:task -- complete --id <task-id>`.
 
-Use `plan` before `create` to inspect the generated claim:
+Use `plan` before `create` to inspect the generated claim. The pre-commit hook rejects direct
+commits on `master`/`main`, staged files outside `ownedPaths`, and visual snapshot updates
+without a staged `src/` UI change.
 
 ```sh
 npm run agent:task -- plan \
@@ -29,4 +31,12 @@ npm run agent:task -- check
 
 Owned paths are intentionally restricted to literal files or directories in claim version 1.
 Globs are not accepted because overlap must be deterministic. A completed claim remains as a
-branch-local audit record and no longer blocks another task.
+branch-local audit record and no longer blocks another task. Completion is a hard gate: the
+worktree must be clean, contain a commit after the recorded base, include the current `master`,
+and pass `npm run check:prepush`. The final completion commit may change only the claim file.
+
+Install the repository hooks after cloning:
+
+```sh
+npm run hooks:install
+```

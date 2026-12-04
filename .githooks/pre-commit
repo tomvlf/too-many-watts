@@ -1,0 +1,6 @@
+#!/bin/sh
+
+set -eu
+
+echo "Checking Too Many Watts task scope..."
+npm run check:commit
