@@ -2741,10 +2741,6 @@ coaching-panel textarea {
     background: transparent;
 }
 
-.legend-swatch.intervals {
-    background: var(--tmw-cyan, #00c8f8);
-}
-
 .training-calendar--toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -3126,17 +3122,6 @@ coaching-panel textarea {
     background: transparent;
 }
 
-.calendar-marker.intervals {
-    border-color: var(--tmw-cyan, #00c8f8);
-    color: var(--tmw-strong, var(--foreground-color));
-}
-
-.calendar-marker.record.intervals {
-    border-color: var(--tmw-cyan, #00c8f8);
-    background: var(--tmw-cyan, #00c8f8);
-    color: var(--tmw-navy, #071827);
-}
-
 .calendar-load {
     width: 100%;
     text-align: right;
@@ -3277,10 +3262,30 @@ coaching-panel textarea {
     border-color: var(--tmw-blue, #7397ff);
 }
 
-.year-cell[data-load="1"] { background: color-mix(in srgb, var(--tmw-blue, #7397ff) 16%, var(--tmw-card, #171922)); }
-.year-cell[data-load="2"] { background: color-mix(in srgb, var(--tmw-blue, #7397ff) 32%, var(--tmw-card, #171922)); }
-.year-cell[data-load="3"] { background: color-mix(in srgb, var(--tmw-blue, #7397ff) 52%, var(--tmw-card, #171922)); }
-.year-cell[data-load="unknown"] { background: var(--tmw-card-soft, rgba(255, 255, 255, 0.04)); }
+/* Year heatmap: beige to red, level 5 is the hottest day of the year. */
+#platform .training-calendar .year-cell[data-heat="1"] { background: #f0e3c0; }
+#platform .training-calendar .year-cell[data-heat="2"] { background: #edc178; }
+#platform .training-calendar .year-cell[data-heat="3"] { background: #e79a4b; }
+#platform .training-calendar .year-cell[data-heat="4"] { background: #d95f2b; }
+#platform .training-calendar .year-cell[data-heat="5"] { background: #c81e1e; }
+#platform .training-calendar .year-cell[data-heat="unknown"] { background: var(--tmw-card-soft, rgba(255, 255, 255, 0.04)); }
+
+.training-calendar--heat-metric {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    color: var(--tmw-slate, var(--foreground-color-inactive));
+    font-size: 13px;
+}
+
+.training-calendar--heat-metric select {
+    color: var(--tmw-strong, var(--foreground-color));
+    background: var(--tmw-card, var(--background-color-2));
+    border: 1px solid var(--tmw-line, rgba(255, 255, 255, 0.1));
+    border-radius: 8px;
+    padding: 4px 8px;
+}
 
 .year-cell.today {
     border-color: var(--tmw-blue, #7397ff);
