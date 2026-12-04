@@ -195,7 +195,7 @@ test.describe('Too Many Watts critical browser journeys', () => {
             await expect(page).toHaveURL(/#\/activity\/layout-recording$/);
             await expect(page.getByRole('heading', {name: 'Morning endurance ride with a long descriptive activity name'})).toBeVisible();
             await expect(page.locator('.sidebar nav a[href="#/calendar"]')).toHaveAttribute('aria-current', 'page');
-            await expect(page.getByRole('button', {name: 'FIT', exact: true})).toBeVisible();
+            await expect(page.getByRole('button', {name: 'Download FIT', exact: true})).toBeVisible();
             await page.reload();
             await expect(page.getByRole('heading', {name: 'Morning endurance ride with a long descriptive activity name'})).toBeVisible();
             await page.getByRole('link', {name: 'Back to calendar'}).click();

@@ -313,11 +313,7 @@ class TrainingCalendar extends HTMLElement {
 
     // Marker shapes distinguish status even without color; sport names are written out.
     renderLegend() {
-        if(this.view === 'list' || this.view === 'week') return '';
-        if(this.view === 'year') return `<div class="training-calendar--legend" aria-label="Calendar day borders">
-            <span><i class="legend-swatch year-plan" aria-hidden="true"></i>Planned day</span>
-            <span><i class="legend-swatch year-missed" aria-hidden="true"></i>Missed plan</span>
-        </div>`;
+        if(this.view !== 'month') return '';
         return `<div class="training-calendar--legend" aria-label="Calendar legend">
             <span><i class="legend-swatch plan" aria-hidden="true"></i>Plan</span>
             <span><i class="legend-swatch record" aria-hidden="true"></i>Recording</span>
@@ -339,7 +335,7 @@ class TrainingCalendar extends HTMLElement {
                     </button>
                     <button type="button" data-action="${nav.today}">Today</button>` : ''}
             </div>
-            ${summary ? `<header class="training-calendar--header">
+            ${summary && this.view !== 'year' ? `<header class="training-calendar--header">
                 <div class="training-calendar--period-summary" aria-label="${summary.total} calendar sessions">
                     <span><strong>${summary.total}</strong> sessions</span>
                     <span><strong>${summary.planned}</strong> planned</span>

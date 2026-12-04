@@ -670,7 +670,7 @@ describe('training calendar', () => {
         ['list', []],
         ['week', []],
         ['month', ['Plan', 'Recording', 'Missed plan', 'Intervals.icu']],
-        ['year', ['Planned day', 'Missed plan']],
+        ['year', []],
     ])('%s shows only its applicable legend and keeps the view switcher above its period heading', (view, labels) => {
         const calendar = createCalendar();
         calendar.view = view;
@@ -684,6 +684,7 @@ describe('training calendar', () => {
         expect(legend ? [...legend.querySelectorAll('span')].map(item => item.textContent.trim()) : [])
             .toEqual(labels);
         if(view === 'year') {
+            expect(calendar.querySelector('.training-calendar--period-summary')).toBeNull();
             expect(calendar.querySelector('[aria-label="Load legend"]')).not.toBeNull();
         }
     });
