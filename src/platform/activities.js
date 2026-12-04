@@ -453,12 +453,14 @@ export function renderActivityDetailPage(activity, local, {connected = false, pr
             <div class="button-row activity-file-actions">
                 ${local ? html`<button class="secondary" data-download="${activity.id}">Download FIT</button>` : ''}
                 ${local && connected ? html`<button class="secondary" data-upload-ride="${activity.id}">Send to Intervals.icu</button>` : ''}
-                ${connected && intervalsId ? html`<button class="secondary" data-load-activity="${intervalsId}" aria-expanded="false">Route &amp; data</button>` : ''}
-                ${connected && intervalsId ? html`<button class="secondary" data-load-similar="${activity.id}" aria-expanded="false">Similar efforts</button>` : ''}
                 ${activity.source === 'too-many-watts' ? html`<button class="secondary" data-delete-ride="${activity.id}">Delete</button>` : ''}
             </div>
-            ${connected && intervalsId ? html`<div class="activity-stream-panel" hidden></div>` : ''}
-            ${connected && intervalsId ? html`<div class="activity-similar-panel" hidden></div>` : ''}
+            <div class="activity-stream-panel" data-stream-panel="${activity.id}">
+                <p class="muted">Loading route and data…</p>
+            </div>
+            <div class="activity-similar-panel" data-similar-panel="${activity.id}">
+                <p class="muted">Loading similar efforts…</p>
+            </div>
         </li></ul>
     </article>`;
 }

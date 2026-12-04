@@ -835,6 +835,51 @@ export async function launchPlatform(root) {
         });
     }
     /**
+     * Load the route/streams and similar efforts directly onto the activity page — visible
+     * immediately, not behind a toggle. Local full data is read first; Intervals.icu is only
+     * queried for imported activities while connected.
+     */
+    async function fillActivityDetail(container, activityId) {
+        const activity = [...(coachingData()?.activities || []), ...(db.activity || [])]
+            .find(item => String(item.id) === String(activityId));
+        if(!activity) return;
+        const connected = Boolean(intervals.status().connected);
+        const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
+        const streamPanel = container.querySelector('[data-stream-panel]');
+        if(streamPanel) {
+            try {
+                let streamData = activityDataCache.get(activityId);
+                if(!streamData) {
+                    const localRecord = await getActivityData(activityId);
+                    const decoded = localRecord ? decodeActivityData(localRecord) : null;
+                    if(decoded && (Object.keys(decoded.streams || {}).length || decoded.map)) {
+                        streamData = {streams: decoded.streams, map: decoded.map};
+                    }
+                }
+                if(!streamData && intervalsId && connected) streamData = await intervals.activityData(intervalsId);
+                if(!streamData) streamData = {streams: {}, map: null};
+                activityDataCache.set(activityId, streamData);
+                if(streamPanel.isConnected) {
+                    setHTML(streamPanel, renderActivityStreamData(streamData, {maps: db.maps}));
+                    initInteractiveMaps(streamPanel);
+                }
+            } catch(error) {
+                console.error('Unable to load activity route and data:', error);
+                if(streamPanel.isConnected) setHTML(streamPanel, html`<p role="alert">Route and data could not be loaded.</p>`);
+            }
+        }
+        const similarPanel = container.querySelector('[data-similar-panel]');
+        if(similarPanel) {
+            try {
+                const result = await loadSimilarEfforts(activity);
+                if(similarPanel.isConnected) setHTML(similarPanel, renderSimilarEfforts(activity, result));
+            } catch(error) {
+                console.error('Unable to load similar efforts:', error);
+                if(similarPanel.isConnected) setHTML(similarPanel, html`<p role="alert">Similar efforts could not be loaded.</p>`);
+            }
+        }
+    }
+    /**
      * Show cycling-duration trends and available Coach estimates with their units and uncertainty,
      * not a fabricated fitness score for missing history.
      */
@@ -1598,6 +1643,7 @@ export async function launchPlatform(root) {
             void fillSegments(content.querySelector('#segments-panel'), data,
                 {selectedId, maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
         }
+        if(route === 'activity') void fillActivityDetail(content, selectedId);
     }
     /**
      * Read the address fragment, safely decode a workout ID, close menus and render the

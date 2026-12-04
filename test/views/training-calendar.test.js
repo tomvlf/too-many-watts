@@ -371,11 +371,68 @@ describe('training calendar', () => {
         expect(calendar.querySelector('.training-calendar--detail')).toBeNull();
         expect(calendar.querySelector('[aria-label="This week activity totals"]')).toBeNull();
         expect(calendar.querySelector('.activity-overview')).toBeNull();
+        // No plan/recording/missed legend on the activity list view.
+        expect(calendar.querySelector('.training-calendar--legend')).toBeNull();
+        // Filters exist only on the activity list view.
+        expect(calendar.querySelector('.training-calendar--list-filters')).not.toBeNull();
 
         calendar.onClick({target: calendar.querySelector('[data-action="month"]')});
 
         expect(calendar.view).toBe('month');
         expect(calendar.querySelector('.training-calendar--grid')).not.toBeNull();
+        // Week/month/year keep the legend and have no list filters.
+        expect(calendar.querySelector('.training-calendar--legend')).not.toBeNull();
+        expect(calendar.querySelector('.training-calendar--list-filters')).toBeNull();
+    });
+
+    // Filters apply to the Activities list only; paging keeps the view light via endless scroll.
+    test('activity list filters by text, sport and period, and pages with a sentinel', () => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-11-18T12:00:00Z'));
+        coachingData.mockReturnValue({
+            profile: {timeZone: 'UTC'},
+            activities: [
+                {id: 'h1', day: '2026-11-17', start: '2026-11-17T12:00:00Z', name: 'Morning ride', sport: 'cycling', duration: 3600},
+                {id: 'h2', day: '2026-11-02', start: '2026-11-02T12:00:00Z', name: 'Lunch run', sport: 'running', duration: 1800},
+                {id: 'h3', day: '2026-10-20', start: '2026-10-20T12:00:00Z', name: 'Old ride', sport: 'cycling', duration: 7200},
+            ],
+            plan: null,
+        });
+        const calendar = createCalendar();
+        calendar.listPageSize = 2;
+        calendar.listLimit = 2;
+        calendar.onClick({target: calendar.querySelector('[data-action="list"]')});
+
+        const ids = () => [...calendar.querySelectorAll('.activity-row')].map(row => row.dataset.entry);
+        // All three match, newest first, but only the first page renders; a sentinel remains.
+        expect(calendar.querySelector('.training-calendar--note').textContent).toContain('3 recordings');
+        expect(ids()).toEqual(['h1', 'h2']);
+        expect(calendar.querySelector('.activity-list--sentinel')).not.toBeNull();
+
+        // Endless scroll: growing the limit renders the rest and drops the sentinel.
+        calendar.listLimit += calendar.listPageSize;
+        calendar.render();
+        expect(ids()).toEqual(['h1', 'h2', 'h3']);
+        expect(calendar.querySelector('.activity-list--sentinel')).toBeNull();
+
+        // Text filter.
+        const q = calendar.querySelector('[data-list-filter="q"]');
+        q.value = 'run';
+        calendar.onChange({target: q});
+        expect(ids()).toEqual(['h2']);
+
+        // Sport filter (text filter still active would hide it; reset it first).
+        q.value = '';
+        calendar.onChange({target: q});
+        const sport = calendar.querySelector('[data-list-filter="sport"]');
+        sport.value = 'cycling';
+        calendar.onChange({target: sport});
+        expect(ids()).toEqual(['h1', 'h3']);
+
+        // Period filter: this week starts Monday 2026-11-16, so only h1 remains.
+        const period = calendar.querySelector('[data-list-filter="period"]');
+        period.value = 'week';
+        calendar.onChange({target: period});
+        expect(ids()).toEqual(['h1']);
     });
 
     // The Activities view is a newest-first list; selecting a row opens its activity page.
@@ -772,6 +829,9 @@ describe('training calendar', () => {
         expect(calendar.querySelector('.training-calendar--grid')).toBeNull();
         expect(calendar.querySelector('.mobile-details')).toBeNull();
         expect(calendar.querySelector('.training-calendar--day-strip')).toBeNull();
+        // The year heatmap shows only the heat, no plan/recording/missed legend.
+        expect(calendar.querySelector('.training-calendar--legend')).toBeNull();
+        expect(calendar.querySelector('[data-heat-metric]')).not.toBeNull();
         const runDay = calendar.querySelector('.year-cell[data-date="2026-11-03"]');
         expect(runDay.getAttribute('data-heat')).toBe('5');
         expect(runDay.querySelector('.year-marker.record[data-sport="running"]').getAttribute('title')).toContain('Run');

@@ -146,6 +146,10 @@ class TrainingCalendar extends HTMLElement {
         this.lastRide = null;
         this.yearViewCache = {key: null, html: ''};
         this.yearHeatMetric = 'load';
+        this.listPageSize = 25;
+        this.listLimit = this.listPageSize;
+        this.listFilters = {q: '', sport: 'all', period: 'all'};
+        this._listObserver = null;
     }
 
     /**
@@ -164,6 +168,9 @@ class TrainingCalendar extends HTMLElement {
         this.actionMessage = '';
         this.view = 'month';
         this.yearHeatMetric = 'load';
+        this.listPageSize = 25;
+        this.listLimit = this.listPageSize;
+        this.listFilters = {q: '', sport: 'all', period: 'all'};
 
         try {
             this.entries = parseEntries(accountStorage.getItem(storageKey));
@@ -226,6 +233,7 @@ class TrainingCalendar extends HTMLElement {
 
     disconnectedCallback() {
         this.abortController.abort();
+        this._listObserver?.disconnect();
     }
 
     /**
@@ -308,7 +316,7 @@ class TrainingCalendar extends HTMLElement {
     }
 
     // One period heading, followed by totals and the marker key.
-    renderViewHeader(heading, summary, nav) {
+    renderViewHeader(heading, summary, nav, showLegend = true) {
         return `
             <div class="training-calendar--toolbar">
                 <div class="training-calendar--week-nav">
@@ -329,7 +337,7 @@ class TrainingCalendar extends HTMLElement {
                     <span><strong>${summary.planned}</strong> planned</span>
                     <span><strong>${summary.completed}</strong> completed</span>
                 </div>
-                ${this.renderLegend()}
+                ${showLegend ? this.renderLegend() : ''}
             </header>`;
     }
 
@@ -1004,7 +1012,7 @@ class TrainingCalendar extends HTMLElement {
             ${this.renderViewHeader(String(year), summary, {
                 previous: 'year-previous', next: 'year-next', today: 'year-today',
                 previousLabel: 'Previous year', nextLabel: 'Next year',
-            })}
+            }, false)}
             <p class="training-calendar--note">${year} coverage: each day is colored by its heat — the chosen metric
                 totaled over all recordings that day, from beige (low) to red (high). ? = heat unavailable.
                 Markers distinguish plans and recordings. Scroll sideways to reach later months.</p>
@@ -1075,6 +1083,7 @@ class TrainingCalendar extends HTMLElement {
     // list reflects the latest recorded rides.
     showListView() {
         this.view = 'list';
+        this.listLimit = this.listPageSize;
         this.render();
     }
 
@@ -1116,9 +1125,38 @@ class TrainingCalendar extends HTMLElement {
         </button>`;
     }
 
-    // Activities list: every recording, newest first. Selecting a row opens its activity page.
+    // First day of the active period filter, or null for "all time".
+    listPeriodStart() {
+        const today = isoDate();
+        const period = this.listFilters.period;
+        if(period === 'week') {
+            const date = new Date(`${today}T12:00:00`);
+            date.setDate(date.getDate() - (date.getDay() + 6) % 7);
+            return isoDate(date);
+        }
+        if(period === 'month') return `${today.slice(0, 7)}-01`;
+        if(period === 'last30') {
+            const date = new Date(`${today}T12:00:00`);
+            date.setDate(date.getDate() - 29);
+            return isoDate(date);
+        }
+        return null;
+    }
+
+    // List filters: free text on the name, sport, and period; source never matters.
+    matchesListFilters({activity, day}) {
+        const f = this.listFilters;
+        if(f.q && !(activity.name || '').toLowerCase().includes(f.q.toLowerCase())) return false;
+        if(f.sport !== 'all' && (activity.sport || 'cycling') !== f.sport) return false;
+        const start = this.listPeriodStart();
+        if(start && day < start) return false;
+        return true;
+    }
+
+    // Activities list: filtered recordings, newest first, paged with endless scrolling.
+    // Selecting a row opens its activity page.
     renderActivitiesList(lists) {
-        const rows = [...lists.history, ...lists.pending, ...lists.cached]
+        const all = [...lists.history, ...lists.pending, ...lists.cached]
             .map(activity => ({
                 activity,
                 day: typeof activity.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(activity.day)
@@ -1128,10 +1166,14 @@ class TrainingCalendar extends HTMLElement {
             .filter(item => /^\d{4}-\d{2}-\d{2}$/.test(item.day))
             .sort((a, b) => (b.day + String(b.activity.start ?? b.activity.timestamp ?? ''))
                 .localeCompare(a.day + String(a.activity.start ?? a.activity.timestamp ?? '')));
-        return `<p class="training-calendar--note">${rows.length} ${rows.length === 1 ? 'recording' : 'recordings'}, newest first.
+        const filtered = all.filter(item => this.matchesListFilters(item));
+        const rows = filtered.slice(0, this.listLimit);
+        const sentinel = filtered.length > rows.length
+            ? '<div class="activity-list--sentinel" aria-hidden="true"></div>' : '';
+        return `<p class="training-calendar--note">${filtered.length} ${filtered.length === 1 ? 'recording' : 'recordings'}, newest first.
                 Select one to open its activity page.</p>
             <div class="training-calendar--activities-list">${rows.length ? rows.map(item => this.activityListRow(item.activity, item.day)).join('')
-                : '<p class="training-calendar--empty"><span>No recordings yet.</span></p>'}</div>`;
+                : '<p class="training-calendar--empty"><span>No recordings match these filters.</span></p>'}${sentinel}</div>`;
     }
 
     // Below the grids: a subselection of the Activities list with only the recordings of the
@@ -1168,16 +1210,52 @@ class TrainingCalendar extends HTMLElement {
         return `
             <header class="training-calendar--header">
                 <div class="training-calendar--heading"><h2 class="list--sub-heading">Activities</h2></div>
-                ${this.renderLegend()}
             </header>
             <div class="training-calendar--toolbar">${this.renderViewSwitcher()}</div>
+            ${this.renderListFilters()}
             <section class="training-calendar--panel" aria-label="Recorded activities">
                 ${this.renderActivitiesList(lists)}
             </section>`;
     }
 
+    // Filters apply to the Activities list only, never to the week/month/year grids.
+    renderListFilters() {
+        const f = this.listFilters;
+        const option = (key, value, label) => `<option value="${value}"${f[key] === value ? ' selected' : ''}>${label}</option>`;
+        return `<div class="training-calendar--list-filters">
+            <input type="search" data-list-filter="q" value="${escapeHTML(f.q)}"
+                placeholder="Search recordings" aria-label="Search recordings">
+            <select data-list-filter="sport" aria-label="Filter by sport">
+                ${option('sport', 'all', 'All sports')}
+                ${option('sport', 'cycling', 'Ride')}
+                ${option('sport', 'running', 'Run')}
+            </select>
+            <select data-list-filter="period" aria-label="Filter by period">
+                ${option('period', 'all', 'All time')}
+                ${option('period', 'week', 'This week')}
+                ${option('period', 'month', 'This month')}
+                ${option('period', 'last30', 'Last 30 days')}
+            </select>
+        </div>`;
+    }
+
     // Save scroll position, selection, and focus before replacing HTML, then find their
     // replacement elements. This keeps keyboard navigation stable during data updates.
+    // Endless scrolling: when the sentinel scrolls into view, render the next page of rows.
+    observeListSentinel() {
+        this._listObserver?.disconnect();
+        this._listObserver = null;
+        const sentinel = this.view === 'list' ? this.querySelector('.activity-list--sentinel') : null;
+        if(!sentinel || !('IntersectionObserver' in window)) return;
+        this._listObserver = new IntersectionObserver(entries => {
+            if(entries.some(entry => entry.isIntersecting)) {
+                this.listLimit += this.listPageSize;
+                this.render();
+            }
+        });
+        this._listObserver.observe(sentinel);
+    }
+
     render() {
         const activeElement = this.contains(document.activeElement)
             ? document.activeElement.closest('button, select, [tabindex], navigation-action')
@@ -1196,6 +1274,7 @@ class TrainingCalendar extends HTMLElement {
         const grid = this.querySelector('.training-calendar--grid-wrap');
         if(grid) grid.scrollLeft = gridScrollLeft;
         if(this.view === 'year') this.revealYearSelection();
+        this.observeListSentinel();
 
         const select = this.querySelector('[name="workout"]');
         if(select && focusedWorkout && [...select.options].some((option) => option.value === focusedWorkout)) {
@@ -1229,10 +1308,16 @@ class TrainingCalendar extends HTMLElement {
         scroll.scrollLeft = Number.isFinite(target) ? Math.max(0, target) : scroll.scrollWidth;
     }
 
-    // Selects drive view state, e.g. which heat metric the year heatmap shows.
+    // Selects drive view state: the year heat metric or an Activities-list filter.
     onChange(event) {
         if(event.target.matches('[data-heat-metric]') && Object.hasOwn(this.heatMetrics, event.target.value)) {
             this.yearHeatMetric = event.target.value;
+            this.render();
+            return;
+        }
+        if(event.target.matches('[data-list-filter]')) {
+            this.listFilters[event.target.dataset.listFilter] = event.target.value;
+            this.listLimit = this.listPageSize;
             this.render();
         }
     }
@@ -1310,6 +1395,7 @@ class TrainingCalendar extends HTMLElement {
             this.loadPlannedMonth();
         } else if(action.dataset.action === 'list') {
             this.view = 'list';
+            this.listLimit = this.listPageSize;
             this.render();
         } else if(action.dataset.action === 'year') {
             this.view = 'year';

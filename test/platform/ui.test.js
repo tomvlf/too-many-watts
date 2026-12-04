@@ -149,7 +149,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(root.querySelector('#platform-content').textContent.trim()).toBe('');
     await go('activities');
     expect(document.body.dataset.route).toBe('calendar');
-    expect(root.textContent).toContain('No recordings yet.');
+    expect(root.textContent).toContain('No recordings match these filters.');
     await go('progress');
     expect(root.textContent).toContain('No inferred fitness score');
     await go('calendar');

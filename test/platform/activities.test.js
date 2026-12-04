@@ -285,14 +285,22 @@ test('renders the standalone activity page with metrics and file actions', () =>
     expect(container.querySelector('[data-download="ride-42"]')).not.toBeNull();
     expect(container.querySelector('[data-upload-ride="ride-42"]')).not.toBeNull();
     expect(container.querySelector('[data-delete-ride="ride-42"]')).not.toBeNull();
-    // An Intervals-sourced activity gets the on-demand panels instead of local file actions.
+    // Route/data and similar efforts are visible directly, not behind toggle buttons.
+    expect(container.querySelector('[data-load-activity]')).toBeNull();
+    expect(container.querySelector('[data-load-similar]')).toBeNull();
+    const streamPanel = container.querySelector('.activity-stream-panel[data-stream-panel="ride-42"]');
+    expect(streamPanel).not.toBeNull();
+    expect(streamPanel.hidden).toBe(false);
+    const similarPanel = container.querySelector('.activity-similar-panel[data-similar-panel="ride-42"]');
+    expect(similarPanel).not.toBeNull();
+    expect(similarPanel.hidden).toBe(false);
+    // An Intervals-sourced activity shows the same direct panels instead of local file actions.
     const imported = ride('ext-1', '2026-03-02', {source: 'intervals', externalId: 'i-9'});
     const other = document.createElement('div');
     other.innerHTML = renderActivityDetailPage(imported, null, {connected: true, profile: null});
-    expect(other.querySelector('[data-load-activity="i-9"]')).not.toBeNull();
-    expect(other.querySelector('[data-load-similar="ext-1"]')).not.toBeNull();
+    expect(other.querySelector('[data-stream-panel="ext-1"]')).not.toBeNull();
+    expect(other.querySelector('[data-similar-panel="ext-1"]')).not.toBeNull();
     expect(other.querySelector('[data-delete-ride]')).toBeNull();
-    expect(other.querySelector('.activity-stream-panel').hidden).toBe(true);
     expect(other.querySelector('a[href="#/calendar"]')).not.toBeNull();
     expect(renderActivityDetailPage(null, null, {})).toBe('');
 });

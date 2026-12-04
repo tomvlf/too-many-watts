@@ -3551,6 +3551,32 @@ coaching-panel textarea {
 
 /* ── Activities list ── */
 
+.training-calendar--list-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0;
+}
+
+.training-calendar--list-filters input[type="search"],
+.training-calendar--list-filters select {
+    color: var(--tmw-strong, var(--foreground-color));
+    background: var(--tmw-card, var(--background-color-2));
+    border: 1px solid var(--tmw-line, rgba(255, 255, 255, 0.1));
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+.training-calendar--list-filters input[type="search"] {
+    flex: 1 1 180px;
+    min-width: 0;
+}
+
+.activity-list--sentinel {
+    height: 1px;
+}
+
 .training-calendar--activities-list {
     margin-top: 6px;
     border: 1px solid var(--tmw-line, rgba(255, 255, 255, 0.1));
