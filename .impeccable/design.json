@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T00:00:00.000Z",
+  "title": "Design System: Too Many Watts",
+  "extensions": {
+    "colorMeta": {
+      "deep-navy": {
+        "role": "primary",
+        "displayName": "Deep Navy",
+        "canonical": "#071827",
+        "tonalRamp": ["#050f1a", "#071827", "#0b2438", "#14324a", "#2b4a63", "#53687a", "#8ba0b0", "#d7e1e9"]
+      },
+      "electric-blue": {
+        "role": "primary",
+        "displayName": "Electric Blue",
+        "canonical": "#1265ff",
+        "tonalRamp": ["#0a3fb0", "#1265ff", "#2f7dff", "#5b9aff", "#8ab8ff", "#b9d4ff", "#dce9ff", "#f0f6ff"]
+      },
+      "signal-cyan": {
+        "role": "secondary",
+        "displayName": "Signal Cyan",
+        "canonical": "#00c8f8",
+        "tonalRamp": ["#047a96", "#00a8cf", "#00c8f8", "#3fd8fb", "#7ce6fd", "#abeeff", "#d3f6ff", "#ecfbff"]
+      },
+      "ride-paper": {
+        "role": "neutral",
+        "displayName": "Ride Paper",
+        "canonical": "#f4f7fa",
+        "tonalRamp": ["#c9d3dc", "#dde5ec", "#e9eff4", "#f4f7fa", "#f8fafc", "#fbfcfe", "#fdfefe", "#ffffff"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero headlines on the ride and overview." },
+      "headline": { "displayName": "Headline", "purpose": "Section headings." },
+      "title": { "displayName": "Title", "purpose": "Card and panel titles." },
+      "body": { "displayName": "Body", "purpose": "All reading copy, 14-16px in the app." },
+      "label": { "displayName": "Label", "purpose": "Uppercase kickers, chips, metadata." }
+    },
+    "shadows": [
+      { "name": "tmw-shadow", "value": "0 18px 45px rgba(7, 24, 39, .07)", "purpose": "Soft lift on elevated/hover cards; flat at rest." },
+      { "name": "sidebar-cast", "value": "16px 0 46px rgba(7, 24, 39, .08)", "purpose": "Structural shadow of the desktop navigation sidebar." },
+      { "name": "input-inset", "value": "inset 0 1px 1px rgba(7, 24, 39, .03)", "purpose": "Quiet inset highlight on inputs." }
+    ],
+    "motion": [
+      { "name": "state-standard", "value": "transform .18s ease, background-color .18s ease, border-color .18s ease, color .18s ease", "purpose": "Button and control state transitions." },
+      { "name": "state-fast", "value": "transform .16s ease, color .16s ease, background-color .16s ease", "purpose": "Nav links and hover states." },
+      { "name": "enter", "value": ".42s cubic-bezier(.2, .75, .2, 1) both", "purpose": "Page-enter animation, staggered 45ms per child; disabled under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "lg", "value": "1200px" },
+      { "name": "md", "value": "1100px" },
+      { "name": "sm", "value": "900px" },
+      { "name": "mobile", "value": "700px" },
+      { "name": "ride-landscape-short", "value": "700px max-width and 440px max-height" }
+    ],
+    "colorSchemes": {
+      "note": "User-selectable via data-color-scheme on body.platform-app; each remaps the same --platform-*/--tmw-* token family. brand (the frontmatter palette) is the default and normative scheme. All schemes keep the deep-navy primary button, identical training-zone colors, and the same components. Dark schemes set color-scheme: dark and flip --tmw-focus-ring to cyan.",
+      "schemes": [
+        { "id": "brand", "character": "Light workspace, electric blue", "background": "#f4f7fa", "panel": "#ffffff", "text": "#0b1f33", "accent": "#1265ff", "mode": "light", "default": true },
+        { "id": "paper", "character": "Warm cream, espresso ink, light menu", "background": "#f6f1e7", "panel": "#fdfaf4", "text": "#33291f", "accent": "#c4704f", "mode": "light" },
+        { "id": "sage", "character": "Cool-neutral light, light menu", "background": "#eef1ec", "panel": "#f9fbf8", "text": "#25301f", "accent": "#5f7d5c", "mode": "light" },
+        { "id": "slate", "character": "Night, blue-slate darks", "background": "#0e151d", "panel": "#17212d", "text": "#eef4fa", "accent": "#65e4be", "mode": "dark" },
+        { "id": "dusk", "character": "Brand family softened on lifted slate", "background": "#1c2531", "panel": "#232e3d", "text": "#e4ebf3", "accent": "#8fb3d9", "mode": "dark" },
+        { "id": "charcoal", "character": "Warm near-black, low contrast", "background": "#1a1917", "panel": "#211f1d", "text": "#e9e6e1", "accent": "#a8c0a0", "mode": "dark" },
+        { "id": "volt", "character": "Near-black at full intensity", "background": "#0b0b0d", "panel": "#121214", "text": "#f2f2f0", "accent": "#fc4c02", "mode": "dark" },
+        { "id": "graphite", "character": "Grayscale only; zone colors the sole chroma", "background": "#141518", "panel": "#1b1d21", "text": "#e8e9ec", "accent": "#d6d9df", "mode": "dark" },
+        { "id": "plum", "character": "Violet-tinted dark", "background": "#17131f", "panel": "#1e1929", "text": "#efeaf6", "accent": "#c0a6d9", "mode": "dark" }
+      ]
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Solid deep-navy primary action; the default button for save, start, confirm.",
+      "html": "<button class=\"ds-btn-primary\">Start workout</button>",
+      "css": ".ds-btn-primary { min-height: 46px; padding: 11px 18px; border: none; border-radius: 10px; background: #071827; color: #ffffff; font-family: Inter, ui-sans-serif, sans-serif; font-weight: 720; letter-spacing: -.01em; box-shadow: none; transition: transform .18s ease, background-color .18s ease, border-color .18s ease, color .18s ease; } .ds-btn-primary:hover { background: #0b1f33; } .ds-btn-primary:focus-visible { outline: 3px solid #1265ff; outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Quiet white alternative with a hairline border for secondary actions.",
+      "html": "<button class=\"ds-btn-secondary\">Cancel</button>",
+      "css": ".ds-btn-secondary { min-height: 46px; padding: 11px 18px; border: 1px solid #d7e1e9; border-radius: 10px; background: #ffffff; color: #0b1f33; font-family: Inter, ui-sans-serif, sans-serif; font-weight: 720; letter-spacing: -.01em; transition: transform .18s ease, background-color .18s ease, border-color .18s ease; } .ds-btn-secondary:hover { border-color: #1265ff; color: #1265ff; } .ds-btn-secondary:focus-visible { outline: 3px solid #1265ff; outline-offset: 3px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "card",
+      "description": "White field with a quiet border and inset highlight; 16px text on mobile.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"FTP in watts\">",
+      "css": ".ds-input { min-height: 46px; padding: 11px 14px; border: 1px solid #c5d1dc; border-radius: 10px; background: #ffffff; color: #0b1f33; font-family: Inter, ui-sans-serif, sans-serif; font-size: 15px; box-shadow: inset 0 1px 1px rgba(7, 24, 39, .03); } .ds-input::placeholder { color: #617083; } .ds-input:focus-visible { outline: 3px solid #1265ff; outline-offset: 3px; border-color: #1265ff; } @media (max-width: 700px) { .ds-input { font-size: 16px; } }"
+    },
+    {
+      "name": "Card / Panel",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The standard surface: white, 1px line border, 18px radius, flat at rest.",
+      "html": "<div class=\"ds-card\"><h3 class=\"ds-card-title\">Sweet spot</h3><p class=\"ds-card-body\">3 x 12 min at 88-94% FTP.</p></div>",
+      "css": ".ds-card { padding: 16px 18px; border: 1px solid #d7e1e9; border-radius: 18px; background: #ffffff; color: #0b1f33; box-shadow: none; } .ds-card.elevated { box-shadow: 0 18px 45px rgba(7, 24, 39, .07); } .ds-card-title { margin: 0 0 4px; font-family: Inter, ui-sans-serif, sans-serif; font-size: 21px; font-weight: 780; letter-spacing: -.035em; line-height: 1.18; } .ds-card-body { margin: 0; font-family: Inter, ui-sans-serif, sans-serif; font-size: 15px; line-height: 1.65; color: #617083; }"
+    },
+    {
+      "name": "Sidebar Navigation Link",
+      "kind": "nav",
+      "refersTo": "button-primary",
+      "description": "Nav link on the deep-navy sidebar; active state is a lighter navy well with white text.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link active\" href=\"#\">Overview</a><a class=\"ds-nav-link\" href=\"#\">Library</a></nav>",
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: #071827; border-radius: 10px; } .ds-nav-link { padding: 10px 12px; border-radius: 10px; color: #afbecb; font-family: Inter, ui-sans-serif, sans-serif; font-size: 14px; font-weight: 590; text-decoration: none; transition: transform .16s ease, color .16s ease, background-color .16s ease; } .ds-nav-link:hover { color: #ffffff; } .ds-nav-link.active { background: #14283a; color: #ffffff; font-weight: 720; }"
+    },
+    {
+      "name": "Label Chip",
+      "kind": "chip",
+      "refersTo": "card",
+      "description": "Small uppercase label on a soft tinted background, used for categories and metadata.",
+      "html": "<span class=\"ds-chip\">Threshold</span>",
+      "css": ".ds-chip { display: inline-block; padding: 4px 10px; border-radius: 6px; background: #edf5ff; color: #1265ff; font-family: Inter, ui-sans-serif, sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }"
+    },
+    {
+      "name": "Ride Data Tile",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "The live metric tile from the ride cockpit: huge tabular value under a small label, unboxed.",
+      "html": "<div class=\"ds-tile\"><span class=\"ds-tile-heading\">Power</span><span class=\"ds-tile-value\">127</span><span class=\"ds-tile-unit\">W</span></div>",
+      "css": ".ds-tile { display: flex; flex-direction: column; align-items: center; padding: 8px 16px; border-right: 1px solid #d7e1e9; color: #0b1f33; } .ds-tile:last-child { border-right: none; } .ds-tile-heading { font-family: Inter, ui-sans-serif, sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: #617083; } .ds-tile-value { font-family: Inter, ui-sans-serif, sans-serif; font-size: 32px; font-weight: 850; line-height: 1.1; font-variant-numeric: tabular-nums; } .ds-tile-unit { font-family: Inter, ui-sans-serif, sans-serif; font-size: 12px; color: #53687a; }"
+    },
+    {
+      "name": "Progress Bar",
+      "kind": "custom",
+      "refersTo": "button-primary",
+      "description": "The single brand gradient, reserved for selection and progress.",
+      "html": "<div class=\"ds-progress\"><span class=\"ds-progress-fill\"></span></div>",
+      "css": ".ds-progress { height: 6px; border-radius: 3px; background: #edf3f7; overflow: hidden; } .ds-progress-fill { display: block; width: 62%; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #1265ff, #00c8f8); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Cleared Road Ahead",
+    "overview": "Too Many Watts is a calm, light workspace where only live data gets color. The rider's training life — plan, library, calendar, history, settings — sits on quiet white and paper surfaces with hairline borders, while the ride itself becomes the loudest thing on screen: big tabular numbers, the workout profile, and zone color marking the current interval. The system feels like a precise instrument rather than a toy, and it is built to be read mid-effort, on a phone or a desktop, without breaking stride. Confirmed anti-reference: never a saturated marketing page — color is earned by state and progress, not decoration.",
+    "keyCharacteristics": [
+      "Light surfaces throughout; deep navy reserved for navigation chrome and primary actions.",
+      "Electric blue marks selection, hover and primary action; cyan marks progress and motion only.",
+      "The blue-to-cyan gradient is the single brand gradient, used sparingly for selection, progress and brand accents.",
+      "Flat surfaces at rest; shadow appears only as a response to state.",
+      "Motion is limited to transform and opacity, disabled for reduced-motion users."
+    ],
+    "rules": [
+      { "name": "The One Gradient Rule", "body": "The blue-to-cyan gradient (135deg, #1265ff → #00c8f8) is the only brand gradient. It appears on selection, progress and brand accents — nowhere else.", "section": "colors" },
+      { "name": "The Zone Colors Are Data Rule", "body": "Training-zone colors (#FE340B, #FF663A, #F8C73A, #57C057, #44A5AB, #328AFF, #636468) are domain data and must not be changed to match the logo.", "section": "colors" },
+      { "name": "The Tabular Numbers Rule", "body": "Live metrics always use tabular numerals so values do not jitter as they change mid-ride.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Surfaces are flat at rest. Shadows appear only as a response to hover, elevation or focus — never as ambient decoration.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use deep navy for navigation and primary buttons, electric blue for selection/hover/primary action, cyan for progress and large graphics (18 px+ or dark surfaces).",
+      "Do keep surfaces flat with 1 px #d7e1e9 borders; add --tmw-shadow only on hover/elevation.",
+      "Do keep focus visible: 3 px electric-blue outline with 3 px offset on every interactive element.",
+      "Do keep motion to transform and opacity over .15–.18s, disabled under prefers-reduced-motion: reduce.",
+      "Do show unavailable data as `--`, never as zero.",
+      "Do switch to the phone layout below 700 px with a five-item bottom bar and 16 px inputs."
+    ],
+    "donts": [
+      "Don't use cyan text on white — reserve cyan for large graphics, selected borders or dark-surface accents.",
+      "Don't introduce any gradient other than the blue-to-cyan brand gradient, and don't animate dimensions or layout properties.",
+      "Don't retint training-zone colors to match the logo.",
+      "Don't stretch, crop, rotate or retype the TMW mark; keep a quarter-height clear space around it.",
+      "Don't add decorative display fonts that compete with the monogram."
+    ]
+  }
+}
