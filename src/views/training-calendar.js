@@ -334,7 +334,7 @@ class TrainingCalendar extends HTMLElement {
     // Caption under the grids: what the load shading and the markers mean (heat key).
     renderHeatKey() {
         return `<p class="training-calendar--note">Shading shows recorded training load. ? = load unavailable.
-            Select a day for full session details and actions below.</p>`;
+            Select a day to plan sessions below; open a recording to see its full activity details.</p>`;
     }
 
     // Seven day buttons for the selected week, shared by the Week, Month and Year views.
@@ -381,9 +381,9 @@ class TrainingCalendar extends HTMLElement {
             const state = this.entryState(entry);
             const sport = this.entrySport(entry);
             const title = `${entry.name || 'Workout'} — ${sport === 'running' ? 'Run' : 'Ride'}, ${this.entrySourceLabel(entry)}`;
-            return `<span class="calendar-marker ${state}${entry.source === 'planned' ? ' intervals' : ''}${small ? ' year-marker' : ''}"
-                    data-kind="${state === 'record' ? 'record' : 'plan'}" data-sport="${sport}"
-                    title="${escapeHTML(title)}">${small ? '' : `<span class="calendar-marker--sport">${sport === 'running' ? 'Run' : 'Ride'}</span><span class="calendar-marker--name">${escapeHTML(entry.name || 'Workout')}</span>`}</span>`;
+            return `<span class="calendar-marker ${state}${entry.source === 'planned' ? ' intervals' : ''}${small ? ' year-marker' : ''}${entry.source === 'activity' ? ' is-link' : ''}"
+                    data-kind="${state === 'record' ? 'record' : 'plan'}" data-sport="${sport}"${entry.source === 'activity' ? ` data-open-activity="${escapeHTML(String(entry.activity.id))}"` : ''}
+                    title="${escapeHTML(title)}${entry.source === 'activity' ? ' — open activity details' : ''}">${small ? '' : `<span class="calendar-marker--sport">${sport === 'running' ? 'Run' : 'Ride'}</span><span class="calendar-marker--name">${escapeHTML(entry.name || 'Workout')}</span>`}</span>`;
         }).join('')}</span>`;
     }
 
@@ -395,9 +395,14 @@ class TrainingCalendar extends HTMLElement {
             ? Math.round((entry.activity.duration || 0) / 60)
             : Math.round((entry.workout?.meta?.duration || 0) / 60);
         const statusText = state === 'record' ? 'Recorded' : state === 'missed' ? 'Missed plan' : 'Planned';
+        // Recorded rides open their own activity page; the span stays valid inside the row button.
+        const name = entry.source === 'activity'
+            ? `<span class="event-name event-link" data-open-activity="${escapeHTML(String(entry.activity.id))}"
+                    title="Open activity details">${escapeHTML(entry.name || 'Activity')}</span>`
+            : `<span class="event-name">${escapeHTML(entry.name || 'Workout')}</span>`;
         return `<span class="entry-compact" data-kind="${state === 'record' ? 'record' : 'plan'}">
             <span class="entry-status ${state}">${statusText}</span>
-            <span class="event-name">${escapeHTML(entry.name || 'Workout')}</span>
+            ${name}
             <span class="event-meta">${formatMinutes(minutes)} · ${sport === 'running' ? 'Run' : 'Ride'} · ${escapeHTML(this.entrySourceLabel(entry))}</span>
         </span>`;
     }
@@ -702,6 +707,18 @@ class TrainingCalendar extends HTMLElement {
                                 : ''}
                 </div>
             </li>`;
+    }
+
+    // In the below-grid day panel a recorded ride is only a link: the full activity details
+    // live on its own #/activity/<id> page, not in this panel.
+    renderHappenedEntry(entry) {
+        const id = encodeURIComponent(String(entry.activity.id));
+        return `<li class="training-calendar--entry is-activity">
+            <div class="training-calendar--copy">
+                <div class="training-calendar--name"><a class="training-calendar--entry-link" href="#/activity/${id}">${escapeHTML(entry.name || 'Activity')}</a></div>
+                <div class="training-calendar--source">Completed ${escapeHTML(this.activityLabel(entry.activity))} · opens the activity page</div>
+            </div>
+        </li>`;
     }
 
     // Prefer coaching/imported activity details; add local rides only when their ID is absent.
@@ -1033,11 +1050,11 @@ class TrainingCalendar extends HTMLElement {
             : '<p class="training-calendar--empty">Your workout library is still loading.</p>';
         const intention = entries.filter(entry => entry.source !== 'activity');
         const happened = entries.filter(entry => entry.source === 'activity');
-        const detailSection = (title, swatch, list, emptyText) => `
+        const detailSection = (title, swatch, list, emptyText, renderItem = entry => this.renderEntry(entry)) => `
             <section class="training-calendar--detail-section">
                 <h4><i class="legend-swatch ${swatch}" aria-hidden="true"></i>${title}</h4>
                 ${list.length
-                    ? `<ul class="training-calendar--entries">${list.map(entry => this.renderEntry(entry)).join('')}</ul>`
+                    ? `<ul class="training-calendar--entries">${list.map(renderItem).join('')}</ul>`
                     : `<p class="training-calendar--empty"><span>${emptyText}</span></p>`}
             </section>`;
 
@@ -1065,7 +1082,8 @@ class TrainingCalendar extends HTMLElement {
                     ${detailSection('The intention', 'plan', intention,
                         'Nothing scheduled. Choose a workout below to add it to this day.')}
                     ${detailSection('What happened', 'record', happened,
-                        'No recording on this day. This does not prove rest or a missed workout.')}
+                        'No recording on this day. This does not prove rest or a missed workout.',
+                        entry => this.renderHappenedEntry(entry))}
                 </div>
                 ${form}
             </section>`;
@@ -1243,6 +1261,14 @@ class TrainingCalendar extends HTMLElement {
     // Route nested calendar buttons: navigate dates, resolve/export coaching sessions,
     // remove saved schedules, or start workouts. A running/paused ride blocks replacement.
     async onClick(event) {
+        // Clicking a recorded activity anywhere in the calendar opens its own detail page;
+        // it never selects the day or shows details below the grid.
+        const openActivity = event.target.closest('[data-open-activity]');
+        if(openActivity && this.contains(openActivity)) {
+            window.location.hash = `/activity/${encodeURIComponent(openActivity.dataset.openActivity)}`;
+            return;
+        }
+
         const day = event.target.closest('[data-date]');
         if(day && this.contains(day)) {
             this.selectedDate = day.dataset.date;

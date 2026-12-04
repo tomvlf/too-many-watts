@@ -3108,6 +3108,16 @@ coaching-panel textarea {
     color: var(--tmw-strong, var(--foreground-color));
 }
 
+/* A recording marker opens the activity page instead of only selecting the day. */
+.calendar-marker.is-link {
+    cursor: pointer;
+}
+
+.calendar-marker.is-link:hover {
+    outline: 2px solid var(--tmw-blue, #7397ff);
+    outline-offset: 1px;
+}
+
 .calendar-marker.missed {
     border-color: var(--tmw-error-text, #b43a12);
     color: var(--tmw-error-text, #b43a12);
@@ -3415,6 +3425,18 @@ coaching-panel textarea {
     overflow-wrap: anywhere;
     font-size: 14px;
     font-weight: 650;
+    color: var(--tmw-strong, var(--foreground-color));
+}
+
+/* Recorded activities are click-through to their own activity page. */
+.event-name.event-link {
+    cursor: pointer;
+    color: var(--tmw-blue, #7397ff);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.event-name.event-link:hover {
     color: var(--tmw-strong, var(--foreground-color));
 }
 

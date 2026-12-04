@@ -151,15 +151,18 @@ describe('training calendar', () => {
         const marker = day.querySelector('.calendar-marker.record');
         expect(marker).not.toBeNull();
         expect(marker.getAttribute('title')).toContain('Evening ride');
+        // The recording marker opens the activity page directly.
+        expect(marker.getAttribute('data-open-activity')).toBe('ride-local');
         // This ride has no load value: the cell says "?", never zero.
         expect(day.getAttribute('data-load')).toBe('unknown');
         expect(day.querySelector('.calendar-load').textContent).toBe('?');
         const detail = calendar.querySelector('.training-calendar--detail');
         expect(detail.textContent).toContain('Evening ride');
-        expect(detail.textContent).toContain('60 min');
-        expect(detail.textContent).toContain('30.0 km');
-        expect(detail.textContent).toContain('175 W');
+        // No activity details below the grid: only the link to the activity page.
         expect(detail.querySelector('a[href="#/activity/ride-local"]')).not.toBeNull();
+        expect(detail.textContent).not.toContain('60 min');
+        expect(detail.textContent).not.toContain('30.0 km');
+        expect(detail.textContent).not.toContain('175 W');
         expect(detail.querySelector('.power-profile')).toBeNull();
         const nextDay = calendar.querySelector('.calendar-day--select[data-date="2026-11-04"]').closest('td');
         expect(nextDay.querySelector('.calendar-marker')).toBeNull();
@@ -417,6 +420,12 @@ describe('training calendar', () => {
         expect(lists[0].querySelector('.event-meta').textContent).toContain('Intervals.icu');
         expect(lists[1].querySelector('.entry-status.record').textContent).toContain('Recorded');
         expect(lists[1].querySelector('.event-name').textContent).toBe('Morning ride');
+        // Recorded entries open their activity page instead of expanding details below.
+        const recordLink = lists[1].querySelector('.event-name.event-link');
+        expect(recordLink.getAttribute('data-open-activity')).toBe('a1');
+        calendar.onClick({target: recordLink});
+        expect(window.location.hash).toBe('#/activity/a1');
+        window.location.hash = '#/calendar';
 
         // An empty day says so explicitly; it is never labelled a rest day.
         const emptyRow = rows.find(row => row.dataset.date === '2026-11-08');
@@ -487,6 +496,9 @@ describe('training calendar', () => {
         expect(sections[0].textContent).toContain('Scheduled workout');
         expect(sections[0].querySelector('.training-calendar--entry')).not.toBeNull();
         expect(sections[1].textContent).toContain('Evening ride');
+        // What happened shows only the link to the activity page, no metric details.
+        expect(sections[1].querySelector('a[href="#/activity/a1"]')).not.toBeNull();
+        expect(sections[1].textContent).not.toContain('60 min');
         expect(calendar.querySelector('.training-calendar--day-count').textContent).toContain('2 sessions');
     });
 
