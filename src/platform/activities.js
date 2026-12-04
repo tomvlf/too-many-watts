@@ -236,15 +236,20 @@ export function localActivityRow(activity, timeZone) {
  * Describe a history entry and offer only applicable file/provider actions. A history record can
  * outlive its locally cached FIT file.
  */
-export function historyActivityRow(activity, local, connected, profile = null) {
+function activityFileActions(activity, local, connected, deviceOnly = false) {
     const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
-    const actions = local || activity.source === 'too-many-watts' || (connected && intervalsId) ? html`<div class="button-row activity-file-actions">
+    return local || activity.source === 'too-many-watts' || (connected && intervalsId) ? html`<div class="button-row activity-file-actions">
         ${local ? html`<button class="secondary" data-download="${activity.id}">FIT</button>` : ''}
         ${local && connected ? html`<button class="secondary" data-upload-ride="${activity.id}">Send to Intervals.icu</button>` : ''}
         ${connected && intervalsId ? html`<button class="secondary" data-load-activity="${intervalsId}" aria-expanded="false">Route &amp; data</button>` : ''}
         ${connected && intervalsId ? html`<button class="secondary" data-load-similar="${activity.id}" aria-expanded="false">Similar efforts</button>` : ''}
-        ${activity.source === 'too-many-watts' ? html`<button class="secondary" data-delete-ride="${activity.id}">Delete</button>` : ''}
+        ${deviceOnly || activity.source === 'too-many-watts' ? html`<button class="secondary" data-delete-ride="${activity.id}">Delete</button>` : ''}
     </div>` : '--';
+}
+
+export function historyActivityRow(activity, local, connected, profile = null) {
+    const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
+    const actions = activityFileActions(activity, local, connected);
     return html`<tr>
         <td data-label="Activity" class="activity-title"><span class="activity-heading">${activityIcon(activity)}
             <strong>${activity.name || 'Activity'}</strong></span>
