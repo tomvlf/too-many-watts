@@ -8,7 +8,7 @@
 
 import {
     activityLists, historyActivityRow, localActivityRow, renderActivityOverview,
-    renderActivityStreamData, summarizeActivityPeriods,
+    renderActivityDetailPage, renderActivityStreamData, summarizeActivityPeriods,
 } from '../../src/platform/activities.js';
 
 /**
@@ -167,6 +167,34 @@ test('renders real profiles, safe labels, feedback, and retained FIT actions in 
     expect(root.querySelector('[data-upload-ride]')).toBeNull();
     root.innerHTML = `<table><tbody>${historyActivityRow({...activity, source: 'too-many-watts'}, null, false)}</tbody></table>`;
     expect(root.querySelector('[data-delete-ride]').dataset.deleteRide).toBe(activity.id);
+});
+
+test('activity detail page shows the chosen record and applicable local and provider actions', () => {
+    const saved = ride('saved', '2026-03-01', {name: '<Saved ride>', source: 'too-many-watts'});
+    const imported = ride('provider', '2026-03-01', {name: 'Imported', source: 'intervals', externalId: 'i-9'});
+    const local = [{id: 'saved', powerProfile: [100, 200], ftp: 250},
+        {id: 'pending', name: 'Pending', timestamp: date, pendingSync: true, duration: 600}];
+    const root = document.createElement('div');
+    root.innerHTML = renderActivityDetailPage(data([saved, imported]), local, 'saved', true);
+    expect(root.querySelector('h2').textContent).toBe('<Saved ride>');
+    expect(root.querySelector('saved')).toBeNull();
+    expect(root.querySelector('[data-download]').dataset.download).toBe('saved');
+    expect(root.querySelector('[data-delete-ride]')).not.toBeNull();
+    expect(root.querySelector('.power-profile--recorded')).not.toBeNull();
+    expect(root.textContent).not.toContain('Imported');
+
+    root.innerHTML = renderActivityDetailPage(data([saved, imported]), local, 'provider', true);
+    expect(root.querySelector('[data-load-activity]').dataset.loadActivity).toBe('i-9');
+    expect(root.querySelector('.activity-stream-panel').hidden).toBe(true);
+    expect(root.querySelector('[data-load-similar]').dataset.loadSimilar).toBe('provider');
+    expect(root.querySelector('[data-delete-ride]')).toBeNull();
+
+    root.innerHTML = renderActivityDetailPage(data([saved, imported]), local, 'pending', false);
+    expect(root.querySelector('[data-action="retry-rides"]')).not.toBeNull();
+    expect(root.querySelector('[data-delete-ride]').dataset.deleteRide).toBe('pending');
+    root.innerHTML = renderActivityDetailPage(null, [], 'missing');
+    expect(root.querySelector('[role="status"]').textContent).toContain('history is unavailable');
+    expect(root.querySelector('a').getAttribute('href')).toBe('#/calendar');
 });
 
 test('does not display training-state values from another day', () => {

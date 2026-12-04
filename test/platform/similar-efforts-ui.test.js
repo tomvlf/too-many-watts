@@ -58,7 +58,7 @@ jest.mock('../../src/functions.js', () => {
  * previous UI action.
  */
 const settle = async () => { for(let i = 0; i < 10; i++) await Promise.resolve(); };
-test('the Similar efforts button loads the section into its panel and the sort/goto controls work', async () => {
+test('the Similar efforts button loads the section into its panel and the sort controls work', async () => {
     window.innerWidth = 1024;
     window.history.replaceState({}, '', '/');
     document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
@@ -87,15 +87,12 @@ test('the Similar efforts button loads the section into its panel and the sort/g
     await settle();
     expect(panel.hidden).toBe(true);
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    // Sort and goto controls inside a rendered section.
+    // Sorting applies without closing the rendered section.
     panel.hidden = false;
     panel.innerHTML = `<section class="similar-efforts" data-sort="rank">
-        <button type="button" data-similar-sort="date" aria-pressed="false">Recent</button>
-        <button type="button" data-goto-activity="intervals:y" data-date="2026-03-01">Other</button></section>`;
+        <button type="button" data-similar-sort="date" aria-pressed="false">Recent</button></section>`;
     host.querySelector('[data-similar-sort="date"]').click();
     expect(panel.querySelector('.similar-efforts').dataset.sort).toBe('date');
     expect(host.querySelector('[data-similar-sort="date"]').getAttribute('aria-pressed')).toBe('true');
-    host.querySelector('[data-goto-activity="intervals:y"]').click();
-    await settle();
     expect(panel.isConnected).toBe(true);
 });

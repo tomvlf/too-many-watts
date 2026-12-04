@@ -135,12 +135,23 @@ This is why "saved locally," "included in Coach history," "uploaded" and
 
 ## Calendar layout
 
-The calendar uses a full-width overview followed by the selected day's details.
-Month rows show compact weekly totals; the selected week's complete metrics
-(including load and model estimates when available) appear below the grid.
+The calendar uses a full-width overview without a persistent day-details panel.
+The view switcher stays above the period heading in every view. Previous, next
+and Today controls use fixed slots across Week, Month and Year. Month explains
+its session markers; Week and Activities omit the redundant legend. Year keeps
+only the plan-border key alongside its separate metric colour legend.
+Month shows the date grid without weekly summaries; weekly metrics appear in Week view.
 Sport names are written out instead of miniature icons. On mobile, compact
-status shapes keep date cells readable; selecting a date exposes the full names,
-profiles and actions below. The day strip belongs to that detail section.
+status shapes keep date cells readable. Selecting a day opens its recording
+or offers a chooser when it has several.
+The Activities list links each recording to its own page with its details and
+applicable file and provider actions.
+
+The Year view's heatmap can show recorded load, moving time or calories.
+Daily values sum all recordings; if any recording lacks the chosen metric, the
+day is unavailable rather than a partial total. The legend defines the bands.
+The year scrolls horizontally on narrow screens, with larger day targets on mobile;
+Month remains a separate view.
 
 ## Events and storage: two distinctions worth remembering
 

@@ -11,7 +11,6 @@
 /** @jest-environment jsdom */
 
 import { localDate, TrainingCalendar } from '../../src/views/training-calendar.js';
-import { xf } from '../../src/functions.js';
 import { db } from '../../src/db.js';
 import { setAccountScope } from '../../src/storage/account.js';
 import { coachingData, coachingService } from '../../src/coaching/service.js';
@@ -43,19 +42,10 @@ describe('training calendar', () => {
         return calendar;
     }
 
-    // Submit the actual scheduling form so persistence is exercised, not manually imitated.
-    function schedule(calendar, workoutId) {
-        const form = calendar.querySelector('.training-calendar--form');
-        form.elements.workout.value = workoutId;
-        calendar.onSubmit({
-            target: form,
-            preventDefault: jest.fn(),
-        });
-    }
-
     // Clear guest-account browser storage and coaching answers between independent scenarios.
     beforeEach(() => {
         window.localStorage.clear();
+        window.location.hash = '';
         setAccountScope(null);
         db.activity = [];
         coachingData.mockReset().mockReturnValue(null);
@@ -72,7 +62,7 @@ describe('training calendar', () => {
         expect(localDate(2024, 1, 29)).toBe('2024-02-29');
     });
 
-    test('defaults to a multi-week calendar with Monday-to-Sunday rows and weekly totals', () => {
+    test('defaults to a month calendar with Monday-to-Sunday rows and no weekly summaries', () => {
         const calendar = createCalendar();
         calendar.plannedWorkouts = [{
             id: 'threshold-1',
@@ -84,7 +74,7 @@ describe('training calendar', () => {
 
         expect(calendar.view).toBe('month');
         expect([...calendar.querySelectorAll('thead th')].map(cell => cell.textContent.trim()))
-            .toEqual(['Week', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+            .toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
         const rows = [...calendar.querySelectorAll('tbody tr')];
         expect(rows).toHaveLength(6);
         expect(rows.map(row => row.dataset.weekStart)).toEqual([
@@ -92,7 +82,7 @@ describe('training calendar', () => {
             '2026-11-16', '2026-11-23', '2026-11-30',
         ]);
         expect(rows.every(row => row.querySelectorAll('td').length === 7)).toBe(true);
-        expect(rows.every(row => row.querySelector('.training-calendar--week-summary'))).toBe(true);
+        expect(calendar.querySelector('.training-calendar--week-summary')).toBeNull();
         const day = calendar.querySelector('.calendar-day--select[data-date="2026-11-03"]').closest('td');
         const marker = day.querySelector('.calendar-marker.plan');
         expect(marker).not.toBeNull();
@@ -101,25 +91,17 @@ describe('training calendar', () => {
         expect(marker.querySelector('.calendar-marker--sport').textContent).toBe('Ride');
         expect(marker.querySelector('.calendar-marker--name').textContent).toBe('Threshold');
         expect(day.getAttribute('data-load')).toBe('0');
-        // Full cards and profiles follow the overview rather than competing for its width.
-        const detail = calendar.querySelector('.training-calendar--detail');
-        expect(detail.textContent).toContain('Threshold');
-        expect(detail.textContent).toContain('15 min');
-        expect(detail.querySelector('.power-profile--target')).not.toBeNull();
+        expect(calendar.querySelector('.training-calendar--detail')).toBeNull();
         expect(calendar.querySelector('button figure, button button')).toBeNull();
         expect(calendar.querySelector('[data-action="week"]')).not.toBeNull();
         // Prototype-17 chrome: legend, toolbar with range and segmented switcher, day strip.
         expect(calendar.querySelector('.training-calendar--legend').textContent)
             .toMatch(/Plan\s*Recording\s*Missed plan\s*Intervals\.icu/);
-        expect(calendar.querySelector('.training-calendar--toolbar .training-calendar--range').textContent)
+        expect(calendar.querySelector('.training-calendar--week-nav .training-calendar--range').textContent)
             .toContain('November 2026');
-        expect(calendar.querySelectorAll('.training-calendar--day-strip [data-date]')).toHaveLength(7);
+        expect(calendar.querySelector('.training-calendar--day-strip')).toBeNull();
         expect(calendar.querySelector('.training-calendar--period-summary').textContent)
             .toMatch(/1\s*sessions\s*1\s*planned\s*0\s*completed/);
-        const plannedWeek = day.closest('tr').querySelector('.training-calendar--week-summary');
-        expect(plannedWeek.textContent).toMatch(/Planned\s*1/);
-        expect(calendar.querySelector('[data-week-start="2026-10-26"] .training-calendar--week-summary')
-            .textContent).toContain('No sessions');
     });
 
     test('calculates week dates across a year boundary', () => {
@@ -154,14 +136,11 @@ describe('training calendar', () => {
         // This ride has no load value: the cell says "?", never zero.
         expect(day.getAttribute('data-load')).toBe('unknown');
         expect(day.querySelector('.calendar-load').textContent).toBe('?');
-        const detail = calendar.querySelector('.training-calendar--detail');
-        expect(detail.textContent).toContain('Evening ride');
-        expect(detail.textContent).toContain('60 min');
-        expect(detail.textContent).toContain('30.0 km');
-        expect(detail.textContent).toContain('175 W');
-        expect(detail.querySelector('.power-profile--recorded')).not.toBeNull();
+        expect(calendar.querySelector('.training-calendar--detail')).toBeNull();
         const nextDay = calendar.querySelector('.calendar-day--select[data-date="2026-11-04"]').closest('td');
         expect(nextDay.querySelector('.calendar-marker')).toBeNull();
+        calendar.view = 'week';
+        calendar.render();
         const summary = calendar.querySelector('.training-calendar--ledger-summary .training-calendar--week-summary');
         expect(summary.textContent).toMatch(/Completed\s*1/);
         expect(summary.textContent).toMatch(/Time\s*1h 0m/);
@@ -206,6 +185,8 @@ describe('training calendar', () => {
 
         calendar.render();
 
+        calendar.view = 'week';
+        calendar.render();
         const summary = calendar.querySelector('.training-calendar--ledger-summary .training-calendar--week-summary');
         expect(summary.textContent).toMatch(/Completed\s*2/);
         expect(summary.textContent).toMatch(/Time\s*1h 30m/);
@@ -230,21 +211,22 @@ describe('training calendar', () => {
         }));
         const calendar = createCalendar();
 
-        expect(estimateState.mock.calls.map(call => call[2])).toEqual([
-            '2026-11-08', '2026-11-15', '2026-11-18',
-        ]);
+        expect(estimateState).not.toHaveBeenCalled();
         calendar.onClick({target: calendar.querySelector('.calendar-day--select[data-date="2026-11-12"]')});
+        calendar.view = 'week';
+        calendar.render();
+        expect(estimateState.mock.calls.map(call => call[2])).toEqual(['2026-11-15']);
         const historical = calendar.querySelector('.training-calendar--ledger-summary .training-calendar--week-summary');
         expect(historical.textContent).toMatch(/Fitness\s*15/);
         expect(historical.textContent).toContain('Model: power');
-        const future = calendar.querySelector('[data-week-start="2026-11-23"] .training-calendar--week-summary');
-        expect(future.textContent).not.toContain('Fitness');
+        expect(calendar.weeklyState(['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26',
+            '2026-11-27', '2026-11-28', '2026-11-29'])).toBeNull();
         calendar.render();
-        expect(estimateState).toHaveBeenCalledTimes(3);
+        expect(estimateState).toHaveBeenCalledTimes(1);
 
         coachingData.mockReturnValue({...data, activities: [...data.activities]});
         calendar.render();
-        expect(estimateState).toHaveBeenCalledTimes(6);
+        expect(estimateState).toHaveBeenCalledTimes(2);
     });
 
     // Restore the real estimator for one case: a mocked number alone cannot prove integration.
@@ -261,6 +243,8 @@ describe('training calendar', () => {
         estimateState.mockImplementation(jest.requireActual('../../src/coaching/state.js').estimateState);
 
         const calendar = createCalendar();
+        calendar.view = 'week';
+        calendar.render();
         const summary = calendar.querySelector('.training-calendar--ledger-summary .training-calendar--week-summary');
 
         expect(summary.textContent).toMatch(/Completed\s*1/);
@@ -283,51 +267,12 @@ describe('training calendar', () => {
         estimateState.mockImplementation(() => { throw new Error('Invalid profile'); });
 
         const calendar = createCalendar();
+        calendar.view = 'week';
+        calendar.render();
 
         expect(calendar.querySelector('[role="alert"]').textContent)
             .toContain('Weekly training metrics could not be calculated');
         expect(console.error).toHaveBeenCalled();
-    });
-
-    test('adds ride file actions and stream panels to completed-activity day cards', () => {
-        db.activity = [{id: 'tmw-1', timestamp: new Date(2026, 10, 3, 12).getTime(), duration: 600}];
-        coachingData.mockReturnValue({
-            profile: {timeZone: 'UTC'},
-            activities: [
-                {id: 'tmw-1', day: '2026-11-03', start: '2026-11-03T12:00:00Z', name: 'Saved ride',
-                    source: 'too-many-watts', duration: 600},
-                {id: 'ext-1', day: '2026-11-03', start: '2026-11-03T13:00:00Z', name: 'Imported ride',
-                    source: 'intervals', externalId: 'i-9', duration: 600},
-            ],
-            plan: null,
-        });
-        const calendar = createCalendar();
-        calendar.intervalsConnected = true;
-        calendar.render();
-
-        const entries = [...calendar.querySelectorAll('.training-calendar--entry.is-activity')];
-        const saved = entries.find(entry => entry.textContent.includes('Saved ride'));
-        const imported = entries.find(entry => entry.textContent.includes('Imported ride'));
-        expect(saved.querySelector('[data-download="tmw-1"]')).not.toBeNull();
-        expect(saved.querySelector('[data-upload-ride="tmw-1"]')).not.toBeNull();
-        expect(saved.querySelector('[data-delete-ride="tmw-1"]')).not.toBeNull();
-        expect(saved.querySelector('[data-load-activity]')).toBeNull();
-        expect(imported.querySelector('[data-download]')).toBeNull();
-        expect(imported.querySelector('[data-delete-ride]')).toBeNull();
-        expect(imported.querySelector('[data-load-activity="i-9"]').getAttribute('aria-expanded')).toBe('false');
-        expect(imported.querySelector('.activity-stream-panel').hidden).toBe(true);
-        expect(imported.querySelector('[data-load-similar="ext-1"]').getAttribute('aria-expanded')).toBe('false');
-        expect(imported.querySelector('.activity-similar-panel').hidden).toBe(true);
-
-        // Disconnected riders keep reading actions but lose provider uploads and stream panels.
-        calendar.intervalsConnected = false;
-        calendar.render();
-        expect(calendar.querySelector('[data-upload-ride]')).toBeNull();
-        expect(calendar.querySelector('[data-load-activity]')).toBeNull();
-        expect(calendar.querySelector('[data-load-similar]')).toBeNull();
-        expect(calendar.querySelector('.activity-similar-panel')).toBeNull();
-        expect(calendar.querySelector('[data-download="tmw-1"]')).not.toBeNull();
-        expect(calendar.querySelector('[data-delete-ride="tmw-1"]')).not.toBeNull();
     });
 
     test('switches to the activity list with history and recordings, and back to the grids', () => {
@@ -357,9 +302,7 @@ describe('training calendar', () => {
         expect(calendar.querySelector('.training-calendar--grid')).not.toBeNull();
     });
 
-    // Prototype 17: the Activities view is a Dreeve-style newest-first list that opens the
-    // same shared day detail; the history table with file actions stays below it.
-    test('activities view lists every recording newest first and opens its day', () => {
+    test('activities view lists recordings newest first and links to each activity', () => {
         db.activity = [{id: 'pending', pendingSync: true,
             timestamp: Date.parse('2026-11-01T10:00:00Z'), duration: 600}];
         coachingData.mockReturnValue({
@@ -386,11 +329,9 @@ describe('training calendar', () => {
         // A missing load stays "unavailable", never zero.
         expect(rows[2].querySelector('.activity-meta').textContent).toContain('Load unavailable');
 
-        calendar.onClick({target: rows[1]});
-        expect(calendar.selectedDate).toBe('2026-11-03');
-        expect(calendar.querySelector('.activity-row[data-date="2026-11-03"]').getAttribute('aria-pressed'))
-            .toBe('true');
-        expect(calendar.querySelector('.training-calendar--detail').textContent).toContain('Imported');
+        expect(rows[1].getAttribute('href')).toBe('#/activity/hist-1');
+        expect(calendar.querySelector('.training-calendar--detail')).toBeNull();
+        expect(calendar.querySelector('.training-calendar--day-strip')).toBeNull();
         expect(calendar.querySelector('.activity-history').textContent).toContain('Imported');
     });
 
@@ -435,7 +376,7 @@ describe('training calendar', () => {
 
         expect(calendar.querySelector('.training-calendar--ledger-summary .training-calendar--week-summary'))
             .not.toBeNull();
-        expect(calendar.querySelectorAll('.training-calendar--day-strip [data-date]')).toHaveLength(7);
+        expect(calendar.querySelector('.training-calendar--day-strip')).toBeNull();
 
         calendar.onClick({target: emptyRow});
         expect(calendar.selectedDate).toBe('2026-11-08');
@@ -472,8 +413,7 @@ describe('training calendar', () => {
         expect(run.querySelector('.calendar-marker--name').textContent).toBe('Lunch run');
         expect(day.querySelector('.activity-icon')).toBeNull();
         calendar.onClick({target: day.querySelector('.calendar-day--select')});
-        expect(calendar.querySelector('.training-calendar--entry.is-activity .training-calendar--source').textContent)
-            .toContain('Run');
+        expect(window.location.hash).toBe('#/activity/r1');
         expect(day.getAttribute('data-load')).toBe('2');
         expect(day.querySelector('.calendar-load').textContent).toBe('55');
         expect(day.querySelector('.calendar-day--select').getAttribute('aria-label')).toContain('running');
@@ -482,22 +422,35 @@ describe('training calendar', () => {
         expect(missedDay.querySelector('.calendar-marker.missed')).not.toBeNull();
     });
 
-    // Prototype 17: the shared day detail separates "The intention" from "What happened".
-    test('day detail splits the intention from what happened', () => {
+    test('days with several activities offer an activity chooser; empty days do not', () => {
         const calendar = createCalendar();
         calendar.entries = [{id: 'e1', date: '2026-11-03', name: 'Scheduled workout', workoutId: 'w1'}];
         calendar.workouts = [{id: 'w1', meta: {name: 'Scheduled workout'}}];
         db.activity = [{id: 'a1', timestamp: new Date(2026, 10, 3, 12).getTime(),
-            name: 'Evening ride', duration: 3600}];
+            name: 'Evening ride', duration: 3600}, {id: 'a/2', timestamp: new Date(2026, 10, 3, 13).getTime(),
+            name: '<Morning run>', duration: 1800}];
         calendar.render();
+        calendar.onClick({target: calendar.querySelector('[data-date="2026-11-03"]')});
+        const chooser = calendar.querySelector('.training-calendar--activity-chooser');
+        expect([...chooser.querySelectorAll('a')].map(link => link.getAttribute('href')))
+            .toEqual(['#/activity/a1', '#/activity/a%2F2']);
+        expect(chooser.textContent).toContain('<Morning run>');
+        expect(chooser.querySelector('img')).toBeNull();
+        calendar.onClick({target: calendar.querySelector('[data-date="2026-11-04"]')});
+        expect(calendar.querySelector('.training-calendar--activity-chooser')).toBeNull();
+    });
 
-        const sections = [...calendar.querySelectorAll('.training-calendar--detail-section')];
-        expect(sections.map(section => section.querySelector('h4').textContent))
-            .toEqual(['The intention', 'What happened']);
-        expect(sections[0].textContent).toContain('Scheduled workout');
-        expect(sections[0].querySelector('.training-calendar--entry')).not.toBeNull();
-        expect(sections[1].textContent).toContain('Evening ride');
-        expect(calendar.querySelector('.training-calendar--day-count').textContent).toContain('2 sessions');
+    test.each(['week', 'month', 'year'])('%s opens the sole recording for a selected day', view => {
+        db.activity = [{id: 'ride/1', timestamp: new Date(2026, 10, 3, 12).getTime(), name: 'Ride'}];
+        const calendar = createCalendar();
+        calendar.view = view;
+        calendar.render();
+        const selector = view === 'week' ? '.training-calendar--ledger-row'
+            : view === 'year' ? '.year-cell' : '.calendar-day--select';
+        calendar.onClick({target: calendar.querySelector(`${selector}[data-date="2026-11-03"]`)});
+        expect(window.location.hash).toBe('#/activity/ride%2F1');
+        expect(calendar.querySelector('.training-calendar--detail')).toBeNull();
+        if(view !== 'month') expect(calendar.querySelector('.training-calendar--grid')).toBeNull();
     });
 
     // HTML-looking names must be visible words, not executable elements in the calendar.
@@ -609,102 +562,6 @@ describe('training calendar', () => {
         expect(calendar.textContent).toContain('Pace guide');
     });
 
-    // Storage cases protect lightweight references and prevent one calendar overwriting another.
-    test('stores a library reference instead of copying a large course', () => {
-        const course = {
-            id: 'course-1',
-            meta: {name: 'Long course'},
-            points: Array.from({length: 100}, (_, index) => ({x: index, y: index})),
-        };
-        const calendar = createCalendar([course]);
-
-        schedule(calendar, course.id);
-
-        const [entry] = JSON.parse(window.localStorage.getItem('training-calendar'));
-        expect(entry).toEqual({
-            id: expect.any(String),
-            date: '2026-11-03',
-            name: 'Long course',
-            workoutId: 'course-1',
-        });
-        expect(JSON.stringify(entry)).not.toContain('points');
-    });
-
-    test('preserves entries when separate calendar instances save', () => {
-        const workout = {id: 'workout-1', meta: {name: 'Workout'}};
-        const firstCalendar = createCalendar([workout]);
-        const secondCalendar = createCalendar([workout]);
-
-        schedule(firstCalendar, workout.id);
-        schedule(secondCalendar, workout.id);
-
-        expect(JSON.parse(window.localStorage.getItem('training-calendar')))
-            .toHaveLength(2);
-    });
-
-    test('removes only the requested entry using the latest stored data', () => {
-        const workout = {id: 'workout-1', meta: {name: 'Workout'}};
-        const firstCalendar = createCalendar([workout]);
-        const secondCalendar = createCalendar([workout]);
-        schedule(firstCalendar, workout.id);
-        schedule(secondCalendar, workout.id);
-
-        const [firstEntry, secondEntry] = JSON.parse(window.localStorage.getItem('training-calendar'));
-        firstCalendar.onStorage({
-            key: 'training-calendar',
-            newValue: JSON.stringify([firstEntry, secondEntry]),
-            storageArea: window.localStorage,
-        });
-        const removeButton = firstCalendar.querySelector(`[data-entry="${firstEntry.id}"]`);
-        firstCalendar.onClick({target: removeButton});
-
-        expect(JSON.parse(window.localStorage.getItem('training-calendar')))
-            .toEqual([secondEntry]);
-    });
-
-    // Record requested app events rather than running a real trainer or ride timer.
-    test('starts the selected workout and returns to the home page', () => {
-        const workout = {id: 'workout-1', meta: {name: 'Workout'}};
-        const calendar = createCalendar([workout]);
-        schedule(calendar, workout.id);
-        const dispatched = [];
-        const listener = (event) => dispatched.push([event.type, event.detail.data]);
-        for(const type of ['workout', 'ui:page-set', 'ui:watchStart', 'ui:workoutStart']) {
-            window.addEventListener(type, listener);
-        }
-
-        calendar.onClick({target: calendar.querySelector('[data-action="start"]')});
-
-        for(const type of ['workout', 'ui:page-set', 'ui:watchStart', 'ui:workoutStart']) {
-            window.removeEventListener(type, listener);
-        }
-        expect(dispatched).toEqual([
-            ['workout', workout],
-            ['ui:page-set', 'home'],
-            ['ui:watchStart', undefined],
-            ['ui:workoutStart', undefined],
-        ]);
-    });
-
-    test.each(['started', 'paused'])(
-        'does not replace a workout while a ride is %s',
-        (status) => {
-            const workout = {id: 'workout-1', meta: {name: 'Workout'}};
-            const calendar = createCalendar([workout]);
-            schedule(calendar, workout.id);
-            calendar.watchStatus = status;
-            const dispatched = jest.fn();
-            const listener = (event) => dispatched(event.type);
-            window.addEventListener('workout', listener);
-
-            calendar.onClick({target: calendar.querySelector('[data-action="start"]')});
-
-            window.removeEventListener('workout', listener);
-            expect(dispatched).not.toHaveBeenCalled();
-            expect(calendar.textContent).toContain('Stop the current ride');
-        },
-    );
-
     test.each([
         ['month', '2026-11-30', ['2026-11-30', '2027-01-03']],
         ['week', '2026-12-15', ['2026-12-14', '2026-12-20']],
@@ -755,16 +612,7 @@ describe('training calendar', () => {
             const day = calendar.querySelector(`[data-date="${futureDate}"]`);
             const dayText = `${day.getAttribute('aria-label')} ${day.querySelector('.calendar-marker')?.getAttribute('title') ?? ''} ${day.textContent}`;
             expect(dayText).toContain('Intervals workout');
-            expect(calendar.querySelector('.training-calendar--detail .power-profile--target')).not.toBeNull();
-            expect(calendar.querySelector('[data-action="start"]')).not.toBeNull();
-
-            const startedWorkouts = [];
-            const listener = (event) => startedWorkouts.push(event.detail.data);
-            window.addEventListener('workout', listener);
-            calendar.onClick({target: calendar.querySelector('[data-action="start"]')});
-            window.removeEventListener('workout', listener);
-            expect(startedWorkouts).toHaveLength(1);
-            expect(startedWorkouts[0].intervals).toHaveLength(1);
+            expect(calendar.querySelector('.training-calendar--detail')).toBeNull();
             const storedPlans = JSON.parse(localStorage.getItem('planned'));
             expect(storedPlans.workouts.some(workout => workout.intervals_id === 123)).toBe(true);
         } finally {
@@ -817,7 +665,29 @@ describe('training calendar', () => {
         expect(calendar.querySelector('[data-action="month"]').getAttribute('aria-pressed')).toBe('true');
     });
 
-    test('year view renders a full-year heatmap with labelled status markers and selects days', () => {
+    test.each([
+        ['list', []],
+        ['week', []],
+        ['month', ['Plan', 'Recording', 'Missed plan', 'Intervals.icu']],
+        ['year', ['Planned day', 'Missed plan']],
+    ])('%s shows only its applicable legend and keeps the view switcher above its period heading', (view, labels) => {
+        const calendar = createCalendar();
+        calendar.view = view;
+        calendar.render();
+
+        const toolbar = calendar.firstElementChild;
+        expect(toolbar.querySelector('[aria-label="Calendar view"]')).not.toBeNull();
+        expect(calendar.querySelectorAll('[aria-label="Calendar view"]')).toHaveLength(1);
+        expect(toolbar.nextElementSibling.querySelector('.training-calendar--range')).not.toBeNull();
+        const legend = calendar.querySelector('.training-calendar--legend');
+        expect(legend ? [...legend.querySelectorAll('span')].map(item => item.textContent.trim()) : [])
+            .toEqual(labels);
+        if(view === 'year') {
+            expect(calendar.querySelector('[aria-label="Load legend"]')).not.toBeNull();
+        }
+    });
+
+    test('year view renders a labelled full-year heatmap and selects days', () => {
         const calendar = createCalendar();
         db.activity = [{id: 'run-1', timestamp: new Date(2026, 10, 3, 12).getTime(),
             sport: 'running', duration: 1800, load: 50}];
@@ -829,19 +699,19 @@ describe('training calendar', () => {
         expect(calendar.plannedRange()).toEqual({oldest: '2026-01-01', newest: '2026-12-31'});
         expect(calendar.querySelectorAll('.year-cell')).toHaveLength(365);
         expect(calendar.querySelector('.training-calendar--year-grid').getAttribute('aria-label')).toBe('2026');
-        // Prototype-17 year chrome: month labels, scroll region, notes, embedded month grid, day strip.
         expect(calendar.querySelectorAll('.training-calendar--year-months span')).toHaveLength(12);
+        expect(calendar.querySelector('.training-calendar--year-weekdays').textContent).toContain('Mon');
         expect(calendar.querySelector('.training-calendar--year-scroll').getAttribute('aria-label')).toContain('2026');
-        expect(calendar.querySelector('.training-calendar--note').textContent).toContain('recorded load');
-        expect(calendar.querySelector('.training-calendar--grid')).not.toBeNull();
-        expect(calendar.querySelectorAll('.training-calendar--day-strip [data-date]')).toHaveLength(7);
+        expect(calendar.querySelector('.training-calendar--note')).toBeNull();
+        expect(calendar.querySelector('.training-calendar--grid')).toBeNull();
+        expect(calendar.querySelector('.training-calendar--ledger')).toBeNull();
+        expect(calendar.querySelector('.training-calendar--ledger-summary')).toBeNull();
+        expect(calendar.querySelector('.training-calendar--day-strip')).toBeNull();
         const runDay = calendar.querySelector('.year-cell[data-date="2026-11-03"]');
-        expect(runDay.getAttribute('data-load')).toBe('2');
-        expect(runDay.querySelector('.year-marker.record[data-sport="running"]').getAttribute('title')).toContain('Run');
+        expect(runDay.getAttribute('data-level')).toBe('2');
+        expect(runDay.getAttribute('aria-label')).toContain('Load: 50 load');
         expect(runDay.getAttribute('aria-label')).toContain('running');
-        expect(calendar.querySelector('.year-cell[data-date="2026-11-05"] .year-marker.plan')).not.toBeNull();
         expect(calendar.querySelector('.year-cell[data-date="2026-11-05"]').classList.contains('has-plan')).toBe(true);
-        expect(calendar.querySelector('.year-cell[data-date="2026-11-05"] .year-marker.plan').getAttribute('title')).toContain('Ride');
 
         calendar.onClick({target: calendar.querySelector('.year-cell[data-date="2026-11-05"]')});
         expect(calendar.selectedDate).toBe('2026-11-05');
@@ -860,7 +730,7 @@ describe('training calendar', () => {
             sport: 'cycling', duration: 3600, load: 90}];
         calendar.onClick({target: calendar.querySelector('[data-action="year"]')});
         expect(calendar.view).toBe('year');
-        expect(calendar.querySelector('.year-cell[data-date="2026-11-03"]').getAttribute('data-load')).toBe('3');
+        expect(calendar.querySelector('.year-cell[data-date="2026-11-03"]').getAttribute('data-level')).toBe('2');
         const firstGrid = calendar.querySelector('.training-calendar--year-grid').innerHTML;
 
         // A re-render with unchanged inputs (page visit, unrelated db event) reuses the cache.
@@ -875,32 +745,61 @@ describe('training calendar', () => {
             sport: 'cycling', duration: 1800, load: 45});
         calendar.render();
         expect(buildSpy).toHaveBeenCalledTimes(1);
-        expect(calendar.querySelector('.year-cell[data-date="2026-11-04"]').getAttribute('data-load')).toBe('2');
-        expect(calendar.querySelector('.year-cell[data-date="2026-11-04"] .year-marker.record')).not.toBeNull();
+        expect(calendar.querySelector('.year-cell[data-date="2026-11-04"]').getAttribute('data-level')).toBe('1');
 
         // Selecting another day changes the cache key and repaints the selection.
-        calendar.onClick({target: calendar.querySelector('.year-cell[data-date="2026-11-04"]')});
+        calendar.onClick({target: calendar.querySelector('.year-cell[data-date="2026-11-05"]')});
         expect(buildSpy).toHaveBeenCalledTimes(2);
-        expect(calendar.querySelector('.year-cell[data-date="2026-11-04"]').getAttribute('aria-pressed')).toBe('true');
+        expect(calendar.querySelector('.year-cell[data-date="2026-11-05"]').getAttribute('aria-pressed')).toBe('true');
     });
 
-    test('selects a day from a workout preview and schedules to the selected date', () => {
-        const workout = {
-            id: 'workout-1',
-            meta: {name: 'Intervals'},
-            intervals: [{steps: [{duration: 120, power: 0.8}]}],
-        };
-        const calendar = createCalendar([workout]);
-        calendar.entries = [{id: 'existing', date: '2026-11-05', name: 'Intervals', workoutId: workout.id}];
-        calendar.render();
+    test('year metrics aggregate recordings, distinguish missing data and retain selection', () => {
+        const calendar = createCalendar();
+        const activity = (id, day, values) => ({
+            id, timestamp: new Date(2026, 10, day, 12).getTime(), sport: 'cycling', ...values,
+        });
+        db.activity = [
+            activity('a', 3, {load: 25, movingTime: 900, details: {calories: 150}}),
+            activity('b', 3, {load: 25, movingTime: 900, details: {calories: 150}}),
+            activity('c', 4, {load: 20, movingTime: 600, details: {calories: 100}}),
+            activity('d', 4, {}),
+            activity('e', 5, {load: 0, movingTime: 0, details: {calories: 0}}),
+        ];
+        calendar.onClick({target: calendar.querySelector('[data-action="year"]')});
+        calendar.onClick({target: calendar.querySelector('.year-cell[data-date="2026-11-03"]')});
+        const cell = date => calendar.querySelector(`.year-cell[data-date="2026-11-${date}"]`);
+        const buildSpy = jest.spyOn(calendar, 'buildYearView');
+        for(const [metric, label, value, legend] of [
+            ['load', 'Load', '50 load', 'Medium (50–<100 load)'],
+            ['moving', 'Moving time', '30 min', 'Medium (30–<60 min)'],
+            ['calories', 'Calories', '300 kcal', 'Medium (300–<600 kcal)'],
+        ]) {
+            calendar.onClick({target: calendar.querySelector(`[data-action="year-metric-${metric}"]`)});
+            expect(calendar.querySelector(`[data-action="year-metric-${metric}"]`).getAttribute('aria-pressed')).toBe('true');
+            expect(cell('03').getAttribute('data-level')).toBe('2');
+            expect(cell('03').getAttribute('aria-label')).toContain(`${label}: ${value}`);
+            expect(cell('03').getAttribute('aria-pressed')).toBe('true');
+            expect(cell('04').getAttribute('data-level')).toBe('unknown');
+            expect(cell('04').getAttribute('aria-label')).toContain(`${label} unavailable`);
+            expect(cell('05').getAttribute('data-level')).toBe('1');
+            expect(cell('06').getAttribute('data-level')).toBe('0');
+            expect(calendar.querySelector('.training-calendar--year-legend').textContent).toContain(legend);
+        }
+        expect(buildSpy).toHaveBeenCalledTimes(2);
+    });
 
-        calendar.onClick({target: calendar.querySelector('.calendar-day--select[data-date="2026-11-05"]')});
-        expect(calendar.selectedDate).toBe('2026-11-05');
-        expect(calendar.querySelector('.calendar-day--select[data-date="2026-11-05"]').getAttribute('aria-pressed'))
-            .toBe('true');
-        schedule(calendar, workout.id);
-
-        expect(JSON.parse(window.localStorage.getItem('training-calendar'))[0].date).toBe('2026-11-05');
+    test('year metric bands include exact limits and reject negative readings', () => {
+        const calendar = createCalendar();
+        const entry = value => ({source: 'activity', activity: {load: value, movingTime: value * 60, details: {calories: value}}});
+        for(const [metric, limits] of [['load', [50, 100, 150]], ['moving', [30, 60, 90]], ['calories', [300, 600, 900]]]) {
+            calendar.yearMetric = metric;
+            expect(calendar.yearDayMetric([]).level).toBe(0);
+            expect(calendar.yearDayMetric([entry(-1)]).level).toBe('unknown');
+            for(let index = 0; index < limits.length; index++) {
+                expect(calendar.yearDayMetric([entry(limits[index] - 1)]).level).toBe(index + 1);
+                expect(calendar.yearDayMetric([entry(limits[index])]).level).toBe(index + 2);
+            }
+        }
     });
 
     // Mounted elements can hold document focus; redraws must transfer it to their replacements.
@@ -936,48 +835,4 @@ describe('training calendar', () => {
         }
     });
 
-    test('keeps the workout selection across a calendar rerender', () => {
-        const calendar = createCalendar([
-            {id: 'workout-1', meta: {name: 'Workout'}},
-            {id: 'workout-2', meta: {name: 'Another workout'}},
-        ]);
-        const select = calendar.querySelector('[name="workout"]');
-        select.value = 'workout-2';
-
-        calendar.render();
-
-        expect(calendar.querySelector('[name="workout"]').value).toBe('workout-2');
-    });
-
-    test('restores keyboard focus after a planned-workout refresh', async () => {
-        const originalFetch = global.fetch;
-        global.fetch = jest.fn(async () => ({
-            ok: false,
-            status: 500,
-            json: async () => ({}),
-        }));
-        const calendar = new TrainingCalendar();
-
-        try {
-            document.body.append(calendar);
-            xf.dispatch('db:workouts', {
-                workouts: [
-                    {id: 'workout-1', meta: {name: 'Workout'}},
-                    {id: 'workout-2', meta: {name: 'Another workout'}},
-                ],
-            });
-            await Promise.resolve();
-
-            const select = calendar.querySelector('[name="workout"]');
-            select.value = 'workout-2';
-            select.focus();
-            xf.dispatch('action:planned', ':data');
-
-            expect(calendar.querySelector('[name="workout"]').value).toBe('workout-2');
-            expect(document.activeElement).toBe(calendar.querySelector('[name="workout"]'));
-        } finally {
-            calendar.remove();
-            global.fetch = originalFetch;
-        }
-    });
 });

@@ -9,6 +9,7 @@ export const routes = Object.freeze({
     library: ['Workout library', 'Find your next session'],
     'pace-guide': ['Running pace guide', 'One reference for every run'],
     workout: ['Workout details', 'Know the work ahead'],
+    activity: ['Activity details', 'Your recorded training'],
     player: ['Ride', 'One interval at a time'],
     progress: ['Progress', 'Consistency, made visible'],
     heatmap: ['Route heatmap', 'Every recorded route, at a glance'],

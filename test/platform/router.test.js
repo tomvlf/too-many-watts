@@ -10,6 +10,10 @@ test('parses known routes and workout IDs safely', () => {
         route: 'dashboard',
         selectedId: 'item',
     });
+    expect(parsePlatformRoute('#/activity/ride%2F1')).toEqual({
+        route: 'activity',
+        selectedId: 'ride/1',
+    });
 });
 
 test('falls back safely for malformed route IDs', () => {

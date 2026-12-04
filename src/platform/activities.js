@@ -236,15 +236,20 @@ export function localActivityRow(activity, timeZone) {
  * Describe a history entry and offer only applicable file/provider actions. A history record can
  * outlive its locally cached FIT file.
  */
-export function historyActivityRow(activity, local, connected, profile = null) {
+function activityFileActions(activity, local, connected, deviceOnly = false) {
     const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
-    const actions = local || activity.source === 'too-many-watts' || (connected && intervalsId) ? html`<div class="button-row activity-file-actions">
+    return local || activity.source === 'too-many-watts' || (connected && intervalsId) ? html`<div class="button-row activity-file-actions">
         ${local ? html`<button class="secondary" data-download="${activity.id}">FIT</button>` : ''}
         ${local && connected ? html`<button class="secondary" data-upload-ride="${activity.id}">Send to Intervals.icu</button>` : ''}
         ${connected && intervalsId ? html`<button class="secondary" data-load-activity="${intervalsId}" aria-expanded="false">Route &amp; data</button>` : ''}
         ${connected && intervalsId ? html`<button class="secondary" data-load-similar="${activity.id}" aria-expanded="false">Similar efforts</button>` : ''}
-        ${activity.source === 'too-many-watts' ? html`<button class="secondary" data-delete-ride="${activity.id}">Delete</button>` : ''}
+        ${deviceOnly || activity.source === 'too-many-watts' ? html`<button class="secondary" data-delete-ride="${activity.id}">Delete</button>` : ''}
     </div>` : '--';
+}
+
+export function historyActivityRow(activity, local, connected, profile = null) {
+    const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
+    const actions = activityFileActions(activity, local, connected);
     return html`<tr>
         <td data-label="Activity" class="activity-title"><span class="activity-heading">${activityIcon(activity)}
             <strong>${activity.name || 'Activity'}</strong></span>
@@ -260,6 +265,41 @@ export function historyActivityRow(activity, local, connected, profile = null) {
         <td data-label="Source">${activity.source}<small>${activity.externalId}</small></td>
         <td data-label="File">${actions}</td>
     </tr>`;
+}
+
+/** Render one activity without mixing it with other recordings from the same day. */
+export function renderActivityDetailPage(data, localActivities, id, connected = false) {
+    const lists = activityLists(data, localActivities, false);
+    const history = lists.history.find(activity => String(activity.id) === id);
+    const activity = history || [...lists.pending, ...lists.cached].find(item => String(item.id) === id);
+    const back = link('calendar', 'Back to calendar', 'button secondary');
+    if(!activity) return html`${back}<section class="panel"><p role="status">${lists.historyAvailable
+        ? 'This activity could not be found.' : 'Activity history is unavailable, and this recording is not stored on this device.'}</p></section>`;
+    const local = lists.localById.get(String(activity.id));
+    const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
+    const timeZone = data?.profile?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const day = activityDay(activity, timeZone);
+    return html`${back}${card(activity.name || 'Activity', html`
+        <p>${day || 'Date unavailable'} · ${activityTypeLabel(activity.activityType, activity.sport || 'cycling')}</p>
+        <ul class="session-list"><li class="training-calendar--entry is-activity">
+            <div class="training-calendar--copy">
+                <div class="stats">
+                    ${stat('Duration', Number.isFinite(activity.duration) ? time(activity.duration) : '--')}
+                    ${stat('Distance', measurement(activity.distance == null ? null : activity.distance / 1000, 'km', 1))}
+                    ${stat('Average power', measurement(activity.averagePower, 'W'))}
+                    ${stat('Average HR', measurement(activity.averageHeartRate, 'bpm'))}
+                    ${stat('Load / feedback', loadAndFeedback(activity))}
+                </div>
+                ${profileMarkup(activity, local)}${renderActivityDetails(activity, data?.profile)}
+                ${connected && intervalsId ? html`<div class="activity-stream-panel" hidden></div>
+                    <div class="activity-similar-panel" hidden></div>` : ''}
+            </div>
+            <div class="training-calendar--entry-actions">
+                ${activityFileActions(activity, local, connected, !history)}
+                ${activity.pendingSync ? html`<button type="button" data-action="retry-rides">Retry synchronization</button>` : ''}
+            </div>
+        </li></ul>`)}
+    `;
 }
 
 /**
