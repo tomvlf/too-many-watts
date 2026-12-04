@@ -249,15 +249,19 @@ The styles load in order:
 [platform.css](../src/css/platform.css) for current layout,
 [cyberpunk.css](../src/css/cyberpunk.css) for the visual theme and
 [schemes.css](../src/css/schemes.css) for the selectable color schemes.
-Later rules can override earlier ones, but more-specific selectors can also
-win. The platform adds `body.mobile-app` at widths of 700 pixels or less.
+All four files share the `styles` cascade layer, so their original source-order
+and specificity behavior remains intact. `base.css` declares that layer before
+the final `overrides` layer. Rules that formerly required `!important` live in
+`overrides` at the end of `schemes.css`; `npm run check:important` blocks new
+`!important` declarations in app styles. The platform adds `body.mobile-app` at
+widths of 700 pixels or less.
 Mobile shared-button overrides need selectors such as
 `.mobile-app #platform .button`; a weaker rule can lose even when written later.
 The settings page stores a color scheme (`models.colorScheme`, localStorage key
 `colorScheme`, backed up with the other settings) and `ui.js` mirrors it as
 `data-color-scheme` on `<body>`; schemes.css maps each value to CSS variables.
-The ride cockpit (`data-route="player"`) is excluded and keeps its fixed
-high-contrast light surfaces in every scheme.
+The ride cockpit (`data-route="player"`) inherits those variables and follows
+the selected color scheme.
 
 On mobile, the ride cockpit fills `100dvh`, including safe-area padding and
 in-flow Skip/Finish controls, without scrolling the page. Short screens use

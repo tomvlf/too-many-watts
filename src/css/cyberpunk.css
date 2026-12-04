@@ -1,3 +1,4 @@
+@layer styles {
 /*
  * Too Many Watts visual system. The layout remains owned by base.css and
  * platform.css; this final layer applies the angular identity from the exact
@@ -433,12 +434,12 @@ body.platform-app::before {
     align-content: center;
     padding: 16px 18px;
     margin: 16px 0 0;
-    border: 1px solid var(--tmw-goal-border) !important;
+    border: 1px solid var(--tmw-goal-border);
     border-radius: var(--tmw-radius);
-    background: var(--tmw-goal) !important;
-    color: var(--tmw-strong) !important;
+    background: var(--tmw-goal);
+    color: var(--tmw-strong);
     text-align: left;
-    box-shadow: none !important;
+    box-shadow: none;
 }
 
 #platform .overview-goal-card::before,
@@ -517,7 +518,7 @@ body.platform-app::before {
     display: inline-flex;
     margin-top: 10px;
     align-items: center;
-    color: var(--tmw-blue) !important;
+    color: var(--tmw-blue);
     font-size: 13px;
     font-weight: 750;
 }
@@ -718,9 +719,9 @@ body.platform-app::before {
 #platform .activity-stream-chart path { stroke: var(--tmw-blue); }
 
 #platform .daily-goal-card {
-    border-color: var(--tmw-goal-border) !important;
-    background: var(--tmw-goal-alt) !important;
-    color: var(--tmw-strong) !important;
+    border-color: var(--tmw-goal-border);
+    background: var(--tmw-goal-alt);
+    color: var(--tmw-strong);
 }
 
 #platform .daily-goal-card strong { color: var(--tmw-strong); }
@@ -740,7 +741,7 @@ body.platform-app::before {
     box-shadow: inset 0 0 0 1px var(--tmw-blue);
 }
 
-#platform .daily-choice strong { color: var(--tmw-strong) !important; }
+#platform .daily-choice strong { color: var(--tmw-strong); }
 .daily-choice-icon,
 .daily-goal-card .eyebrow { color: var(--tmw-blue); }
 
@@ -1538,7 +1539,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     left: 268px;
     border-radius: 8px;
     background: var(--tmw-navy);
-    color: #fff !important;
+    color: #fff;
 }
 
 /*
@@ -2316,9 +2317,9 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
 
 @media (prefers-reduced-motion: reduce) {
     #platform *, #legacy-slot * {
-        animation: none !important;
-        transition: none !important;
-        scroll-behavior: auto !important;
+        animation: none;
+        transition: none;
+        scroll-behavior: auto;
     }
 }
 
@@ -2933,3 +2934,4 @@ body.mobile-app[data-route="settings"] #platform .settings-group .mobile-details
 #platform .similar-efforts--routes svg { background: var(--tmw-card-soft); }
 #platform .similar-efforts--routes path { stroke: var(--tmw-blue); }
 #platform .similar-efforts--routes path.is-current { stroke: var(--tmw-yellow, #f6dd3d); }
+}

@@ -31,7 +31,10 @@ const viewports = {
 };
 
 async function shoot(page, name) {
-    await expect(page).toHaveScreenshot(`${name}.png`, {animations: 'disabled', caret: 'hide', timeout: 30_000});
+    // Live timers/counters change between runs; mask them so the matrix only
+    // compares stable layout and colors.
+    const mask = [page.locator('interval-time, elapsed-time, .ride-metric, [class*="ride-time"]')];
+    await expect(page).toHaveScreenshot(`${name}.png`, {animations: 'disabled', caret: 'hide', mask, timeout: 30_000});
 }
 
 async function gotoRoute(page, url, scheme) {

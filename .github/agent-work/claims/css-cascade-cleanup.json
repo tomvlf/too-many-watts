@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "taskId": "css-cascade-cleanup",
+  "title": "Eliminate all !important CSS declarations via cascade layers with a Playwright screenshot regression net",
+  "routeIds": [
+    "theming-mobile",
+    "browser-e2e"
+  ],
+  "agent": "app-engineer",
+  "base": "origin/master",
+  "branch": "feat/css-cascade-cleanup",
+  "worktree": "../too-many-watts-worktrees/css-cascade-cleanup",
+  "status": "completed",
+  "claimedAt": "2026-12-04T12:21:03.485Z",
+  "ownedPaths": [
+    "doc/code-guide.md",
+    "package.json",
+    "proposals/css-cascade-cleanup",
+    "src/css",
+    "test/e2e/visual-matrix.spec.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "inventory-important.mjs exits 0 (zero !important in src/css)",
+    "npm run test:e2e visual matrix green vs committed baselines",
+    "npm run check:prepush green"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 1 changed JavaScript module(s).",
+      "command": "npx eslint test/e2e/visual-matrix.spec.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/e2e/ test/platform/branding.test.js test/platform/mobile.test.js test/platform/version-build.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "build",
+      "reason": "Build because a bundling/runtime path changed: package.json",
+      "command": "npm run build"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: test/e2e/",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-04T15:07:47.689Z"
+}
