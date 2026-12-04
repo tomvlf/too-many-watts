@@ -1,3 +1,7 @@
+@layer styles, overrides;
+
+@layer styles {
+
 /*
  * Foundation styles for the original custom screen components. The index below
  * groups layout, controls and theme rules; some historical labels remain even
@@ -40,7 +44,7 @@
 }
 nav ul, ul.clean {
     margin-left: 0;
-    list-style-type: none!important;
+    list-style-type: none;
 }
 a, a:visited {
     text-decoration: none;
@@ -73,8 +77,8 @@ button::-moz-focus-inner {
     border: 0;
 }
 img {
-    outline: 0!important;
-    border: 0!important;
+    outline: 0;
+    border: 0;
 }
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button {
@@ -140,7 +144,7 @@ input {
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button,
 input[type="number"] {
-    -webkit-appearance: none !important;
+    -webkit-appearance: none;
     margin: 0;
 }
 
@@ -2137,7 +2141,7 @@ workout-editor[data-sport="run"] .editor--row {
 }
 
 .ant-not-supported {
-    display: none!important;
+    display: none;
 }
 
 .device-card--body--row.second {
@@ -5359,3 +5363,4 @@ and (min-width: 1900px) {
     }
 }
 /* END Media Queries */
+}

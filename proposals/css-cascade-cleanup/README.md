@@ -1,6 +1,6 @@
 # CSS cascade cleanup: eliminate all `!important` declarations
 
-Status: proposed
+Status: implemented
 
 ## Context and problem
 
@@ -58,7 +58,7 @@ Invariants that must never break:
 - The ride cockpit (`data-route="player"`) follows the user's selected color
   scheme (decision confirmed by the requester: the `schemes.css:3` header is
   correct; the `doc/code-guide.md` "fixed light surfaces" wording is outdated and
-  gets corrected in slice 7).
+  is corrected in slice 7).
 - Color scheme switching via `data-color-scheme` on `<body>` (8 named schemes:
   charcoal, dusk, graphite, paper, plum, sage, slate, volt — plus the default
   brand look) must keep working; `models.colorScheme` / localStorage key
@@ -110,19 +110,19 @@ Assumptions (to be validated in slice 1):
 
 Chosen design: CSS cascade layers (`@layer`).
 
-- Declare the layer order once, first, in `base.css`:
-  `@layer legacy, platform, theme, schemes, overrides;`
-- Wrap each existing file in its layer: `base.css` -> `@layer legacy { ... }`,
-  `platform.css` -> `@layer platform { ... }`, `cyberpunk.css` -> `@layer theme { ... }`,
-  `schemes.css` -> `@layer schemes { ... }`.
-- Later layers win over earlier layers at any specificity, so every override that
-  currently needs `!important` (theme over platform, mobile/state/print/reduced-motion
-  over everything) moves into a later layer — `overrides` — and drops `!important`.
-- Route-visibility and `[hidden]` rules inside `platform.css` become normal
-  rules in the `platform` layer; the `#legacy-slot` cases move to `overrides`.
+- Declare `@layer styles, overrides;` once, first, in `base.css`.
+- Wrap all four stylesheets in the shared `styles` layer. Keeping them in one
+  layer preserves their existing source-order and specificity interactions.
+- Move declarations that previously used `!important` into `overrides` at the
+  end of `schemes.css`. The later layer reproduces the escape-hatch priority
+  without any `!important` declarations.
+- Route-visibility and `[hidden]` rules retain their former selectors and move
+  to `overrides` where they previously depended on `!important`.
 
 Rejected alternatives:
 
+- One layer per stylesheet: later layers beat earlier layers regardless of
+  specificity, which flipped mobile layout rules and failed the visual matrix.
 - Keep files unlayered and raise specificity per override: does not eliminate the
   45, just moves the fight; rejected because the goal is zero `!important` via a
   mechanism that makes order explicit.
@@ -131,22 +131,19 @@ Rejected alternatives:
 - Removing `!important` without layers: silently flips colors/visibility; rejected
   (this is the documented risk in `doc/code-guide.md`).
 
-Tradeoff accepted: a large mechanical diff (wrapping four files) in exchange for an
-explicit, testable cascade. Parcel handles `@layer` in modern targets; slice 1
-verifies the build output before any rule is moved.
+Tradeoff accepted: one mechanical layer wrapper per stylesheet plus a centralized
+override layer, in exchange for an explicit, testable cascade. Parcel handles
+`@layer` in modern targets; the build and visual matrix verify the result.
 
 ## Vertical-slice implementation plan
 
-Verification model (corrected after plan-critic audit): pixel-identity is a
-property of the end state only, not of intermediate slices. Wrapping files in
-layers changes the cascade even with no rule edits — later layers then win at
-any specificity (flipping pairs like the documented `#platform .button` case),
-and while any `!important` remains, important declarations reverse layer order
-(e.g. `base.css:2140` would suddenly beat platform-layer `!important` rules it
-currently loses to). Therefore: one baseline is captured up front; every commit
-is checked against it and each diff is triaged as intended-flip vs regression in
-a written triage log; the final gate requires the full matrix green at the end
-state. No intermediate commit is required to be pixel-identical.
+Verification model (corrected after plan-critic audit): pixel identity is the
+end-state gate. A separate layer per stylesheet would let later layers beat
+earlier selectors regardless of specificity and flip the existing cascade.
+Keeping all four files in one `styles` layer preserves their original source
+order and specificity; only the former `!important` escape hatches move to the
+final `overrides` layer. One baseline is captured up front, and the final gate
+requires the full matrix to remain green.
 
 1. Baseline regression net. Add `test/e2e/visual-matrix.spec.js` using
    `toHaveScreenshot`: routes (all 12 from `router.js` + `#/editor`) x viewports
@@ -160,23 +157,21 @@ state. No intermediate commit is required to be pixel-identical.
    `@keyframes`/`@font-face` (these are not cascade-layered and must survive the
    wrap). Verify: `npm run test:e2e` green on unmodified CSS.
 2. Layer skeleton. Add the `@layer` order declaration at the top of `base.css`;
-   wrap all four files in their layer with no rule changes. Run the matrix and
-   triage every diff (expected specificity flips vs regressions); fix or
-   compensate selectors until the triage log contains only intended flips, then
-   regenerate baselines. Verify: `npm run build`, `npm test -- --runInBand
+   wrap all four files in the shared `styles` layer with no rule changes. Run the
+   matrix and resolve all diff regressions. Verify: `npm run build`, `npm test -- --runInBand
    test/platform/mobile.test.js test/platform/branding.test.js` (branding parses
    raw CSS rule text, which is unchanged by wrapping).
 3. `platform.css` cleanup. Remove the 27 `!important` lines: route-visibility,
-   `[hidden]`, coach-list and warning rules become normal `platform`-layer rules
-   (or `overrides` where they must beat `theme`). Deliberately delete the dead
+   `[hidden]`, coach-list and warning rules become normal rules in `styles` and
+   former escape hatches move to `overrides`. Deliberately delete the dead
    `body[data-route="devices"]` rules (`platform.css:460-465, 735-738` —
    `parsePlatformRoute` maps devices->settings before `data-route` is set).
    Verify: matrix green vs post-slice-2 baselines + `npm run lint`.
-4. `cyberpunk.css` cleanup. Remove the 13 `!important` lines; theme-over-platform
-   color rules now win by layer order. Verify: same as slice 3.
+4. `cyberpunk.css` cleanup. Remove the 13 `!important` lines and reproduce those
+   theme escape hatches in `overrides`. Verify: same as slice 3.
 5. `base.css` cleanup. Remove the 5 `!important` lines (e.g. `.ant-not-supported`
-   at `base.css:2140`); legacy rules stay in the lowest layer and lose to
-   `overrides` normally. Verify: same as slice 3.
+   at `base.css:2140`) and reproduce the escape hatches in `overrides`. Verify:
+   same as slice 3.
 6. Escape-hatch conversions. Reduced-motion (`platform.css:1141`,
    `cyberpunk.css:2326-2328`) and print (`platform.css:1216-1220`) move into an
    `@layer overrides` `@media` block without `!important`; the ride-cockpit state
@@ -197,17 +192,17 @@ state. No intermediate commit is required to be pixel-identical.
 | Scenario | Expected behavior | Handled in | Test |
 |---|---|---|---|
 | Mobile <=700px overrides | Mobile rules win, desktop unchanged | `overrides` layer + `.mobile-app` selectors; `ui.js` sets the class | Matrix mobile viewport; `test/platform/mobile.test.js` |
-| Ride cockpit in dark schemes | Stays light/high-contrast | `data-route="player"` carve-out in `schemes`/`overrides` | Matrix player route x all schemes |
+| Ride cockpit in dark schemes | Follows the selected scheme | Shared scheme variables under `data-route="player"` | Matrix player route x all schemes |
 | `[hidden]` anywhere | Stays `display:none`; UA `[hidden]` loses to any author `display` rule, so every author rule must be beaten explicitly | `overrides`-layer rule must beat the strongest competing author rule per element: `#legacy-slot .wrapper[hidden]` (platform.css:410), `coaching-panel [hidden]` (platform.css:476), `#ride-progress[hidden]` / `#ride-unsaved[hidden]` (~platform.css:399,407), `.wrapper[hidden]` (src/index.html:33) | One matrix/visibility assertion per element above |
-| Layer switch flips a specificity pair | Intended flip, documented | Slice-2 triage log | Per-commit matrix diff review |
+| Layer switch flips a specificity pair | Original source-order/specificity result remains | Shared `styles` layer | Full visual matrix |
 | `!important` reversal during transition | No silent color/visibility flips at end state | Slices 3-6 remove them; final matrix green | Full matrix at end state |
 | `@keyframes`/`@font-face` inside wrapped files | Still emitted, not layered | Slice 1/2 `npm run build` output grep | dist inspection |
 | Resize across 700/701px in one session | `mobile-app` toggles, layout follows | `ui.js:270-280` | Resize e2e journey in matrix |
 | `prefers-reduced-motion` | No animations/transitions | `@media` in `overrides` | Playwright `reducedMotion: 'reduce'` context |
 | Print Coach plan | Only `.plan-print-document` visible | `@media print` in `overrides` | `emulateMedia({media:'print'})` screenshot |
-| Partial layer adoption | Unlayered rules would beat layered ones and flip UI | Slice 2 wraps all four files; ratchet blocks new `!important` | `npm run build` + matrix per slice |
+| Partial layer adoption | Unlayered rules would beat layered ones and flip UI | All four files use the shared `styles` layer | `npm run build` + matrix |
 | Service worker caching old CSS | Stale stylesheet after deploy | Existing `src/sw.js` cache versioning; bump on merge | Manual check after deploy |
-| Scheme variable cascade | Variables still resolve per scheme (variables are not layer-scoped) | `schemes.css` in `schemes` layer | Matrix scheme sweep |
+| Scheme variable cascade | Variables still resolve per scheme (variables are not layer-scoped) | `schemes.css` in `styles` layer | Matrix scheme sweep |
 | `forced-colors: active` rules (platform.css:1142-1144) | Stated blind spot: no emulation context in matrix | Accepted limitation | Optional: add `forcedColors: 'active'` context |
 | Ratchet evasion | Multi-line `property: value !important` would evade the inventory script | Accepted limitation (all current 50 declarations are single-line) | inventory script output reviewed at slice 7 |
 
