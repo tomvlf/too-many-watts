@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "taskId": "e2e-linux-baselines",
+  "title": "Add missing linux Playwright baselines for visual matrix",
+  "routeIds": [
+    "browser-e2e"
+  ],
+  "agent": "app-engineer",
+  "base": "8430d2d4e24476d4e24a3ad4e8d24d7fbdc6993b",
+  "branch": "feat/e2e-linux-baselines",
+  "worktree": "../too-many-watts-worktrees/e2e-linux-baselines",
+  "status": "claimed",
+  "claimedAt": "2026-12-04T23:05:54.201Z",
+  "ownedPaths": [
+    "test/e2e/visual-matrix.spec.js-snapshots"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "browser-e2e CI job passes on ubuntu (linux) with committed linux snapshots"
+  ],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/e2e/"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: ",
+      "command": "npm run test:e2e --"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
