@@ -131,7 +131,7 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     await waitFor(() => document.body.dataset.route === 'calendar');
     expect(document.body.dataset.route).toBe('calendar');
     expect(root.querySelector('.training-calendar--view-switcher')).not.toBeNull();
-    expect(root.textContent).toContain('No recordings yet.');
+    expect(root.textContent).toContain('No recordings match these filters.');
     expect(activeTab()).toBe('Calendar');
     root.querySelector('[data-tab="more"]').click();
     moreMenu().querySelector('a[href="#/settings"]').click();

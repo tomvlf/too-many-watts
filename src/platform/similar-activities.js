@@ -151,8 +151,7 @@ export function renderSimilarEfforts(activity, result) {
                     <span class="similar-efforts--rank" title="Rank by moving time">${match.rank}</span>
                     ${match.isCurrentActivity
                         ? html`<span class="similar-efforts--name">${meta.name}</span>`
-                        : html`<button type="button" class="similar-efforts--name" data-goto-activity="${meta.id}"
-                                data-date="${day}">${meta.name}</button>`}
+                        : html`<a class="similar-efforts--name" href="#/activity/${encodeURIComponent(String(meta.id))}">${meta.name}</a>`}
                     <time datetime="${meta.start}">${day}</time>
                     <span>${clock(meta.movingTime)}</span>
                     <span>${km(meta.distance)}</span>

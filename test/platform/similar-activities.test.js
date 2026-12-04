@@ -113,11 +113,11 @@ test('renders the section with count, sort controls, overlay and escaped names',
     expect(rows).toHaveLength(2);
     expect(rows[0].style.getPropertyValue('--r')).toBe('1');
     const current = rows.find(row => row.classList.contains('is-current'));
-    expect(current.querySelector('button[data-goto-activity]')).toBeNull();
+    expect(current.querySelector('a')).toBeNull();
     expect(current.querySelector('.similar-efforts--name').textContent).toBe('Subject ride');
     const other = rows.find(row => !row.classList.contains('is-current'));
-    const goto = other.querySelector('button[data-goto-activity="intervals:fast"]');
-    expect(goto.dataset.date).toBe('2026-02-01');
+    const goto = other.querySelector('a.similar-efforts--name');
+    expect(goto.getAttribute('href')).toBe('#/activity/intervals%3Afast');
     // Provider-supplied markup in names stays text.
     expect(other.querySelector('img')).toBeNull();
     expect(other.querySelector('.similar-efforts--name').textContent).toContain('<img src=x');

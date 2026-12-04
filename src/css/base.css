@@ -2654,10 +2654,8 @@ coaching-panel textarea {
 }
 
 .training-calendar--header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
+    display: grid;
+    align-items: start;
     gap: 12px 24px;
     padding-bottom: 16px;
 }
@@ -2741,6 +2739,16 @@ coaching-panel textarea {
     background: transparent;
 }
 
+.legend-swatch.year-plan,
+.legend-swatch.year-missed {
+    background: transparent;
+    border: 1px solid var(--tmw-error-text, #b43a12);
+}
+
+.legend-swatch.year-plan {
+    border: 1.5px dashed color-mix(in srgb, var(--tmw-blue, #7397ff) 75%, transparent);
+}
+
 .training-calendar--toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -2752,14 +2760,22 @@ coaching-panel textarea {
 }
 
 .training-calendar--week-nav {
-    display: flex;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px 64px;
     align-items: center;
     gap: 7px;
+    width: 100%;
+    max-width: 620px;
 }
 
 .training-calendar--range {
+    display: grid;
+    grid-column: 2;
+    grid-row: 1;
+    align-items: center;
+    min-height: 64px;
     min-width: 0;
-    margin: 0 8px;
+    margin: 0;
     text-align: center;
     font-size: clamp(18px, 2vw, 24px);
     font-weight: 800;
@@ -2798,7 +2814,7 @@ coaching-panel textarea {
     border-color: var(--tmw-blue, #7397ff);
     background: var(--tmw-tint, transparent);
     color: var(--tmw-blue, #7397ff);
-    transform: translateY(-1px);
+    transform: none;
 }
 
 #platform .training-calendar--week-nav button[data-action="today"],
@@ -2836,6 +2852,7 @@ coaching-panel textarea {
 #platform .training-calendar--view-switcher button:hover {
     background: var(--tmw-tint, transparent);
     color: var(--tmw-strong, var(--platform-text));
+    transform: none;
 }
 
 #platform .training-calendar--view-switcher button[aria-pressed="true"] {
@@ -2929,10 +2946,6 @@ coaching-panel textarea {
     font-size: 12px;
 }
 
-.calendar-week--column {
-    width: 124px;
-}
-
 #platform .training-calendar--grid th,
 #platform .training-calendar--grid td {
     padding: 3px;
@@ -2944,6 +2957,7 @@ coaching-panel textarea {
 
 #platform .training-calendar--grid thead th {
     padding: 6px 3px;
+    text-align: center;
     background: transparent;
     color: var(--tmw-slate, var(--foreground-color-inactive));
     font-size: 12px;
@@ -3040,7 +3054,7 @@ coaching-panel textarea {
 .calendar-day--month {
     margin-left: 2px;
     color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
 }
 
@@ -3054,14 +3068,13 @@ coaching-panel textarea {
 
 .calendar-day--today {
     margin-left: auto;
-    padding: 2px 7px;
+    padding: 2px 3px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--tmw-blue, #7397ff) 12%, transparent);
-    color: var(--tmw-blue, #9eb4ff);
-    font-size: 9px;
+    color: var(--tmw-strong, var(--foreground-color));
+    font-size: 11px;
     font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    text-transform: none;
 }
 
 .calendar-markers {
@@ -3203,6 +3216,56 @@ coaching-panel textarea {
 
 /* ── Year heatmap ── */
 
+.training-calendar--year-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 12px 0;
+}
+
+.training-calendar--year-heading h3 {
+    margin: 0;
+    font-size: 19px;
+}
+
+.training-calendar--year-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+#platform .training-calendar--year-metrics button {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--tmw-line, var(--platform-border));
+    background: var(--tmw-card, var(--platform-panel));
+    color: var(--tmw-strong, var(--platform-text));
+    font-size: 13px;
+}
+
+#platform .training-calendar--year-metrics button[aria-pressed="true"] {
+    border-color: var(--tmw-blue, #1265ff);
+    background: var(--tmw-tint, #edf3ff);
+    color: var(--tmw-strong, var(--platform-text));
+}
+
+.training-calendar--year-period {
+    margin: 16px 0;
+    text-align: center;
+    color: var(--tmw-strong, var(--platform-text));
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.training-calendar--year-scroll-hint {
+    display: none;
+    margin: 0 0 8px;
+    color: var(--tmw-slate, var(--platform-muted));
+    font-size: 13px;
+}
+
 .training-calendar--year-scroll {
     max-width: 100%;
     margin-top: 6px;
@@ -3211,17 +3274,21 @@ coaching-panel textarea {
     overscroll-behavior-x: contain;
 }
 
+.training-calendar--year-layout {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 6px 8px;
+    min-width: 900px;
+}
+
 /* Month labels share the heatmap's week-column grid; buildYearView places each
    label on the column where its month starts (inline grid-column). */
 .training-calendar--year-months {
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(18px, 1fr);
+    grid-template-columns: repeat(var(--year-columns), minmax(0, 1fr));
     gap: 3px;
-    min-width: 920px;
-    margin-bottom: 6px;
     color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -3231,9 +3298,21 @@ coaching-panel textarea {
     display: grid;
     grid-auto-flow: column;
     grid-template-rows: repeat(7, 18px);
-    grid-auto-columns: minmax(18px, 1fr);
+    grid-template-columns: repeat(var(--year-columns), minmax(0, 1fr));
     gap: 3px;
-    min-width: 920px;
+}
+
+.training-calendar--year-weekdays {
+    display: grid;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    grid-template-rows: repeat(7, 18px);
+    gap: 3px;
+    align-items: center;
+    background: var(--tmw-card, var(--platform-panel));
+    color: var(--tmw-slate, var(--platform-muted));
+    font-size: 11px;
 }
 
 .year-blank {
@@ -3250,8 +3329,8 @@ coaching-panel textarea {
     padding: 0;
     overflow: hidden;
     border: 1px solid transparent;
-    border-radius: 5px;
-    background: var(--tmw-card-soft, rgba(255, 255, 255, 0.04));
+    border-radius: 3px;
+    background: #9ca3af;
     color: var(--tmw-strong, var(--foreground-color));
     font-size: 0;
     cursor: pointer;
@@ -3262,13 +3341,13 @@ coaching-panel textarea {
     border-color: var(--tmw-blue, #7397ff);
 }
 
-/* Year heatmap: beige to red, level 5 is the hottest day of the year. */
-#platform .training-calendar .year-cell[data-heat="1"] { background: #f0e3c0; }
-#platform .training-calendar .year-cell[data-heat="2"] { background: #edc178; }
-#platform .training-calendar .year-cell[data-heat="3"] { background: #e79a4b; }
-#platform .training-calendar .year-cell[data-heat="4"] { background: #d95f2b; }
-#platform .training-calendar .year-cell[data-heat="5"] { background: #c81e1e; }
-#platform .training-calendar .year-cell[data-heat="unknown"] { background: var(--tmw-card-soft, rgba(255, 255, 255, 0.04)); }
+#platform .training-calendar .year-cell[data-level="1"], .year-key[data-level="1"] { background: #67b54a; }
+#platform .training-calendar .year-cell[data-level="2"], .year-key[data-level="2"] { background: #fbb12e; }
+#platform .training-calendar .year-cell[data-level="3"], .year-key[data-level="3"] { background: #ff8a08; }
+#platform .training-calendar .year-cell[data-level="4"], .year-key[data-level="4"] { background: #e52424; }
+#platform .training-calendar .year-cell[data-level="unknown"], .year-key[data-level="unknown"] {
+    background: repeating-linear-gradient(135deg, #d1d5db 0 3px, #64748b 3px 5px);
+}
 
 .training-calendar--heat-metric {
     display: inline-flex;
@@ -3287,46 +3366,53 @@ coaching-panel textarea {
     padding: 4px 8px;
 }
 
-.year-cell.today {
+#platform .training-calendar .year-cell.today {
     border-color: var(--tmw-blue, #7397ff);
 }
 
-.year-cell.selected {
+#platform .training-calendar .year-cell.selected {
     border-color: var(--tmw-blue, #7397ff);
     box-shadow: inset 0 0 0 2px var(--tmw-blue, #7397ff);
 }
 
-.year-cell.has-plan {
+#platform .training-calendar .year-cell.has-plan {
     border: 1.5px dashed color-mix(in srgb, var(--tmw-blue, #7397ff) 75%, transparent);
 }
 
-.year-cell.has-missed {
+#platform .training-calendar .year-cell.has-missed {
     border-color: var(--tmw-error-text, #b43a12);
-    background: repeating-linear-gradient(135deg, transparent, transparent 2px,
-        var(--tmw-error-text, #b43a12) 2px, var(--tmw-error-text, #b43a12) 3px);
 }
 
 .year-unknown {
-    color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 9px;
+    color: #071827;
+    background: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
 }
 
-.year-markers {
+.training-calendar--year-legend {
     display: flex;
-    gap: 1px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 16px;
+    margin: 20px 0;
+    color: var(--tmw-strong, var(--platform-text));
+    font-size: 13px;
 }
 
-.year-cell .calendar-marker {
-    width: 10px;
-    height: 10px;
-    padding: 0;
-    border-width: 1px;
+.training-calendar--year-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.year-key {
+    width: 18px;
+    height: 14px;
+    flex: none;
     border-radius: 3px;
-}
-
-.year-cell .calendar-marker .activity-icon {
-    width: 7px;
-    height: 7px;
+    background: #9ca3af;
 }
 
 /* ── Week ledger (intention vs. what happened) ── */
@@ -3598,6 +3684,7 @@ coaching-panel textarea {
     background: transparent;
     color: var(--tmw-strong, var(--foreground-color));
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
     transition: background-color 160ms ease, box-shadow 160ms ease;
 }
@@ -3692,6 +3779,25 @@ coaching-panel textarea {
     min-width: 0;
     padding-top: 24px;
     border-top: 1px solid var(--tmw-line, var(--white-opacity-01));
+}
+
+.training-calendar--activity-chooser {
+    padding: 16px;
+    border: 1px solid var(--tmw-line, var(--platform-border));
+    border-radius: 12px;
+    background: var(--tmw-card, var(--platform-panel));
+}
+
+.training-calendar--activity-chooser h3 {
+    margin: 0 0 12px;
+}
+
+.training-calendar--activity-chooser li {
+    margin: 8px 0;
+}
+
+.training-calendar--activity-chooser a {
+    overflow-wrap: anywhere;
 }
 
 .training-calendar--day {
@@ -3953,12 +4059,28 @@ coaching-panel textarea {
 }
 
 @media (max-width: 1150px) {
+    .training-calendar--year-scroll-hint {
+        display: block;
+    }
+
     .training-calendar--content {
         grid-template-columns: minmax(0, 1fr);
     }
 
     .training-calendar--detail {
         position: static;
+    }
+}
+
+@media (min-width: 701px) and (max-width: 900px) {
+    #platform .training-calendar--grid th,
+    #platform .training-calendar--grid td {
+        padding-left: 1px;
+        padding-right: 1px;
+    }
+
+    #platform .training-calendar .calendar-day--select {
+        padding: 6px 4px;
     }
 }
 
@@ -4027,11 +4149,6 @@ coaching-panel textarea {
     .activity-meta,
     .activity-source {
         white-space: normal;
-    }
-
-    .training-calendar--year-months,
-    .training-calendar--year-grid {
-        min-width: 560px;
     }
 
     #platform .training-calendar--day-strip button {

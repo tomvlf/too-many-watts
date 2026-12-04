@@ -175,7 +175,7 @@ export async function launchPlatform(root) {
         ? html`${mobileTabs.map(([route, label]) =>
             html`<a class="tab" data-tab="${route}" href="#/${route}">${icons[route]}<span>${label}</span></a>`)}
             <button type="button" class="tab" data-tab="more" aria-expanded="false" aria-controls="more-menu">${icons.more}<span>More</span></button>`
-        : Object.keys(routes).filter(r => r !== 'workout').map(route => link(route, routes[route][0]));
+        : Object.keys(routes).filter(r => !['workout', 'activity'].includes(r)).map(route => link(route, routes[route][0]));
     // The overlay must live outside .sidebar: the theme gives the pill a backdrop-filter, which
     // would turn any position:fixed descendant into viewport-relative-to-the-pill and collapse it.
     const moreMenu = () => html`<div class="more-menu" id="more-menu" hidden><div class="more-menu-panel">
@@ -221,14 +221,15 @@ export async function launchPlatform(root) {
     let engineModels;
     const targetPower = (value, ftp) => engineModels.ftp.toAbsolute(value, ftp);
     let route = 'dashboard';
-    // Detail screens (workout, editor) keep the tab the rider came from highlighted.
+    // Workout and editor screens keep the tab the rider came from highlighted.
     let activeTab = 'dashboard';
-    /** Highlight the current page and preserve the originating mobile tab for detail screens. */
+    /** Highlight the current page; activity details belong to the calendar. */
     const markNavigation = () => {
-        if(moreRoutes.includes(route)) activeTab = 'more';
-        else if(mobileTabs.some(([tab]) => tab === route)) activeTab = route;
+        const navigationRoute = route === 'activity' ? 'calendar' : route;
+        if(moreRoutes.includes(navigationRoute)) activeTab = 'more';
+        else if(mobileTabs.some(([tab]) => tab === navigationRoute)) activeTab = navigationRoute;
         root.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current',
-            a.getAttribute('href') === `#/${route}` ? 'page' : 'false'));
+            a.getAttribute('href') === `#/${navigationRoute}` ? 'page' : 'false'));
         root.querySelectorAll('nav [data-tab]').forEach(tab => tab.classList.toggle('active', tab.dataset.tab === activeTab));
     };
     /**
@@ -2257,19 +2258,6 @@ export async function launchPlatform(root) {
             section.dataset.sort = similarSort.dataset.similarSort;
             for(const button of section.querySelectorAll('[data-similar-sort]')) {
                 button.setAttribute('aria-pressed', String(button === similarSort));
-            }
-            return;
-        }
-        const gotoActivity = event.target.closest('[data-goto-activity]');
-        if(gotoActivity) {
-            // Inside the calendar the element's own [data-date] handling navigates to the day;
-            // in the history list, scroll to and open the matched activity's row instead.
-            const target = [...document.querySelectorAll('[data-load-similar]')]
-                .find(el => el.dataset.loadSimilar === gotoActivity.dataset.gotoActivity);
-            const row = target?.closest('tr, li');
-            if(row) {
-                row.scrollIntoView({block: 'center'});
-                target.click();
             }
             return;
         }

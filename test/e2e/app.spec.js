@@ -31,13 +31,12 @@ test.describe('Too Many Watts critical browser journeys', () => {
         await expect(page.locator('.sidebar')).toBeVisible();
     });
 
-    for (const width of [320, 700, 701, 1024, 1440]) {
+    for (const width of [320, 375, 390, 700, 701, 1024, 1440]) {
         test(`keeps calendar details readable and usable at ${width}px`, async ({page}) => {
             await page.setViewportSize({width, height: 900});
             await page.goto('/#/calendar');
             const calendar = page.locator('training-calendar');
             await expect(calendar.getByRole('button', {name: 'Month', exact: true})).toBeVisible();
-            await expect(calendar.getByLabel('Add a workout')).toBeVisible();
             await page.evaluate(() => new Promise((resolve, reject) => {
                 const request = indexedDB.open('store');
                 request.onerror = () => reject(request.error);
@@ -64,7 +63,7 @@ test.describe('Too Many Watts critical browser journeys', () => {
                 };
             }));
             await page.reload();
-            await expect(calendar.getByLabel('Add a workout')).toBeVisible();
+            await expect(calendar.getByRole('button', {name: 'Month', exact: true})).toBeVisible();
             const name = 'Progressive endurance with sustained sweet spot intervals';
             await calendar.evaluate((element, workoutName) => {
                 element.workouts = [...element.workouts, {
@@ -72,19 +71,11 @@ test.describe('Too Many Watts critical browser journeys', () => {
                     meta: {name: workoutName, duration: 3600},
                     intervals: [{steps: [{duration: 3600, power: 0.75}]}],
                 }];
+                element.entries = [{id: 'layout-plan', date: element.selectedDate,
+                    name: workoutName, workoutId: 'layout-test'}];
                 element.render();
             }, name);
-            await calendar.getByLabel('Add a workout').selectOption('layout-test');
-            await calendar.getByRole('button', {name: 'Schedule', exact: true}).click();
-
-            const details = calendar.getByRole('region', {name: /^Workouts for/});
-            await expect(details).toContainText(name);
-            await expect(details.getByRole('button', {name: 'Start', exact: true})).toBeVisible();
-            const overview = calendar.getByRole('region', {name: 'Calendar', exact: true});
-            const overviewBox = await overview.boundingBox();
-            const detailsBox = await details.boundingBox();
-            expect(detailsBox.y).toBeGreaterThan(overviewBox.y + overviewBox.height);
-            expect(detailsBox.width).toBeGreaterThanOrEqual(overviewBox.width - 1);
+            await expect(calendar.getByRole('region', {name: /^Workouts for/})).toHaveCount(0);
             await expect(calendar.locator('.activity-icon')).toHaveCount(0);
 
             const day = calendar.getByRole('button', {name: new RegExp(`^Inspect .*${name}`)}).filter({
@@ -94,12 +85,38 @@ test.describe('Too Many Watts critical browser journeys', () => {
             const dayBox = await day.boundingBox();
             expect(dayBox.height).toBeGreaterThanOrEqual(44);
             await day.focus();
-            await page.keyboard.press('Enter');
             await expect(day).toBeFocused();
 
+            const bounds = locator => locator.evaluateAll(elements => elements.map(element => {
+                const {x, y, width, height} = element.getBoundingClientRect();
+                return {x, y, width, height};
+            }));
+            const expectSamePositions = (actual, expected, view) => {
+                expect(actual).toHaveLength(expected.length);
+                for (let index = 0; index < expected.length; index++) {
+                    for (const dimension of ['x', 'y', 'width', 'height']) {
+                        expect(Math.abs(actual[index][dimension] - expected[index][dimension]),
+                            `${view}: control ${index} ${dimension}`).toBeLessThan(1);
+                    }
+                }
+            };
+            const viewButtons = calendar.getByRole('group', {name: 'Calendar view'}).getByRole('button');
+            await page.evaluate(() => window.scrollTo(0, 0));
+            const viewPositions = await bounds(viewButtons);
+            const periodButtons = calendar.locator('.training-calendar--week-nav button');
+            const periodPositions = await bounds(periodButtons);
+            const periodHeading = calendar.locator('.training-calendar--range');
+            const headingPosition = await bounds(periodHeading);
             for (const view of ['Week', 'Year', 'Activities', 'Month']) {
                 await calendar.getByRole('button', {name: view, exact: true}).click();
-                await expect(details).toBeVisible();
+                await page.evaluate(() => window.scrollTo(0, 0));
+                expectSamePositions(await bounds(viewButtons), viewPositions, view);
+                expectSamePositions(await bounds(periodHeading), headingPosition, view);
+                if (view !== 'Activities') {
+                    expectSamePositions(await bounds(periodButtons), periodPositions, view);
+                }
+                await expect(calendar.getByRole('region', {name: /^Workouts for/})).toHaveCount(0);
+                await expect(calendar.locator('.training-calendar--day-strip')).toHaveCount(0);
                 if (view === 'Week') {
                     const selected = calendar.locator('.training-calendar--ledger-row[aria-pressed="true"]');
                     expect(await selected.evaluate(element => getComputedStyle(element).display)).toBe('grid');
@@ -113,17 +130,118 @@ test.describe('Too Many Watts critical browser journeys', () => {
                     }
                 }
                 if (view === 'Activities') {
-                    await expect(calendar.getByRole('button', {
+                    await expect(calendar.getByRole('link', {
                         name: /^Morning endurance ride with a long descriptive activity name,/,
                     })).toBeVisible();
+                }
+                if (view === 'Month') {
+                    await expect(calendar.locator('.training-calendar--ledger')).toHaveCount(0);
+                    await expect(calendar.locator('.training-calendar--week-summary')).toHaveCount(0);
+                    await expect(calendar.locator('.training-calendar--grid thead th')).toHaveCount(7);
+                    const header = await calendar.locator('.training-calendar--grid thead th').first().boundingBox();
+                    const cell = await calendar.locator('.training-calendar--grid tbody tr').first()
+                        .locator('td').first().boundingBox();
+                    expect(Math.abs((header.x + header.width / 2) - (cell.x + cell.width / 2))).toBeLessThan(1);
+                    if (width > 700) {
+                        expect((await day.boundingBox()).width).toBeGreaterThanOrEqual(44);
+                    }
+                }
+                if (view === 'Year') {
+                    await expect(calendar.locator('.training-calendar--grid')).toHaveCount(0);
+                    await expect(calendar.locator('.training-calendar--ledger-summary')).toHaveCount(0);
+                    const selected = calendar.locator('.year-cell[aria-pressed="true"]');
+                    await expect(selected).toHaveCount(1);
+                    await expect(selected).toHaveAttribute('data-level', 'unknown');
+                    const date = await selected.getAttribute('data-date');
+                    const heatmap = calendar.locator('.training-calendar--year-scroll');
+                    await expect(calendar.locator('.training-calendar--year-weekdays span')).toHaveCount(7);
+                    await expect(calendar.locator('.training-calendar--year-months span')).toHaveCount(12);
+                    const selectedBox = await selected.boundingBox();
+                    expect(selectedBox.height).toBe(width <= 700 ? 24 : 18);
+                    if (width <= 700) expect(selectedBox.width).toBeGreaterThanOrEqual(24);
+                    expect(await heatmap.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+                    for (const metric of ['Moving time', 'Calories', 'Load']) {
+                        const button = calendar.getByRole('button', {name: metric, exact: true});
+                        await button.click();
+                        await expect(button).toHaveAttribute('aria-pressed', 'true');
+                        await expect(button).toBeFocused();
+                        await expect(calendar.locator(`.year-cell[data-date="${date}"]`))
+                            .toHaveAttribute('aria-pressed', 'true');
+                        await expect(heatmap).toHaveAttribute('aria-label', new RegExp(metric));
+                    }
+                    const levelColor = await calendar.locator('.year-cell[data-level="0"]').first()
+                        .evaluate(element => getComputedStyle(element).backgroundColor);
+                    expect(levelColor).toBe('rgb(156, 163, 175)');
+                    if (width <= 700) {
+                        expect(await heatmap.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
+                        await heatmap.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+                        const scrollLeft = await heatmap.evaluate(element => element.scrollLeft);
+                        expect(scrollLeft).toBeGreaterThan(0);
+                        const axis = calendar.locator('.training-calendar--year-weekdays');
+                        expect((await axis.boundingBox()).x).toBeGreaterThanOrEqual((await heatmap.boundingBox()).x);
+                        await calendar.getByRole('button', {name: 'Calories', exact: true}).click();
+                        expect(await heatmap.evaluate(element => element.scrollLeft)).toBe(scrollLeft);
+                    }
                 }
                 expect(await page.evaluate(() => document.documentElement.scrollWidth))
                     .toBeLessThanOrEqual(width + 1);
                 expect(await calendar.evaluate(element => element.scrollWidth - element.clientWidth))
                     .toBeLessThanOrEqual(1);
             }
+            await calendar.getByRole('button', {name: 'Activities', exact: true}).click();
+            await calendar.getByRole('link', {
+                name: /^Morning endurance ride with a long descriptive activity name,/,
+            }).click();
+            await expect(page).toHaveURL(/#\/activity\/layout-recording$/);
+            await expect(page.getByRole('heading', {name: 'Morning endurance ride with a long descriptive activity name'})).toBeVisible();
+            await expect(page.locator('.sidebar nav a[href="#/calendar"]')).toHaveAttribute('aria-current', 'page');
+            await expect(page.getByRole('button', {name: 'FIT', exact: true})).toBeVisible();
+            await page.reload();
+            await expect(page.getByRole('heading', {name: 'Morning endurance ride with a long descriptive activity name'})).toBeVisible();
+            await page.getByRole('link', {name: 'Back to calendar'}).click();
+            await expect(page).toHaveURL(/#\/calendar$/);
         });
     }
+
+    test('opens the selected recording from a same-day chooser on mobile', async ({page}) => {
+        await page.setViewportSize({width: 320, height: 800});
+        await page.goto('/#/calendar');
+        const calendar = page.locator('training-calendar');
+        await expect(calendar.getByRole('button', {name: 'Month', exact: true})).toBeVisible();
+        await page.evaluate(() => new Promise((resolve, reject) => {
+            const request = indexedDB.open('store');
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+                const database = request.result;
+                const transaction = database.transaction('activity', 'readwrite');
+                for (const [id, name] of [['ride/one', 'Morning ride'], ['ride-two', 'Evening ride']]) {
+                    transaction.objectStore('activity').put({
+                        id,
+                        summary: {id, name, start: new Date().toISOString(), timestamp: Date.now(),
+                            duration: 1800, sport: 'cycling', source: 'too-many-watts',
+                            status: {intervals: 'none'}},
+                    });
+                }
+                transaction.oncomplete = () => { database.close(); resolve(); };
+                transaction.onabort = () => { database.close(); reject(transaction.error); };
+            };
+        }));
+        await page.reload();
+        for (const view of ['Month', 'Week', 'Year']) {
+            await calendar.getByRole('button', {name: view, exact: true}).click();
+            await calendar.locator('[data-date][aria-pressed="true"]').click();
+            const chooser = calendar.getByRole('region', {name: /^Activities on/});
+            await expect(chooser.getByRole('link', {name: 'Morning ride'})).toBeVisible();
+            await expect(chooser.getByRole('link', {name: 'Evening ride'})).toBeVisible();
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+            await chooser.getByRole('link', {name: 'Morning ride'}).click();
+            await expect(page).toHaveURL(/#\/activity\/ride%2Fone$/);
+            await expect(page.getByRole('heading', {name: 'Morning ride'})).toBeVisible();
+            await page.reload();
+            await expect(page.locator('.sidebar nav a[href="#/calendar"]')).toHaveClass(/active/);
+            await page.getByRole('link', {name: 'Back to calendar'}).click();
+        }
+    });
 
     test('fits the mobile ride cockpit in the viewport without scrolling', async ({page}) => {
         await page.emulateMedia({reducedMotion: 'reduce'});
