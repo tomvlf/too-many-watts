@@ -30,6 +30,7 @@ description: Too Many Watts test strategy and assertion standards
 - Related area: `npm test -- --runInBand test/coaching test/platform`
 - Full suite: `npm test -- --runInBand`
 - Coverage: `npm run test:coverage`
+- Integration gate: `npm run check:prepush` (stage-cached; `npm run check:prepush:fresh` forces a full run)
 - Browser: `npm run test:e2e`
 - Build: `npm run build`
 

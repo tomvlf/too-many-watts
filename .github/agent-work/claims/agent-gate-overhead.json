@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "taskId": "agent-gate-overhead",
+  "title": "Cut agent verification gate overhead: parallel coverage, cached gate stages, eslint cache, tiered commit policy",
+  "routeIds": [
+    "docker-ci-release",
+    "lint-config"
+  ],
+  "agent": "devops",
+  "base": "5e1c323c27f0ca6c7ae1478c0a50d35002fbee04",
+  "branch": "chore/agent-gate-overhead",
+  "worktree": "../too-many-watts-worktrees/agent-gate-overhead",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T11:16:28.136Z",
+  "ownedPaths": [
+    ".github/instructions/too-many-watts-standards.instructions.md",
+    ".github/instructions/too-many-watts-testing.instructions.md",
+    ".gitignore",
+    "AGENTS.md",
+    "doc/repository-ai-audit.md",
+    "package.json",
+    "proposals/agent-gate-overhead",
+    "scripts/gate.js",
+    "scripts/gate.mjs",
+    "test/agentic/gate.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "check:prepush runs jest coverage without --runInBand",
+    "gate script caches stage results by input content and skips unchanged stages",
+    "eslint lint uses a cache",
+    "commit policy uses check:affected with prepush at push/complete",
+    "CI coverage of the gate documented"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 3 changed JavaScript module(s).",
+      "command": "npx eslint scripts/gate.js scripts/gate.mjs test/agentic/gate.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/agentic/gate.test.js test/platform/security-headers.test.js test/platform/version-build.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 4 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "build",
+      "reason": "Build because a bundling/runtime path changed: package.json",
+      "command": "npm run build"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
