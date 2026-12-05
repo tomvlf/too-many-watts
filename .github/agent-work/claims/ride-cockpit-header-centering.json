@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "taskId": "ride-cockpit-header-centering",
+  "title": "Center ride cockpit header title and status",
+  "routeIds": [
+    "ride-cockpit"
+  ],
+  "agent": "app-engineer",
+  "base": "117197485a1ec5723be7c609150a1ef33f2468da",
+  "branch": "fix/ride-cockpit-header-centering",
+  "worktree": "../too-many-watts-worktrees/ride-cockpit-header-centering",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T11:58:00.112Z",
+  "ownedPaths": [
+    "proposals/ride-cockpit-header-centering",
+    "src/css/cyberpunk.css"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/branding.test.js test/platform/mobile.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: test/e2e/visual-matrix.spec.js",
+      "command": "npm run test:e2e -- test/e2e/visual-matrix.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

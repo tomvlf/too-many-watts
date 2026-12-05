@@ -1609,13 +1609,16 @@ body.platform-app[data-route="player"] #platform .ride-panel a { color: var(--tm
 body.platform-app[data-route="player"] #platform .ride-panel label { color: var(--ride-muted); }
 /* Cockpit top bar: leave the ride, see the workout and status, open devices. */
 body.platform-app[data-route="player"] .ride-topbar {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
     gap: 12px;
     margin-bottom: 16px;
     padding-bottom: 14px;
     border-bottom: 1px solid var(--ride-border);
 }
+body.platform-app[data-route="player"] .ride-topbar > .ride-exit { justify-self: start; }
+body.platform-app[data-route="player"] .ride-topbar > .ride-topbar--devices { justify-self: end; }
 body.platform-app[data-route="player"] #platform .ride-panel .ride-exit,
 body.platform-app[data-route="player"] #platform .ride-panel .ride-topbar--devices {
     display: inline-flex;
@@ -1646,12 +1649,13 @@ body.platform-app[data-route="player"] .ride-topbar--devices[aria-expanded="true
 }
 body.platform-app[data-route="player"] .ride-topbar--title {
     display: grid;
-    flex: 1;
     gap: 1px;
+    justify-items: center;
     min-width: 0;
 }
 body.platform-app[data-route="player"] .ride-topbar--name {
     overflow: hidden;
+    max-width: 100%;
     color: var(--ride-text);
     font-size: clamp(18px, 2vw, 24px);
     font-weight: 780;
@@ -1661,7 +1665,11 @@ body.platform-app[data-route="player"] .ride-topbar--name {
     white-space: nowrap;
 }
 body.platform-app[data-route="player"] .ride-topbar #ride-status {
-    justify-self: start;
+    justify-self: center;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 12px;
 }
 body.platform-app[data-route="player"] .ride-devices {
