@@ -18,20 +18,37 @@ jest.mock('../../src/storage/heatmap-cache.js', () => ({
 jest.mock('../../src/storage/segments.js', () => ({getAllSegments: jest.fn()}));
 
 // Fake the vendored Leaflet chunk: enough surface for mountHeatmapMap (map, rectangle,
-// tileLayer, latLngBounds) plus a switch to simulate the offline chunk-load failure.
+// tileLayer, latLngBounds, zoom handling) plus a switch to simulate the offline chunk-load failure.
 const drawnRectangles = [];
 const tileLayers = [];
+const zoomHandlers = {};
+let mockZoom = 14; // zoom 14 keeps the native cells; lower zooms exercise block merging
 let mockMapThrows = false;
 jest.mock('../../src/vendor/leaflet-src.js', () => ({
     __esModule: true,
     default: {
         map: jest.fn(() => {
             if(mockMapThrows) throw new Error('chunk unavailable');
-            return {fitBounds: jest.fn(), zoomIn: jest.fn(), zoomOut: jest.fn()};
+            return {
+                fitBounds: jest.fn(),
+                zoomIn: jest.fn(),
+                zoomOut: jest.fn(),
+                getZoom: () => mockZoom,
+                on: (event, handler) => { zoomHandlers[event] = handler; },
+            };
         }),
-        rectangle: jest.fn((bounds, options) => ({
-            addTo() { drawnRectangles.push({bounds, options}); return this; },
-        })),
+        rectangle: jest.fn((bounds, options) => {
+            const rect = {
+                bounds,
+                options,
+                addTo() { drawnRectangles.push(rect); return rect; },
+                remove() {
+                    const index = drawnRectangles.indexOf(rect);
+                    if(index >= 0) drawnRectangles.splice(index, 1);
+                },
+            };
+            return rect;
+        }),
         tileLayer: jest.fn((url, options) => ({
             addTo() { tileLayers.push({url, options}); return this; },
         })),
@@ -57,6 +74,8 @@ const activities = [{id: 'a', sport: 'Ride'}, {id: 'b', sport: 'Run'}];
 beforeEach(() => {
     drawnRectangles.length = 0;
     tileLayers.length = 0;
+    for(const event of Object.keys(zoomHandlers)) delete zoomHandlers[event];
+    mockZoom = 14;
     mockMapThrows = false;
     jest.clearAllMocks();
 });
@@ -161,6 +180,41 @@ test('mountHeatmapMap draws one rectangle per cell and adds only a valid tile la
     await mountHeatmapMap(container, counts, 'https://evil.example/{z}/{x}/{y}.png');
     expect(tileLayers).toHaveLength(0);
     await expect(mountHeatmapMap(container, new Map(), '')).rejects.toThrow('No heatmap cells');
+    container.remove();
+});
+
+test('mountHeatmapMap merges cells into screen-sized blocks when zoomed out', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const counts = aggregateCells(records.slice(0, 2).map(r => r.signature));
+    mockZoom = 8; // one cell is ~0.18px on screen: 64-cell blocks stay ~12px wide
+    await mountHeatmapMap(container, counts, '');
+    expect(typeof zoomHandlers.zoomend).toBe('function');
+    expect(drawnRectangles.length).toBeGreaterThan(0);
+    expect(drawnRectangles.length).toBeLessThan(counts.size); // zoomed-out blocks replace cells
+    for(const rect of drawnRectangles) {
+        const [[south, west], [north, east]] = rect.bounds;
+        expect(north - south).toBeCloseTo(0.064, 6); // 64 cells wide, not sub-pixel dots
+        expect(east - west).toBeCloseTo(0.064, 6);
+        expect(rect.options.fillOpacity).toBeGreaterThanOrEqual(0.4);
+        expect(rect.options.fillOpacity).toBeLessThanOrEqual(1);
+    }
+    // Zooming back in redraws the native per-cell rectangles; zoom steps that keep the block
+    // size reuse them instead of rebuilding the layer.
+    const zoomedOut = [...drawnRectangles];
+    mockZoom = 16;
+    zoomHandlers.zoomend();
+    expect(drawnRectangles).toHaveLength(counts.size);
+    for(const rect of drawnRectangles) {
+        const [[south, west], [north, east]] = rect.bounds;
+        expect(north - south).toBeCloseTo(0.001, 6);
+        expect(east - west).toBeCloseTo(0.001, 6);
+        expect(zoomedOut).not.toContain(rect);
+    }
+    const zoomedIn = [...drawnRectangles];
+    mockZoom = 17;
+    zoomHandlers.zoomend();
+    expect(drawnRectangles[0]).toBe(zoomedIn[0]); // same block size, no redraw
     container.remove();
 });
 

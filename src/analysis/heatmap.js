@@ -65,6 +65,66 @@ export function aggregateCells(signatures) {
     return counts;
 }
 
+/**
+ * Zoomed-out visibility: one 0.001° cell is only a couple of screen pixels on a 256-px-tile
+ * Web Mercator map below ~zoom 13, so a zoomed-out heatmap would fade to nothing. Like
+ * Strava's heatmap tiles (four child tiles merge into their parent per zoom step) and Google's
+ * HeatmapLayer with `dissipating: false` (a pixel radius that survives zooming out), cells are
+ * merged into aligned power-of-two blocks so every rendered block stays at least MIN_BLOCK_PX
+ * on screen. Block counts are the summed visits, so busier blocks stay hotter.
+ */
+export const MIN_BLOCK_PX = 6;
+
+/** On-screen width of one grid cell at a Web Mercator zoom (256-px tiles, fractional zoom ok). */
+export function cellPixelSize(zoom) {
+    if(!Number.isFinite(zoom)) return 0;
+    return 256 * 2 ** zoom * (CELL_SIZE / 100_000) / 360;
+}
+
+/**
+ * Power-of-two cell-merging factor for a zoom level: the smallest factor whose blocks keep at
+ * least minPx on screen. Factor 1 keeps the native cells (street-level zoom and above).
+ */
+export function blockFactor(zoom, minPx = MIN_BLOCK_PX) {
+    const cellPx = cellPixelSize(zoom);
+    if(!(cellPx > 0)) return 1;
+    let factor = 1;
+    while(cellPx * factor < minPx) factor *= 2;
+    return factor;
+}
+
+/**
+ * Merge cell counts into aligned factor×factor blocks, summing the visits per block. Every
+ * block key round-trips through blockBounds(key, factor); factor 1 re-keys cells into the
+ * block space but keeps every count. Non-integer or non-positive cells and counts are dropped,
+ * like heatmapEntries.
+ */
+export function aggregateBlocks(counts, factor = 1) {
+    const blocks = new Map();
+    if(!(factor >= 1)) return blocks;
+    for(const [cell, count] of counts?.entries?.() ?? []) {
+        if(!Number.isInteger(cell) || !Number.isInteger(count) || count <= 0) continue;
+        const latIndex = Math.floor(cell / LNG_CELL_COUNT);
+        const lngIndex = cell % LNG_CELL_COUNT;
+        const key = Math.floor(latIndex / factor) * 1_000_000 + Math.floor(lngIndex / factor);
+        blocks.set(key, (blocks.get(key) ?? 0) + count);
+    }
+    return blocks;
+}
+
+/**
+ * Geographic bounds [[south, west], [north, east]] of a block key produced by aggregateBlocks,
+ * covering factor×factor grid cells. For factor 1 the bounds are exactly the original cell's.
+ */
+export function blockBounds(key, factor = 1) {
+    const latIndex = Math.floor(key / 1_000_000);
+    const lngIndex = key % 1_000_000;
+    const size = factor * CELL_SIZE / 100_000;
+    const south = (latIndex * factor * CELL_SIZE - LAT_OFFSET) / 100_000;
+    const west = (lngIndex * factor * CELL_SIZE - LNG_OFFSET) / 100_000;
+    return [[south, west], [south + size, west + size]];
+}
+
 /** [lat, lng] center of one cell key, in degrees. */
 export function cellCenter(cell) {
     const latIndex = Math.floor(cell / LNG_CELL_COUNT);
