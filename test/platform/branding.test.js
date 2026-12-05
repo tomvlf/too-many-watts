@@ -51,7 +51,7 @@ test.each(['brand', 'slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graph
     const schemes = css('css/schemes.css');
     let block;
     if(scheme === 'brand') {
-        // brand is the default carried by the ::before rule in cyberpunk.css
+        // brand is carried by the ::before rule in cyberpunk.css
         block = cyberpunk.match(/body\.platform-app::before\s*{[^}]*}/)[0];
     } else {
         // pick the scheme's own blocks (token block + ::before backdrop rule),
@@ -93,7 +93,7 @@ test('light schemes carry a light menu with the dark logo mark, dark schemes kee
         expect(mark[1]).not.toContain('mark-white');
         expect(existsSync(resolve(source, mark[1].replace('../', '')))).toBe(true);
     }
-    // the default (brand) menu keeps the white mark on the navy sidebar
+    // the brand menu keeps the white mark on the navy sidebar
     const platform = css('css/platform.css');
     expect(platform).toMatch(/#platform \.brand-mark\s*{[^}]*too-many-watts-mark-white\.png/);
 });

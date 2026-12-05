@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "taskId": "default-scheme-sage",
+  "title": "Default color scheme sage",
+  "routeIds": [
+    "theming-mobile"
+  ],
+  "agent": "app-engineer",
+  "base": "5e1c323c27f0ca6c7ae1478c0a50d35002fbee04",
+  "branch": "feat/default-scheme-sage",
+  "worktree": "../too-many-watts-worktrees/default-scheme-sage",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T10:58:06.733Z",
+  "ownedPaths": [
+    "brand-guidelines.md",
+    "src/css/schemes.css",
+    "src/models/models.js",
+    "test/models/models.test.js",
+    "test/platform/branding.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "fresh profiles start on the sage color scheme",
+    "existing stored scheme choices are preserved"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 3 changed JavaScript module(s).",
+      "command": "npx eslint src/models/models.js test/models/models.test.js test/platform/branding.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/fit/ test/models/activity.test.js test/models/models.test.js test/platform/activities.test.js test/platform/branding.test.js test/platform/mobile.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: test/e2e/visual-matrix.spec.js",
+      "command": "npm run test:e2e -- test/e2e/visual-matrix.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

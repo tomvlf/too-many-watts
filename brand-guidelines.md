@@ -70,6 +70,18 @@ Navy on the light application background exceeds WCAG AA for normal text. Avoid
 cyan text on white; use navy for labels and reserve cyan for large graphics,
 selected borders or dark-surface accents.
 
+### Default color scheme
+
+The platform ships selectable color schemes (the `data-color-scheme` rules in
+`src/css/schemes.css`). **Sage light (`sage`) is the brand default.** It is the
+first-run look for new profiles and the scheme to use in any brand-facing design
+or mockup unless another scheme is explicitly requested: cool-neutral light
+surfaces (`#eef1ec` workspace, `#f9fbf8` panels) with a muted moss accent
+(`#5f7d5c`) and the dark logo mark on the light sidebar. The navy/blue/cyan
+palette above remains the reference identity for the logo system and the
+`brand` scheme; users choose their scheme in settings, and existing stored
+choices are preserved.
+
 ## Typography
 
 - **UI and data:** Inter when available, then the native system sans stack.

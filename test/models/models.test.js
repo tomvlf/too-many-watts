@@ -168,11 +168,11 @@ describe('power1s', () => {
 describe('colorScheme', () => {
     test('accepts only the scheme ids that schemes.css implements and rejects others', () => {
         expect(models.colorScheme.values).toEqual(['brand', 'slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graphite', 'plum']);
-        expect(models.colorScheme.default).toBe('brand');
+        expect(models.colorScheme.default).toBe('sage');
 
         expect(models.colorScheme.set('plum')).toBe('plum');
-        expect(models.colorScheme.set('neon')).toBe('brand');
-        expect(models.colorScheme.set('')).toBe('brand');
+        expect(models.colorScheme.set('neon')).toBe('sage');
+        expect(models.colorScheme.set('')).toBe('sage');
     });
 });
 

@@ -5,7 +5,7 @@
  * --platform-* variables, so the live ride screen follows the selected scheme
  * while its backdrop motif stays hidden (cyberpunk.css). Loaded after
  * cyberpunk.css, whose surface/text/status tokens this layer overrides. The
- * default 'brand' scheme needs no rules: cyberpunk.css already carries those
+ * 'brand' scheme needs no rules: cyberpunk.css already carries those
  * values. The menu chrome (sidebar, mobile tab bar, More sheet, brand) follows
  * the chosen scheme through the --tmw-sidebar, --tmw-nav and --tmw-brand token
  * families: dark schemes re-tint it dark, light schemes carry a light menu with

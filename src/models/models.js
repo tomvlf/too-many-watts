@@ -697,7 +697,7 @@ class Theme extends Model {
 
 /**
  * Store the platform color scheme selection. Values must match the
- * data-color-scheme rules in src/css/schemes.css; 'brand' is the default look.
+ * data-color-scheme rules in src/css/schemes.css; 'sage' is the default look.
  */
 class ColorScheme extends Model {
     postInit(args = {}) {
@@ -709,7 +709,7 @@ class ColorScheme extends Model {
         self.storage = new args.storage(storageModel);
         self.values = ['brand', 'slate', 'charcoal', 'dusk', 'paper', 'sage', 'volt', 'graphite', 'plum'];
     }
-    defaultValue() { return 'brand'; }
+    defaultValue() { return 'sage'; }
     defaultIsValid(value) { return this.values.includes(value); }
 }
 

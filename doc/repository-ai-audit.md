@@ -202,6 +202,7 @@ dirty master.
 | `fix/trivy-busybox-runtime` | Docker/CI | Refresh the pinned Nginx base digest and all installed Alpine runtime packages after Trivy found CVE-2026-140044 in BusyBox | in progress |
 | `fix/design-review-fixes` | Styles, themes or mobile layout | P0–P2 interface fixes landed: focus-ring contrast and route-title ring, settings-head focus, mobile hero gap, scheme-aware theme-color, transition, image dimensions, touch action, text wrapping and eyebrow case | in progress |
 | `fix/design-review-fixes` | Training calendar and activity history | Calendar revamp proposal: 6 standalone HTML prototypes + jsdom validation script — record in [proposals/calendar-revamp](../proposals/calendar-revamp/README.md) | in progress |
+| `feat/default-scheme-sage` | Settings, profile (`src/models/models.js` ColorScheme) + visual baselines + brand guidelines | Default color scheme `sage` (Sage light) instead of `brand`, now a brand guideline in `brand-guidelines.md`: `defaultValue()` plus scheme comments and default assertions; recaptured the 36 default-appearance visual-matrix baselines (snapshot dir also owned by the `e2e-linux-baselines` claim — reconcile at merge) | in progress |
 
 ## Architecture Implementation Status
 
