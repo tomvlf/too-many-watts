@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "taskId": "quiet-startup-sync",
+  "title": "Silence Intervals.icu startup sync completion message",
+  "routeIds": [
+    "intervals-icu"
+  ],
+  "agent": "app-engineer",
+  "base": "5e1c323c27f0ca6c7ae1478c0a50d35002fbee04",
+  "branch": "feat/quiet-startup-sync",
+  "worktree": "../too-many-watts-worktrees/quiet-startup-sync",
+  "status": "completed",
+  "claimedAt": "2026-12-05T10:59:24.078Z",
+  "ownedPaths": [
+    "src/platform/ui.js",
+    "test/platform/startup-sync-quiet.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Opening the app with a connected Intervals.icu account shows no sync completion message",
+    "Manual sync and resync confirmations in Settings are unchanged"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/platform/ui.js test/platform/startup-sync-quiet.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/models/api.test.js test/models/intervals.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/router.test.js test/platform/startup-sync-quiet.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-05T11:03:59.333Z"
+}
