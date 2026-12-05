@@ -9,7 +9,7 @@
   "base": "8430d2d4e24476d4e24a3ad4e8d24d7fbdc6993b",
   "branch": "feat/e2e-linux-baselines",
   "worktree": "../too-many-watts-worktrees/e2e-linux-baselines",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-04T23:05:54.201Z",
   "ownedPaths": [
     "test/e2e/visual-matrix.spec.js-snapshots"
@@ -38,5 +38,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-05T10:57:04.000Z"
 }
