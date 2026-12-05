@@ -77,8 +77,6 @@ export default [
             'coverage/**',
             'node_modules/**',
             '.parcel-cache/**',
-            'brand-kit-production/**',
-            'brand-kit-reference/**',
             'test-results/**',
             'playwright-report/**',
             'doc/**',
