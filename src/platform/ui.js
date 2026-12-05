@@ -1390,7 +1390,8 @@ export async function launchPlatform(root) {
      * Coordinate provider profile/history refresh and local Coach review. Clear temporary
      * detailed-data caches after success and restore visible integration status even on failure.
      */
-    async function syncIntegration({profileSynced = false, resync: resyncOptions = null} = {}) {
+    async function syncIntegration({profileSynced = false, resync: resyncOptions = null,
+        reportSuccess = true} = {}) {
         if(integrationSync) return integrationSync;
         integrationSync = (async () => {
             integration = {...intervals.status(), status: 'running'};
@@ -1453,7 +1454,7 @@ export async function launchPlatform(root) {
                 report(segmentDiscovery.message, true);
                 return;
             }
-            report(counts?.mode === 'resync'
+            if(reportSuccess) report(counts?.mode === 'resync'
                 ? `Intervals.icu resync completed: ${counts.activitiesFound} activities found and ${counts.fullDataUpdated} full-data records updated.`
                 : 'Intervals.icu sync completed. Local Coach and training plan are up to date.');
         })();
@@ -2852,7 +2853,13 @@ export async function launchPlatform(root) {
     // stays visible through profileSyncError while activities still sync.
     if(integration?.connected) {
         report('Syncing Intervals.icu history into local coaching...');
-        void syncIntegration({profileSynced: true}).catch(error => report(error.message, true));
+        // The startup sync stays quiet on success: the transient progress line is cleared again
+        // unless a failure was reported, so opening the app leaves the status line clean.
+        void syncIntegration({profileSynced: true, reportSuccess: false})
+            .catch(error => report(error.message, true))
+            .finally(() => {
+                if(!message.classList.contains('error')) message.textContent = '';
+            });
     }
     if(profileSyncError) report(profileSyncError, true);
     if(db.elapsed > 0) {
