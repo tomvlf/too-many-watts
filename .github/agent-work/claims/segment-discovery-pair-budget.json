@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "taskId": "segment-discovery-pair-budget",
+  "title": "Fix automatic segment discovery starvation on large histories",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "117197485a1ec5723be7c609150a1ef33f2468da",
+  "branch": "feat/segment-discovery-pair-budget",
+  "worktree": "../too-many-watts-worktrees/segment-discovery-pair-budget",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T12:11:49.619Z",
+  "ownedPaths": [
+    "proposals/segment-discovery-pair-budget",
+    "src/analysis/segment-discovery.js",
+    "test/analysis/segment-discovery.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "200-ride histories detect repeated roads across the whole area, not just the newest rides",
+    "popular roads consolidate evidence and reach automatic confidence"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/segment-discovery.js test/analysis/segment-discovery.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/segment-discovery.test.js test/platform/progress-analysis.test.js test/storage/segments.test.js test/views/analysis.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

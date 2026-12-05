@@ -115,3 +115,50 @@ test('discovery rejects reverse, different-sport and insufficient-altitude evide
     ];
     expect(discoverSegments(activities, {now: new Date('2026-11-10T00:00:00Z')})).toEqual([]);
 });
+
+// 200-point straight roads (~5.5 km at 0.0004 deg spacing) with deterministic per-ride
+// start/end offsets and micro-jitter, as a scale regression for the pairing budget: before
+// star pairing with the covered-range memo, a 60-ride road alone demanded more corridor
+// walks than the whole maxPairEvaluations budget, so only the newest activities' routes
+// were ever compared and older repeated roads went undetected.
+const roadRide = ({id, day, lat, altitude, drop, jitter}) => ({
+    id, day, start: `${day}T08:00:00Z`, sport: 'cycling', indoor: false,
+    latlngs: altitude.slice(drop).map((_, index) =>
+        [lat + ((index % 5) - 2) * 0.00002 + jitter, 4 + (index + drop) * 0.0004]),
+    streams: {altitude: altitude.slice(drop)},
+});
+
+test('discovery keeps detecting older roads when a newer road saturates the pairing budget', () => {
+    const flat = Array.from({length: 200}, (_, index) => 10);
+    const climb = Array.from({length: 200}, (_, index) => 10 + index * 1.2);
+    const olderRoad = Array.from({length: 60}, (_, index) => roadRide({
+        id: `old${index}`, day: `2026-01-${String((index % 28) + 1).padStart(2, '0')}`,
+        lat: 53, altitude: climb, drop: index % 20, jitter: index * 0.00001,
+    }));
+    const newerRoad = Array.from({length: 60}, (_, index) => roadRide({
+        id: `new${index}`, day: `2026-06-${String((index % 28) + 1).padStart(2, '0')}`,
+        lat: 52, altitude: flat, drop: index % 20, jitter: index * 0.00001,
+    }));
+    const found = discoverSegments([...olderRoad, ...newerRoad]);
+    const byRoad = lat => found.filter(candidate =>
+        Math.abs(candidate.latlngs[0][0] - lat) < 0.01);
+    expect(byRoad(53).length).toBeGreaterThan(0);
+    expect(byRoad(52).length).toBeGreaterThan(0);
+    expect(byRoad(53).some(candidate => candidate.confidence === 'automatic')).toBe(true);
+    expect(byRoad(52).some(candidate => candidate.confidence === 'automatic')).toBe(true);
+});
+
+test('a popular road consolidates evidence from partial overlaps into its main segment', () => {
+    const flat = Array.from({length: 200}, (_, index) => 10);
+    const rides = Array.from({length: 30}, (_, index) => roadRide({
+        id: `p${index}`, day: `2026-11-${String(index + 1).padStart(2, '0')}`,
+        lat: 52, altitude: flat, drop: index, jitter: index * 0.00001,
+    }));
+    const found = discoverSegments(rides);
+    expect(found.length).toBeGreaterThan(0);
+    const main = found.reduce((best, candidate) =>
+        candidate.evidenceCount > best.evidenceCount ? candidate : best);
+    expect(main.classification).toBe('flat');
+    expect(main.evidenceCount).toBeGreaterThanOrEqual(10);
+    expect(main.confidence).toBe('automatic');
+});

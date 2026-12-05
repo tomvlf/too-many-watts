@@ -10,8 +10,8 @@ export const DISCOVERY_LIMITS = Object.freeze({
     corridorMeters: 30,
     endpointMeters: 50,
     minAltitudeCoverage: 0.95,
-    maxSeedOccurrences: 25,   // cap per seed window; bounds the pairwise comparisons per window
-    maxPairEvaluations: 6000, // hard budget on pairCandidate calls, in deterministic seed order
+    maxSeedOccurrences: 25,   // cap per seed window; bounds the pairing work per window
+    maxPairEvaluations: 30000, // hard budget on corridor walks, in sorted seed order
     maxFinalizeClusters: 1500,
     maxCandidates: 200,
     finalizeYieldEvery: 25,
@@ -233,6 +233,10 @@ function pairCandidate(a, ai, b, bi) {
         }]]),
         geometry: routeGeometry(routeA),
         points: routeA.map(entry => entry.point),
+        walk: {
+            a: {id: String(a.id), start: startA, end: endA},
+            b: {id: String(b.id), start: startB, end: endB},
+        },
     };
 }
 
@@ -280,35 +284,106 @@ function seedsCompatible(left, right) {
 }
 
 /**
- * Pair every seed window's occurrences, bounded by DISCOVERY_LIMITS.maxPairEvaluations so a
- * large history cannot turn discovery into minutes of main-thread work on a phone. Iteration
- * order is deterministic (insertion order of the seeds map), so the budget cuts a stable prefix.
+ * Star pairing with a covered-range memo, shared by the sync and async discovery paths.
+ *
+ * Each seed window's occurrences are paired against the window's anchor (its first
+ * occurrence) instead of against each other: a 25-activity window costs 24 corridor walks
+ * instead of 300. The memo then skips pairCandidate calls for an activity pair whose
+ * corridor around this window was already walked from an earlier window of the same shared
+ * corridor, so a popular road costs one walk per anchor-partner pair instead of one walk per
+ * window per pair. Without both, a 200-ride history demands ~O(activities^2) walks and the
+ * maxPairEvaluations budget starves after a small prefix of seed keys, which is how repeated
+ * routes went undetected.
+ *
+ * Seed keys are visited in sorted (roughly geographic) order so a budget cut still spreads
+ * over the whole area instead of only the newest activities' routes. Iteration is
+ * deterministic either way. The generator yields the number of seed keys processed so far
+ * after each key and returns the clusters.
  */
-function clustersFromSeeds(seeds) {
+function* pairingSteps(seeds) {
     const clusters = [];
     const index = clusterIndex();
-    let pairs = 0;
-    for(const occurrences of seeds.values()) {
-        for(let a = 0; a < occurrences.length; a++) {
-            for(let b = a + 1; b < occurrences.length; b++) {
-                if(pairs >= DISCOVERY_LIMITS.maxPairEvaluations) return clusters;
-                const left = occurrences[a];
-                const right = occurrences[b];
-                if(left.activity.id === right.activity.id || left.activity.sport !== right.activity.sport) continue;
-                if(!seedsCompatible(left, right)) continue;
-                pairs++;
-                const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
-                if(!candidate) continue;
-                const cluster = index.find(candidate);
-                if(cluster) for(const [id, support] of candidate.evidence) cluster.evidence.set(id, support);
-                else {
-                    clusters.push(candidate);
-                    index.add(candidate);
-                }
+    const covered = new Map(); // pair id key -> walked sample ranges
+    let walks = 0;
+    const keys = [...seeds.keys()].sort();
+    for(let seedNumber = 0; seedNumber < keys.length; seedNumber++) {
+        const occurrences = seeds.get(keys[seedNumber]);
+        const anchor = occurrences[0];
+        for(let b = 1; b < occurrences.length; b++) {
+            if(walks >= DISCOVERY_LIMITS.maxPairEvaluations) return clusters;
+            const left = anchor;
+            const right = occurrences[b];
+            if(left.activity.id === right.activity.id ||
+                left.activity.sport !== right.activity.sport) continue;
+            const leftIndex = left.activity.cells[left.index].index;
+            const rightIndex = right.activity.cells[right.index].index;
+            if(alreadyWalked(covered, left.activity, right.activity, leftIndex, rightIndex)) continue;
+            if(!seedsCompatible(left, right)) continue;
+            walks++;
+            const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
+            rememberWalk(covered, candidate);
+            delete candidate.walk;
+            const cluster = index.find(candidate);
+            if(cluster) for(const [id, support] of candidate.evidence) cluster.evidence.set(id, support);
+            else {
+                clusters.push(candidate);
+                index.add(candidate);
             }
         }
+        yield seedNumber + 1;
     }
     return clusters;
+}
+
+const pairId = (a, b) => {
+    const first = String(a.id), second = String(b.id);
+    return first < second ? `${first}|${second}` : `${second}|${first}`;
+};
+
+function rememberWalk(covered, candidate) {
+    const walk = candidate?.walk;
+    if(!walk) return;
+    const key = pairId(walk.a, walk.b);
+    const first = String(walk.a.id) < String(walk.b.id) ? walk.a : walk.b;
+    const second = first === walk.a ? walk.b : walk.a;
+    const ranges = covered.get(key) ?? [];
+    ranges.push({firstStart: first.start, firstEnd: first.end,
+        secondStart: second.start, secondEnd: second.end});
+    covered.set(key, ranges);
+}
+
+function alreadyWalked(covered, leftActivity, rightActivity, leftIndex, rightIndex) {
+    const ranges = covered.get(pairId(leftActivity, rightActivity));
+    if(!ranges) return false;
+    const leftFirst = String(leftActivity.id) < String(rightActivity.id);
+    const firstIndex = leftFirst ? leftIndex : rightIndex;
+    const secondIndex = leftFirst ? rightIndex : leftIndex;
+    return ranges.some(range => firstIndex >= range.firstStart && firstIndex <= range.firstEnd &&
+        secondIndex >= range.secondStart && secondIndex <= range.secondEnd);
+}
+
+function clustersFromSeeds(seeds) {
+    const steps = pairingSteps(seeds);
+    let step = steps.next();
+    while(!step.done) step = steps.next();
+    return step.value;
+}
+
+async function clustersFromSeedsAsync(seeds, {
+    yieldControl, checkCancelled, onProgress, activities,
+}) {
+    const steps = pairingSteps(seeds);
+    let step = steps.next();
+    while(!step.done) {
+        checkCancelled();
+        const seedsProcessed = step.value;
+        if(seedsProcessed % 50 === 0) {
+            onProgress({phase: 'matching', activities, seeds: seedsProcessed});
+            await yieldControl();
+        }
+        step = steps.next();
+    }
+    return step.value;
 }
 
 function median(values) {
@@ -449,12 +524,38 @@ function materializeCandidate(cluster) {
     };
 }
 
+/**
+ * Duplicate candidates are near-identical views of the same corridor from different activity
+ * pairs, so a dropped duplicate's evidence joins the kept candidate: popular roads keep their
+ * full evidence count instead of splitting it across fragments, which is what decides the
+ * automatic-versus-suggestion confidence.
+ */
+function mergeEvidence(target, source) {
+    let merged = false;
+    for(const [id, support] of source.evidence) {
+        if(target.evidence.has(id)) continue;
+        target.evidence.set(id, support);
+        merged = true;
+    }
+    if(!merged) return;
+    target.evidenceCount = target.evidence.size;
+    target.evidenceDays = new Set([...target.evidence.values()]
+        .map(support => support.day).filter(Boolean)).size;
+    target.activityIds = [...target.evidence.keys()];
+    target.confidence = target.evidenceCount >= 3 && target.evidenceDays >= 2
+        ? 'automatic' : 'suggestion';
+}
+
 function selectCandidates(materialized) {
     const sorted = materialized.sort((a, b) => b.geometry.distance - a.geometry.distance ||
         b.evidenceCount - a.evidenceCount || a.fingerprint.localeCompare(b.fingerprint));
     const selected = [];
     for(const candidate of sorted) {
-        if(selected.some(existing => duplicateGeometry(candidate, existing))) continue;
+        const duplicate = selected.find(existing => duplicateGeometry(candidate, existing));
+        if(duplicate) {
+            mergeEvidence(duplicate, candidate);
+            continue;
+        }
         selected.push(candidate);
         if(selected.length >= DISCOVERY_LIMITS.maxCandidates) break;
     }
@@ -471,7 +572,9 @@ async function selectCandidatesAsync(materialized, {
     for(let index = 0; index < sorted.length; index++) {
         checkCancelled();
         const candidate = sorted[index];
-        if(!selected.some(existing => duplicateGeometry(candidate, existing))) {
+        const duplicate = selected.find(existing => duplicateGeometry(candidate, existing));
+        if(duplicate) mergeEvidence(duplicate, candidate);
+        else {
             selected.push(candidate);
             if(selected.length >= DISCOVERY_LIMITS.maxCandidates) break;
         }
@@ -556,39 +659,9 @@ export async function discoverSegmentsAsync(activities, {
             await yieldControl();
         }
     }
-    const clusters = [];
-    const index = clusterIndex();
-    let seedIndex = 0;
-    let pairs = 0;
-    for(const occurrences of seeds.values()) {
-        checkCancelled();
-        for(let a = 0; a < occurrences.length; a++) {
-            for(let b = a + 1; b < occurrences.length; b++) {
-                if(pairs >= DISCOVERY_LIMITS.maxPairEvaluations) {
-                    checkCancelled();
-                    return finalizeCandidatesAsync(clusters, {yieldControl, checkCancelled, onProgress});
-                }
-                const left = occurrences[a];
-                const right = occurrences[b];
-                if(left.activity.id === right.activity.id ||
-                    left.activity.sport !== right.activity.sport) continue;
-                if(!seedsCompatible(left, right)) continue;
-                pairs++;
-                const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
-                if(!candidate) continue;
-                const cluster = index.find(candidate);
-                if(cluster) for(const [id, support] of candidate.evidence) cluster.evidence.set(id, support);
-                else {
-                    clusters.push(candidate);
-                    index.add(candidate);
-                }
-            }
-        }
-        if(++seedIndex % 50 === 0) {
-            onProgress({phase: 'matching', activities: prepared.length, seeds: seedIndex});
-            await yieldControl();
-        }
-    }
+    const clusters = await clustersFromSeedsAsync(seeds, {
+        yieldControl, checkCancelled, onProgress, activities: prepared.length,
+    });
     checkCancelled();
     return finalizeCandidatesAsync(clusters, {yieldControl, checkCancelled, onProgress});
 }
