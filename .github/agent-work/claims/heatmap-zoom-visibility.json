@@ -9,7 +9,7 @@
   "base": "5e1c323c27f0ca6c7ae1478c0a50d35002fbee04",
   "branch": "feat/heatmap-zoom-visibility",
   "worktree": "../too-many-watts-worktrees/heatmap-zoom-visibility",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-05T10:57:31.083Z",
   "ownedPaths": [
     "doc/code-guide.md",
@@ -46,5 +46,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-05T11:25:59.358Z"
 }
