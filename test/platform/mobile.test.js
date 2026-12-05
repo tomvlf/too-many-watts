@@ -70,10 +70,10 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     const tabLabels = () => [...root.querySelectorAll('nav > .tab')].map(tab => tab.textContent.trim());
     const activeTab = () => root.querySelector('nav > .tab.active').textContent.trim();
     const moreMenu = () => root.querySelector('#more-menu');
-    expect(tabLabels()).toEqual(['Today', 'Calendar', 'Ride', 'Coach', 'More']);
+    expect(tabLabels()).toEqual(['Today', 'Calendar', 'Ride', 'Progress', 'More']);
     expect(moreMenu().hidden).toBe(true);
     expect([...moreMenu().querySelectorAll('a')].map(a => a.getAttribute('href')))
-        .toEqual(['#/library', '#/progress', '#/heatmap', '#/segments', '#/settings']);
+        .toEqual(['#/library', '#/heatmap', '#/segments', '#/settings']);
     expect(document.body.dataset.route).toBe('player');
     expect(activeTab()).toBe('Ride');
     expect(root.querySelector('nav [aria-current="page"]').textContent.trim()).toBe('Ride');
@@ -116,7 +116,7 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     window.innerWidth = 700;
     window.dispatchEvent(new Event('resize'));
     expect(document.body.classList.contains('mobile-app')).toBe(true);
-    expect(tabLabels()).toEqual(['Today', 'Calendar', 'Ride', 'Coach', 'More']);
+    expect(tabLabels()).toEqual(['Today', 'Calendar', 'Ride', 'Progress', 'More']);
     expect(activeTab()).toBe('Ride');
     expect(root.querySelector('.sidebar .app-versions').hidden).toBe(true);
     expect(powerSwitch.closest('[data-mobile-details]').open).toBe(false);

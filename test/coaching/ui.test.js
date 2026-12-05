@@ -76,9 +76,10 @@ test('coaching forms create a persistent plan that appears and adapts in the exi
         await panel.submit({target: generate, preventDefault() {}, submitter: {value: 'generate'}});
         expect(panel.querySelector('[role=alert]')).toBeNull();
         expect(service.data.plan.revision).toBe(1);
-        expect(panel.textContent).toContain('Plan at a glance');
-        expect(panel.textContent).toContain('Week by week');
+        expect(panel.textContent).not.toContain('Plan at a glance');
+        expect(panel.textContent).not.toContain('Week by week');
         expect(panel.textContent).toContain('This week');
+        expect(panel.textContent).toContain('Adjust your plan');
         const sessions = service.data.plan.workouts;
         service.data.plan.workouts = [];
         panel.render();
@@ -121,8 +122,9 @@ test('coaching forms create a persistent plan that appears and adapts in the exi
 }, 20000);
 
 /**
- * The plan dashboard leads with the goal item (including today's session under the progress line),
- * drops the standalone next-session card and puts "Plan at a glance" directly underneath the goal.
+ * The plan dashboard leads with the goal item, including today's session under the progress
+ * line. The week-by-week schedule moved out of the panel: the Training calendar overlays coached
+ * sessions (proposal page-consolidation), so the next section is the plan export card.
  */
 test('coach page leads with the goal and today, then the plan at a glance', async () => {
     const service = await initializeCoaching(new IDBFactory());
@@ -152,8 +154,9 @@ test('coach page leads with the goal and today, then the plan at a glance', asyn
         if(todayWorkout) expect(todayBlock.textContent).toContain(todayWorkout.title);
         expect(panel.querySelector('.coach-card--next')).toBeNull();
         expect(panel.textContent).not.toContain('Next session');
-        expect(children[1].textContent).toContain('Plan at a glance');
-        expect(panel.textContent.indexOf('Plan at a glance')).toBeLessThan(panel.textContent.indexOf('Week by week'));
+        expect(panel.textContent).not.toContain('Plan at a glance');
+        expect(panel.textContent).not.toContain('Week by week');
+        expect(children[1].textContent).toContain('Export the whole plan');
     } finally {
         db.ftp = ftp;
         panel.remove();

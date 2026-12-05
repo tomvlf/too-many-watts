@@ -945,7 +945,7 @@ prediction. See [reading and running tests](code-guide.md#reading-and-running-te
 for the terminology.
 
 ```sh
-npm test -- --runInBand test/coaching test/views/training-calendar.test.js test/views/plan-schedule.test.js
+npm test -- --runInBand test/coaching test/views/training-calendar.test.js
 npm test -- --runInBand   # full suite, including IndexedDB, service-worker and backup tests
 npm run build
 ```

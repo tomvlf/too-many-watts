@@ -409,16 +409,20 @@ body.mobile-app[data-route="heatmap"] #platform .heatmap-map { min-height: 300px
 #legacy-slot .wrapper[hidden] { display: none; }
 #legacy-slot .page, #legacy-slot .sub-tab, #legacy-slot .fixed-bottom,
 #legacy-slot .library--switch--group, #legacy-slot .page--header, #legacy-slot compatibility-check { display: none; }
-body[data-route="coach"] #workouts-page, body[data-route="calendar"] #workouts-page,
-body[data-route="editor"] #workouts-page, body[data-route="coach"] #view--workouts-calendar, body[data-route="calendar"] #view--workouts-calendar, body[data-route="editor"] #view--workouts-editor{ display: block; }
-body[data-route="coach"] training-calendar, body[data-route="calendar"] coaching-panel { display: none; }
-#legacy-slot coaching-panel { display: block; max-width: 1000px; margin: 0; font-size: 15px; line-height: 1.6; }
-#legacy-slot coaching-panel input, #legacy-slot coaching-panel textarea, #legacy-slot coaching-panel select { color: #eef4fa; }
-#legacy-slot coaching-panel form, #legacy-slot coaching-panel label { display: block; gap: 0; }
-#legacy-slot coaching-panel h3 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 18px; }
-#legacy-slot coaching-panel h4 { margin: 18px 0 6px; font-size: 14px; color: var(--platform-muted); }
-#legacy-slot coaching-panel ul, #legacy-slot coaching-panel ol { padding-left: 20px; }
-#legacy-slot coaching-panel label small { display: block; margin-top: 4px; font-weight: 400; }
+body[data-route="calendar"] #workouts-page,
+body[data-route="editor"] #workouts-page, body[data-route="calendar"] #view--workouts-calendar, body[data-route="editor"] #view--workouts-editor{ display: block; }
+/* The coaching panel lives on the Today page; parked in its legacy home it stays hidden here. */
+body[data-route="calendar"] coaching-panel { display: none; }
+/* Coach panel styling follows the element: it renders on Today or parks in the hidden legacy slot. */
+coaching-panel { display: block; max-width: 1000px; margin: 0; font-size: 15px; line-height: 1.6; }
+coaching-panel input, coaching-panel textarea, coaching-panel select { color: #eef4fa; }
+coaching-panel form, coaching-panel label { display: block; gap: 0; }
+coaching-panel h3 { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 18px; }
+coaching-panel h4 { margin: 18px 0 6px; font-size: 14px; color: var(--platform-muted); }
+coaching-panel ul, coaching-panel ol { padding-left: 20px; }
+coaching-panel label small { display: block; margin-top: 4px; font-weight: 400; }
+.overview-plan { min-width: 0; }
+.overview-plan coaching-panel { max-width: none; }
 /* Sport-specific fields are toggled with the hidden attribute; layout rules above must not reveal them. */
 coaching-panel [hidden] { display: none; }
 .coach-intro, .coach-step, .coach-card, .coach-hero { padding: 24px 28px; margin-bottom: 20px; border: 1px solid var(--platform-border); border-radius: 16px; background: var(--platform-panel); min-width: 0; }
@@ -543,9 +547,9 @@ coaching-panel [hidden] { display: none; }
 .microcycle-options label { display: grid; gap: 6px; margin: 0 0 10px; }
 .microcycle-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .microcycle-chips button { min-height: 44px; }
-#legacy-slot coaching-panel details[data-microcycle-details] { margin: 0 0 14px; }
-#legacy-slot coaching-panel details[data-microcycle-details] > summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
-#legacy-slot coaching-panel details[data-microcycle-details] form { margin-top: 10px; }
+coaching-panel details[data-microcycle-details] { margin: 0 0 14px; }
+coaching-panel details[data-microcycle-details] > summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
+coaching-panel details[data-microcycle-details] form { margin-top: 10px; }
 #platform .coach-actions p { margin: 8px 0 0; }
 #daily-goal-form fieldset { border: 0; padding: 0; margin: 0; }
 #daily-goal-form label { display: grid; gap: 6px; }
@@ -592,10 +596,10 @@ coaching-panel [hidden] { display: none; }
 .mobile-app .daily-timeline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mobile-app #platform .daily-choice { min-height: 80px; }
 #platform .coach-actions button + button { margin-left: 8px; }
-#legacy-slot coaching-panel details.coach-card > summary { font-weight: 650; font-size: 16px; padding: 0; min-height: 0; }
-#legacy-slot coaching-panel details.coach-card[open] > summary { margin-bottom: 10px; }
-#legacy-slot coaching-panel details.coach-card { margin: 0 0 20px; }
-#legacy-slot coaching-panel details.coach-card > form + button, #legacy-slot coaching-panel details.coach-card form button { margin-top: 10px; }
+coaching-panel details.coach-card > summary { font-weight: 650; font-size: 16px; padding: 0; min-height: 0; }
+coaching-panel details.coach-card[open] > summary { margin-bottom: 10px; }
+coaching-panel details.coach-card { margin: 0 0 20px; }
+coaching-panel details.coach-card > form + button, coaching-panel details.coach-card form button { margin-top: 10px; }
 #platform .coach-disclaimer { color: var(--platform-muted); font-size: 12px; text-align: center; }
 @media (max-width: 900px) {
     .coach-days { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
@@ -850,21 +854,21 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #legacy-slot .wrapper { min-height: 0; font-family: inherit; }
 .mobile-app #legacy-slot .page { min-height: 0; padding-bottom: 0; }
 .mobile-app #legacy-slot #view--workouts-calendar { padding: 12px; }
-.mobile-app #legacy-slot coaching-panel { font-size: 14px; line-height: 1.5; }
-.mobile-app #legacy-slot .coach-card { padding: 14px; margin-bottom: 12px; }
-.mobile-app #legacy-slot .coach-step, .mobile-app #legacy-slot .coach-intro,
-.mobile-app #legacy-slot .coach-hero { padding: 14px; margin-bottom: 12px; }
-.mobile-app #legacy-slot .coach-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
-.mobile-app #legacy-slot .coach-days { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.mobile-app #legacy-slot .coach-day { padding: 8px; }
-.mobile-app #legacy-slot .coach-fields label { margin: 8px 0; }
-.mobile-app #legacy-slot .microcycle-session { width: 100%; }
-.mobile-app #legacy-slot .microcycle-options { padding: 12px; }
-.mobile-app #legacy-slot .coach-upcoming li { grid-template-columns: minmax(72px, 0.8fr) minmax(0, 1.8fr); }
-.mobile-app #legacy-slot .coach-actions { grid-template-columns: minmax(0, 1fr); }
-.mobile-app #legacy-slot .coach-actions button { width: 100%; margin-left: 0; }
-.mobile-app #legacy-slot .coach-ftp--row input { flex: 1 1 100%; }
-.mobile-app #legacy-slot .coach-ftp--row button { width: 100%; }
+.mobile-app coaching-panel { font-size: 14px; line-height: 1.5; }
+.mobile-app .coach-card { padding: 14px; margin-bottom: 12px; }
+.mobile-app .coach-step, .mobile-app .coach-intro,
+.mobile-app .coach-hero { padding: 14px; margin-bottom: 12px; }
+.mobile-app .coach-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.mobile-app .coach-days { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mobile-app .coach-day { padding: 8px; }
+.mobile-app .coach-fields label { margin: 8px 0; }
+.mobile-app .microcycle-session { width: 100%; }
+.mobile-app .microcycle-options { padding: 12px; }
+.mobile-app .coach-upcoming li { grid-template-columns: minmax(72px, 0.8fr) minmax(0, 1.8fr); }
+.mobile-app .coach-actions { grid-template-columns: minmax(0, 1fr); }
+.mobile-app .coach-actions button { width: 100%; margin-left: 0; }
+.mobile-app .coach-ftp--row input { flex: 1 1 100%; }
+.mobile-app .coach-ftp--row button { width: 100%; }
 /* Mobile calendar: a compact 7-day grid and unboxed day details inside a padded workspace. */
 .mobile-app #legacy-slot .training-calendar { padding: 12px; border: 0; border-radius: 16px; background: var(--tmw-card); box-shadow: none; }
 .mobile-app #legacy-slot .training-calendar--header { gap: 8px; margin-bottom: 8px; }

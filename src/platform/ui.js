@@ -26,7 +26,9 @@ import { describeRunPaces, formatPace, isRunWorkout, paceForIntensity, runEffort
 import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-summary.js';
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
 import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, mobileDetails,
-    activityStreaks, weeklyLoadChart, pmcChart } from './format.js';
+    activityStreaks, weeklyLoadChart } from './format.js';
+import { pmcSeries } from '../analysis/load-chart.js';
+import { pmcSvg } from '../views/analysis.js';
 import { html, raw, setHTML, insertHTML } from '../html.js';
 import { renderActivityStreamData, renderActivityDetailPage, loadLabels } from './activities.js';
 import { setStopDialog } from '../activity/stop-dialog.js';
@@ -219,6 +221,25 @@ export async function launchPlatform(root) {
     const content = root.querySelector('#platform-content');
     const bannerSlot = root.querySelector('#ride-banner-slot');
     const message = root.querySelector('#platform-message');
+    /**
+     * There is one <coaching-panel> instance. The plan dashboard lives on Today (proposal
+     * page-consolidation), so it is moved into the page's plan section there and parked back in
+     * its hidden legacy home on every other route, before the content it sits in is replaced.
+     */
+    const coachPanel = legacy.querySelector('coaching-panel');
+    const coachPanelHome = legacy.querySelector('#view--workouts-calendar');
+    const hostCoachPanel = () => {
+        if(!coachPanel) return;
+        const host = content.querySelector('[data-overview-plan-host]');
+        if(route === 'dashboard' && host) {
+            if(coachPanel.parentElement !== host) {
+                host.textContent = '';
+                host.append(coachPanel);
+            }
+        } else if(coachPanel.parentElement !== coachPanelHome) {
+            coachPanelHome.append(coachPanel);
+        }
+    };
     let db;
     let engineModels;
     const targetPower = (value, ftp) => engineModels.ftp.toAbsolute(value, ftp);
@@ -455,7 +476,7 @@ export async function launchPlatform(root) {
                 <input type="hidden" name="dailyGoal" value="${selectedType}">
                 <input type="hidden" name="dailyTimeline" value="${selectedDate ? 'date' : horizon}">
                 ${missing.length ? html`<p class="coach-alert" role="alert"><strong>Before a plan can be created:</strong> ${missing.map(value => escape(value)).join(', ')}.
-                    ${link('coach', 'Open Coach settings', 'button secondary')}</p>` : ''}
+                    ${planLink('Open Coach settings')}</p>` : ''}
                 <p class="muted" data-daily-date-preview></p>
                 <p class="coach-alert" role="alert" data-daily-goal-error hidden></p>
                 <div class="button-row">
@@ -497,10 +518,9 @@ export async function launchPlatform(root) {
      * Home hero readiness ring (proposal 13): form (TSB) mapped onto a 0-100 ring centered at
      * 50. An unavailable form stays "--" with an empty ring, never a fabricated readiness.
      */
-    const readinessRing = () => {
+    const readinessRing = form => {
 
         const size = 132, stroke = 11, radius = (size - stroke) / 2, circumference = 2 * Math.PI * radius;
-        const form = Number.isFinite(state?.formBalance) ? state.formBalance : null;
         const pct = form == null ? null : Math.max(0, Math.min(100, 50 + form));
         return html`<div class="overview-ring">
             <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img"
@@ -513,8 +533,8 @@ export async function launchPlatform(root) {
             <div class="overview-ring-center"><strong>${form == null ? '--' : number(form, 1)}</strong><span>form</span></div>
         </div>`;
     };
-    const todayCard = (label, title, reason, actions, snapshot = '', chips = '') => html`<section class="panel overview-today hero">
-        ${readinessRing()}
+    const todayCard = (label, title, reason, actions, snapshot = '', chips = '', form = null) => html`<section class="panel overview-today hero">
+        ${readinessRing(form)}
         <div class="overview-today-main">
             <p class="eyebrow">${label}</p>
             <h2 class="hero-title">${title}</h2>
@@ -524,11 +544,17 @@ export async function launchPlatform(root) {
         </div>
         <div class="button-row overview-today-actions">${actions}</div>
     </section>`;
-    const dailyPrimaryView = (data, daily, chips = '') => {
+    /**
+     * Jump to the training-plan section on the same page: the Coach dashboard lives on Today now,
+     * so a hash link would reload the page instead of scrolling to the plan below the cards.
+     */
+    const planLink = (text, className = 'button secondary') =>
+        html`<button type="button" class="${className}" data-action="show-plan">${text}</button>`;
+    const dailyPrimaryView = (data, daily, chips = '', form = null) => {
         const unconfiguredActions = html`<button type="button" data-action="train-now">Train now</button>
             ${link('library', 'Browse workouts', 'button secondary')}`;
         if(!daily) return todayCard('Ready when you are', 'Make today count.',
-            'Start a focused ride now, or explore a workout that fits the time and energy you have.', unconfiguredActions, '', chips);
+            'Start a focused ride now, or explore a workout that fits the time and energy you have.', unconfiguredActions, '', chips, form);
         const snapshot = daily.snapshotDate
             ? html`<p class="muted">Evidence snapshot: ${daily.snapshotDate}</p>` : '';
         const title = visibleText(daily.title);
@@ -539,22 +565,22 @@ export async function launchPlatform(root) {
                 run ? html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start run</button>
                         ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View run', 'button secondary')}`
                     : html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start training</button>
-                        ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View training', 'button secondary')}`, snapshot, chips);
+                        ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View training', 'button secondary')}`, snapshot, chips, form);
         }
         if(daily.status === 'rest') {
             return todayCard('Recovery today', escape(title), escape(reason),
                 daily.canTrainNow
                     ? html`<button type="button" data-action="train-now" data-rest-day="true">Feeling like riding today?</button>
-                        ${link('coach', 'Open full Coach', 'button secondary')}`
-                    : html`${link('library', 'Choose an easy session', 'button')}${link('coach', 'Open full Coach', 'button secondary')}`, snapshot, chips);
+                        ${planLink('Open full Coach')}`
+                    : html`${link('library', 'Choose an easy session', 'button')}${planLink('Open full Coach')}`, snapshot, chips, form);
         }
         if(!data?.goal && !data?.plan) return todayCard('Ready when you are', 'Make today count.',
-            'Start a focused ride in one click, or give Coach a goal and let it build the path ahead.', unconfiguredActions, '', chips);
+            'Start a focused ride in one click, or give Coach a goal and let it build the path ahead.', unconfiguredActions, '', chips, form);
         const rideAction = data?.profile?.sport === 'running'
             ? link('library', 'Choose a workout', 'button')
             : html`<button type="button" data-action="train-now">Just ride</button>`;
         return todayCard('Your training', escape(title), escape(reason),
-            html`${rideAction}${link('coach', 'Open Coach', 'button secondary')}`, snapshot, chips);
+            html`${rideAction}${planLink('Open Coach')}`, snapshot, chips, form);
     };
     function dashboard(data) {
         if(!data) return card('Training data unavailable', html`<p>${coachingError || 'Your local training data has not loaded.'}</p>
@@ -562,6 +588,14 @@ export async function launchPlatform(root) {
         const summary = trainingSummary(data);
         const day = today(data);
         const daily = todayRecommendation({data, state, now: new Date().toISOString()});
+        /**
+         * One PMC computation for the whole page (proposal page-consolidation): the readiness ring,
+         * the load card and the Progress analysis all read this daily CTL/ATL/TSB series from
+         * src/analysis/load-chart.js, the same model Coach state uses.
+         */
+        const pmcRows = state?.dailyLoad?.length ? pmcSeries(state.dailyLoad) : [];
+        const lastPmc = pmcRows.at(-1) ?? null;
+        const overviewForm = lastPmc ? lastPmc.tsb : null;
         const goalPanel = dailyGoalEditor ? quickGoalEditorView(data) : dailyGoalCard(data);
         const goalPreview = dailyGoalPreview ? html`<section class="panel overview-goal-preview" tabindex="-1" data-daily-goal-preview><h2>Goal change preview</h2><p><strong>Current:</strong> ${escape(visibleText(data.goal?.name || 'No goal'))}</p>
             <p><strong>New:</strong> ${escape(visibleText(dailyGoalPreview.goal.name))}</p>
@@ -641,33 +675,33 @@ export async function launchPlatform(root) {
         </section>`;
         const loadWeeks = weeklyLoadChart(state?.dailyLoad, day, 8);
         const maxWeekLoad = Math.max(1, ...loadWeeks.map(week => week.load ?? 0));
-        // Proposal 13: with enough measured weeks the load card becomes a PMC (fitness/fatigue/form)
-        // chart; otherwise it keeps the plain weekly bars so sparse history is not drawn as a trend.
-        const pmc = pmcChart(loadWeeks);
-        const loadCard = card(pmc ? 'Fitness · fatigue · form' : 'Training load', !loadWeeks.length
+        // Proposal 13 / page-consolidation: with enough measured weeks the load card becomes a
+        // PMC (fitness/fatigue/form) chart from the shared daily series; otherwise it keeps the
+        // plain weekly bars so sparse history is not drawn as a trend.
+        const pmcReady = loadWeeks.filter(week => week.load != null).length >= 4;
+        const loadCard = card(pmcReady ? 'Fitness · fatigue · form' : 'Training load', !loadWeeks.length
             ? html`<p class="muted">Set up your Coach profile to calculate weekly training load from your history. No load is shown without data.</p>`
             : html`<p class="eyebrow">Scale: ${state.loadSource} / confidence: ${state.loadConfidence}</p>
-                ${pmc
-                    ? html`<div class="pmc-chart">${pmc}</div>
+                ${pmcReady
+                    ? html`<div class="pmc-chart">${pmcSvg(pmcRows)}</div>
                         <div class="load-legend">
                             <span><i class="swatch swatch-ctl" aria-hidden="true"></i>Fitness (chronic)</span>
-                            <span><i class="swatch swatch-atl" aria-hidden="true"></i>Fatigue (acute)</span>
                             <span><i class="swatch swatch-tsb" aria-hidden="true"></i>Form (TSB)</span>
                         </div>`
                     : html`<div class="load-chart" role="img" aria-label="Weekly training load for the last eight weeks">
                         ${loadWeeks.map(week => html`<div class="${week.partial ? 'partial' : ''}" title="${escape(`${week.start}: ${week.load == null ? 'no data' : `${number(week.load, 1)} load`}${week.partial ? ', partial' : ''}`)}">
                             <i style="height:${Math.max(2, Math.round((week.load ?? 0) / maxWeekLoad * 100))}%"></i>
                             <small>${new Date(`${week.start}T12:00:00`).toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}</small></div>`)}
-                    </div>
+                    </div>`}
                     <div class="load-legend">
                         <span>Weekly ${number(state.weeklyLoad, 1)}</span>
-                        <span>Acute 7d ${number(state.acuteLoad, 1)}</span>
-                        <span>Chronic 42d ${number(state.chronicLoad, 1)}</span>
-                        <span>Form ${number(state.formBalance, 1)}</span>
-                    </div>`}
+                        <span>Acute 7d ${lastPmc ? number(lastPmc.atl, 1) : '--'}</span>
+                        <span>Chronic 42d ${lastPmc ? number(lastPmc.ctl, 1) : '--'}</span>
+                        <span>Form ${lastPmc ? number(lastPmc.tsb, 1) : '--'}</span>
+                    </div>
                 <p class="muted">${state.loadExplanation}</p>`,
             'overview-load');
-        const coachCard = card('Coach guidance', html`<p class="coach-note">${recommendation(data)}</p><p class="muted">Conservative training guidance. Not medical advice.</p>${link('coach', 'Open Coach', 'overview-text-link')}`, 'overview-coach', true);
+        const coachCard = card('Coach guidance', html`<p class="coach-note">${recommendation(data)}</p><p class="muted">Conservative training guidance. Not medical advice.</p>${planLink('Open Coach', 'overview-text-link')}`, 'overview-coach', true);
         const loadSource = Object.hasOwn(loadLabels, state?.loadSource) ? state.loadSource : 'power';
         const recent = (activities || []).filter(activity => activity.sport === 'cycling' && typeof activity.day === 'string')
             .sort((a, b) => String(b.start ?? '').localeCompare(String(a.start ?? ''))).slice(0, 5);
@@ -699,7 +733,7 @@ export async function launchPlatform(root) {
             'overview-activities');
         return html`<div class="overview-page">
             ${dailyGoalEditor ? html`<div class="overview-editor">${goalPanel}</div>` : ''}
-            ${dailyPrimaryView(data, daily, heroChips)}
+            ${dailyPrimaryView(data, daily, heroChips, overviewForm)}
             ${goalPreview}
             ${db.elapsed > 0 ? card('Ride recovery', html`<p>A ${time(db.elapsed)} ride is saved on this device. Reconnect your trainer before resuming.</p>${link('player', 'Return to ride', 'button')}`, 'overview-recovery') : ''}
             ${streakCard}
@@ -707,6 +741,9 @@ export async function launchPlatform(root) {
             ${weekCard}
             ${loadCard}
             ${coachCard}
+            <section class="overview-plan" id="overview-plan" aria-label="Training plan">
+                <div data-overview-plan-host><p role="status" class="muted">Loading your plan...</p></div>
+            </section>
             ${activitiesCard}
         </div>`;
     }
@@ -895,19 +932,10 @@ export async function launchPlatform(root) {
      * Show cycling-duration trends and available Coach estimates with their units and uncertainty,
      * not a fabricated fitness score for missing history.
      */
-    function progress(data) {
-        const summary = trainingSummary(data);
-        const base = html`${card('Last seven days', html`<div class="stats">${stat('Ride time', number(summary.seconds / 3600, 1), 'h')}
-            ${stat('Cycling activities', summary.week.length)}${stat('Plan completion to date', summary.adherence == null ? '--' : `${Math.round(summary.adherence * 100)}%`)}</div>
-            ${weekChart(summary)}<p class="muted">Duration includes cycling activities in your normalized history. Plan completion is completed/substituted sessions divided by all sessions scheduled through today.</p>`)}
-            ${state ? html`<div class="dashboard-grid">${card('Training load', html`<p class="eyebrow">Scale: ${state.loadSource} / confidence: ${state.loadConfidence}</p>
-                <div class="stats">${stat('Weekly load', number(state.weeklyLoad, 1))}${stat('Chronic load', number(state.chronicLoad, 1))}
-                ${stat('Acute load', number(state.acuteLoad, 1))}</div><p class="muted">${state.loadExplanation}</p>`)}
-                ${card('Power profile', html`<p class="muted">Best observed efforts, not necessarily maximal. Missing efforts are not evidence of decline.</p>
-                <div class="table-scroll"><table><thead><tr><th>Duration</th><th>Watts</th><th>W/kg</th></tr></thead><tbody>
-                ${state.powerDuration.map(effort => html`<tr><td>${time(effort.seconds)}</td><td>${number(effort.watts)}</td><td>${number(effort.wKg, 2)}</td></tr>`)}</tbody></table></div>`, '', true)}</div>` :
-                card('Training metrics', html`<p>Configure your Coach profile to calculate training-load and power metrics from your history. No inferred fitness score is shown without sufficient data.</p>`)}`;
-        return html`${base}<div id="progress-analysis"></div>`;
+    function progress() {
+        // The summary layer (last seven days, load stats, power profile) moved to Today and the
+        // power-curve card; this page renders the analysis cards only (proposal page-consolidation).
+        return html`<div id="progress-analysis"></div>`;
     }
     /**
      * Dedicated route heatmap page (#/heatmap, ported from Dreeve's /heatmap): all recorded GPS
@@ -1235,7 +1263,7 @@ export async function launchPlatform(root) {
         if(!profile) return html`<div class="settings-row settings-row--stack">
             <div class="settings-row--text">
                 <span class="settings-row--label">Heart-rate zones</span>
-                <p class="settings-row--help">Set up your athlete profile in ${link('coach', 'Coach')} to see and edit heart-rate zones.</p>
+                <p class="settings-row--help">Set up your athlete profile in ${link('dashboard', 'Coach')} to see and edit heart-rate zones.</p>
             </div>
         </div>`;
         const perSport = SPORTS.map(sport => ({sport, zones: heartRateZonesFor(profile, sport, DEFAULTS),
@@ -1656,7 +1684,7 @@ export async function launchPlatform(root) {
         root.querySelector('#route-subtitle').textContent = subtitle;
         markNavigation();
         document.body.dataset.route = route;
-        const showLegacy = ['calendar', 'coach', 'editor'].includes(route);
+        const showLegacy = ['calendar', 'editor'].includes(route);
         legacy.hidden = !showLegacy;
         // One renderer per route; unknown routes render nothing.
         const routeRenderers = {
@@ -1667,12 +1695,13 @@ export async function launchPlatform(root) {
             'pace-guide': () => renderRunningPaceGuide(data),
             workout: () => details(data),
             activity: () => activityDetail(data),
-            progress: () => progress(data),
+            progress: () => progress(),
             heatmap: () => heatmap(data),
             segments: () => segments(data),
             settings: () => settings(),
         };
         setHTML(content, (routeRenderers[route] ?? (() => html``))());
+        hostCoachPanel();
         rideDom = undefined;
         stopOverviewStorm();
         if(route === 'dashboard' && content.querySelector('.overview-page')) startOverviewStorm();
@@ -2464,6 +2493,15 @@ export async function launchPlatform(root) {
         }
         const action = event.target.closest('[data-action]')?.dataset.action;
         if(!action) return;
+        if(action === 'show-plan') {
+            const section = root.querySelector('#overview-plan');
+            if(section) {
+                section.scrollIntoView({behavior: 'smooth', block: 'start'});
+                section.setAttribute('tabindex', '-1');
+                section.focus({preventScroll: true});
+            }
+            return;
+        }
         if(action === 'ftp-use-estimate') {
             const watts = Number(event.target.closest('[data-watts]')?.dataset.watts);
             if(Number.isFinite(watts) && watts > 0) {
@@ -2904,7 +2942,7 @@ export async function launchPlatform(root) {
                 if(['dashboard', 'progress'].includes(route)) render();
             });
         }
-        if(!['player', 'settings', 'coach'].includes(route) && !deferEstimateRender) render();
+        if(!['player', 'settings'].includes(route) && !deferEstimateRender) render();
     });
     xf.sub(ACTIVITY_EVENTS.saving, () => { savingRide = true; updateRide(); });
     xf.sub(ACTIVITY_EVENTS.discarded, () => {
@@ -3015,6 +3053,6 @@ export async function launchPlatform(root) {
     }
     // Keep multi-device edits explicit; never overwrite a dirty form on focus.
     window.addEventListener('focus', () => {
-        if(ready && !busy && !['coach', 'settings', 'player'].includes(route)) void run(refresh);
+        if(ready && !busy && !['settings', 'player'].includes(route)) void run(refresh);
     });
 }

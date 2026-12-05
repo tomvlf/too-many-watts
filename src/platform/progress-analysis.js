@@ -87,6 +87,7 @@ export function progressAnalysisModel(data, state, {
         review, heat, cellCount: cells.size, segmentRows, polarisation, hrPolarisation,
         milestoneList: milestones(activities, {eddingtonNumber: eddy.number}),
         currentFtp: Number.isFinite(profile.ftp) ? profile.ftp : null, loadSource: state?.loadSource ?? null,
+        powerDuration: Array.isArray(state?.powerDuration) ? state.powerDuration : null,
         lastSeries: series[series.length - 1] ?? null};
 }
 
@@ -98,6 +99,11 @@ export function renderProgressAnalysis(model) {
     cards.push(card('Power curve', html`${powerCurvePeriodSelect(m.period[0])}
         ${powerCurveSvg(m.curve)}
         ${powerCurveTable(m.curve)}
+        ${m.powerDuration?.length ? html`<h3>Modelled from recent history</h3>
+        <p class="muted">Coach targets use these observed values from the recent window; they are not necessarily maximal tests. Missing efforts show --.</p>
+        <div class="table-scroll"><table><thead><tr><th>Duration</th><th>Watts</th><th>W/kg</th></tr></thead><tbody>
+        ${m.powerDuration.map(effort => html`<tr><td>${time(effort.seconds)}</td><td>${effort.watts == null ? '--' : number(effort.watts)}</td><td>${effort.wKg == null ? '--' : number(effort.wKg, 2)}</td></tr>`)}</tbody></table></div>`
+            : ''}
         <p class="muted">Best observed efforts in the selected period, from recorded power streams; not necessarily maximal tests. Missing efforts show --.</p>`, 'analysis-power', true));
 
     if(m.series.length && m.lastSeries) {

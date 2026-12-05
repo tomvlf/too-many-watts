@@ -411,7 +411,7 @@ export function renderActivityPage(data, lists, {timeZone, connected = false, st
     return html`${lastRide ? card('Ride saved', html`<div class="stats">${stat('Duration', time(lastRide.duration))}
         ${stat('Average power', number(lastRide.averagePower), 'W')}${stat('Average HR', number(lastRide.averageHeartRate), 'bpm')}</div>
         <p>Saved on this device. No account or upload is required.
-        Add session feedback in Coach to inform your next session.</p>${link('coach', 'Add feedback', 'button secondary')}`) : ''}
+        Add session feedback in Coach to inform your next session.</p>${link('dashboard', 'Add feedback', 'button secondary')}`) : ''}
         ${overview ? renderActivityOverview(data, lists, state) : ''}
         ${lists.pending.length ? card('Awaiting local coaching update', html`<p>Your recordings are safely stored on this device.</p>
             <ul class="session-list">${lists.pending.map(activity => localActivityRow(activity, timeZone))}</ul><button data-action="retry-rides">Retry synchronization</button>`) : ''}

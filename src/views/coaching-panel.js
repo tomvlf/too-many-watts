@@ -1,6 +1,6 @@
 /*
  * The coaching setup form and plan dashboard: collect availability and goals,
- * show the whole plan (goal, schedule week by week, phase timeline), record
+ * show the whole plan (goal, phase timeline, plan adjustments), record
  * session feedback, and offer history backup.
  * Form submissions call the coaching service, which owns saved data and plan rules.
  *
@@ -17,8 +17,8 @@ import { coachingService, coachingData } from '../coaching/service.js';
 import { GOALS, RUN_GOALS, DEFAULTS, localDay, addDays, sportOf, sportForGoalType, goalRegistry } from '../coaching/domain.js';
 import { parsePace, thresholdPaceFromRace, formatPace } from '../coaching/running.js';
 import { planCsv, planIcs, printablePlan } from '../coaching/plan-export.js';
+import { todayRecommendation } from '../coaching/microcycle-summary.js';
 import { fileHandler, safeDownloadName } from '../file.js';
-import { renderPlanSchedule } from './plan-schedule.js';
 import { html, raw, setHTML } from '../html.js';
 import { COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS } from '../state/events.js';
 
@@ -149,7 +149,6 @@ class CoachingPanel extends HTMLElement {
         const today = localDay(new Date().toISOString(), profile.timeZone);
         const running = sportOf(profile) === 'running';
         const workouts = [...plan.workouts].sort((a, b) => a.date.localeCompare(b.date));
-        const todaySession = workouts.find(w => w.date === today);
         const overdue = workouts.filter(w => w.status === 'scheduled' && w.date < today).length;
         const done = workouts.filter(w => ['completed', 'substituted'].includes(w.status)).length;
         const phase = plan.phases.find(p => p.startDate <= today && today <= p.endDate) || plan.phases[0];
@@ -163,6 +162,9 @@ class CoachingPanel extends HTMLElement {
         if(!adultConfirmed) attention.push('This legacy profile has no adult confirmation. Archive and reconfigure, confirming the athlete is 18 or older, before starting or exporting coached workouts.');
         if(!plan.workouts.length) attention.push('No sessions fit the current training-load and availability limits. Review the warnings below and check your history and profile, then reconfigure to recalculate the plan.');
         const overdueAction = overdue && adultConfirmed;
+        // One source for "today" on every page (proposal page-consolidation): the same
+        // todayRecommendation the Today hero renders.
+        const todayPlan = todayRecommendation({data, state, now: new Date().toISOString()});
         return `
             <header class="coach-hero coach-hero--active">
                 <div class="coach-hero-copy">
@@ -181,10 +183,10 @@ class CoachingPanel extends HTMLElement {
                     aria-valuemax="100" aria-valuenow="${progress}"><i style="width: ${progress}%"></i></div>
                 <div class="coach-hero-today">
                     <p class="coach-hero-today-label">Today</p>
-                    ${todaySession
-                        ? `<p class="coach-hero-today-item"><a href="#/workout/${encodeURIComponent(todaySession.id)}">${escape(todaySession.title)}</a>
-                            <span>${minutes(todaySession.duration)} · Effort ${escape(todaySession.expectedRpe)}/10 (${escape(RPE[todaySession.expectedRpe] || '')})</span></p>`
-                        : '<p class="coach-hero-today-item muted">No session planned for today.</p>'}
+                    ${todayPlan.status === 'planned' && todayPlan.session
+                        ? `<p class="coach-hero-today-item"><a href="#/workout/${encodeURIComponent(todayPlan.session.id)}">${escape(todayPlan.session.title)}</a>
+                            <span>${minutes(todayPlan.session.duration)} · Effort ${escape(todayPlan.session.expectedRpe)}/10 (${escape(RPE[todayPlan.session.expectedRpe] || '')})</span></p>`
+                        : `<p class="coach-hero-today-item muted">${escape(todayPlan.title)}.</p>`}
                 </div>
             </header>
             ${attention.length ? `<div class="coach-attention" role="alert">
@@ -196,7 +198,6 @@ class CoachingPanel extends HTMLElement {
                 <p><strong>${overdue} past session${overdue === 1 ? '' : 's'} not yet resolved.</strong>
                     ${running ? 'Runs and activities' : 'Rides'} you recorded are matched automatically. Review the rest so the coach can adapt; missed training is never made up.</p>
                 <button type="button" data-coach="review">Review missed sessions</button></div>` : ''}
-            ${renderPlanSchedule(plan, today)}
             ${this.planExportTools(running)}
             ${this.feedbackForm(data)}
             <section class="coach-card">

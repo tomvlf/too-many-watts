@@ -49,7 +49,13 @@ export function pmcSvg(series, projected) {
     const line = key => real.map((e, i) => `${x(i).toFixed(1)},${y(e[key]).toFixed(1)}`).join(' ');
     const proj = key => (projected || []).map((e, i) =>
         `${x(real.length + i).toFixed(1)},${y(e[key]).toFixed(1)}`).join(' ');
+    // Partially measured days stay marked so incomplete history is never drawn as complete.
+    const partials = (series || []).map((e, i) => e.incomplete === true
+        ? html`<circle class="partial-load" cx="${x(i).toFixed(1)}" cy="${y(e.ctl).toFixed(1)}" r="3"
+            fill="none" stroke="var(--platform-accent)" stroke-width="1.5"><title>Partially measured day: ${e.day}</title></circle>`
+        : '');
     return chartFrame(html`<line x1="10" y1="${y(0).toFixed(1)}" x2="${W - 10}" y2="${y(0).toFixed(1)}" stroke="var(--platform-border)" stroke-width="1"></line>
+        ${partials}
         <polyline points="${line('ctl')}" fill="none" stroke="var(--platform-muted)" stroke-width="1.6" vector-effect="non-scaling-stroke"></polyline>
         <polyline points="${line('tsb')}" fill="none" stroke="var(--platform-accent)" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>
         ${proj('tsb') ? html`<polyline points="${proj('tsb')}" fill="none" stroke="var(--platform-accent)" stroke-width="2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" opacity=".65"></polyline>` : ''}

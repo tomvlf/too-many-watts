@@ -1,6 +1,6 @@
 # Page consolidation: Today, Coach and Progress
 
-Status: proposed
+Status: accepted (implemented on branch `feat/page-consolidation`)
 Date: 2026-11-30
 Scope: route structure (`src/platform/router.js`), page renderers (`src/platform/ui.js`,
 `src/views/coaching-panel.js`, `src/platform/progress-analysis.js`), shared format/analysis
@@ -163,3 +163,30 @@ Append the analysis cards to the Today page and retire `#/progress`.
 3. With Progress promoted to a mobile tab, should `heatmap` and `segments` remain separate
    routes or later fold into Progress as a "Map" section? (Out of scope here; both already link
    from Progress cards.)
+
+
+## Evidence screenshots
+
+- `today-merged-desktop.png` — the merged Today page (fresh profile): overview cards with the
+  hosted coach setup wizard in the plan section below.
+- `today-merged-mobile.png` — mobile navigation with Progress as the fourth tab.
+- `progress-analysis-only.png` — the Progress page after the summary layer moved to Today.
+
+## Implementation notes (feat/page-consolidation)
+
+Phase 1 and Phase 2 landed together on `feat/page-consolidation`:
+
+- One PMC computation: Today's readiness ring, the load card and the Progress "Load and form"
+  card all read `pmcSeries` from `src/analysis/load-chart.js`; the weekly implementation
+  `pmcChart` was deleted from `src/platform/format.js`. `weeklyLoadChart` stays: it is pure
+  week bucketing for the sparse-history bar fallback, not a second load model.
+- The shared `pmcSvg` (src/views/analysis.js) gained partially-measured-day markers, so the
+  "incomplete history is never drawn as complete" invariant survived the renderer switch.
+- "Today's session" comes from `todayRecommendation` on both the Today hero and the coach
+  panel hero.
+- Progress keeps only the analysis cards; the "Power profile" table folded into the Power
+  curve card as "Modelled from recent history".
+- `renderPlanSchedule` and `src/views/plan-schedule.js` were deleted; the Training calendar
+  remains the schedule surface. `#/coach` retired as an alias to `#/dashboard` (so `#/plan`
+  now chains through to Today), Progress took the freed mobile tab, and "Open Coach" links
+  became in-page `show-plan` scroll buttons.

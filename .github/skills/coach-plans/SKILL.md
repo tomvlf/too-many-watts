@@ -9,6 +9,6 @@ Use `doc/coaching.md` and `doc/adaptive-microcycle-engine.md` as the domain sour
 
 1. Read the smallest module in `src/coaching/` that owns the behavior (planner, microcycle, adaptation, service, domain) before editing.
 2. Preserve training decisions: never weaken physiological rules, never convert missing data into a recommendation.
-3. Keep plan rendering in `src/views/plan-schedule.js` and the panel in `src/views/coaching-panel.js` on the `xf` event model.
-4. Add or update the nearest test in `test/coaching/` or `test/views/plan-schedule.test.js`.
+3. Keep the plan dashboard in `src/views/coaching-panel.js` on the `xf` event model; the panel is hosted on the Today page and the Training calendar overlays the session schedule.
+4. Add or update the nearest test in `test/coaching/`.
 5. Escalate to the architect on storage schema changes in `src/coaching/storage.js` or rule changes that alter training decisions.

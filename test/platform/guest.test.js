@@ -89,7 +89,8 @@ test('mobile guests can ride and use local features without a backend version di
     await go('calendar');
     expect(document.querySelector('.wrapper').hidden).toBe(false);
     await go('coach');
-    expect(root.querySelector('#platform-content').textContent.trim()).toBe('');
+    expect(document.body.dataset.route).toBe('dashboard');
+    expect(root.querySelector('.overview-page')).not.toBeNull();
     await go('devices');
     expect(document.body.dataset.route).toBe('settings');
     expect(root.textContent).toContain('Pair the trainer and sensors that power your ride');

@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "taskId": "page-consolidation",
+  "title": "Merge Coach into Today and deduplicate Progress (proposal page-consolidation Option B)",
+  "routeIds": [
+    "app-startup-routes",
+    "dashboard-today",
+    "coach-panel",
+    "training-plan",
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "ad5d60f5b384d909fa03f0c17924b36f67232953",
+  "branch": "feat/page-consolidation",
+  "worktree": "../too-many-watts-worktrees/page-consolidation",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T12:57:06.241Z",
+  "ownedPaths": [
+    ".github/skills/coach-plans/SKILL.md",
+    "AGENTS.md",
+    "doc/coaching.md",
+    "doc/module-map.md",
+    "doc/repository-ai-audit.md",
+    "proposals/page-consolidation",
+    "src/analysis/load-chart.js",
+    "src/coaching/microcycle-summary.js",
+    "src/css/cyberpunk.css",
+    "src/css/platform.css",
+    "src/platform/activities.js",
+    "src/platform/format.js",
+    "src/platform/progress-analysis.js",
+    "src/platform/router.js",
+    "src/platform/running-pace-guide.js",
+    "src/platform/ui.js",
+    "src/views/analysis.js",
+    "src/views/coaching-panel.js",
+    "src/views/microcycle-review.js",
+    "src/views/plan-schedule.js",
+    "test/coaching/microcycle-review-ui.test.js",
+    "test/coaching/ui.test.js",
+    "test/e2e/app.spec.js",
+    "test/e2e/journeys.spec.js",
+    "test/e2e/visual-matrix.spec.js",
+    "test/e2e/visual-matrix.spec.js-snapshots",
+    "test/platform/dashboard-home.test.js",
+    "test/platform/guest.test.js",
+    "test/platform/hr-zones-settings.test.js",
+    "test/platform/mobile.test.js",
+    "test/platform/progress-analysis.test.js",
+    "test/platform/router.test.js",
+    "test/platform/train-now-ui.test.js",
+    "test/platform/ui.test.js",
+    "test/views/analysis.test.js",
+    "test/views/microcycle-review-ui.test.js",
+    "test/views/plan-schedule.test.js"
+  ],
+  "readOnlyPaths": [
+    "doc/repository-ai-audit.md"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 20 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/load-chart.js src/coaching/microcycle-summary.js src/platform/format.js src/platform/progress-analysis.js src/platform/router.js src/platform/ui.js src/views/analysis.js src/views/coaching-panel.js src/views/microcycle-review.js test/coaching/microcycle-review-ui.test.js test/coaching/ui.test.js test/e2e/app.spec.js test/platform/mobile.test.js test/platform/progress-analysis.test.js test/platform/router.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/views/analysis.test.js test/views/microcycle-review-ui.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/coaching/ test/coaching/microcycle-review-ui.test.js test/coaching/microcycle.test.js test/coaching/planning.test.js test/coaching/service.test.js test/coaching/ui.test.js test/e2e/ test/models/api.test.js test/models/intervals.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/progress-analysis.test.js test/platform/router.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/ test/storage/segments.test.js test/views/activity-details.test.js test/views/analysis.test.js test/views/microcycle-review-ui.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/router.js, src/platform/ui.js, test/e2e/",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

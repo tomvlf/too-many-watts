@@ -801,11 +801,11 @@ body.platform-app::before {
     background: var(--tmw-card-soft);
 }
 
-body[data-route="coach"] #legacy-slot coaching-panel {
+coaching-panel {
     max-width: 1080px;
 }
 
-#legacy-slot .coach-intro {
+#platform .coach-intro {
     position: relative;
     isolation: isolate;
     display: grid;
@@ -824,7 +824,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     color: #fff;
 }
 
-#legacy-slot .coach-intro::before {
+#platform .coach-intro::before {
     display: block;
     right: -86px;
     bottom: -112px;
@@ -889,21 +889,21 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     text-transform: none;
 }
 
-#legacy-slot coaching-panel .coach-step,
-#legacy-slot coaching-panel .coach-card {
+coaching-panel .coach-step,
+coaching-panel .coach-card {
     border-color: #d3dee7;
     background: color-mix(in srgb, var(--tmw-card) 96%, transparent);
     box-shadow: 0 12px 34px rgba(7, 24, 39, .045);
 }
 
-#legacy-slot coaching-panel .coach-step {
+coaching-panel .coach-step {
     position: relative;
     padding: 26px 30px 28px;
     margin-bottom: 16px;
     border-radius: 18px;
 }
 
-#legacy-slot coaching-panel .coach-step h3 {
+coaching-panel .coach-step h3 {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -914,26 +914,26 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     letter-spacing: -.025em;
 }
 
-#legacy-slot coaching-panel .coach-step h3 .coach-step-number {
+coaching-panel .coach-step h3 .coach-step-number {
     flex: none;
 }
 
 /* One-question-at-a-time setup wizard */
-#legacy-slot coaching-panel .coach-wizard-rail-list li {
+coaching-panel .coach-wizard-rail-list li {
     border-color: var(--tmw-line);
     color: var(--tmw-slate);
 }
 
-#legacy-slot coaching-panel .coach-wizard-rail-list li.current {
+coaching-panel .coach-wizard-rail-list li.current {
     color: var(--tmw-strong);
     border-color: var(--tmw-blue);
 }
 
-#legacy-slot coaching-panel .coach-wizard-rail-list li.done {
+coaching-panel .coach-wizard-rail-list li.done {
     color: var(--tmw-cyan-ink);
 }
 
-#legacy-slot coaching-panel .coach-wizard-meta {
+coaching-panel .coach-wizard-meta {
     color: var(--tmw-slate);
     font-size: 12px;
     font-weight: 650;
@@ -941,15 +941,15 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     text-transform: uppercase;
 }
 
-#legacy-slot coaching-panel .coach-wizard-bar {
+coaching-panel .coach-wizard-bar {
     background: var(--tmw-tint-soft);
 }
 
-#legacy-slot coaching-panel .coach-wizard-bar span {
+coaching-panel .coach-wizard-bar span {
     background: var(--tmw-blue);
 }
 
-#legacy-slot coaching-panel .coach-choice {
+coaching-panel .coach-choice {
     display: block;
     min-height: 0;
     padding: 13px 15px;
@@ -961,32 +961,32 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
 }
 
-#legacy-slot coaching-panel .coach-choice:hover {
+coaching-panel .coach-choice:hover {
     border-color: var(--tmw-blue);
 }
 
-#legacy-slot coaching-panel .coach-choice strong {
+coaching-panel .coach-choice strong {
     font-size: 14px;
     font-weight: 720;
 }
 
-#legacy-slot coaching-panel .coach-choice small {
+coaching-panel .coach-choice small {
     color: var(--tmw-slate);
     font-size: 12px;
     font-weight: 500;
 }
 
-#legacy-slot coaching-panel .coach-choice[aria-pressed="true"] {
+coaching-panel .coach-choice[aria-pressed="true"] {
     border-color: var(--tmw-blue);
     background: var(--tmw-tint);
     box-shadow: 0 0 0 1px var(--tmw-blue);
 }
 
-#legacy-slot coaching-panel .coach-wizard-error {
+coaching-panel .coach-wizard-error {
     color: var(--tmw-error-text);
 }
 
-#legacy-slot coaching-panel .coach-wizard-actions button {
+coaching-panel .coach-wizard-actions button {
     min-height: 46px;
     padding: 11px 22px;
     border: 0;
@@ -996,23 +996,23 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     font-weight: 720;
 }
 
-#legacy-slot coaching-panel .coach-wizard-actions button.secondary,
-#legacy-slot coaching-panel .coach-wizard-actions button[data-coach="wizard-prev"] {
+coaching-panel .coach-wizard-actions button.secondary,
+coaching-panel .coach-wizard-actions button[data-coach="wizard-prev"] {
     border: 1px solid var(--platform-border);
     background: var(--tmw-white);
     color: var(--tmw-strong);
 }
 
-#legacy-slot coaching-panel .coach-review-section {
+coaching-panel .coach-review-section {
     border-color: var(--tmw-line);
 }
 
-#legacy-slot coaching-panel .coach-review-head h3 {
+coaching-panel .coach-review-head h3 {
     color: var(--tmw-strong);
     font-size: 15px;
 }
 
-#legacy-slot coaching-panel .coach-review-head button {
+coaching-panel .coach-review-head button {
     min-height: 36px;
     padding: 7px 14px;
     border: 1px solid var(--platform-border);
@@ -1022,32 +1022,32 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     font-size: 13px;
 }
 
-#legacy-slot coaching-panel .coach-review-section dt {
+coaching-panel .coach-review-section dt {
     color: var(--tmw-slate);
     font-size: 13px;
 }
 
-#legacy-slot coaching-panel .coach-review-section dd {
+coaching-panel .coach-review-section dd {
     color: var(--tmw-strong);
     font-size: 14px;
 }
 
-#legacy-slot coaching-panel .coach-fields {
+coaching-panel .coach-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px 24px;
 }
 
-#legacy-slot coaching-panel .coach-fields label,
-#legacy-slot coaching-panel .coach-submit label {
+coaching-panel .coach-fields label,
+coaching-panel .coach-submit label {
     color: var(--tmw-navy-soft);
     font-size: 12px;
     font-weight: 720;
     letter-spacing: .01em;
 }
 
-#legacy-slot coaching-panel input,
-#legacy-slot coaching-panel textarea,
-#legacy-slot coaching-panel select {
+coaching-panel input,
+coaching-panel textarea,
+coaching-panel select {
     min-height: 48px;
     margin-top: 7px;
     border: 1px solid #c9d6e0;
@@ -1059,7 +1059,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
 }
 
-#legacy-slot coaching-panel select {
+coaching-panel select {
     padding-right: 42px;
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2353687a' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -1068,34 +1068,34 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     background-size: 16px;
 }
 
-#legacy-slot coaching-panel input:hover,
-#legacy-slot coaching-panel textarea:hover,
-#legacy-slot coaching-panel select:hover {
+coaching-panel input:hover,
+coaching-panel textarea:hover,
+coaching-panel select:hover {
     border-color: #99afc1;
     background-color: var(--tmw-card);
 }
 
-#legacy-slot coaching-panel input:focus,
-#legacy-slot coaching-panel textarea:focus,
-#legacy-slot coaching-panel select:focus {
+coaching-panel input:focus,
+coaching-panel textarea:focus,
+coaching-panel select:focus {
     border-color: var(--tmw-blue);
     background-color: var(--tmw-card);
     box-shadow: 0 0 0 4px rgba(18, 101, 255, .1);
     outline: 0;
 }
 
-#legacy-slot coaching-panel input::placeholder,
-#legacy-slot coaching-panel textarea::placeholder {
+coaching-panel input::placeholder,
+coaching-panel textarea::placeholder {
     color: #81909e;
     opacity: 1;
 }
 
-#legacy-slot coaching-panel .coach-checklist {
+coaching-panel .coach-checklist {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
 }
 
-#legacy-slot coaching-panel .coach-checklist li {
+coaching-panel .coach-checklist li {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1108,7 +1108,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     font-size: 13px;
 }
 
-#legacy-slot coaching-panel .coach-checklist li::before {
+coaching-panel .coach-checklist li::before {
     display: inline-block;
     flex: none;
     width: 8px;
@@ -1119,24 +1119,24 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     content: "";
 }
 
-#legacy-slot coaching-panel .coach-checklist li.ok::before {
+coaching-panel .coach-checklist li.ok::before {
     background: var(--tmw-cyan);
     box-shadow: 0 0 0 4px rgba(0, 200, 248, .12);
     content: "";
 }
 
-#legacy-slot coaching-panel .coach-checklist li.warn::before {
+coaching-panel .coach-checklist li.warn::before {
     background: #e49c20;
     box-shadow: 0 0 0 4px rgba(228, 156, 32, .12);
     content: "";
 }
 
-#legacy-slot coaching-panel .coach-days {
+coaching-panel .coach-days {
     gap: 8px;
     margin: 18px 0 12px;
 }
 
-#legacy-slot coaching-panel .coach-day {
+coaching-panel .coach-day {
     position: relative;
     padding: 12px 8px 9px;
     border-color: #d8e2ea;
@@ -1145,12 +1145,12 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
 }
 
-#legacy-slot coaching-panel .coach-day--active {
+coaching-panel .coach-day--active {
     border-color: #a9caff;
     background: var(--tmw-tint);
 }
 
-#legacy-slot coaching-panel .coach-day label {
+coaching-panel .coach-day label {
     color: var(--tmw-slate);
     font-size: 11px;
     font-weight: 780;
@@ -1158,12 +1158,12 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     text-transform: uppercase;
 }
 
-#legacy-slot coaching-panel .coach-day-input {
+coaching-panel .coach-day-input {
     position: relative;
     display: block;
 }
 
-#legacy-slot coaching-panel .coach-day input {
+coaching-panel .coach-day input {
     height: 46px;
     min-height: 46px;
     padding: 8px 27px 8px 7px;
@@ -1176,7 +1176,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     text-align: center;
 }
 
-#legacy-slot coaching-panel .coach-day-input > span {
+coaching-panel .coach-day-input > span {
     position: absolute;
     top: 50%;
     right: 5px;
@@ -1188,7 +1188,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     transform: translateY(-30%);
 }
 
-#legacy-slot coaching-panel .coach-day select {
+coaching-panel .coach-day select {
     min-height: 34px;
     margin-top: 2px;
     padding: 5px 26px 5px 8px;
@@ -1199,12 +1199,12 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     font-weight: 650;
 }
 
-#legacy-slot coaching-panel details {
+coaching-panel details {
     margin: 18px 0 0;
     border-top: 1px solid #dce5ed;
 }
 
-#legacy-slot coaching-panel details > summary {
+coaching-panel details > summary {
     position: relative;
     min-height: 44px;
     padding: 14px 30px 4px 0;
@@ -1214,9 +1214,9 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     list-style: none;
 }
 
-#legacy-slot coaching-panel details > summary::-webkit-details-marker { display: none; }
+coaching-panel details > summary::-webkit-details-marker { display: none; }
 
-#legacy-slot coaching-panel details > summary::after {
+coaching-panel details > summary::after {
     position: absolute;
     top: 19px;
     right: 5px;
@@ -1229,12 +1229,12 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     transition: transform .16s ease;
 }
 
-#legacy-slot coaching-panel details[open] > summary::after {
+coaching-panel details[open] > summary::after {
     top: 23px;
     transform: rotate(225deg);
 }
 
-#legacy-slot coaching-panel .coach-submit {
+coaching-panel .coach-submit {
     align-items: center;
     gap: 14px 20px;
     margin: 24px -8px -8px;
@@ -1258,7 +1258,7 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     cursor: not-allowed;
 }
 
-#legacy-slot .coach-hero {
+#platform .coach-hero {
     position: relative;
     overflow: hidden;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1273,12 +1273,12 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     color: #fff;
 }
 
-#legacy-slot .coach-hero::before { border-color: rgba(0, 200, 248, .08); }
+#platform .coach-hero::before { border-color: rgba(0, 200, 248, .08); }
 
-/* platform.css's 900px .coach-hero rule loses to this file's #legacy-slot specificity;
+/* platform.css's 900px .coach-hero rule loses to this file's #platform specificity;
    without this override .coach-stats runs off-screen between 701-900px. */
 @media (max-width: 900px) {
-    #legacy-slot .coach-hero { grid-template-columns: minmax(0, 1fr); }
+    #platform .coach-hero { grid-template-columns: minmax(0, 1fr); }
 }
 
 #platform .coach-hero h2 {
@@ -1349,13 +1349,13 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     font-size: 15px;
 }
 
-#legacy-slot .coach-hero .coach-progress {
+#platform .coach-hero .coach-progress {
     height: 5px;
     border-radius: 99px;
     background: rgba(255, 255, 255, .13);
 }
 
-#legacy-slot .coach-hero .coach-phase {
+#platform .coach-hero .coach-phase {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1363,19 +1363,19 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     font-size: 12px;
 }
 
-#legacy-slot .coach-hero .coach-badge {
+#platform .coach-hero .coach-badge {
     margin: 0;
     padding: 3px 11px;
     background: rgba(0, 200, 248, .12);
     color: #78defa;
 }
 
-#legacy-slot .coach-card {
+coaching-panel .coach-card {
     padding: 24px 26px;
     border-radius: 18px;
 }
 
-#legacy-slot coaching-panel .coach-card > h3 {
+coaching-panel .coach-card > h3 {
     margin: 0 0 16px;
     color: var(--tmw-strong);
     font-size: 17px;
@@ -1383,27 +1383,27 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     letter-spacing: -.02em;
 }
 
-#legacy-slot .coach-upcoming li {
+coaching-panel .coach-upcoming li {
     padding: 12px 0;
 }
 
-#legacy-slot .coach-actions {
+coaching-panel .coach-actions {
     gap: 14px 24px;
 }
 
-#legacy-slot .coach-actions > div {
+coaching-panel .coach-actions > div {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
 }
 
-#legacy-slot .coach-actions p {
+coaching-panel .coach-actions p {
     max-width: 42ch;
     margin: 0;
 }
 
-#legacy-slot .coach-disclaimer {
+coaching-panel .coach-disclaimer {
     max-width: 760px;
     margin: 18px auto 0;
     color: #758698;
@@ -1445,25 +1445,25 @@ body[data-route="coach"] #legacy-slot coaching-panel {
     font-family: inherit;
 }
 
-#legacy-slot coaching-panel {
+coaching-panel {
     color: var(--tmw-strong);
 }
 
-#legacy-slot coaching-panel input,
-#legacy-slot coaching-panel textarea,
-#legacy-slot coaching-panel select {
+coaching-panel input,
+coaching-panel textarea,
+coaching-panel select {
     color: var(--tmw-strong);
 }
 
-#legacy-slot .coach-card,
-#legacy-slot .coach-step,
+coaching-panel .coach-card,
+coaching-panel .coach-step,
 #legacy-slot .device-card {
     border-color: var(--platform-border);
     background: var(--tmw-card);
     color: var(--tmw-strong);
 }
 
-#legacy-slot details > summary { color: var(--tmw-strong); }
+#legacy-slot details > summary, coaching-panel details > summary { color: var(--tmw-strong); }
 
 /* Training calendar in the brand theme layer. base.css already styles the whole
    calendar from --tmw-* tokens so every scheme re-skins it; this block keeps only
@@ -2227,9 +2227,9 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         border-radius: 0;
         background: transparent;
     }
-    body.mobile-app[data-route="coach"] #legacy-slot coaching-panel { max-width: 100%; }
-    .mobile-app #legacy-slot coaching-panel .coach-intro,
-    .mobile-app #legacy-slot coaching-panel .coach-hero {
+    body.mobile-app coaching-panel { max-width: 100%; }
+    .mobile-app coaching-panel .coach-intro,
+    .mobile-app coaching-panel .coach-hero {
         grid-template-columns: minmax(0, 1fr);
         gap: 22px;
         padding: 24px 20px;
@@ -2251,24 +2251,24 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         font-size: 9px;
     }
     .mobile-app .coach-intro-points strong { font-size: 12px; }
-    .mobile-app #legacy-slot coaching-panel .coach-step,
-    .mobile-app #legacy-slot coaching-panel .coach-card {
+    .mobile-app coaching-panel .coach-step,
+    .mobile-app coaching-panel .coach-card {
         padding: 20px 17px;
         border-radius: 16px;
     }
-    .mobile-app #legacy-slot coaching-panel .coach-step h3 { font-size: 18px; }
-    .mobile-app #legacy-slot coaching-panel .coach-fields,
-    .mobile-app #legacy-slot coaching-panel .coach-checklist { grid-template-columns: minmax(0, 1fr); }
-    .mobile-app #legacy-slot coaching-panel .coach-days {
+    .mobile-app coaching-panel .coach-step h3 { font-size: 18px; }
+    .mobile-app coaching-panel .coach-fields,
+    .mobile-app coaching-panel .coach-checklist { grid-template-columns: minmax(0, 1fr); }
+    .mobile-app coaching-panel .coach-days {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
     }
-    .mobile-app #legacy-slot coaching-panel .coach-wizard-layout {
+    .mobile-app coaching-panel .coach-wizard-layout {
         grid-template-columns: minmax(0, 1fr);
         gap: 12px;
     }
-    .mobile-app #legacy-slot coaching-panel .coach-wizard-rail-list { display: flex; gap: 4px; }
-    .mobile-app #legacy-slot coaching-panel .coach-wizard-rail-list li {
+    .mobile-app coaching-panel .coach-wizard-rail-list { display: flex; gap: 4px; }
+    .mobile-app coaching-panel .coach-wizard-rail-list li {
         flex: 1;
         padding: 6px 4px;
         border-left: 0;
@@ -2276,16 +2276,16 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
         font-size: 10px;
         text-align: center;
     }
-    .mobile-app #legacy-slot coaching-panel .coach-wizard-rail-list li.current { border-color: var(--tmw-blue); }
-    .mobile-app #legacy-slot coaching-panel .coach-choice-grid { grid-template-columns: minmax(0, 1fr); }
-    .mobile-app #legacy-slot coaching-panel .coach-day { padding: 10px 8px 8px; }
-    .mobile-app #legacy-slot coaching-panel .coach-day input { font-size: 21px; }
-    .mobile-app #legacy-slot coaching-panel .coach-submit {
+    .mobile-app coaching-panel .coach-wizard-rail-list li.current { border-color: var(--tmw-blue); }
+    .mobile-app coaching-panel .coach-choice-grid { grid-template-columns: minmax(0, 1fr); }
+    .mobile-app coaching-panel .coach-day { padding: 10px 8px 8px; }
+    .mobile-app coaching-panel .coach-day input { font-size: 21px; }
+    .mobile-app coaching-panel .coach-submit {
         margin: 20px -5px -5px;
         padding: 16px;
     }
     .mobile-app #platform .coach-submit button[value="generate"] { width: 100%; }
-    .mobile-app #legacy-slot .coach-hero { min-height: 0; }
+    .mobile-app #platform .coach-hero { min-height: 0; }
     .mobile-app #platform .coach-hero h2 { font-size: 31px; }
     .mobile-app .coach-stats {
         display: grid;
@@ -2297,7 +2297,7 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
     .mobile-app .coach-stats > div:first-child { padding-left: 0; border-left: 0; }
     .mobile-app .coach-stats strong { font-size: 23px; }
     .mobile-app .coach-stats small { font-size: 10px; }
-    .mobile-app #legacy-slot .coach-hero .coach-phase { flex-wrap: wrap; }
+    .mobile-app #platform .coach-hero .coach-phase { flex-wrap: wrap; }
     .mobile-app #platform .training-calendar .calendar-day.selected .calendar-day--number {
         background: var(--tmw-blue);
         color: #fff;

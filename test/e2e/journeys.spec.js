@@ -75,12 +75,13 @@ test.describe('Too Many Watts headless smoke journeys (no paired devices)', () =
         await expect(page.locator('body')).toHaveAttribute('data-color-scheme', next);
     });
 
-    test('coach route renders the coach panel on a fresh profile', async ({page}) => {
+    test('retired coach route lands on Today with the coach panel hosted', async ({page}) => {
         await page.goto('/#/coach');
-        await expect(page.locator('#route-title')).toContainText('Coach');
-        const panel = page.locator('coaching-panel');
+        await expect(page.locator('#route-title')).toContainText('Overview');
+        // The plan dashboard is hosted inside the Today page's plan section now, and without
+        // a goal or plan the panel shows the setup form (goal card) instead of crashing.
+        const panel = page.locator('#overview-plan [data-overview-plan-host] coaching-panel');
         await expect(panel).toBeVisible();
-        // Without a goal or plan the panel shows the setup form (goal card) instead of crashing.
         await expect(panel.locator('[data-coach-form="setup"]')).toBeVisible();
         await expect(panel.locator('.coach-intro h2')).toContainText('plan');
         await expect(panel.locator('.coach-disclaimer')).toBeVisible();

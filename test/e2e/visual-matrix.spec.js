@@ -16,7 +16,6 @@ import { test, expect } from '@playwright/test';
 const routes = [
     ['dashboard', '/'],
     ['calendar', '/#/calendar'],
-    ['coach', '/#/coach'],
     ['library', '/#/library'],
     ['pace-guide', '/#/pace-guide'],
     ['workout', '/#/workout'],
@@ -95,9 +94,9 @@ test('reduced motion on dashboard and player', async ({browser}) => {
     await context.close();
 });
 
-test('print media on coach', async ({page}) => {
+test('print media on the coach panel hosted by Today', async ({page}) => {
     await page.setViewportSize(viewports.desktop);
-    await gotoRoute(page, '/#/coach');
+    await gotoRoute(page, '/#/dashboard');
     await page.emulateMedia({media: 'print'});
     await shoot(page, 'coach-desktop-print');
 });

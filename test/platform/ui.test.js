@@ -9,6 +9,8 @@
 import { launchPlatform } from '../../src/platform/ui.js';
 // The calendar hosts the merged activity list; upgrade the real element for list-view coverage.
 import '../../src/views/training-calendar.js';
+// The coaching panel must be upgraded so the hosting test exercises the real element.
+import '../../src/views/coaching-panel.js';
 import { xf } from '../../src/functions.js';
 import { db } from '../../src/db.js';
 import intervals from '../../src/models/intervals.js';
@@ -145,18 +147,19 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(activate).toHaveBeenCalledTimes(1);
 
     await go('plan');
-    expect(document.body.dataset.route).toBe('coach');
-    expect(root.querySelector('#platform-content').textContent.trim()).toBe('');
+    expect(document.body.dataset.route).toBe('dashboard');
     await go('activities');
     expect(document.body.dataset.route).toBe('calendar');
     expect(root.textContent).toContain('No recordings match these filters.');
     await go('progress');
-    expect(root.textContent).toContain('No inferred fitness score');
+    expect(root.querySelector('#progress-analysis')).not.toBeNull();
+    expect(root.querySelector('#progress-analysis').textContent).not.toContain('Last seven days');
     await go('calendar');
     expect(document.querySelector('.wrapper').hidden).toBe(false);
     expect(calendar.loadPlannedMonth).toHaveBeenCalled();
     await go('coach');
-    expect(root.querySelector('#platform-content').textContent.trim()).toBe('');
+    expect(document.body.dataset.route).toBe('dashboard');
+    expect(root.querySelector('.overview-page')).not.toBeNull();
     await go('devices');
     expect(document.body.dataset.route).toBe('settings');
     expect(root.textContent).toContain('Pair the trainer and sensors that power your ride');
@@ -1033,4 +1036,41 @@ test('settings export, reload and pwa error reporting run their action branches'
     window.dispatchEvent(new CustomEvent('pwa:error', {detail: 'cache failed'}));
     await settle();
     expect(root.querySelector('#platform-message').textContent).toContain('cache failed');
+});
+
+/**
+ * The retired Coach route lives on Today now (proposal page-consolidation): the single
+ * <coaching-panel> instance is hosted inside the Today page's plan section, parks back in its
+ * hidden legacy home on other routes, and survives page re-renders as the same element.
+ */
+test('the coaching panel hosts on the Today page and parks in its legacy home elsewhere', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    document.body.innerHTML = `<div id="platform"></div><div class="wrapper" hidden>
+        <div id="view--workouts-calendar"><coaching-panel></coaching-panel><training-calendar></training-calendar></div>
+        <connection-switch></connection-switch></div>`;
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    const panel = document.querySelector('coaching-panel');
+    expect(panel).not.toBeNull();
+    const host = root.querySelector('[data-overview-plan-host]');
+    expect(host).not.toBeNull();
+    expect(panel.closest('[data-overview-plan-host]')).toBe(host);
+    // Leaving the page parks the same element instance in its hidden legacy home.
+    await go('calendar');
+    expect(document.querySelector('#view--workouts-calendar').contains(panel)).toBe(true);
+    expect(root.querySelector('[data-overview-plan-host]')).toBeNull();
+    // Returning to Today re-hosts the same instance, not a rebuilt copy.
+    await go('dashboard');
+    expect(panel.closest('[data-overview-plan-host]')).toBe(root.querySelector('[data-overview-plan-host]'));
+    expect(root.querySelector('[data-action="show-plan"]')).not.toBeNull();
 });

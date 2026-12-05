@@ -116,11 +116,11 @@ test('home dashboard renders the stats-first layout and keeps unavailable data e
     expect(root.querySelectorAll('.overview-week .heat-strip .heat-cell')).toHaveLength(7);
     expect(root.querySelectorAll('.overview-week .heat-cell.today')).toHaveLength(1);
 
-    // Load card: with eight weeks of history it renders the PMC (fitness/fatigue/form) chart
-    // instead of bars, plus the scale/confidence line and the PMC legend.
-    const pmc = root.querySelector('.overview-load .pmc-chart svg');
+    // Load card: with enough measured weeks it renders the shared daily-series PMC chart
+    // (the same src/views/analysis.js renderer as Progress) instead of bars.
+    const pmc = root.querySelector('.overview-load .pmc-chart .analysis-chart');
     expect(pmc).not.toBeNull();
-    expect(pmc.getAttribute('aria-label')).toMatch(/Fitness, fatigue and form over the last 8 weeks/);
+    expect(pmc.getAttribute('aria-label')).toMatch(/Training load chart/);
     expect(root.querySelector('.overview-load .load-chart')).toBeNull();
     expect(root.querySelector('.overview-load .eyebrow').textContent).toMatch(/Scale: \w+ \/ confidence: \w+/);
     expect(root.querySelector('.overview-load .load-legend').textContent).toMatch(/Fitness \(chronic\)/);
@@ -226,7 +226,7 @@ test('home dashboard renders the stats-first layout and keeps unavailable data e
     await settle();
     expect(root.querySelector('.overview-streak').textContent).toContain('Streak paused');
     expect(root.querySelector('.overview-streak').textContent).toContain('Longest run:');
-    expect(root.querySelector('.overview-load .pmc-chart svg .partial-week')).not.toBeNull();
+    expect(root.querySelector('.overview-load .pmc-chart .partial-load')).not.toBeNull();
     const edgeRows = root.querySelectorAll('.overview-activities tbody tr');
     expect([...edgeRows].some(row => row.textContent.includes('--'))).toBe(true);
     expect(root.querySelector('.overview-week .heat-strip')).not.toBeNull();

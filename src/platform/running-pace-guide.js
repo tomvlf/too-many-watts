@@ -18,7 +18,7 @@ export function renderRunningPaceGuide(data = {}) {
     return html`<section class="panel running-pace-guide">
         <header class="running-pace-guide--head">
             <div><p class="eyebrow">Running reference</p><h2>Your pace guide</h2></div>
-            <a class="button secondary" href="#/coach">Back to Coach</a>
+            <a class="button secondary" href="#/dashboard">Back to Coach</a>
         </header>
         ${guide.length ? html`
             <div class="running-pace-guide--source">
@@ -40,7 +40,7 @@ export function renderRunningPaceGuide(data = {}) {
                 <p>Set a threshold pace directly or estimate one from a recent race in Coach.
                     Until then, run workouts show effort and threshold-speed percentages without
                     inventing an absolute pace.</p>
-                <a class="button" href="#/coach">Set up a running pace</a>
+                <a class="button" href="#/dashboard">Set up a running pace</a>
             </div>
         `}
     </section>`;

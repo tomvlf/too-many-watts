@@ -28,7 +28,8 @@ test('keeps the platform route and mobile navigation catalog together', () => {
     expect(parsePlatformRoute('#/pace-guide')).toEqual({route: 'pace-guide', selectedId: ''});
     expect(parsePlatformRoute('#/heatmap')).toEqual({route: 'heatmap', selectedId: ''});
     expect(routes.heatmap[0]).toBe('Route heatmap');
-    expect(mobileTabs.map(([route]) => route)).toEqual(['dashboard', 'calendar', 'player', 'coach']);
+    expect(mobileTabs.map(([route]) => route)).toEqual(['dashboard', 'calendar', 'player', 'progress']);
+    expect(moreRoutes).not.toContain('progress');
     expect(moreRoutes).toContain('heatmap');
     expect(moreRoutes).toContain('segments');
     expect(moreRoutes).toContain('settings');
@@ -46,10 +47,16 @@ test('sends the retired devices route to settings', () => {
     expect(routes.devices).toBeUndefined();
 });
 
-test('sends the retired training plan route to the Coach page', () => {
-    expect(parsePlatformRoute('#/plan')).toEqual({route: 'coach', selectedId: ''});
+test('sends the retired training plan route through the coach alias to Today', () => {
+    expect(parsePlatformRoute('#/plan')).toEqual({route: 'dashboard', selectedId: ''});
     expect(routes.plan).toBeUndefined();
     expect(moreRoutes).not.toContain('plan');
+});
+
+test('sends the retired coach route to the Today page', () => {
+    expect(parsePlatformRoute('#/coach')).toEqual({route: 'dashboard', selectedId: ''});
+    expect(routes.coach).toBeUndefined();
+    expect(mobileTabs.some(([route]) => route === 'coach')).toBe(false);
 });
 
 test('routes the activity page and its per-activity detail addresses', () => {
