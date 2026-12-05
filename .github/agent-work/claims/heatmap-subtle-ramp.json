@@ -1,7 +1,7 @@
 {
   "version": 1,
   "taskId": "heatmap-subtle-ramp",
-  "title": "Tone down route heatmap intensity",
+  "title": "Refine route heatmap intensity and zoom-out blocks",
   "routeIds": [
     "analysis-reports"
   ],
@@ -20,8 +20,8 @@
   "readOnlyPaths": [],
   "dependencies": [],
   "acceptanceCriteria": [
-    "Heatmap ramp is subtler (opacity floor 0.2, gamma curve) but stays visible",
-    "Zoomed-out blocks are finer grained (4px minimum) and tests updated"
+    "Route heatmap stays clearly visible at street-level zoom: keep the 0.4 opacity floor and plain log ramp (the subtler 0.2 floor and gamma made zoomed-in cells vanish against the tiles)",
+    "Zoomed-out blocks remain finer grained (4px on-screen minimum, e.g. 32-cell instead of 64-cell blocks at zoom 8) and tests updated"
   ],
   "developmentChecks": [
     {
