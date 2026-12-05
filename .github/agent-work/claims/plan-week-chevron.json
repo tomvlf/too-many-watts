@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "taskId": "plan-week-chevron",
+  "title": "Remove plan week left chevron and center week summary on mobile",
+  "routeIds": [
+    "theming-mobile"
+  ],
+  "agent": "app-engineer",
+  "base": "5e1c323c27f0ca6c7ae1478c0a50d35002fbee04",
+  "branch": "feat/plan-week-chevron",
+  "worktree": "../too-many-watts-worktrees/plan-week-chevron",
+  "status": "completed",
+  "claimedAt": "2026-12-05T10:58:22.782Z",
+  "ownedPaths": [
+    "doc/repository-ai-audit.md",
+    "src/css/platform.css"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Plan week summaries show no left chevron",
+    "Week summary text is centered on screens under 700px wide"
+  ],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/branding.test.js test/platform/mobile.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: test/e2e/visual-matrix.spec.js",
+      "command": "npm run test:e2e -- test/e2e/visual-matrix.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-05T11:04:51.341Z"
+}

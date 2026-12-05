@@ -642,8 +642,6 @@ coaching-panel [hidden] { display: none; }
 .plan-week.current { border-color: #3b6962; }
 .plan-week > summary { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 16px; cursor: pointer; list-style: none; min-height: 44px; }
 .plan-week > summary::-webkit-details-marker { display: none; }
-.plan-week > summary::before { content: '›'; color: var(--platform-muted); font-size: 18px; transition: transform .15s; }
-.plan-week[open] > summary::before { transform: rotate(90deg); }
 .plan-week-title { display: flex; gap: 10px; align-items: baseline; min-width: 210px; }
 .plan-week-title span, .plan-week-summary { color: var(--platform-muted); font-size: 13px; }
 .plan-week-summary { margin-left: auto; }
@@ -668,7 +666,7 @@ coaching-panel [hidden] { display: none; }
     .plan-session-status { grid-column: 2; justify-content: flex-start; }
     .plan-session-status:empty { display: none; }
     #platform .plan-session .button { grid-column: 3; grid-row: 1 / span 2; padding: 6px 12px; }
-    .plan-week-summary { margin-left: 0; width: 100%; }
+    .plan-week-summary { margin-left: 0; width: 100%; text-align: center; }
 }
 #legacy-slot details { margin: 16px 0; }
 #legacy-slot summary { cursor: pointer; min-height: 44px; padding: 10px 0; }
