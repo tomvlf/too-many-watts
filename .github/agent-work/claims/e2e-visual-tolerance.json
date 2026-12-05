@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "taskId": "e2e-visual-tolerance",
+  "title": "Tolerate font antialiasing noise in e2e visual matrix",
+  "routeIds": [
+    "browser-e2e"
+  ],
+  "agent": "app-engineer",
+  "base": "0e5ebfe438902408c4f4c4ca81fa006ebc0f14ea",
+  "branch": "feat/e2e-visual-tolerance",
+  "worktree": "../too-many-watts-worktrees/e2e-visual-tolerance",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T08:47:14.010Z",
+  "ownedPaths": [
+    "test/e2e/visual-matrix.spec.js",
+    "proposals/e2e-visual-tolerance"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "browser-e2e CI job passes on ubuntu-latest with committed baselines",
+    "visual matrix still fails on real CSS regressions"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 1 changed JavaScript module(s).",
+      "command": "npx eslint test/e2e/visual-matrix.spec.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/e2e/"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: test/e2e/visual-matrix.spec.js",
+      "command": "npm run test:e2e -- test/e2e/visual-matrix.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
