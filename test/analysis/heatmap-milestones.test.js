@@ -42,8 +42,9 @@ test('cellPixelSize measures one cell on screen and blockFactor keeps blocks vis
     expect(cellPixelSize('13')).toBe(0);
     // Street-level zoom keeps the native cells; zooming out doubles the merging factor.
     expect(blockFactor(14)).toBe(1);
-    expect(blockFactor(13)).toBe(2);          // 5.83px is just below the 6px minimum
-    expect(blockFactor(8)).toBe(64);          // 0.18px cells need 64-cell blocks
+    expect(blockFactor(13)).toBe(1);          // 5.83px cells stay native above the 4px minimum
+    expect(blockFactor(12)).toBe(2);          // 2.91px cells need 2-cell blocks
+    expect(blockFactor(8)).toBe(32);          // 0.18px cells need 32-cell blocks
     expect(blockFactor(Number.NaN)).toBe(1);  // a broken zoom never merges or loops
     let previous = 1;
     for(let zoom = 19; zoom >= 2; zoom -= 1) {

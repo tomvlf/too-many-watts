@@ -12,28 +12,33 @@ const LNG_CELL_COUNT = Math.floor(36_000_000 / 100) + 1;
 const CELL_SIZE = 100; // E5 units per cell side
 
 // Heat ramp, shared by the Leaflet map, the SVG fallback and the legend. Like Strava's heatmap,
-// counts are normalized non-linearly (log) so mid-traffic cells stay visible next to the single
-// most-ridden cell, and intensity is encoded as a warm color ramp (amber → route orange → red)
-// on top of an opacity floor, not as opacity alone on one hue.
+// counts are normalized non-linearly (log, then a gamma > 1) so mid-traffic cells stay visible
+// next to the single most-ridden cell without saturating whole neighbourhoods, and intensity is
+// encoded as a warm color ramp (amber → route orange → red) on top of a low opacity floor, not
+// as opacity alone on one hue.
 const HEAT_STOPS = [
     {t: 0, rgb: [255, 210, 58]},   // amber
     {t: 0.55, rgb: [252, 103, 25]}, // route orange
     {t: 1, rgb: [224, 30, 27]},     // hot red
 ];
-const HEAT_MIN_OPACITY = 0.4;
+export const HEAT_MIN_OPACITY = 0.2;
+// Gamma > 1 bends the log scale towards the cold end, so low- and mid-count cells keep distinct
+// fine-grained steps along the ramp instead of all crowding the hot end.
+const HEAT_SCALE_GAMMA = 1.5;
 
 /**
- * Normalized 0..1 intensity of one cell: log-scaled so a cell ridden a fraction of the max is
- * still clearly above the floor. Non-integer counts or a non-positive max map to 0.
+ * Normalized 0..1 intensity of one cell: log-scaled and gamma-curved so a cell ridden a fraction
+ * of the max is still clearly above the floor, while only the busiest cells reach the hot end.
+ * Non-integer counts or a non-positive max map to 0.
  */
 export function heatScale(count, max) {
     if(!Number.isInteger(count) || !(max > 0)) return 0;
     if(count >= max) return 1;
     if(count <= 0) return 0;
-    return Math.log1p(count) / Math.log1p(max);
+    return (Math.log1p(count) / Math.log1p(max)) ** HEAT_SCALE_GAMMA;
 }
 
-/** Fill opacity for one cell: 0.4 at the cold end, exactly 1 for the most-ridden cell. */
+/** Fill opacity for one cell: 0.2 at the cold end, exactly 1 for the most-ridden cell. */
 export function heatOpacity(count, max) {
     return HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * heatScale(count, max);
 }
@@ -73,7 +78,7 @@ export function aggregateCells(signatures) {
  * merged into aligned power-of-two blocks so every rendered block stays at least MIN_BLOCK_PX
  * on screen. Block counts are the summed visits, so busier blocks stay hotter.
  */
-export const MIN_BLOCK_PX = 6;
+export const MIN_BLOCK_PX = 4;
 
 /** On-screen width of one grid cell at a Web Mercator zoom (256-px tiles, fractional zoom ok). */
 export function cellPixelSize(zoom) {

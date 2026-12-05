@@ -11,7 +11,7 @@
 import { html, setHTML } from '../html.js';
 import { card, stat } from '../platform/markup.js';
 import { number } from '../platform/format.js';
-import { aggregateCells, aggregateBlocks, blockBounds, blockFactor, cellBounds, heatmapView, summarizeCells, heatColor, heatOpacity, heatRampColor } from '../analysis/heatmap.js';
+import { aggregateCells, aggregateBlocks, blockBounds, blockFactor, cellBounds, heatmapView, summarizeCells, heatColor, heatOpacity, heatRampColor, HEAT_MIN_OPACITY } from '../analysis/heatmap.js';
 import { heatmapSvg } from './analysis.js';
 import { routeHeatmapRecords } from '../storage/heatmap-cache.js';
 import { loadLeaflet, mapInitOptions, isValidTileLayerUrl, addMapChrome } from './interactive-map.js';
@@ -58,7 +58,7 @@ export function heatmapLegend(max) {
     return html`<p class="heatmap-legend" role="img"
         aria-label="Heat legend: less ridden cells are paler, the most-ridden cell was ridden ${max} times">
         <span>Less</span>${stops.map(stop =>
-            html`<i class="zone-swatch heatmap-swatch" style="background:${heatRampColor(stop)};opacity:${(0.4 + 0.6 * stop).toFixed(2)}"></i>`)}<span>More · ${number(max)} rides</span></p>`;
+            html`<i class="zone-swatch heatmap-swatch" style="background:${heatRampColor(stop)};opacity:${(HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * stop).toFixed(2)}"></i>`)}<span>More · ${number(max)} rides</span></p>`;
 }
 
 /** Stats row for the filtered heatmap. */
