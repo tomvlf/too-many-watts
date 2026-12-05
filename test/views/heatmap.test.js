@@ -80,12 +80,12 @@ beforeEach(() => {
     jest.clearAllMocks();
 });
 
-test('heatOpacity runs the shared log+gamma 0.2..1 ramp and never fabricates intensity', () => {
+test('heatOpacity runs the shared log-scaled 0.4..1 ramp and never fabricates intensity', () => {
     expect(heatOpacity(10, 10)).toBe(1); // most-ridden cell is exactly opaque
-    expect(heatOpacity(0, 10)).toBeCloseTo(0.2, 5); // low but visible floor instead of near-invisible
-    expect(heatOpacity(5, 10)).toBeCloseTo(0.7168, 3); // gamma keeps mid-traffic cells clearly above the floor
-    expect(heatOpacity(3, 0)).toBeCloseTo(0.2, 5);
-    expect(heatOpacity(1.5, 10)).toBeCloseTo(0.2, 5);
+    expect(heatOpacity(0, 10)).toBeCloseTo(0.4, 5); // visible floor instead of near-invisible
+    expect(heatOpacity(5, 10)).toBeCloseTo(0.8483, 3); // log scale keeps mid-traffic cells visible
+    expect(heatOpacity(3, 0)).toBeCloseTo(0.4, 5);
+    expect(heatOpacity(1.5, 10)).toBeCloseTo(0.4, 5);
 });
 
 test('heatColor walks the amber→orange→red ramp with the same log scale', () => {
@@ -196,7 +196,7 @@ test('mountHeatmapMap merges cells into screen-sized blocks when zoomed out', as
         const [[south, west], [north, east]] = rect.bounds;
         expect(north - south).toBeCloseTo(0.032, 6); // 32 cells wide, not sub-pixel dots
         expect(east - west).toBeCloseTo(0.032, 6);
-        expect(rect.options.fillOpacity).toBeGreaterThanOrEqual(0.2);
+        expect(rect.options.fillOpacity).toBeGreaterThanOrEqual(0.4);
         expect(rect.options.fillOpacity).toBeLessThanOrEqual(1);
     }
     // Zooming back in redraws the native per-cell rectangles; zoom steps that keep the block
