@@ -9,7 +9,7 @@
   "base": "5e1c323c27f0ca6c7ae1478c0a50d35002fbee04",
   "branch": "feat/quiet-startup-sync",
   "worktree": "../too-many-watts-worktrees/quiet-startup-sync",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-05T10:59:24.078Z",
   "ownedPaths": [
     "src/platform/ui.js",
@@ -45,5 +45,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-05T11:03:59.333Z"
 }
