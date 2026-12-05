@@ -13,7 +13,7 @@
   "base": "ad5d60f5b384d909fa03f0c17924b36f67232953",
   "branch": "feat/page-consolidation",
   "worktree": "../too-many-watts-worktrees/page-consolidation",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-05T12:57:06.241Z",
   "ownedPaths": [
     ".github/skills/coach-plans/SKILL.md",
@@ -83,5 +83,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-05T17:00:14.757Z"
 }
