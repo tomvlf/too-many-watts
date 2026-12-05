@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "taskId": "parallel-ci-jest",
+  "title": "Run quality Jest suite variants concurrently in CI",
+  "routeIds": [
+    "docker-ci-release"
+  ],
+  "agent": "devops",
+  "base": "ad5d60f5b384d909fa03f0c17924b36f67232953",
+  "branch": "chore/parallel-ci-jest",
+  "worktree": "../too-many-watts-worktrees/parallel-ci-jest",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T16:41:25.358Z",
+  "ownedPaths": [
+    ".github/workflows/publish-image.yml"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "CI runs the coverage Jest gate and both date-boundary timezone Jest runs concurrently instead of serially; validate and publish jobs wait for every Jest variant."
+  ],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/html-sinks.test.js test/platform/security-headers.test.js test/platform/version-build.test.js test/views/imported-workout-xss.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

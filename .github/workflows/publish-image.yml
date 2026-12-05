@@ -98,18 +98,31 @@ jobs:
         run: npm run lint
       - name: Run Jest coverage gate
         run: npm run test:coverage
-      - name: Run Jest under date-boundary timezones
-        run: |
-          for tz in Pacific/Kiritimati America/New_York; do
-            echo "TZ=$tz"
-            TZ="$tz" npx jest --silent
-          done
       - name: Check per-file coverage ratchet
         run: npm run check:ratchet
       - name: Build Parcel assets
         run: npm run build
       - name: Check internal documentation links
         run: npm run check:links
+
+  quality-tz:
+    name: quality (${{ matrix.tz }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        tz: [Pacific/Kiritimati, America/New_York]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.3.1
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run Jest under date-boundary timezone
+        env:
+          TZ: ${{ matrix.tz }}
+        run: npx jest --silent
 
   e2e:
     name: browser-e2e
@@ -154,7 +167,7 @@ jobs:
     name: container-security
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [quality, e2e]
+    needs: [quality, quality-tz, e2e]
     permissions:
       contents: read
     steps:
@@ -270,7 +283,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push'
-    needs: [validate, actionlint, secret-scan, codeql, quality, e2e]
+    needs: [validate, actionlint, secret-scan, codeql, quality, quality-tz, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
