@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "taskId": "repo-file-cleanup",
+  "title": "Remove unused files and Athlima-era brand kits",
+  "routeIds": [
+    "dead-code-cleanup",
+    "proposal-investigation"
+  ],
+  "agent": "app-engineer",
+  "base": "ad5d60f5b384d909fa03f0c17924b36f67232953",
+  "branch": "chore/repo-file-cleanup",
+  "worktree": "../too-many-watts-worktrees/repo-file-cleanup",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T13:21:33.252Z",
+  "ownedPaths": [
+    ".playwright-mcp",
+    ".readme-preview.html",
+    "brand-kit-production",
+    "brand-kit-reference",
+    "doc/images",
+    "eslint.config.js",
+    "proposals/brand-kit-athlima-removal",
+    "proposals/repo-file-cleanup",
+    "scripts/generate-brand-kits.mjs",
+    "src/favicon-16.png",
+    "src/favicon-180.png",
+    "src/favicon-64.png",
+    "src/images/connections/powered-by-strava-logo.svg",
+    "src/images/logo/too-many-watts-sidebar.png"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Unused tracked files removed",
+    "Brand kits with Athlima-era design removed"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint eslint.config.js scripts/generate-brand-kits.mjs"
+    },
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/platform/html-sinks.test.js test/platform/security-headers.test.js test/platform/version-build.test.js test/views/imported-workout-xss.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
