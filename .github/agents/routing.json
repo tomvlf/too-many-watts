@@ -393,7 +393,7 @@
                 "src/platform/ride.js",
                 "src/watch.js",
                 "src/timer.js",
-                "src/views/watch.js",
+                "src/gps.js",
                 "src/views/data-views.js"
             ],
             "signals": [

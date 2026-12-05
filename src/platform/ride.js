@@ -4,7 +4,7 @@
  * threshold speed (running), then use actual interval position rather than elapsed ride time,
  * because riders can skip intervals or free-ride. These helpers do not control the trainer.
  */
-import { time } from './format.js';
+import { time, number } from './format.js';
 import { html } from '../html.js';
 import { formatPace, paceForIntensity } from '../coaching/running.js';
 
@@ -22,6 +22,60 @@ const powerZones = [
 export function ridePowerZone(power, ftp) {
     if(!Number.isFinite(power) || !Number.isFinite(ftp) || ftp <= 0) return null;
     return powerZones.find(zone => power / ftp < zone.max) || powerZones.at(-1);
+}
+
+/**
+ * Effort bands for run steps, keyed on threshold-speed fractions: walking and jogging sit below
+ * the recovery guide and stay muted, then the colour ramps with the pace guides. A display
+ * reference, not a physiological measurement.
+ */
+const runZones = [
+    {max: 0.72, name: 'Walk or jog', color: '#526276'},
+    {max: 0.98, name: 'Easy', color: '#328AFF'},
+    {max: 1.07, name: 'Threshold', color: '#57C057'},
+    {max: 1.15, name: 'Intervals', color: '#F8C73A'},
+    {max: Infinity, name: 'Repetitions', color: '#FF663A'},
+];
+
+/** Name the run effort band a threshold-speed fraction falls in; missing fractions have none. */
+export function runProfileZone(intensity) {
+    if(!Number.isFinite(intensity)) return null;
+    return runZones.find(zone => intensity < zone.max) || runZones.at(-1);
+}
+
+/**
+ * One status line for the cockpit top bar, per sport: GPS quality shows only while a run
+ * session is recording, and every missing state falls back to an explicit instruction.
+ */
+export function sessionStatus({run, gpsStatus, watchStatus, workoutStatus}) {
+    if(workoutStatus === 'done') return 'Workout complete - finish to save';
+    if(watchStatus === 'started') {
+        if(!run) return 'Riding';
+        if(gpsStatus === 'waiting') return 'Running · waiting for GPS';
+        if(gpsStatus === 'denied') return 'Running · location access denied';
+        if(gpsStatus === 'unavailable') return 'Running · GPS unavailable';
+        if(gpsStatus === 'weak') return 'Running · weak GPS signal';
+        return 'Running';
+    }
+    if(watchStatus === 'paused') return run ? 'Paused · run to resume' : 'Paused · pedal to resume';
+    return run ? 'Run to start' : 'Pedal to start';
+}
+
+/**
+ * Describe the next interval once for either sport: its duration plus the pace or power target
+ * the rider will face, with the cadence prescription when one exists. Pure so the cockpit only
+ * decides which sport it is riding.
+ */
+export function describeNextStep({run, nextStep, nextDuration, thresholdPace,
+    unitSystem = 'metric', ftp, toAbsolute}) {
+    if(!nextStep) return 'No next interval';
+    const target = run
+        ? nextStep.power == null ? 'No pace target'
+            : thresholdPace > 0 ? formatPace(paceForIntensity(thresholdPace, nextStep.power), unitSystem)
+            : `${Math.round(nextStep.power * 100)}% of threshold speed`
+        : nextStep.power == null ? 'No power target' : `${number(toAbsolute(nextStep.power, ftp))} W`;
+    return `Next: ${time(nextDuration)} / ${target}` +
+        (nextStep.cadence > 0 ? ` / ${number(nextStep.cadence)} rpm` : '');
 }
 
 /**
@@ -104,9 +158,10 @@ export function runProfile(timeline, unitSystem = 'metric') {
         const height = step.speed == null ? 3 : Math.max(3, step.speed / maximumSpeed * 180);
         const paceLabel = step.pace != null ? formatPace(step.pace, unitSystem)
             : step.speed != null ? `${Math.round(step.speed * 100)}% of threshold speed` : 'No pace target';
+        const zone = runProfileZone(step.speed);
         return html`<rect x="${step.start / duration * 1000}" y="${180 - height}"
             width="${step.duration / duration * 1000}" height="${height}"
-            fill="#328AFF"><title>${time(step.start)} / ${paceLabel}</title></rect>`;
+            fill="${zone?.color || '#526276'}"><title>${time(step.start)} / ${paceLabel}${zone ? ` / ${zone.name}` : ''}</title></rect>`;
     }));
     return html`<div class="ride-profile-plot">
         <svg viewBox="0 0 1000 180" preserveAspectRatio="none" aria-hidden="true">

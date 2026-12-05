@@ -1323,31 +1323,11 @@ auto-start-counter {
     grid-area: 1 / 1 / 2 / 4;
 }
 
-/* Watch */
-.watch {
-    grid-area: 1 / 4 / 2 / 7;
-    justify-self: right;
-}
-
-.watch .btn {
-    margin: 0px 2px;
-}
-
-.control--btn {
-    display: inline-block;
-    margin: 0px 1.2em;
-}
-
 .control--btn--icon {
     width: var(--size--icon--global);
     height: var(--size--icon--global);
     fill: var(--foreground-color);
     cursor: pointer;
-}
-
-#watch-pause, #watch-lap, #watch-stop, #activity-save {
-    display: none;
-
 }
 /* END Watch */
 
@@ -5011,10 +4991,6 @@ and (min-height: 850px) {
         --number-input-value-font-size: 2.4em;
     }
 
-    .watch {
-        padding: 1em;
-    }
-
     #settings-page {
         font-size: 1.2rem;
     }
@@ -5322,17 +5298,6 @@ and (orientation: landscape) {
         background-color: var(--background-color-2);
     }
 
-    .watch {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-around;
-        align-items: center;
-        align-content: center;
-        height: 100vh;
-        padding: 0;
-        background-color: var(--background-color-2);
-    }
-
     .menu--row {
         flex-direction: column;
         justify-content: space-between;
@@ -5465,16 +5430,6 @@ and (min-width: 1024px) {
     .menu {
         /* width: 50%; */
         background-color: var(--background-color-2);
-    }
-
-    .watch {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-around;
-        align-items: center;
-        align-content: center;
-        height: var(--controls-height);
-        padding: 0;
     }
 
     .menu--row {

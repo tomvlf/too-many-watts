@@ -362,7 +362,7 @@ class CoachingPanel extends HTMLElement {
                                 <button type="button" class="coach-choice" data-wizard-sport="cycling"
                                     aria-pressed="${sport === 'cycling'}"><strong>Cycling</strong><small>Indoor or outdoor riding</small></button>
                                 <button type="button" class="coach-choice" data-wizard-sport="running"
-                                    aria-pressed="${sport === 'running'}"><strong>Running</strong><small>Road, trail or treadmill</small></button>
+                                    aria-pressed="${sport === 'running'}"><strong>Running</strong><small>Road or trail</small></button>
                             </div>
                         </section>
 

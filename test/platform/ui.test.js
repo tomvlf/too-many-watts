@@ -292,7 +292,14 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(root.querySelector('#ride-power').textContent).toBe('180');
     expect(root.querySelector('#ride-target').textContent).toBe('200');
     expect(root.querySelector('#ride-target-zone')).toBeNull();
-    expect(root.querySelector('#ride-elapsed')).toBeNull();
+    // Session strip: elapsed always shows; totals without a session or source stay --.
+    expect(root.querySelector('#ride-elapsed').textContent).toBe('0:00');
+    expect(root.querySelector('#ride-distance').textContent).toBe('--');
+    expect(root.querySelector('#ride-speed').textContent).toBe('--');
+    expect(root.querySelector('#ride-kcal').textContent).toBe('--');
+    expect(root.querySelector('#ride-grade-cell').hidden).toBe(true);
+    expect(root.querySelector('[data-action="ride-back"]')).not.toBeNull();
+    expect(root.querySelector('[data-action="ride-pause"]').textContent).toBe('Pause');
     expect(root.querySelector('#ride-power-state').textContent).toBe('20 W low');
     // Prototype-21 cockpit structure: interval bar with countdown, TARGET/REMAINING row,
     // zone chip and the delta balance under the hero reading.

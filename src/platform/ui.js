@@ -22,13 +22,14 @@ import { toAppWorkout } from '../coaching/workouts.js';
 import { DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
     addDays, localDay, positive, sportForGoalType, sportOf, heartRateZonesFor,
     zoneReferenceValue, heartRateZonesAutoFor } from '../coaching/domain.js';
-import { describeRunPaces, formatPace, isRunWorkout, paceForIntensity } from '../coaching/running.js';
+import { describeRunPaces, formatPace, isRunWorkout, paceForIntensity, runEffortZone } from '../coaching/running.js';
 import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-summary.js';
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
 import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, mobileDetails,
     activityStreaks, weeklyLoadChart, pmcChart } from './format.js';
 import { html, raw, setHTML, insertHTML } from '../html.js';
 import { renderActivityStreamData, renderActivityDetailPage, loadLabels } from './activities.js';
+import { setStopDialog } from '../activity/stop-dialog.js';
 import { initInteractiveMaps } from '../views/interactive-map.js';
 import { fillHeatmap } from '../views/heatmap.js';
 import { initialSegmentFilters, fillSegments } from '../views/segments.js';
@@ -42,7 +43,8 @@ import { safeDownloadName } from '../file.js';
 import { uuid } from '../storage/uuid.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
 import { renderRunningPaceGuide } from './running-pace-guide.js';
-import { ridePowerZone, rideTimeline, ridePosition, rideProfile, runTimeline, runProfile } from './ride.js';
+import { ridePowerZone, rideTimeline, ridePosition, rideProfile, runTimeline, runProfile,
+    sessionStatus, describeNextStep } from './ride.js';
 import { mountVersions, versionMarkup } from './version.js';
 import { requestPersistentStorage, storageStatus } from '../storage/persist.js';
 import { routes, mobileTabs, moreRoutes, openOnMobile, parsePlatformRoute } from './router.js';
@@ -367,7 +369,16 @@ export async function launchPlatform(root) {
                 <div><span>Bluetooth</span><strong>${navigator.bluetooth ? 'Available' : 'Unavailable'}</strong></div>
             </div>
             ${Object.entries(devices).map(([id, name]) => deviceRow(id, name))}
-            <p class="settings-note">A connected device can stay paired without supplying every reading. Choose one source per measurement in the ride screen's device settings.</p>`;
+            <p class="settings-note">A connected device can stay paired without supplying every reading. Choose one source per measurement in the ride screen's device settings.</p>
+            ${settingsRow('Auto start', 'Start the ride automatically once you begin pedaling.',
+                html`<input type="checkbox" id="ride-auto-start" ${db.sources?.autoStart !== false ? 'checked' : ''}>`,
+                {for: 'ride-auto-start', helpId: 'ride-auto-start-help'})}
+            ${settingsRow('Auto pause', 'Pause the ride automatically after five seconds without pedaling. Test workouts always pause manually.',
+                html`<input type="checkbox" id="ride-auto-pause" ${db.sources?.autoPause !== false ? 'checked' : ''}>`,
+                {for: 'ride-auto-pause', helpId: 'ride-auto-pause-help'})}
+            ${settingsRow('Voice cues', 'Speak each new workout target and every GPS kilometre split during runs. Off by default; uses the beep volume.',
+                html`<input type="checkbox" id="ride-voice-cues" ${db.sources?.voiceCues === true ? 'checked' : ''}>`,
+                {for: 'ride-voice-cues', helpId: 'ride-voice-cues-help'})}`;
     };
     /**
      * Choose the latest available plan-change or state explanation; without one, show setup
@@ -777,7 +788,7 @@ export async function launchPlatform(root) {
         return html`<article class="workout-detail">
             <header class="workout-detail--hero">
                 <div class="workout-detail--hero-copy">
-                    <p class="eyebrow">${workout.meta.category || 'Workout'} · ${run ? 'Run · treadmill' : 'Indoor cycling'}</p>
+                    <p class="eyebrow">${workout.meta.category || 'Workout'} · ${run ? 'Run · outdoors' : 'Indoor cycling'}</p>
                     <h2>${workout.meta.name}</h2>
                     <p class="workout-detail--status">${status}</p>
                 </div>
@@ -927,9 +938,9 @@ export async function launchPlatform(root) {
         const paceUnit = profile?.unitSystem === 'imperial' ? '/mi' : '/km';
         timeline = run ? runTimeline(db.workout, profile?.thresholdPace) : rideTimeline(db.workout, db.ftp, targetPower);
         const workoutName = db.workout?.meta?.name || 'Free ride';
-        return html`<section class="ride-panel" aria-label="Ride cockpit">
+        return html`<section class="ride-panel" aria-label="${run ? 'Run' : 'Ride'} cockpit">
             <header class="ride-topbar">
-                <a class="ride-exit" href="#/dashboard" aria-label="Leave the ride screen. The session keeps running.">
+                <a class="ride-exit" href="#/dashboard" aria-label="Leave the ${run ? 'run' : 'ride'} screen. The session keeps running.">
                     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>
                     <span>App</span></a>
@@ -957,17 +968,31 @@ export async function launchPlatform(root) {
                         <div class="ride-cell-value"><b id="ride-remaining">--</b></div>
                     </div>
                 </div>
+                <div class="ride-session" aria-label="Session totals">
+                    <div class="ride-target-cell"><span class="ride-cell-label">Elapsed</span>
+                        <div class="ride-cell-value"><b id="ride-elapsed">--</b></div></div>
+                    <div class="ride-target-cell"><span class="ride-cell-label">Distance</span>
+                        <div class="ride-cell-value"><b id="ride-distance">--</b><small id="ride-distance-unit">km</small></div></div>
+                    <div class="ride-target-cell"><span class="ride-cell-label">Speed</span>
+                        <div class="ride-cell-value"><b id="ride-speed">--</b><small id="ride-speed-unit">km/h</small></div></div>
+                    <div class="ride-target-cell"><span class="ride-cell-label">Energy</span>
+                        <div class="ride-cell-value"><b id="ride-kcal">--</b><small>kcal</small></div></div>
+                    <div class="ride-target-cell" id="ride-grade-cell" hidden><span class="ride-cell-label">Grade</span>
+                        <div class="ride-cell-value"><b id="ride-grade">--</b><small>%</small></div></div>
+                    <div class="ride-target-cell" id="ride-split-cell" hidden><span class="ride-cell-label">Last split</span>
+                        <div class="ride-cell-value"><b id="ride-split">--</b><small id="ride-split-unit">/km</small></div></div>
+                </div>
                 <div class="ride-center">
                     <span id="ride-zone-chip" class="ride-zone-chip" hidden></span>
                     <div class="ride-metric primary"><span class="ride-metric-label">${run ? 'Live pace' : 'Live power'}</span>
                         <div class="ride-live-value"><strong id="ride-power">--</strong><small>${run ? paceUnit : 'W'}</small></div>
                         <span id="ride-power-state" class="ride-power-state" role="status">${run ? 'Waiting for speed' : 'Waiting for power'}</span>
-                        <div id="ride-delta-wrap" class="ride-delta" ${run ? 'hidden' : ''}>
+                        <div id="ride-delta-wrap" class="ride-delta">
                             <strong id="ride-delta">--</strong>
                             <div class="ride-delta-balance">
                                 <div class="ride-delta-zero"></div>
                                 <div id="ride-delta-bar" class="ride-delta-bar"></div>
-                                <div class="ride-delta-scale"><span>−30 W under</span><span>on target</span><span>+30 W over</span></div>
+                                <div class="ride-delta-scale"><span id="ride-delta-under">−30 W under</span><span>on target</span><span id="ride-delta-over">+30 W over</span></div>
                             </div>
                         </div></div>
                 </div>
@@ -994,15 +1019,30 @@ export async function launchPlatform(root) {
                         <option value="resistance">Resistance</option><option value="sim">Slope</option></select></label>
                         <button class="secondary" data-action="target-down" aria-label="Decrease current target">-</button>
                         <span id="ride-adjust-value"></span><button class="secondary" data-action="target-up" aria-label="Increase current target">+</button></div>
+                    <div class="ride-adjust" ${run ? 'hidden' : ''}><label>Workout intensity<button class="secondary" data-action="bias-down"
+                        aria-label="Lower workout intensity by 5%">−</button>
+                        <span id="ride-bias">100%</span><button class="secondary" data-action="bias-up"
+                        aria-label="Raise workout intensity by 5%">+</button></label>
+                        <small>Scales every target, this ride only</small></div>
                     <p class="muted" id="ride-recovery">${run
-                        ? 'Follow the pace target on your treadmill; the workout advances on time. Connect a speed sensor and run to start. Pauses after 5 seconds without movement.'
+                        ? 'Run outdoors with your phone. Allow location access, then run to start; GPS tracks pace and distance. Pauses after 5 seconds without movement.'
                         : db.elapsed ? 'Ride recovered on this device. Reconnect sensors and pedal to resume.' : 'Connect a trainer and sensors, then pedal to start. Pauses after 5 seconds without pedaling.'}</p>
                 </div>
                 ${db.workout?.intervals?.length ? '' : html`<p class="ride-library-link">${link('library', 'Choose a workout')}</p>`}
             </div>
-            <div class="ride-actions" role="group" aria-label="Ride controls">
+            <div class="ride-actions" role="group" aria-label="${run ? 'Run' : 'Ride'} controls">
+                <button class="secondary" data-action="ride-back">Back</button>
+                <button class="secondary" data-action="ride-pause">Pause</button>
                 <button class="secondary" data-action="ride-skip">Skip</button>
                 <button data-action="ride-finish">Finish</button></div>
+            <dialog id="stop-dialog" class="dialog stop-dialog" aria-labelledby="stop-dialog-title">
+                <h3 id="stop-dialog-title">Stop the ride?</h3>
+                <p id="stop-dialog-message"></p>
+                <div class="settings-foot">
+                    <button type="button" class="secondary" data-action="stop-cancel">Cancel</button>
+                    <button type="button" class="settings-save" data-action="stop-confirm">Confirm</button>
+                </div>
+            </dialog>
         </section>`;
     }
     /**
@@ -1483,6 +1523,8 @@ export async function launchPlatform(root) {
 
     let libraryFilters = initialLibraryFilters();
     let libraryPage = 0;
+    // Pending resolver of an open stop dialog; the ride engine awaits its decision.
+    let stopDialogResolver = null;
     let dailyGoalEditor = false;
     let dailyGoalPreview = null;
     // Sport whose heart-rate zones the settings dialog is editing; null means the profile sport.
@@ -1494,12 +1536,13 @@ export async function launchPlatform(root) {
     const rideBanner = () => {
         if(!db || db.watchStatus === 'stopped' || !db.elapsed) return html``;
         const running = db.watchStatus === 'started';
+        const run = isRunWorkout(db.workout);
         const name = db.workout?.meta?.name || 'Free ride';
-        return html`<a class="ride-banner" href="#/player" aria-label="Return to the active ride: ${name}">
+        return html`<a class="ride-banner" href="#/player" aria-label="Return to the active ${run ? 'run' : 'ride'}: ${name}">
             <span class="ride-banner--pulse" aria-hidden="true"></span>
-            <span class="ride-banner--text"><strong>${running ? 'Ride in progress' : 'Ride paused'}</strong>
+            <span class="ride-banner--text"><strong>${running ? `${run ? 'Run' : 'Ride'} in progress` : `${run ? 'Run' : 'Ride'} paused`}</strong>
                 <span>${name} · ${time(db.elapsed)}</span></span>
-            <span class="ride-banner--action">Back to ride</span></a>`;
+            <span class="ride-banner--action">Back to ${run ? 'run' : 'ride'}</span></a>`;
     };
     // Update the active-ride banner in its own slot so ticks never re-render the current page.
     const updateRideBanner = () => {
@@ -1515,9 +1558,11 @@ export async function launchPlatform(root) {
             return;
         }
         const running = db.watchStatus === 'started';
+        const run = isRunWorkout(db.workout);
         const name = db.workout?.meta?.name || 'Free ride';
-        banner.setAttribute('aria-label', `Return to the active ride: ${name}`);
-        banner.querySelector('.ride-banner--text strong').textContent = running ? 'Ride in progress' : 'Ride paused';
+        banner.setAttribute('aria-label', `Return to the active ${run ? 'run' : 'ride'}: ${name}`);
+        banner.querySelector('.ride-banner--text strong').textContent =
+            running ? `${run ? 'Run' : 'Ride'} in progress` : `${run ? 'Run' : 'Ride'} paused`;
         banner.querySelector('.ride-banner--text span').textContent = `${name} · ${time(db.elapsed)}`;
     };
     let stormCanvas = null;
@@ -1677,7 +1722,10 @@ export async function launchPlatform(root) {
         if(!rideDom) {
             const valueKeys = ['power', 'target', 'target-pct', 'power-state', 'countdown', 'cadence',
                 'cadence-label', 'cadence-target', 'cadence-unit', 'hr', 'interval', 'next',
-                'remaining', 'position-label', 'status', 'adjust-value', 'delta'];
+                'remaining', 'position-label', 'status', 'adjust-value', 'delta',
+                'delta-under', 'delta-over',
+                'elapsed', 'distance', 'distance-unit', 'speed', 'speed-unit', 'kcal', 'grade',
+                'split', 'split-unit', 'bias'];
             rideDom = {
                 values: Object.fromEntries(valueKeys.map(key => [key, root.querySelector(`#ride-${key}`)])),
                 powerMetric: root.querySelector('.ride-metric.primary'),
@@ -1694,7 +1742,11 @@ export async function launchPlatform(root) {
                 profile: root.querySelector('#ride-profile'),
                 mode: root.querySelector('#ride-mode'),
                 skip: root.querySelector('[data-action="ride-skip"]'),
+                back: root.querySelector('[data-action="ride-back"]'),
+                pause: root.querySelector('[data-action="ride-pause"]'),
                 finish: root.querySelector('[data-action="ride-finish"]'),
+                gradeCell: root.querySelector('#ride-grade-cell'),
+                splitCell: root.querySelector('#ride-split-cell'),
                 unsaved: root.querySelector('#ride-unsaved'),
             };
         }
@@ -1732,6 +1784,16 @@ export async function launchPlatform(root) {
         const paceUnit = unitSystem === 'imperial' ? 'mi' : 'km';
         const paceState = paceDelta == null ? 'Waiting for speed' : Math.abs(paceDelta) <= paceTolerance
             ? 'On target' : paceDelta > 0 ? `${paceDelta} s/${paceUnit} slow` : `${-paceDelta} s/${paceUnit} fast`;
+        // Session totals: db.speed is metres per second and db.distance metres; the conversion
+        // factors mirror models.speed's mpsToKmh/mpsToMph. Values stay unavailable, never zero,
+        // when their source is missing.
+        const imperial = unitSystem === 'imperial';
+        const sessionActive = db.elapsed > 0 || db.watchStatus !== 'stopped' || db.workoutStatus !== 'stopped';
+        const speedMps = db.sources?.virtualState === 'speed' ? db.speed : db.speedVirtual;
+        const distanceAvailable = db.distance > 0 || (run ? connected('speed') : sessionActive);
+        const speedAvailable = run ? connected('speed') : sessionActive;
+        const energyAvailable = !run && connected('power');
+        const gradeShown = db.mode === 'sim' && Number.isFinite(db.slopeTarget);
         const values = {
             power: run ? (livePace == null ? '--' : formatPace(livePace, unitSystem))
                 : livePower == null ? '--' : number(livePower),
@@ -1743,7 +1805,11 @@ export async function launchPlatform(root) {
             'target-pct': run
                 ? !finished && step?.power != null ? `${Math.round(step.power * 100)}%` : '--'
                 : targetWatts != null && db.ftp > 0 ? `${Math.round(targetWatts / db.ftp * 100)}%` : '--',
-            delta: !run && delta != null ? `${delta >= 0 ? '+' : ''}${delta}` : '--',
+            delta: run
+                ? paceDelta == null ? '--' : `${paceDelta >= 0 ? '+' : ''}${paceDelta}`
+                : delta == null ? '--' : `${delta >= 0 ? '+' : ''}${delta}`,
+            'delta-under': run ? '15 s/km slow' : '−30 W under',
+            'delta-over': run ? '15 s/km fast' : '+30 W over',
             'power-state': run ? paceState : powerState,
             countdown: time(finished ? 0 : running || !timeline ? db.lapTime : timeline.intervals[db.intervalIndex]?.duration),
             cadence: connected('cadence') ? number(db.cadence) : '--',
@@ -1752,46 +1818,67 @@ export async function launchPlatform(root) {
             'cadence-unit': cadenceTarget == null ? '' : 'rpm',
             hr: connected('heartRate') && db.heartRate > 0 ? number(db.heartRate) : '--',
             interval: intervals.length ? `Interval ${Math.min(intervals.length, db.intervalIndex + 1)} / ${intervals.length}` : 'Free ride',
-            next: !finished && nextStep ? `Next: ${time(next.duration)} / ${run
-                ? nextStep.power == null ? 'No pace target'
-                    : thresholdPace > 0 ? formatPace(paceForIntensity(thresholdPace, nextStep.power), unitSystem)
-                    : `${Math.round(nextStep.power * 100)}% of threshold speed`
-                : nextStep.power == null ? 'No power target' : `${number(targetPower(nextStep.power, db.ftp))} W`}${nextStep.cadence > 0 ? ` / ${number(nextStep.cadence)} rpm` : ''}` : 'No next interval',
+            next: !finished && nextStep ? describeNextStep({run, nextStep, nextDuration: next.duration,
+                thresholdPace, unitSystem, ftp: db.ftp, toAbsolute: targetPower}) : 'No next interval',
             remaining: duration ? time(remaining) : '--',
             'position-label': duration ? `${time(position)} / ${time(duration)}` : 'Free ride',
-            status: db.workoutStatus === 'done' ? 'Workout complete - finish to save'
-                : db.watchStatus === 'started' ? run ? 'Running' : 'Riding'
-                    : db.watchStatus === 'paused' ? run ? 'Paused · run to resume' : 'Paused · pedal to resume'
-                        : run ? 'Run to start' : 'Pedal to start',
+            status: sessionStatus({run, gpsStatus: db.gpsStatus, watchStatus: db.watchStatus,
+                workoutStatus: db.workoutStatus}),
             'adjust-value': run ? '' : db.mode === 'erg' ? `${number(db.powerTarget)} W` : db.mode === 'resistance'
                 ? `${number(db.resistanceTarget)}% resistance` : `${number(db.slopeTarget, 1)}% slope`,
+            elapsed: Number.isFinite(db.elapsed) ? time(db.elapsed) : '--',
+            distance: distanceAvailable && Number.isFinite(db.distance)
+                ? number(imperial ? db.distance / 1609.344 : db.distance / 1000, imperial ? 2 : 1) : '--',
+            'distance-unit': imperial ? 'mi' : 'km',
+            speed: speedAvailable && Number.isFinite(speedMps)
+                ? number(imperial ? speedMps * 2.23693629 : speedMps * 3.6, 1) : '--',
+            'speed-unit': imperial ? 'mph' : 'km/h',
+            kcal: energyAvailable && Number.isFinite(db.kcal) ? number(db.kcal) : '--',
+            grade: gradeShown ? number(db.slopeTarget, 1) : '--',
+            split: run && Number.isFinite(db.lastSplitSeconds) && db.lastSplitSeconds > 0
+                ? formatPace(db.lastSplitSeconds, unitSystem) : '--',
+            'split-unit': imperial ? '/mi' : '/km',
+            bias: `${100 + (Number.isFinite(db.workoutBias) ? db.workoutBias : 0)}%`,
         };
         Object.entries(values).forEach(([key, value]) => {
             const element = rideDom.values[key];
             const next = String(value);
             if(element && element.textContent !== next) element.textContent = next;
         });
+        if(rideDom.gradeCell) rideDom.gradeCell.hidden = !gradeShown;
+        if(rideDom.splitCell) {
+            rideDom.splitCell.hidden = !(run && Number.isFinite(db.lastSplitSeconds) && db.lastSplitSeconds > 0);
+        }
         const powerMetric = rideDom.powerMetric;
-        const targetState = delta == null ? 'waiting' : Math.abs(delta) <= tolerance
-            ? 'on-target' : delta < 0 ? 'low' : 'high';
+        const targetState = run
+            ? paceDelta == null ? 'waiting' : Math.abs(paceDelta) <= paceTolerance ? 'on-target'
+                : paceDelta > 0 ? 'low' : 'high'
+            : delta == null ? 'waiting' : Math.abs(delta) <= tolerance
+                ? 'on-target' : delta < 0 ? 'low' : 'high';
         if(powerMetric.dataset.targetState !== targetState) powerMetric.dataset.targetState = targetState;
         // Delta balance (proposal 14 idiom): the signed delta becomes a bar growing left
-        // (under) or right (over) from the centre target line, clamped at ±30 W.
+        // (under) or right (over) from the centre target line, clamped at ±30 W for power or
+        // ±15 s/km for pace. A faster pace is a negative pace delta, so it grows right.
         const deltaWrap = rideDom.deltaWrap;
         if(deltaWrap) {
-            deltaWrap.hidden = run;
             const bar = rideDom.deltaBar;
-            if(bar && !run) {
-                const d = delta == null ? 0 : Math.max(-30, Math.min(30, delta));
-                const w = Math.abs(d) / 30 * 50; // percent of half-width
+            const signed = run ? paceDelta : delta;
+            const limit = run ? 15 : 30;
+            if(bar) {
+                const d = signed == null ? 0 : Math.max(-limit, Math.min(limit, signed));
+                const w = Math.abs(d) / limit * 50; // percent of half-width
                 bar.style.width = `${w}%`;
-                bar.style.left = d >= 0 ? '50%' : `${50 - w}%`;
-                deltaWrap.dataset.dir = delta == null ? '' : d >= 0 ? 'over' : 'under';
+                const over = run ? d <= 0 : d >= 0;
+                bar.style.left = over ? '50%' : `${50 - w}%`;
+                deltaWrap.dataset.dir = signed == null ? '' : over ? 'over' : 'under';
             }
         }
         const zoneChip = rideDom.zoneChip;
         if(zoneChip) {
-            const chipText = targetZone?.name || '';
+            // Runs name the prescribed pace-guide zone; walking steps have no zone chip.
+            const chipText = run
+                ? (finished ? '' : runEffortZone(step?.power, thresholdPace)?.name || '')
+                : targetZone?.name || '';
             if(zoneChip.textContent !== chipText) zoneChip.textContent = chipText;
             zoneChip.hidden = !chipText;
         }
@@ -1832,10 +1919,18 @@ export async function launchPlatform(root) {
         const mode = rideDom.mode;
         if(mode && document.activeElement !== mode) mode.value = db.mode;
         rideDom.skip.disabled = db.watchStatus !== 'started' || !intervals.length;
+        // A free run marks splits, a workout skips intervals; the label follows the sport.
+        const skipLabel = run && !intervals.length ? 'Split' : 'Skip';
+        if(rideDom.skip.textContent !== skipLabel) rideDom.skip.textContent = skipLabel;
+        // Manual pause doubles as resume while the watch is paused, including auto-pause.
+        rideDom.pause.disabled = db.watchStatus === 'stopped';
+        const pauseLabel = db.watchStatus === 'paused' ? 'Resume' : 'Pause';
+        if(rideDom.pause.textContent !== pauseLabel) rideDom.pause.textContent = pauseLabel;
+        // Back replays the previous interval; there is nothing to replay before the first one.
+        rideDom.back.disabled = !intervals.length || db.workoutStatus !== 'started' || db.intervalIndex <= 0;
         // A session counts as active once the clock ran or a workout is playing, so an
         // accidentally started workout can be finished and discarded even at zero elapsed.
-        const rideActive = db.elapsed > 0 || db.watchStatus !== 'stopped' || db.workoutStatus !== 'stopped';
-        rideDom.finish.disabled = !rideActive || savingRide;
+        rideDom.finish.disabled = !sessionActive || savingRide;
         rideDom.unsaved.hidden = !engineModels.activity?.pendingRecording;
     }
 
@@ -1911,6 +2006,17 @@ export async function launchPlatform(root) {
             'workout-category': 'category', 'workout-type': 'type', 'workout-sport': 'sport',
             'workout-duration': 'duration', 'workout-sort': 'sort',
         }[event.target.id];
+        if(event.target.id === 'ride-auto-start' || event.target.id === 'ride-auto-pause'
+            || event.target.id === 'ride-voice-cues') {
+            const key = event.target.id === 'ride-auto-start' ? 'autoStart'
+                : event.target.id === 'ride-auto-pause' ? 'autoPause' : 'voiceCues';
+            const enabled = event.target.checked;
+            xf.dispatch(MODEL_EVENTS.sources, {[key]: enabled});
+            report(key === 'voiceCues'
+                ? (enabled ? 'Voice cues are on.' : 'Voice cues are off.')
+                : `Auto ${key === 'autoStart' ? 'start' : 'pause'} is ${enabled ? 'on.' : 'off.'}`);
+            return;
+        }
         if(libraryField) {
             libraryFilters[libraryField] = event.target.value;
             libraryPage = 0;
@@ -2648,6 +2754,23 @@ export async function launchPlatform(root) {
                     'application/octet-stream');
             } else if(action === 'recover-save') xf.dispatch(UI_EVENTS.activityRetrySave);
             else if(action === 'ride-skip') xf.dispatch(UI_EVENTS.watchLap);
+            else if(action === 'ride-back') xf.dispatch(UI_EVENTS.watchBack);
+            else if(action === 'stop-confirm' || action === 'stop-cancel') {
+                const dialog = root.querySelector('#stop-dialog');
+                if(dialog) {
+                    if(typeof dialog.close === 'function') dialog.close();
+                    else dialog.removeAttribute('open');
+                }
+                if(stopDialogResolver) {
+                    const resolve = stopDialogResolver;
+                    stopDialogResolver = null;
+                    resolve(action === 'stop-confirm');
+                }
+            }
+            else if(action === 'ride-pause') {
+                if(db.watchStatus === 'paused') xf.dispatch(UI_EVENTS.watchResume);
+                else if(db.watchStatus === 'started') xf.dispatch(UI_EVENTS.watchPause);
+            }
             else if(action === 'ride-finish') {
                 if(db.watchStatus === 'started') xf.dispatch(UI_EVENTS.watchPause);
                 xf.dispatch(WATCH_EVENTS.stop);
@@ -2655,6 +2778,16 @@ export async function launchPlatform(root) {
                 if(isRunWorkout(db.workout)) return;
                 const target = db.mode === 'erg' ? 'power' : db.mode === 'resistance' ? 'resistance' : 'slope';
                 xf.dispatch(`ui:${target}-target-${action === 'target-up' ? 'inc' : 'dec'}`);
+            } else if(action === 'bias-up' || action === 'bias-down') {
+                if(isRunWorkout(db.workout)) return;
+                const current = Number.isFinite(db.workoutBias) ? db.workoutBias : 0;
+                const next = Math.max(-20, Math.min(20, current + (action === 'bias-up' ? 5 : -5)));
+                if(next === current) return;
+                db.workoutBias = next;
+                // Re-announce the current step so the trainer target follows the new bias.
+                if(db.workout?.intervals?.length && db.workoutStatus === 'started') {
+                    xf.dispatch(WATCH_EVENTS.stepIndex, db.stepIndex);
+                }
             } else if(action === 'test-connection') {
                 await intervals.athlete();
                 report('Intervals.icu connection is working.');
@@ -2792,7 +2925,21 @@ export async function launchPlatform(root) {
     xf.sub(ACTION_EVENTS.planned, () => { if(ready && route === 'dashboard') render(); });
     xf.sub(DB_EVENTS.field('workouts'), () => { if(ready && route === 'library') render(); });
     for(const key of ['elapsed', 'lapTime', 'power1s', 'powerTarget', 'cadence', 'cadenceTarget', 'heartRate', 'watchStatus', 'speed',
-        'workoutStatus', 'intervalIndex', 'stepIndex', 'workoutTextEvent', 'mode', 'resistanceTarget', 'slopeTarget', 'sources']) xf.sub(`db:${key}`, updateRide);
+        'workoutStatus', 'intervalIndex', 'stepIndex', 'workoutTextEvent', 'mode', 'resistanceTarget', 'slopeTarget', 'sources', 'workoutBias', 'gpsStatus']) xf.sub(`db:${key}`, updateRide);
+    // The ride engine's stop questions render in the cockpit's own dialog, not a confirm box.
+    // Closing the dialog (Esc or Cancel) answers no; only the Confirm button answers yes.
+    setStopDialog(message => new Promise(resolve => {
+        const dialog = root.querySelector('#stop-dialog');
+        if(!dialog || route !== 'player') { resolve(confirm(message)); return; }
+        stopDialogResolver = resolve;
+        dialog.querySelector('#stop-dialog-message').textContent = message;
+        if(typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+        dialog.querySelector('[data-action="stop-confirm"]')?.focus();
+        dialog.addEventListener('close', () => {
+            if(stopDialogResolver === resolve) { stopDialogResolver = null; resolve(false); }
+        }, {once: true});
+    }));
     for(const key of ['elapsed', 'watchStatus', 'workout']) xf.sub(`db:${key}`, updateRideBanner);
     for(const key of ['workout', 'ftp']) xf.sub(`db:${key}`, () => { if(ready && route === 'player') render(); });
     /**

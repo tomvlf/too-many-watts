@@ -21,6 +21,12 @@ export const DB_EVENTS = Object.freeze({
     field: field => `db:${field}`,
 });
 
+export const GPS_EVENTS = Object.freeze({
+    fix: 'gps:fix',
+    split: 'gps:split',
+    status: 'gps:status',
+});
+
 export const COACH_EVENTS = Object.freeze({
     changed: 'coaching:changed',
     error: 'coaching:error',

@@ -1,6 +1,6 @@
 /*
  * Loads the screen components and keyboard shortcuts used by the app.
- * Importing these files registers custom HTML tags, such as <watch-control>,
+ * Importing these files registers custom HTML tags, such as <training-calendar>,
  * so the browser knows which JavaScript class should manage each screen part.
  *
  * Shared pattern: constructor prepares a component; connectedCallback runs when
@@ -24,7 +24,6 @@ import './microcycle-review.js';
 import './activity-list.js';
 import './workout-graph.js';
 import './moxy-graph.js';
-import './watch.js';
 import './ant-device-scan.js';
 import './keyboard.js';
 

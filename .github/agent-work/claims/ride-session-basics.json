@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "taskId": "ride-session-basics",
+  "title": "Ride cockpit session basics",
+  "routeIds": [
+    "ride-cockpit"
+  ],
+  "agent": "app-engineer",
+  "base": "ad5d60f5b384d909fa03f0c17924b36f67232953",
+  "branch": "feat/ride-session-basics",
+  "worktree": "../too-many-watts-worktrees/ride-session-basics",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T13:30:00.000Z",
+  "ownedPaths": [
+    "proposals/live-session-improvements",
+    "src/activity/stop-dialog.js",
+    "src/activity/pedal.js",
+    "src/activity/stop.js",
+    "src/coaching/running.js",
+    "src/countdown.js",
+    "src/db.js",
+    "src/gps.js",
+    "src/index.js",
+    "src/models/models.js",
+    "src/state/events.js",
+    "src/views/coaching-panel.js",
+    "src/platform/ui.js",
+    "src/platform/ride.js",
+    "src/watch.js",
+    "src/countdown.js",
+    "src/sound.js",
+    "src/views/views.js",
+    "src/views/watch.js",
+    "src/index.html",
+    "src/css/base.css",
+    "src/css/cyberpunk.css",
+    "src/css/platform.css",
+    ".github/agents/routing.json",
+    ".github/skills/ride-cockpit/SKILL.md",
+    ".github/agent-work/claims",
+    "AGENTS.md",
+    "doc/module-map.md",
+    "doc/repository-ai-audit.md",
+    "test/gps",
+    "test/fit/fit.test.js",
+    "test/platform/ride-cockpit.test.js",
+    "test/platform/ride.test.js",
+    "test/e2e/visual-matrix.spec.js-snapshots",
+    "test/platform/run-trainer-ui.test.js",
+    "test/platform/ui.test.js",
+    "test/views/watch.test.js",
+    "test/watch/beeps.test.js",
+    "test/watch/run-mode.test.js",
+    "test/watch/stop.test.js",
+    "test/watch/voice.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Cockpit shows elapsed time, distance, speed and energy during every session, including free rides",
+    "Manual Pause/Resume and Back controls work from the cockpit on touch devices",
+    "Legacy watch-control element and hidden markup are retired with no dangling references",
+    "Interval changes are announced with 3-2-1 countdown beeps and a distinct end tone",
+    "Auto start/pause have a Settings surface with unchanged defaults"
+  ],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/ride-cockpit.test.js test/platform/ride.test.js test/watch/beeps.test.js test/platform/run-trainer-ui.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: test/e2e/visual-matrix.spec.js",
+      "command": "npm run test:e2e -- test/e2e/visual-matrix.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

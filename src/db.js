@@ -36,6 +36,9 @@ let db = {
     skinTemperature: 0,
     position_lat: 0,
     position_long: 0,
+    gpsStatus: 'off',
+    gpsAccuracy: null,
+    lastSplitSeconds: 0,
 
     speedVirtual: models.virtualState.speed,
     altitude: models.virtualState.altitude,
@@ -600,7 +603,7 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
     models.heartRateLap.restore(db);
     models.heartRateAvg.restore(db);
 
-    const sound = Sound({volume: db.volume});
+    const sound = Sound({volume: db.volume, voiceCues: db.sources?.voiceCues === true});
     sound.start();
 
     xf.dispatch(APP_EVENTS.ready);

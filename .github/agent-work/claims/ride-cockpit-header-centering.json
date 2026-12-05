@@ -9,8 +9,10 @@
   "base": "117197485a1ec5723be7c609150a1ef33f2468da",
   "branch": "fix/ride-cockpit-header-centering",
   "worktree": "../too-many-watts-worktrees/ride-cockpit-header-centering",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-05T11:58:00.112Z",
+  "completedAt": "2026-12-05T13:18:00.000Z",
+  "retirementNote": "Retired with user approval: the three-equal-track topbar grid is present on master (src/css/cyberpunk.css, .ride-topbar rule); the claim's worktree no longer exists.",
   "ownedPaths": [
     "proposals/ride-cockpit-header-centering",
     "src/css/cyberpunk.css"

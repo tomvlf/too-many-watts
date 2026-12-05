@@ -324,6 +324,11 @@ body.mobile-app[data-route="heatmap"] #platform .heatmap-map { min-height: 300px
 .ride-cell-value { font-variant-numeric: tabular-nums; letter-spacing: -.04em; line-height: 1.05; color: var(--platform-text); font-size: clamp(34px, 5vw, 54px); font-weight: 800; }
 .ride-cell-value small { margin-left: 4px; font-size: 16px; font-weight: 500; color: var(--platform-muted); }
 .ride-target-cell--right { text-align: right; }
+/* Session totals: same cell language as the target row, one size smaller. */
+.ride-session { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 4px 0 0; }
+.ride-session .ride-cell-value { font-size: clamp(20px, 2.6vw, 28px); }
+.ride-session .ride-cell-value small { font-size: 12px; }
+.ride-session[hidden] { display: none; }
 /* Centre hero: zone chip, huge live reading, delta balance. */
 .ride-center { display: grid; justify-items: center; gap: 8px; padding: 18px 0; text-align: center; }
 .ride-zone-chip { padding: 3px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--platform-accent) 45%, transparent); background: color-mix(in srgb, var(--platform-accent) 12%, transparent); color: var(--platform-accent); font-size: 12px; font-weight: 700; letter-spacing: .06em; }
@@ -728,6 +733,7 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app .ride-interval-count { font-size: clamp(26px, 8vw, 40px); }
 .mobile-app .ride-next-strip { font-size: 12px; }
 .mobile-app .ride-cell-value { font-size: clamp(30px, 9vw, 42px); }
+.mobile-app .ride-session .ride-cell-value { font-size: clamp(18px, 5.5vw, 24px); }
 .mobile-app .ride-center { padding: 12px 0; gap: 6px; }
 .mobile-app .ride-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 0; }
 .mobile-app .ride-metric { padding: 12px 6px; }

@@ -10,8 +10,10 @@
   "base": "5e1c323c27f0ca6c7ae1478c0a50d35002fbee04",
   "branch": "chore/agent-gate-overhead",
   "worktree": "../too-many-watts-worktrees/agent-gate-overhead",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-05T11:16:28.136Z",
+  "completedAt": "2026-12-05T13:18:00.000Z",
+  "retirementNote": "Retired with user approval: the gate work (stage-cached scripts/gate.mjs, check:affected, tiered policy) is already described by current AGENTS.md and package.json on master; the claim's worktree no longer exists.",
   "ownedPaths": [
     ".github/instructions/too-many-watts-standards.instructions.md",
     ".github/instructions/too-many-watts-testing.instructions.md",

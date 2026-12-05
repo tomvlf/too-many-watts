@@ -1953,9 +1953,14 @@ body.platform-app[data-route="player"] #ride-unsaved h3 { color: var(--ride-dang
     }
     body.mobile-app[data-route="player"] .ride-profile-plot { height: clamp(28px, 9dvh, 92px); }
     body.mobile-app[data-route="player"] .ride-profile { padding: 18px 0 20px; }
-    body.mobile-app[data-route="player"] .ride-live-value strong { font-size: clamp(56px, 17vw, 88px); }
+    body.mobile-app[data-route="player"] .ride-live-value strong { font-size: clamp(48px, 15vw, 72px); }
     body.mobile-app[data-route="player"] .ride-interval-count { font-size: clamp(26px, 8vw, 40px); }
-    body.mobile-app[data-route="player"] .ride-cell-value { font-size: clamp(30px, 9vw, 42px); }
+    body.mobile-app[data-route="player"] .ride-cell-value { font-size: clamp(28px, 8.5vw, 38px); }
+    /* The session strip sits one size below the target row so the cockpit fits small phones. */
+    body.mobile-app[data-route="player"] .ride-session .ride-cell-value { font-size: clamp(16px, 5vw, 22px); }
+    body.mobile-app[data-route="player"] .ride-session .ride-cell-value small { font-size: 11px; }
+    body.mobile-app[data-route="player"] .ride-zone-chip { padding: 2px 10px; font-size: 11px; }
+    body.mobile-app[data-route="player"] .ride-delta-scale { font-size: 10px; }
     body.mobile-app[data-route="player"] #ride-cadence-prescription strong { font-size: clamp(26px, 7vw, 36px); }
     body.mobile-app[data-route="player"] .ride-zone-stat strong { font-size: 13px; }
     body.mobile-app[data-route="player"] .ride-actions {

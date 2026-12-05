@@ -11,6 +11,7 @@ import './ble/devices.js';
 import './ble/obc/controls.js';
 import './ant/ant.js';
 import './watch.js';
+import './gps.js';
 import './course.js';
 import './lock.js';
 import { APP_EVENTS } from './state/events.js';

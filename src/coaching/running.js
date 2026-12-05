@@ -51,6 +51,20 @@ export function runningPaceGuide(thresholdPace) {
     }));
 }
 
+/**
+ * Name the pace-guide zone a threshold-speed fraction prescribes: the highest guide whose
+ * intensity the fraction reaches. Fractions below the easiest guide (walking) and missing
+ * references have no zone; this is a display reference, not a physiological measurement.
+ */
+export function runEffortZone(intensity, thresholdPace) {
+    if(!(thresholdPace > 0) || !Number.isFinite(intensity)) return null;
+    let match = null;
+    for(const zone of runningPaceGuide(thresholdPace)) {
+        if(intensity + 1e-9 >= zone.intensity) match = zone;
+    }
+    return match;
+}
+
 const QUALITY = Object.freeze({
     threshold: {on: [300, 300, 480, 480, 600], reps: [3, 4, 3, 4, 3], rest: on => Math.max(60, Math.round(on / 5)),
         share: 'runThresholdWeeklyShare'},

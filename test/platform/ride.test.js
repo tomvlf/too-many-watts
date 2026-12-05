@@ -3,7 +3,8 @@
  * while interval/countdown state determines position through pauses and skips. Free rides and
  * distance-only courses must not gain an invented timed power chart.
  */
-import { ridePowerZone, rideTimeline, ridePosition, rideProfile, runTimeline, runProfile } from '../../src/platform/ride.js';
+import { ridePowerZone, rideTimeline, ridePosition, rideProfile, runTimeline, runProfile,
+    runProfileZone, sessionStatus, describeNextStep } from '../../src/platform/ride.js';
 
 const watts = (power, ftp) => power < 9 ? Math.round(power * ftp) : power;
 const workout = {intervals: [
@@ -79,4 +80,55 @@ test('run timeline keeps threshold-speed fractions and derives paces only with a
     expect(runTimeline({}, 300)).toBeNull();
     expect(runTimeline({intervals: [{steps: [{duration: 0, power: 1}]}]}, 300)).toBeNull();
     expect(String(runProfile(null))).toContain('No timed pace profile');
+});
+
+test('session status names the sport, GPS quality and watch state', () => {
+    expect(sessionStatus({run: false, watchStatus: 'started', workoutStatus: 'started'})).toBe('Riding');
+    expect(sessionStatus({run: true, watchStatus: 'started', workoutStatus: 'started'})).toBe('Running');
+    expect(sessionStatus({run: true, watchStatus: 'started', workoutStatus: 'started', gpsStatus: 'waiting'}))
+        .toBe('Running · waiting for GPS');
+    expect(sessionStatus({run: true, watchStatus: 'started', workoutStatus: 'started', gpsStatus: 'denied'}))
+        .toBe('Running · location access denied');
+    expect(sessionStatus({run: true, watchStatus: 'started', workoutStatus: 'started', gpsStatus: 'unavailable'}))
+        .toBe('Running · GPS unavailable');
+    expect(sessionStatus({run: true, watchStatus: 'started', workoutStatus: 'started', gpsStatus: 'weak'}))
+        .toBe('Running · weak GPS signal');
+    expect(sessionStatus({run: true, watchStatus: 'paused', workoutStatus: 'started'})).toBe('Paused · run to resume');
+    expect(sessionStatus({run: false, watchStatus: 'paused', workoutStatus: 'started'})).toBe('Paused · pedal to resume');
+    expect(sessionStatus({run: true, watchStatus: 'stopped', workoutStatus: 'stopped'})).toBe('Run to start');
+    expect(sessionStatus({run: false, watchStatus: 'stopped', workoutStatus: 'stopped'})).toBe('Pedal to start');
+    expect(sessionStatus({run: false, watchStatus: 'stopped', workoutStatus: 'done'}))
+        .toBe('Workout complete - finish to save');
+});
+
+test('describeNextStep formats duration, pace or power and cadence per sport', () => {
+    const toAbsolute = (fraction, ftp) => Math.round(fraction * ftp);
+    expect(describeNextStep({run: false, nextStep: {power: .85, cadence: 90}, nextDuration: 300,
+        ftp: 250, toAbsolute})).toBe('Next: 5:00 / 213 W / 90 rpm');
+    expect(describeNextStep({run: false, nextStep: {power: null}, nextDuration: 300,
+        ftp: 250, toAbsolute})).toBe('Next: 5:00 / No power target');
+    expect(describeNextStep({run: true, nextStep: {power: 1.0}, nextDuration: 600,
+        thresholdPace: 300})).toBe('Next: 10:00 / 5:00/km');
+    expect(describeNextStep({run: true, nextStep: {power: 1.0}, nextDuration: 600,
+        thresholdPace: 0})).toBe('Next: 10:00 / 100% of threshold speed');
+    expect(describeNextStep({run: true, nextStep: {power: null}, nextDuration: 60, thresholdPace: 300}))
+        .toBe('Next: 1:00 / No pace target');
+    expect(describeNextStep({run: true, nextStep: null, nextDuration: 60, thresholdPace: 300}))
+        .toBe('No next interval');
+});
+
+test('run profile colours steps by effort band and keeps walking muted', () => {
+    expect(runProfileZone(.5)?.name).toBe('Walk or jog');
+    expect(runProfileZone(.8)?.name).toBe('Easy');
+    expect(runProfileZone(1.0)?.name).toBe('Threshold');
+    expect(runProfileZone(1.1)?.name).toBe('Intervals');
+    expect(runProfileZone(1.2)?.name).toBe('Repetitions');
+    expect(runProfileZone(undefined)).toBe(null);
+    const runWorkout = {meta: {sportType: 'run'}, intervals: [{duration: 120,
+        steps: [{duration: 60, power: .5}, {duration: 60, power: 1.2}]}]};
+    const graph = String(runProfile(runTimeline(runWorkout, 300), 'metric'));
+    expect(graph).toContain('Walk or jog');
+    expect(graph).toContain('Repetitions');
+    expect(graph).toContain('fill="#526276"');
+    expect(graph).toContain('fill="#FF663A"');
 });

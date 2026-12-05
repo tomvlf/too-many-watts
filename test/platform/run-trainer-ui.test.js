@@ -78,7 +78,7 @@ test('run workout detail offers Start run and starts the run trainer', async () 
     db.workouts = [runWorkout];
     const root = await launch('workout/run-1');
 
-    expect(root.textContent).toContain('Run · treadmill');
+    expect(root.textContent).toContain('Run · outdoors');
     expect(root.textContent).toContain('Pace profile');
     expect(root.textContent).toContain('Pace guide');
     expect(root.textContent).toContain('5:00/km'); // threshold pace for the 1.0 step
@@ -100,7 +100,7 @@ test('run cockpit shows pace guidance instead of power and trainer controls', as
     expect(root.querySelector('#ride-profile').getAttribute('aria-label')).toContain('Workout target pace profile');
     expect(root.querySelector('#ride-profile').textContent).toContain('5:00/km');
     expect(root.querySelector('.ride-adjust').hidden).toBe(true);
-    expect(root.querySelector('#ride-recovery').textContent).toContain('treadmill');
+    expect(root.querySelector('#ride-recovery').textContent).toContain('GPS tracks pace and distance');
     expect(root.querySelector('#ride-status').textContent).toBe('Run to start');
 
     // Live speed becomes pace; the target comes from the current step and threshold pace.
@@ -114,6 +114,19 @@ test('run cockpit shows pace guidance instead of power and trainer controls', as
     expect(root.querySelector('#ride-target').textContent).toBe('5:00/km');
     expect(root.querySelector('#ride-power-state').textContent).toBe('On target');
     expect(root.querySelector('#ride-status').textContent).toBe('Running');
+    // The effort chip names the prescribed pace-guide zone instead of a cycling power zone.
+    expect(root.querySelector('#ride-zone-chip').hidden).toBe(false);
+    expect(root.querySelector('#ride-zone-chip').textContent).toBe('Threshold');
+
+    // GPS quality reports follow the run status line.
+    db.gpsStatus = 'waiting';
+    xf.dispatch('db:gpsStatus', db);
+    await settle();
+    expect(root.querySelector('#ride-status').textContent).toBe('Running · waiting for GPS');
+    db.gpsStatus = 'active';
+    xf.dispatch('db:gpsStatus', db);
+    await settle();
+    expect(root.querySelector('#ride-status').textContent).toBe('Running');
 
     // A slower runner reads as seconds-per-km slow, never as a watt delta.
     db.speed = 2.5; // 6:40/km against a 5:00/km target
@@ -121,6 +134,21 @@ test('run cockpit shows pace guidance instead of power and trainer controls', as
     await settle();
     expect(root.querySelector('#ride-power').textContent).toBe('6:40/km');
     expect(root.querySelector('#ride-power-state').textContent).toBe('100 s/km slow');
+    // The pace delta balance grows left (slow) clamped at 15 s/km, with pace scale labels.
+    expect(root.querySelector('#ride-delta').textContent).toBe('+100');
+    expect(root.querySelector('#ride-delta-under').textContent).toBe('15 s/km slow');
+    expect(root.querySelector('#ride-delta-over').textContent).toBe('15 s/km fast');
+    expect(root.querySelector('#ride-delta-wrap').dataset.dir).toBe('under');
+    expect(root.querySelector('#ride-delta-bar').style.width).toBe('50%');
+    expect(root.querySelector('#ride-delta-bar').style.left).toBe('0%');
+
+    // A covered kilometre shows as the last split pace in the session strip.
+    db.lastSplitSeconds = 312;
+    xf.dispatch('db:watchStatus', db);
+    await settle();
+    expect(root.querySelector('#ride-split').textContent).toBe('5:12/km');
+    expect(root.querySelector('#ride-split-unit').textContent).toBe('/km');
+    expect(root.querySelector('#ride-split-cell').hidden).toBe(false);
 
     // Trainer target buttons are inert for runs.
     xf.dispatch.mockClear();

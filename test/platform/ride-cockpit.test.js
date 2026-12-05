@@ -6,6 +6,7 @@
 
 /** @jest-environment jsdom */
 import { launchPlatform } from '../../src/platform/ui.js';
+import { confirmStopDialog } from '../../src/activity/stop-dialog.js';
 import { xf } from '../../src/functions.js';
 import { db } from '../../src/db.js';
 
@@ -151,4 +152,167 @@ test('finish is usable for an accidentally started workout with zero elapsed tim
     const events = xf.dispatch.mock.calls.map(([event]) => event);
     expect(events).toContain('ui:watchStop');
     expect(events).not.toContain('ui:watchPause');
+});
+
+test('cockpit shows session totals and offers manual pause, resume and back', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/#/player');
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.loadPlannedMonth = jest.fn();
+    const root = document.querySelector('#platform');
+
+    const launched = launchPlatform(root);
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+
+    // A running session with movement and energy totals already accumulated.
+    db.workout = {id: 'ride', meta: {name: 'Tempo Block', duration: 1200},
+        intervals: [{duration: 600, steps: [{duration: 600, power: .85}]},
+            {duration: 600, steps: [{duration: 600, power: .75}]}]};
+    db.intervalIndex = 1;
+    db.stepIndex = 0;
+    db.workoutStatus = 'started';
+    db.watchStatus = 'started';
+    db.elapsed = 754;
+    db.distance = 41000;
+    db.speedVirtual = 2.5;
+    db.kcal = 231;
+    db.mode = 'sim';
+    db.slopeTarget = 2;
+    xf.dispatch('db:watchStatus', db);
+    await settle();
+
+    // number() formats with the runtime locale, so the values here are whole numbers.
+    expect(root.querySelector('#ride-elapsed').textContent).toBe('12:34');
+    expect(root.querySelector('#ride-distance').textContent).toBe('41');
+    expect(root.querySelector('#ride-distance-unit').textContent).toBe('km');
+    expect(root.querySelector('#ride-speed').textContent).toBe('9');
+    expect(root.querySelector('#ride-speed-unit').textContent).toBe('km/h');
+    expect(root.querySelector('#ride-kcal').textContent).toBe('231');
+    expect(root.querySelector('#ride-grade-cell').hidden).toBe(false);
+    expect(root.querySelector('#ride-grade').textContent).toBe('2');
+    // Split pace is a run concept; a ride never shows the split cell.
+    expect(root.querySelector('#ride-split-cell').hidden).toBe(true);
+
+    // Manual pause from the cockpit; the same button becomes resume while paused.
+    const pause = () => root.querySelector('[data-action="ride-pause"]');
+    expect(pause().disabled).toBe(false);
+    expect(pause().textContent).toBe('Pause');
+    xf.dispatch.mockClear();
+    pause().click();
+    await settle();
+    expect(xf.dispatch.mock.calls.map(([event]) => event)).toContain('ui:watchPause');
+
+    db.watchStatus = 'paused';
+    xf.dispatch('db:watchStatus', db);
+    await settle();
+    expect(pause().textContent).toBe('Resume');
+    xf.dispatch.mockClear();
+    pause().click();
+    await settle();
+    expect(xf.dispatch.mock.calls.map(([event]) => event)).toContain('ui:watchResume');
+
+    // Back replays the previous interval and is disabled before the first one.
+    const back = () => root.querySelector('[data-action="ride-back"]');
+    expect(back().disabled).toBe(false);
+    xf.dispatch.mockClear();
+    back().click();
+    await settle();
+    expect(xf.dispatch.mock.calls.map(([event]) => event)).toContain('ui:watchBack');
+    db.intervalIndex = 0;
+    xf.dispatch('db:watchStatus', db);
+    await settle();
+    expect(back().disabled).toBe(true);
+
+    // Without a slope session the grade cell stays out of the way.
+    db.mode = 'erg';
+    xf.dispatch('db:watchStatus', db);
+    await settle();
+    expect(root.querySelector('#ride-grade-cell').hidden).toBe(true);
+});
+
+test('workout bias scales targets for the session and clamps at twenty percent', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/#/player');
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.loadPlannedMonth = jest.fn();
+    const root = document.querySelector('#platform');
+
+    const launched = launchPlatform(root);
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+
+    db.workout = {id: 'ride', meta: {name: 'Tempo Block', duration: 1200},
+        intervals: [{duration: 600, steps: [{duration: 600, power: .85}]}]};
+    db.workoutStatus = 'started';
+    db.watchStatus = 'started';
+    delete db.workoutBias;
+    xf.dispatch('db:watchStatus', db);
+    await settle();
+    expect(root.querySelector('#ride-bias').textContent).toBe('100%');
+
+    // Raising the bias stores it, re-announces the current step and shows the new intensity.
+    const biasUp = () => root.querySelector('[data-action="bias-up"]');
+    xf.dispatch.mockClear();
+    biasUp().click();
+    await settle();
+    expect(db.workoutBias).toBe(5);
+    expect(xf.dispatch.mock.calls.map(([event]) => event)).toContain('watch:stepIndex');
+    xf.dispatch('db:workoutBias', db);
+    await settle();
+    expect(root.querySelector('#ride-bias').textContent).toBe('105%');
+
+    // The bias never leaves plus or minus twenty percent. The click handler serializes actions,
+    // so each click settles before the next one.
+    for(let i = 0; i < 5; i++) {
+        biasUp().click();
+        await settle();
+    }
+    expect(db.workoutBias).toBe(20);
+    xf.dispatch('db:workoutBias', db);
+    await settle();
+    expect(root.querySelector('#ride-bias').textContent).toBe('120%');
+});
+
+test('stop questions use the cockpit dialog and resolve with the button choice', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/#/player');
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.loadPlannedMonth = jest.fn();
+    const root = document.querySelector('#platform');
+
+    const launched = launchPlatform(root);
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+
+    const dialog = () => root.querySelector('#stop-dialog');
+
+    const question = confirmStopDialog('Confirm Stop?');
+    await settle();
+    expect(dialog().hasAttribute('open')).toBe(true);
+    expect(root.querySelector('#stop-dialog-message').textContent).toBe('Confirm Stop?');
+    root.querySelector('[data-action="stop-confirm"]').click();
+    await settle();
+    expect(await question).toBe(true);
+
+    const second = confirmStopDialog('This ride is less than one minute. Save it? Select Cancel to discard it.');
+    await settle();
+    expect(dialog().hasAttribute('open')).toBe(true);
+    expect(root.querySelector('#stop-dialog-message').textContent)
+        .toBe('This ride is less than one minute. Save it? Select Cancel to discard it.');
+    root.querySelector('[data-action="stop-cancel"]').click();
+    await settle();
+    expect(await second).toBe(false);
 });

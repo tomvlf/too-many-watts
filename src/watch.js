@@ -11,7 +11,10 @@ import { idb } from './storage/idb.js';
 import { ControlMode, } from './ble/enums.js';
 import { EventType, } from './activity/enums.js';
 import { stopRide } from './activity/stop.js';
-import { evaluatePedalState } from './activity/pedal.js';
+import { confirmStopDialog } from './activity/stop-dialog.js';
+import { evaluatePedalState, movementReading } from './activity/pedal.js';
+import { isRunWorkout } from './coaching/running.js';
+import { countdownBeep } from './countdown.js';
 import { timer } from './timer-worker.js';
 import { COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from './state/events.js';
 
@@ -42,6 +45,7 @@ class Watch {
         this.textEvents        = [];
         this.textEvent         = '';
         this.workoutType       = "workout";
+        this.isRun             = false;
         this.autoStartCounter  = 3;
         this.autoPauseCounter  = 0;
         this.hasBeenAutoPaused = false;
@@ -87,6 +91,7 @@ class Watch {
         });
         xf.sub(DB_EVENTS.field('workout'),       workout => {
             self.intervals  = workout.intervals;
+            self.isRun      = isRunWorkout(workout);
             self.textEvents = flattenMessages(self.intervals);
             if(workout.meta.category?.toLowerCase().includes("test")) {
                 self.workoutType = "test";
@@ -99,6 +104,7 @@ class Watch {
             self.dispatchTextEvent();
         });
         xf.sub(DB_EVENTS.field('power1s'), self.onPower1s.bind(this));
+        xf.sub(DB_EVENTS.field('speed'), self.onSpeed.bind(this));
         xf.sub(DB_EVENTS.field('sources'), self.onSources.bind(this));
         timer.addEventListener('message', e => {
             // Ticks carry a wall-clock timestamp; fall back to now for a legacy plain tick.
@@ -128,7 +134,7 @@ class Watch {
             try {
                 await stopRide({
                     elapsed: self.elapsed,
-                    confirmStop: message => confirm(message),
+                    confirmStop: confirmStopDialog,
                     clearCheckpoint: () => idb.putChecked('session', {id: 0, elapsed: 0}),
                     stop: discard => self.stop(discard),
                 });
@@ -156,11 +162,24 @@ class Watch {
     }
     /**
      * Use one-second power updates to start/resume immediately when pedaling begins and pause
-     * after five consecutive zero-power seconds.
+     * after five consecutive zero-power seconds. Run workouts have no pedal power, so their
+     * movement comes from the speed handler below instead.
      */
     onPower1s(power) {
+        if(this.isRun) return;
+        this.onMovement(power);
+    }
+    /**
+     * GPS speed drives run sessions: a positive speed counts as movement for the same
+     * start/resume/pause decisions. Cycling speed never enters this path.
+     */
+    onSpeed(speed) {
+        if(!this.isRun) return;
+        this.onMovement(movementReading({runMode: true, speed}));
+    }
+    onMovement(reading) {
         const next = evaluatePedalState({
-            power,
+            power: reading,
             watchStatus: this.state,
             autoStart: this.autoStart,
             autoPause: this.autoPause,
@@ -363,16 +382,16 @@ class Watch {
             lapTime  += 1;
         }
 
-        if(equals(lapTime, 4) && stepTime > 0) {
-            xf.dispatch(WATCH_EVENTS.beep, 'interval');
-        }
+        // Announce the final three seconds of the step with count beeps, and the change itself
+        // with a distinct end tone; unsupported interval shapes never reach a step change.
+        const stepChange = self.isWorkoutStarted() && stepTime <= 0 && this.isIntervalType('duration');
+        const beep = countdownBeep({workoutStarted: self.isWorkoutStarted(), stepTime, stepChange});
+        if(beep) xf.dispatch(WATCH_EVENTS.beep, beep);
         xf.dispatch(WATCH_EVENTS.elapsed,  elapsed);
         xf.dispatch(WATCH_EVENTS.lapTime,  lapTime);
         xf.dispatch(WATCH_EVENTS.stepTime, stepTime);
 
-        if(self.isWorkoutStarted() &&
-           (stepTime <= 0) &&
-            this.isIntervalType('duration')) {
+        if(stepChange) {
 
             self.step();
         }
@@ -578,7 +597,10 @@ xf.reg(WATCH_EVENTS.stepIndex,     (index, db) => {
         xf.dispatch(UI_EVENTS.cadenceTargetSet, 0);
     }
     if(exists(powerTarget)) {
-        xf.dispatch(UI_EVENTS.powerTargetSet, models.ftp.toAbsolute(powerTarget, db.ftp));
+        // A session-wide workout bias scales every ERG target; zero keeps the prescribed watts.
+        const bias = Number.isFinite(db.workoutBias) ? db.workoutBias : 0;
+        xf.dispatch(UI_EVENTS.powerTargetSet,
+            Math.round(models.ftp.toAbsolute(powerTarget, db.ftp) * (1 + bias / 100)));
         if(!exists(slopeTarget) && !equals(db.mode, ControlMode.erg)) {
             xf.dispatch(UI_EVENTS.modeSet, ControlMode.erg);
         }
@@ -596,7 +618,11 @@ xf.reg(WATCH_EVENTS.started,   (x, db) => {
     }
 });
 xf.reg(WATCH_EVENTS.paused,  (x, db) => db.watchStatus = 'paused');
-xf.reg(WATCH_EVENTS.stopped, (x, db) => db.watchStatus = 'stopped');
+xf.reg(WATCH_EVENTS.stopped, (x, db) => {
+    db.watchStatus = 'stopped';
+    // The workout bias is ride-scoped: a new ride starts from the prescribed targets.
+    db.workoutBias = 0;
+});
 
 xf.reg(WATCH_EVENTS.elapsed, models.session.elapsed);
 xf.reg(WATCH_EVENTS.lap, models.session.lap);

@@ -39,3 +39,14 @@ test('a failed discard checkpoint does not stop or lose the ride', async () => {
         clearCheckpoint: () => Promise.reject(new Error('Storage unavailable')), stop})).rejects.toThrow('Storage unavailable');
     expect(stop).not.toHaveBeenCalled();
 });
+
+test('an async dialog confirmation stops and discards correctly', async () => {
+    // The platform stop dialog resolves asynchronously; only its first answer confirms.
+    const confirmStop = jest.fn(message => Promise.resolve(message === 'Confirm Stop?'));
+    const clearCheckpoint = jest.fn().mockResolvedValue();
+    const stop = jest.fn();
+    await stopRide({elapsed: 30, confirmStop, clearCheckpoint, stop});
+    expect(confirmStop).toHaveBeenCalledTimes(2);
+    expect(clearCheckpoint).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledWith(true);
+});

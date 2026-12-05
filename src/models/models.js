@@ -364,6 +364,7 @@ class Sources extends Model {
             virtualState: 'power',
             autoPause:    true,
             autoStart:    true,
+            voiceCues:    false,
             theme:        'DARK',
 
             // data tile settings
@@ -1118,7 +1119,7 @@ class Workout extends Model {
             events,
             ftp,
             sport: run ? 'running' : 'cycling',
-            subSport: run ? 'treadmill' : 'virtual_activity',
+            subSport: run ? 'street' : 'virtual_activity',
         });
     }
     // utils
