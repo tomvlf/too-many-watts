@@ -167,6 +167,7 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
+| `chore/agent-gate-overhead` | Agent workflow / shared commands (`AGENTS.md`, `scripts/`, `package.json`) | Cut verification overhead per [agent-gate-overhead](../proposals/agent-gate-overhead/README.md): parallel coverage in `check:prepush`, stage-cached gate (`scripts/gate.mjs`), eslint cache, tiered policy (`check:affected` at commit, full gate at push and completion) | in progress |
 | `docs/parallel-agent-development` | Proposals / agent ecosystem | Define isolated worktrees, ownership claims, an affected-check planner and a serialized integration gate for safe multi-agent development; see [parallel-agent-development](../proposals/parallel-agent-development/README.md) | merged |
 | `docs/proposal-impacted-agent-workflow` | Proposal / repository test and agent workflow | Propose route-aware impacted tests plus dedicated Git worktrees for parallel agents; record evidence and trade-offs in [parallel-agent-impacted-tests](../proposals/parallel-agent-impacted-tests/README.md) | in progress |
 | `fix/segments-effort-enrichment-race` | Analysis of recorded rides (segments) | Deflake cooperative segment-effort enrichment tests by draining scheduled background work instead of relying on a fixed 20 ms wall-clock wait | in progress |

@@ -71,7 +71,9 @@ This file centralizes repository-specific conventions. Prefer it over generic fr
   `npm run check:affected` to execute it. Do not treat focused checks as the final merge gate.
 - Update directly related documentation when behavior or commands change.
 - Do not commit unless explicitly requested.
-- Before any user-requested commit, run `npm run check:prepush` immediately before staging or
-  committing and stop if the gate fails.
+- Before any user-requested commit, run `npm run check:affected` immediately before staging or
+  committing and stop if it fails. The full integration gate (`npm run check:prepush`,
+  stage-cached by `scripts/gate.mjs`) runs at push and completion time and is repeated uncached
+  by CI on pull requests and `master`.
 - Do not publish or alter GitHub settings unless explicitly requested.
 
