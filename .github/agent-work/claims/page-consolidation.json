@@ -54,9 +54,7 @@
     "test/views/microcycle-review-ui.test.js",
     "test/views/plan-schedule.test.js"
   ],
-  "readOnlyPaths": [
-    "doc/repository-ai-audit.md"
-  ],
+  "readOnlyPaths": [],
   "dependencies": [],
   "acceptanceCriteria": [],
   "developmentChecks": [

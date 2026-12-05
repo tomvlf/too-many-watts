@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "taskId": "fix-quality-claim",
+  "title": "Correct invalid page consolidation claim",
+  "routeIds": [
+    "docker-ci-release"
+  ],
+  "agent": "devops",
+  "base": "origin/master",
+  "branch": "copilot/fix-github-actions-job-quality",
+  "worktree": ".",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T17:32:56.495Z",
+  "ownedPaths": [
+    ".github/agent-work/claims/page-consolidation.json"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/agentic/affected-checks.test.js test/agentic/agent-guard.test.js test/agentic/agent-task.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
