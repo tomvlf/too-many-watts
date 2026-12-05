@@ -9,7 +9,7 @@
   "base": "0e5ebfe438902408c4f4c4ca81fa006ebc0f14ea",
   "branch": "feat/e2e-visual-tolerance",
   "worktree": "../too-many-watts-worktrees/e2e-visual-tolerance",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-05T08:47:14.010Z",
   "ownedPaths": [
     "test/e2e/visual-matrix.spec.js",
@@ -45,5 +45,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-05T09:44:12.461Z"
 }
