@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "taskId": "heatmap-zoom-visibility",
+  "title": "Route heatmap visible when zoomed out",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "5e1c323c27f0ca6c7ae1478c0a50d35002fbee04",
+  "branch": "feat/heatmap-zoom-visibility",
+  "worktree": "../too-many-watts-worktrees/heatmap-zoom-visibility",
+  "status": "claimed",
+  "claimedAt": "2026-12-05T10:57:31.083Z",
+  "ownedPaths": [
+    "doc/code-guide.md",
+    "proposals/heatmap-zoom-visibility",
+    "src/analysis/heatmap.js",
+    "src/views/heatmap.js",
+    "test/analysis/heatmap-milestones.test.js",
+    "test/views/heatmap.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 4 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/heatmap.js src/views/heatmap.js test/analysis/heatmap-milestones.test.js test/views/heatmap.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/heatmap-milestones.test.js test/platform/progress-analysis.test.js test/storage/segments.test.js test/views/analysis.test.js test/views/heatmap.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

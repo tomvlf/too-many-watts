@@ -3,13 +3,15 @@
  * geography view. All recorded GPS routes are aggregated into route-grid cells
  * (src/analysis/heatmap.js); with the opt-in interactive-map setting enabled the cells render
  * as Leaflet rectangles on a pannable map, otherwise as the inline SVG sketch (which also
- * serves as the offline fallback when the Leaflet chunk cannot load). Pure aggregation stays
- * in src/analysis/heatmap.js; this module owns DOM and the Leaflet mount.
+ * serves as the offline fallback when the Leaflet chunk cannot load). On the map, zoomed-out
+ * views merge the cells into power-of-two blocks so the heat stays visible at every zoom
+ * (blockFactor/aggregateBlocks in src/analysis/heatmap.js). Pure aggregation stays in
+ * src/analysis/heatmap.js; this module owns DOM and the Leaflet mount.
  */
 import { html, setHTML } from '../html.js';
 import { card, stat } from '../platform/markup.js';
 import { number } from '../platform/format.js';
-import { aggregateCells, cellBounds, heatmapView, summarizeCells, heatColor, heatOpacity, heatRampColor } from '../analysis/heatmap.js';
+import { aggregateCells, aggregateBlocks, blockBounds, blockFactor, cellBounds, heatmapView, summarizeCells, heatColor, heatOpacity, heatRampColor } from '../analysis/heatmap.js';
 import { heatmapSvg } from './analysis.js';
 import { routeHeatmapRecords } from '../storage/heatmap-cache.js';
 import { loadLeaflet, mapInitOptions, isValidTileLayerUrl, addMapChrome } from './interactive-map.js';
@@ -82,9 +84,11 @@ export function renderHeatmapFallback(container, counts) {
 }
 
 /**
- * Mount the interactive Leaflet heatmap: one rectangle per visited route cell, colored and
- * faded on the shared log-scaled heat ramp, plus the validated tile layer. Throws when Leaflet or the cells are
- * unavailable so the caller can fall back to the SVG sketch.
+ * Mount the interactive Leaflet heatmap: the visited route cells as filled rectangles, colored
+ * and faded on the shared log-scaled heat ramp, plus the validated tile layer. Zoomed out, the
+ * ~111 m cells would shrink to a couple of pixels and disappear, so the cells are merged into
+ * power-of-two blocks that keep a minimum on-screen size (blockFactor) and redrawn on zoom.
+ * Throws when Leaflet or the cells are unavailable so the caller can fall back to the SVG sketch.
  */
 export async function mountHeatmapMap(container, counts, tileLayerUrl) {
     const L = await loadLeaflet();
@@ -94,18 +98,26 @@ export async function mountHeatmapMap(container, counts, tileLayerUrl) {
     container.setAttribute('aria-label',
         'Interactive heatmap of your recorded routes; use arrow keys to pan, plus and minus buttons to zoom');
     const map = L.map(container, mapInitOptions());
-    const max = entries[0][1];
-    const bounds = [];
-    for(const [cell, count] of entries) {
-        const cellBoundsLatLng = cellBounds(cell);
-        bounds.push(cellBoundsLatLng);
-        L.rectangle(cellBoundsLatLng, {
-            weight: 0,
-            fillColor: heatColor(count, max),
-            fillOpacity: heatOpacity(count, max),
-            interactive: false,
-        }).addTo(map);
-    }
+    const rectangles = [];
+    let drawnFactor = 0;
+    const drawCells = () => {
+        const factor = blockFactor(map.getZoom());
+        if(factor === drawnFactor) return; // only zoom steps that change the block size redraw
+        drawnFactor = factor;
+        while(rectangles.length) rectangles.pop().remove();
+        // Blocks sum their cells' visits; the cap and the color ramp then apply to the blocks,
+        // so the most-ridden block keeps the top of the ramp at every zoom level.
+        const blocks = heatmapEntries(aggregateBlocks(counts, factor));
+        const max = blocks[0]?.[1];
+        for(const [block, count] of blocks) {
+            rectangles.push(L.rectangle(blockBounds(block, factor), {
+                weight: 0,
+                fillColor: heatColor(count, max),
+                fillOpacity: heatOpacity(count, max),
+                interactive: false,
+            }).addTo(map));
+        }
+    };
     const tileUrl = isValidTileLayerUrl(tileLayerUrl) ? String(tileLayerUrl).trim() : '';
     if(tileUrl) {
         const crossOrigin = new URL(tileUrl, globalThis.location?.href).origin !== globalThis.location?.origin;
@@ -115,7 +127,10 @@ export async function mountHeatmapMap(container, counts, tileLayerUrl) {
             ...(crossOrigin ? {referrerPolicy: 'origin'} : {}),
         }).addTo(map);
     }
-    map.fitBounds(L.latLngBounds(bounds.flat()), {padding: [20, 20]});
+    // fitBounds sets the initial zoom (getZoom is undefined before it), so draw afterwards.
+    map.fitBounds(L.latLngBounds(entries.map(([cell]) => cellBounds(cell)).flat()), {padding: [20, 20]});
+    map.on('zoomend', drawCells);
+    drawCells();
     addMapChrome(container, map, tileUrl);
     return map;
 }

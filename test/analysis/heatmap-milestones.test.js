@@ -2,7 +2,8 @@
  * Heatmap cell aggregation/projection and the milestones timeline.
  */
 
-import { aggregateCells, cellBounds, cellCenter, heatmapView, summarizeCells } from '../../src/analysis/heatmap.js';
+import { aggregateBlocks, aggregateCells, blockBounds, blockFactor, cellBounds, cellCenter,
+    cellPixelSize, heatmapView, summarizeCells } from '../../src/analysis/heatmap.js';
 import { milestones } from '../../src/analysis/milestones.js';
 import { cellsFor } from '../../src/activity/route-signature.js';
 
@@ -32,6 +33,60 @@ test('heatmapView projects cells into rects scaled by visit count', () => {
         expect(r.size).toBeGreaterThan(0);
     }
     expect(heatmapView(new Map())).toEqual({rects: [], max: 0, width: 320, height: 220});
+});
+
+test('cellPixelSize measures one cell on screen and blockFactor keeps blocks visible', () => {
+    // A Web Mercator zoom level fits 360° into 256·2^z pixels: one 0.001° cell is 11.65px at zoom 14.
+    expect(cellPixelSize(14)).toBeCloseTo(11.65, 2);
+    expect(cellPixelSize(13)).toBeCloseTo(5.83, 2);
+    expect(cellPixelSize('13')).toBe(0);
+    // Street-level zoom keeps the native cells; zooming out doubles the merging factor.
+    expect(blockFactor(14)).toBe(1);
+    expect(blockFactor(13)).toBe(2);          // 5.83px is just below the 6px minimum
+    expect(blockFactor(8)).toBe(64);          // 0.18px cells need 64-cell blocks
+    expect(blockFactor(Number.NaN)).toBe(1);  // a broken zoom never merges or loops
+    let previous = 1;
+    for(let zoom = 19; zoom >= 2; zoom -= 1) {
+        const factor = blockFactor(zoom);
+        expect(Number.isInteger(factor) && factor > 0 && (factor & (factor - 1)) === 0).toBe(true);
+        expect(factor).toBeGreaterThanOrEqual(previous); // zooming out never un-merges blocks
+        previous = factor;
+    }
+});
+
+test('aggregateBlocks merges aligned blocks, sums visits and round-trips through blockBounds', () => {
+    const counts = aggregateCells([
+        {cells: cellsFor([[52.37, 4.89], [52.38, 4.90]])},
+        {cells: cellsFor([[52.37, 4.89], [52.375, 4.895]])},
+    ]);
+    const visits = [...counts.values()].reduce((a, b) => a + b, 0);
+    const blocks = aggregateBlocks(counts, 4);
+    // Merging never invents or loses traffic.
+    expect([...blocks.values()].reduce((a, b) => a + b, 0)).toBe(visits);
+    for(const [key, count] of blocks) {
+        const [[south, west], [north, east]] = blockBounds(key, 4);
+        expect(north - south).toBeCloseTo(0.004, 6); // a 4x4 block spans 0.004°
+        expect(east - west).toBeCloseTo(0.004, 6);
+        expect(count).toBeGreaterThan(0);
+        // Every merged cell's center lies inside its block: no traffic drifts between blocks.
+        expect([...counts].some(([cell, visitsInCell]) => {
+            const [lat, lng] = cellCenter(cell);
+            return lat >= south && lat < north && lng >= west && lng < east && visitsInCell > 0;
+        })).toBe(true);
+    }
+    // Factor 1 re-keys the cells but keeps the exact per-cell bounds and counts.
+    const native = aggregateBlocks(counts, 1);
+    expect(native.size).toBe(counts.size);
+    const cellBoundList = [...counts.keys()].map(cell => cellBounds(cell));
+    for(const [key] of native) {
+        expect(cellBoundList).toContainEqual(blockBounds(key, 1));
+    }
+    // Malformed input never produces blocks: non-integer cells and non-positive counts drop out.
+    const filtered = aggregateBlocks(new Map([['x', 1], [5, 0], [7, 2]]), 4);
+    expect(filtered.size).toBe(1);
+    expect([...filtered.values()]).toEqual([2]);
+    expect(aggregateBlocks(counts, 0).size).toBe(0);
+    expect(aggregateBlocks(null, 4).size).toBe(0);
 });
 
 test('cellBounds returns the cell\'s [[south, west], [north, east]] in degrees', () => {
