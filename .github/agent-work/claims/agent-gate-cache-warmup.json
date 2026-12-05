@@ -9,7 +9,7 @@
   "base": "ad5d60f5b384d909fa03f0c17924b36f67232953",
   "branch": "docs/agent-gate-cache-warmup",
   "worktree": "../too-many-watts-worktrees/agent-gate-cache-warmup",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-05T17:27:09.150Z",
   "ownedPaths": [
     "proposals/agent-gate-cache-warmup"
@@ -25,5 +25,7 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-05T18:30:00.000Z",
+  "retirementNote": "Proposal-only change; completed without the prepush gate per user instruction."
 }
