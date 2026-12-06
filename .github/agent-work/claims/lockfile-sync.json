@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "taskId": "lockfile-sync",
+  "title": "Sync package lockfile with new dev dependencies",
+  "routeIds": [
+    "lint-config"
+  ],
+  "agent": "reviewer",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "chore/lockfile-sync",
+  "worktree": "../too-many-watts-worktrees/lockfile-sync",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T22:50:42.266Z",
+  "ownedPaths": [
+    "package-lock.json"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "build",
+      "reason": "Build because a bundling/runtime path changed: package-lock.json",
+      "command": "npm run build"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
