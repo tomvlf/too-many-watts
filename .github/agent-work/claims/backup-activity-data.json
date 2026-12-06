@@ -13,8 +13,10 @@
   "claimedAt": "2026-12-06T14:04:51.454Z",
   "ownedPaths": [
     "src/storage/backup.js",
+    "src/platform/ui.js",
     "test/server/backup.test.js",
-    "doc/backend.md"
+    "doc/backend.md",
+    "proposals/backup-restore-file-cap"
   ],
   "readOnlyPaths": [],
   "dependencies": [],

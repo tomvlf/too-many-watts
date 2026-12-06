@@ -2115,12 +2115,20 @@ export async function launchPlatform(root) {
             const file = event.target.files[0];
             if(!file) return;
             void run(async () => {
-                if(db.watchStatus !== 'stopped') throw new Error('Finish your current ride before restoring data.');
-                if(file.size > 25 * 1024 * 1024) throw new Error('This backup is too large to restore. Choose a file under 25 MB.');
-                if(!confirm('Merge backup files and replace local coaching, settings and calendar?')) return;
-                const {restoreBackup} = await import('../storage/backup.js');
-                await restoreBackup(JSON.parse(await file.text()));
-                window.location.reload();
+                try {
+                    if(db.watchStatus !== 'stopped') throw new Error('Finish your current ride before restoring data.');
+                    const {restoreBackup, MAX_BACKUP_FILE_BYTES} = await import('../storage/backup.js');
+                    if(file.size > MAX_BACKUP_FILE_BYTES) {
+                        throw new Error(`This backup is too large to restore. Choose a file under ` +
+                            `${Math.floor(MAX_BACKUP_FILE_BYTES / (1024 * 1024))} MB.`);
+                    }
+                    if(!confirm('Merge backup files and replace local coaching, settings and calendar?')) return;
+                    await restoreBackup(JSON.parse(await file.text()));
+                    window.location.reload();
+                } finally {
+                    // Clear the choice so picking the same file again still fires a change event.
+                    event.target.value = '';
+                }
             });
         }
         if(event.target.id === 'platform-upload') {
