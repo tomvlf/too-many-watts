@@ -9,20 +9,30 @@
  */
 import {
     isValidTileLayerUrl, isOpenStreetMapHost, attributionForTileUrl, mapInitOptions,
-    sanitizeRoutePoints, mountInteractiveMap, renderRouteFallback, initInteractiveMaps,
+    sanitizeRoutePoints, mountInteractiveMap, mountClimbOverviewMap, renderRouteFallback,
+    initInteractiveMaps,
     DEFAULT_TILE_LAYER_URL,
 } from '../../src/views/interactive-map.js';
 
 const mockMapInstance = {fitBounds: jest.fn(), zoomIn: jest.fn(), zoomOut: jest.fn()};
 const mockMap = jest.fn(() => mockMapInstance);
-const layerWithAddTo = extra => { const layer = {addTo: jest.fn(), ...extra}; layer.addTo.mockReturnValue(layer); return layer; };
+const layerWithAddTo = extra => {
+    const layer = {addTo: jest.fn(), on: jest.fn(), ...extra};
+    layer.addTo.mockReturnValue(layer);
+    layer.on.mockReturnValue(layer);
+    return layer;
+};
 const mockPolyline = jest.fn(() => layerWithAddTo({getBounds: () => 'BOUNDS'}));
 const mockCircleMarker = jest.fn(() => layerWithAddTo());
+const mockMarker = jest.fn(() => layerWithAddTo());
+const mockIcon = jest.fn(options => options);
 const mockTileLayer = jest.fn(() => layerWithAddTo());
 
 jest.mock('../../src/vendor/leaflet-src.js', () => ({
     __esModule: true,
-    default: {map: mockMap, polyline: mockPolyline, circleMarker: mockCircleMarker, tileLayer: mockTileLayer},
+    default: {map: mockMap, polyline: mockPolyline, circleMarker: mockCircleMarker,
+        marker: mockMarker, icon: mockIcon, tileLayer: mockTileLayer,
+        latLngBounds: values => values},
 }));
 
 const PAYLOAD = {
@@ -121,6 +131,33 @@ describe('mountInteractiveMap', () => {
         expect(mockMapInstance.fitBounds).toHaveBeenCalledWith('BOUNDS', expect.anything());
         expect(container.querySelector('[data-map-zoom="in"]')).not.toBeNull();
         expect(container.querySelector('.interactive-map-attribution')).toBeNull();
+    });
+
+    describe('mountClimbOverviewMap', () => {
+        test('draws bounded category markers without HTML marker sinks', async () => {
+            const container = document.createElement('div');
+            await mountClimbOverviewMap(container, {
+                climbs: [
+                    {id: 'hc', category: 'hc', point: [52, 4]},
+                    {id: 'hill', category: 'short-hill', point: [52.1, 4.1]},
+                ],
+                tileLayerUrl: '',
+            });
+            expect(mockMarker).toHaveBeenCalledTimes(2);
+            expect(mockMarker.mock.calls[0][1]).toMatchObject({
+                keyboard: true, title: expect.stringContaining('category'),
+            });
+            expect(mockMarker.mock.calls[0][1].icon.iconUrl)
+                .toContain('data:image/svg+xml');
+            expect(mockMapInstance.fitBounds).toHaveBeenCalled();
+            expect(container.querySelector('.interactive-map-controls')).not.toBeNull();
+        });
+
+        test('rejects malformed climb locations', async () => {
+            const container = document.createElement('div');
+            await expect(mountClimbOverviewMap(container, {climbs: [{id: 'x', point: [1]}]}))
+                .rejects.toThrow('No climb locations');
+        });
     });
 
     test('adds a tile layer only for a valid same-origin URL and shows its attribution', async () => {

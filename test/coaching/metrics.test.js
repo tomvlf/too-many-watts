@@ -5,7 +5,7 @@
  * decisions, not medical outcomes.
  */
 
-import { normalizeActivity, fromRecordedRide } from '../../src/coaching/normalizer.js';
+import { normalizeActivity, fromRecordedRide, degreesFromSemicircles } from '../../src/coaching/normalizer.js';
 import { estimateCriticalPower, estimateState, powerDuration, estimateDurability,
     intensityDistribution } from '../../src/coaching/state.js';
 import { addDays, localDay, validateProfile } from '../../src/coaching/domain.js';
@@ -70,6 +70,44 @@ describe('activity normalization', () => {
         expect(ride.sport).toBe('cycling');
         expect(run.sport).toBe('running');
         expect(free.sport).toBe('cycling');
+    });
+    test('records a real moving GPS route but ignores default coordinates and virtual altitude', () => {
+        const latitude = 52.1;
+        const longitude = 4.1;
+        const records = Array.from({length: 20}, (_, index) => ({
+            timestamp: Date.parse('2026-01-01T10:00:00Z') + index * 1000,
+            power: 200,
+            heart_rate: 130,
+            position_lat: latitude * (2 ** 31) / 180,
+            position_long: (longitude + index * 0.001) * (2 ** 31) / 180,
+            gps_valid: true,
+            gps_altitude: 100 + index * 2,
+            gps_altitude_accuracy: 4,
+        }));
+        const ride = fromRecordedRide({elapsed: 20, records, altitude: 999,
+            workout: {meta: {sportType: 'bike'}}}, 'gps-ride', Date.parse('2026-01-01T10:00:00Z'));
+        expect(ride.indoor).toBe(false);
+        expect(ride.route.latlngs).toHaveLength(20);
+        expect(ride.routeStreams.altitude).toEqual(records.map(record => record.gps_altitude));
+        expect(ride.altitudeSource).toBe('gps-altitude');
+        expect(ride.route.latlngs[0][0]).toBeCloseTo(latitude);
+        expect(degreesFromSemicircles(records[0].position_lat)).toBeCloseTo(latitude);
+
+        const indoor = fromRecordedRide({elapsed: 20,
+            records: records.map(record => ({...record, gps_valid: false}))}, 'indoor', 0);
+        expect(indoor.indoor).toBe(true);
+        expect(indoor.route).toBeNull();
+
+        const course = fromRecordedRide({elapsed: 20, records: records.map((record, index) => ({
+            ...record,
+            position_lat: 10 * (2 ** 31) / 180,
+            position_long: 10 * (2 ** 31) / 180,
+            gps_position_lat: record.position_lat,
+            gps_position_long: record.position_long,
+            gps_altitude: 100 + index * 2,
+        }))}, 'course', Date.parse('2026-01-01T10:00:00Z'));
+        expect(course.route.latlngs[0][0]).toBeCloseTo(latitude);
+        expect(course.route.latlngs.at(-1)[0]).toBeCloseTo(latitude);
     });
     test('does not treat interrupted recording as contiguous power samples', () => {
         const raw = fromRecordedRide({elapsed: 60, records: [{timestamp: 1000, power: 100},

@@ -2,8 +2,8 @@
  * activity-data.js: on-device store for full synced activity data — sensor streams, the GPS
  * route and the derived route signature used by "Similar efforts". Records live in the
  * "activity-data" object store of the main database (schema version 4), keyed by the normalized
- * activity id. This store is a derived cache: the provider remains the source of truth, it is
- * excluded from backups, and it rebuilds on the next Intervals.icu sync.
+ * activity id. Provider records are derived and rebuildable; retained local recordings are the
+ * authoritative climb-route copy and are included in local backups.
  *
  * The pure encode/decode codec lives in activity-data-codec.js so heatmap-cache.js can read the
  * store without importing this module (the two must never form an import loop): this file adds
@@ -19,7 +19,7 @@ import { encodeRouteLine, simplifyRouteLine } from '../analysis/heatmap.js';
 
 export { ACTIVITY_DATA_STORE, ACTIVITY_DATA_FORMAT_VERSION, MAX_RECORD_BYTES, TOTAL_BUDGET_BYTES,
     MAX_ROUTE_POINTS, packTypedArray, unpackTypedArray, encodeActivityData, decodeActivityData,
-    getActivityData, getAllActivityData } from './activity-data-codec.js';
+    getActivityData, getAllActivityData, getAllActivityDataChecked } from './activity-data-codec.js';
 
 let revision = 0;
 
@@ -31,15 +31,17 @@ export function getActivityDataRevision() {
 
 /**
  * Enforce the total storage budget: evict oldest-first by activity start until the summed byte
- * sizes fit. Records are derived provider data, so eviction never loses source data. The budget
- * is a parameter so tests can force eviction without writing 100 MB.
+ * sizes fit. Provider data is derived and rebuildable; retained local recordings are never evicted.
+ * The budget is a parameter so tests can force eviction without writing 100 MB.
  */
 
 export async function evictActivityData(budgetBytes = TOTAL_BUDGET_BYTES) {
     const records = await idb.getAllChecked(ACTIVITY_DATA_STORE);
     let total = records.reduce((sum, record) => sum + (record.bytes || 0), 0);
     if(total <= budgetBytes) return 0;
-    const oldestFirst = [...records].sort((a, b) => String(a.start ?? '').localeCompare(String(b.start ?? '')));
+    const oldestFirst = [...records]
+        .filter(record => record.retained !== true)
+        .sort((a, b) => String(a.start ?? '').localeCompare(String(b.start ?? '')));
     const evicted = [];
     for(const record of oldestFirst) {
         if(total <= budgetBytes) break;
@@ -86,9 +88,20 @@ function routeLineOf(record) {
  * have to re-read the store), then evict if the budget was exceeded.
  */
 
-export async function putActivityData(record, {evict = true} = {}) {
+export async function putActivityData(record, {
+    evict = true, budgetBytes = TOTAL_BUDGET_BYTES,
+} = {}) {
+    if(record?.retained === true) {
+        const existing = await idb.getAllChecked(ACTIVITY_DATA_STORE);
+        const retainedBytes = existing
+            .filter(item => item.id !== record.id && item.retained === true)
+            .reduce((sum, item) => sum + (item.bytes || 0), 0);
+        if(retainedBytes + (record.bytes || 0) > budgetBytes) {
+            throw new Error('Retained local route data exceeds the local storage budget.');
+        }
+    }
     await idb.putChecked(ACTIVITY_DATA_STORE, record);
     await heatmapCacheAdd(String(record.id), signatureCellsOf(record), routeLineOf(record));
     revision++;
-    return evict ? evictActivityData() : 0;
+    return evict || record?.retained === true ? evictActivityData(budgetBytes) : 0;
 }

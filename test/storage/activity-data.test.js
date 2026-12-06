@@ -48,6 +48,7 @@ test('typed-array packing round-trips through base64', () => {
 test('encode/decode round-trips streams with null sentinels and the route', () => {
     const record = encodeActivityData({id: 'intervals:1', externalId: '1', analyzed: 7,
         start: '2026-11-19T07:00:00Z',
+        day: '2026-11-19', sport: 'cycling', indoor: false, timeZone: 'Europe/Brussels',
         streams: {...streams, altitude: [5, 6, 7, 8], velocity_smooth: [2.1, null, 2.3, 2.4]},
         altitudeSource: 'intervals-altitude',
         advertisedStreamTypes: ['altitude', 'velocity_smooth'], unavailableResources: ['gpx'],
@@ -68,6 +69,9 @@ test('encode/decode round-trips streams with null sentinels and the route', () =
     expect(decoded.map.latlngs[0][0]).toBeCloseTo(52.37, 6);
     expect(decoded.map.latlngs[2][1]).toBeCloseTo(4.892, 6);
     expect(decoded.signature).toEqual(signature);
+    expect(decoded).toMatchObject({day: '2026-11-19', sport: 'cycling',
+        indoor: false, timeZone: 'Europe/Brussels',
+        start: '2026-11-19T07:00:00Z'});
 });
 
 test('encode rejects invalid or oversized data instead of storing it', () => {
@@ -77,6 +81,24 @@ test('encode rejects invalid or oversized data instead of storing it', () => {
     expect(() => encodeActivityData({})).toThrow();
     const huge = new Array(200_001).fill(1);
     expect(() => encodeActivityData({id: 'x', streams: {watts: huge}})).toThrow();
+});
+
+test('route source indexes survive codec striding for effort timing', () => {
+    const points = Array.from({length: 12}, (_, index) => [52, 4 + index * 0.001]);
+    const indexes = Array.from({length: 12}, (_, index) => index * 3);
+    const decoded = decodeActivityData(encodeActivityData({
+        id: 'sparse-route',
+        route: {latlngs: points, indexes},
+    }));
+    expect(decoded.map.indexes).toEqual(indexes);
+
+    const legacy = encodeActivityData({
+        id: 'legacy-sparse-route',
+        streams: {time: [0, 1, 2, 3]},
+        route: {latlngs: points.slice(0, 3)},
+    });
+    delete legacy.route.indexes;
+    expect(decodeActivityData(legacy).map.indexes).toBeNull();
 });
 
 test('put/get round-trip and eviction removes oldest records first under the budget', async () => {
@@ -96,6 +118,22 @@ test('put/get round-trip and eviction removes oldest records first under the bud
     expect(TOTAL_BUDGET_BYTES).toBeGreaterThan(MAX_RECORD_BYTES);
     expect(await getActivityData('missing')).toBeNull();
     await idb.clear(ACTIVITY_DATA_STORE);
+});
+
+test('provider eviction never removes retained local climb data', async () => {
+    await idb.clear(ACTIVITY_DATA_STORE);
+    await putActivityData({id: 'local', start: '2026-01-01T00:00:00Z',
+        retained: true, bytes: 900, streams: {}}, {evict: false});
+    await putActivityData({id: 'provider', start: '2026-02-01T00:00:00Z',
+        bytes: 900, streams: {}}, {evict: false});
+    expect(await evictActivityData(1000)).toBe(1);
+    expect((await getAllActivityData()).map(record => record.id)).toEqual(['local']);
+
+    await expect(putActivityData({id: 'local-2',
+        start: '2026-03-01T00:00:00Z', retained: true,
+        bytes: 900, streams: {}}, {evict: false, budgetBytes: 1000}))
+        .rejects.toThrow('storage budget');
+    expect((await getAllActivityData()).map(record => record.id)).toEqual(['local']);
 });
 
 test('bulk writes can defer one eviction pass until the import batch completes', async () => {

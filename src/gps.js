@@ -1,5 +1,5 @@
 /*
- * Outdoor GPS source for run sessions. A thin geolocation wrapper turns each browser fix into
+ * Outdoor GPS source for recorded sessions. A thin geolocation wrapper turns each browser fix into
  * live-state updates through applyFix (pure and testable): distance, smoothed speed in metres
  * per second, GPS quality and the FIT semicircle position. Quality stays explicit (waiting,
  * active, weak, denied, unavailable) instead of inventing positions, and a missing fix never
@@ -56,7 +56,9 @@ export const smoothSpeed = (previous, instant) => {
  * position to record (or null) and whether the covered distance crossed the next automatic
  * split boundary of a free run.
  */
-export function applyFix(liveDb, fix, state, {now = Date.now()} = {}) {
+export function applyFix(liveDb, fix, state, {
+    now = Date.now(), movementAuthoritative = true,
+} = {}) {
     if(!fix || !Number.isFinite(fix.latitude) || !Number.isFinite(fix.longitude)) {
         return {position: null, split: false};
     }
@@ -71,13 +73,17 @@ export function applyFix(liveDb, fix, state, {now = Date.now()} = {}) {
     state.speed = instant == null ? state.speed : smoothSpeed(state.speed, instant);
     liveDb.gpsAccuracy = Number.isFinite(fix.accuracy) ? Math.round(fix.accuracy) : null;
     liveDb.gpsStatus = fix.accuracy > WEAK_ACCURACY_METRES ? 'weak' : 'active';
-    if(Number.isFinite(state.speed)) liveDb.speed = Math.round(state.speed * 10) / 10;
+    if(movementAuthoritative && Number.isFinite(state.speed)) liveDb.speed = Math.round(state.speed * 10) / 10;
     if(liveDb.watchStatus !== 'started') return {position: null, split: false};
-    if(moved > 0) liveDb.distance = (liveDb.distance ?? 0) + moved;
+    if(movementAuthoritative && moved > 0) liveDb.distance = (liveDb.distance ?? 0) + moved;
     const position = {
         position_lat: toSemicircles(fix.latitude),
         position_long: toSemicircles(fix.longitude),
+        gps: true,
+        gps_altitude: Number.isFinite(fix.altitude) ? fix.altitude : null,
+        gps_altitude_accuracy: Number.isFinite(fix.altitudeAccuracy) ? fix.altitudeAccuracy : null,
     };
+    if(!movementAuthoritative) return {position, split: false};
     const freeRun = liveDb.workoutStatus !== 'started';
     if(freeRun && liveDb.distance >= state.nextSplit) {
         state.nextSplit += SPLIT_METRES;
@@ -92,12 +98,13 @@ const freshState = () => ({watchId: null, lastPoint: null, lastFixAt: 0, speed: 
 const session = freshState();
 
 function onFix(position) {
-    const {latitude, longitude, accuracy, speed} = position?.coords ?? {};
+    const {latitude, longitude, accuracy, speed, altitude, altitudeAccuracy} = position?.coords ?? {};
     if(!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
         xf.dispatch(GPS_EVENTS.status, 'unavailable');
         return;
     }
-    const result = applyFix(db, {latitude, longitude, accuracy, speed}, session);
+    const result = applyFix(db, {latitude, longitude, accuracy, speed, altitude, altitudeAccuracy},
+        session, {movementAuthoritative: isRunWorkout(db.workout)});
     if(result.position) xf.dispatch(MODEL_EVENTS.position, result.position);
     if(result.split) {
         // The lap timer held the seconds of the covered kilometre; keep it as the split pace.
@@ -138,10 +145,9 @@ export function stopGps({geolocation = navigator?.geolocation} = {}) {
 xf.sub(GPS_EVENTS.status, status => {
     db.gpsStatus = status;
 });
-// A run session owns the GPS lifecycle: start watching when the watch starts a run workout,
-// stop when the ride stops. Free rides and cycling never open the GPS.
+// A started session may collect GPS without changing trainer-authoritative cycling metrics.
 xf.sub(WATCH_EVENTS.started, () => {
-    if(isRunWorkout(db.workout)) startGps();
+    startGps();
 });
 xf.sub(WATCH_EVENTS.stopped, () => {
     stopGps();

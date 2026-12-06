@@ -39,7 +39,7 @@ const policy = [
     // OpenStreetMap standard tile hosts; every other third-party host stays blocked.
     "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
     "font-src 'self'",
-    "connect-src 'self' https://intervals.icu",
+    "connect-src 'self' https://intervals.icu https://api.open-meteo.com/v1/elevation",
     "worker-src 'self'",
     "manifest-src 'self'",
     "media-src 'self' blob:",
@@ -67,6 +67,6 @@ writeFileSync(destination, [
     // a cross-origin subresource. The app needs neither capability.
     'add_header Cross-Origin-Opener-Policy "same-origin" always;',
     'add_header Cross-Origin-Resource-Policy "same-origin" always;',
-    'add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), bluetooth=(self), serial=(self), usb=(self), screen-wake-lock=(self)" always;',
+    'add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=(), bluetooth=(self), serial=(self), usb=(self), screen-wake-lock=(self)" always;',
     '',
 ].join('\n'));

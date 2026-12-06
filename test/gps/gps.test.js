@@ -54,7 +54,9 @@ test('a first fix reports quality and speed but covers no ground', () => {
     const result = applyFix(live, {latitude: 51.5, longitude: -0.12, accuracy: 10, speed: 3},
         state, {now: 1000});
     expect(result.split).toBe(false);
-    expect(result.position).toEqual({position_lat: toSemicircles(51.5), position_long: toSemicircles(-0.12)});
+    expect(result.position).toEqual({position_lat: toSemicircles(51.5),
+        position_long: toSemicircles(-0.12), gps: true,
+        gps_altitude: null, gps_altitude_accuracy: null});
     expect(live.gpsStatus).toBe('active');
     expect(live.gpsAccuracy).toBe(10);
     expect(live.speed).toBe(3);
@@ -115,4 +117,20 @@ test('invalid fixes change nothing', () => {
     expect(applyFix(live, {latitude: NaN, longitude: 0, accuracy: 10}, state))
         .toEqual({position: null, split: false});
     expect(live.distance).toBe(0);
+});
+
+test('cycling GPS capture records position and altitude without changing trainer metrics', () => {
+    const state = freshState();
+    const live = {watchStatus: 'started', workoutStatus: 'started',
+        distance: 25, speed: 8};
+    applyFix(live, {latitude: 0, longitude: 0, accuracy: 8,
+        altitude: 120, altitudeAccuracy: 4, speed: 8},
+    state, {now: 1000, movementAuthoritative: false});
+    const result = applyFix(live, {latitude: 0, longitude: 0.001, accuracy: 8,
+        altitude: 125, altitudeAccuracy: 4, speed: 8},
+    state, {now: 2000, movementAuthoritative: false});
+    expect(live).toMatchObject({distance: 25, speed: 8});
+    expect(result).toMatchObject({split: false, position: {
+        gps_altitude: 125, gps_altitude_accuracy: 4, gps: true,
+    }});
 });

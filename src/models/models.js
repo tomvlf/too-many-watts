@@ -93,10 +93,13 @@ import { print,  xf, exists, existance, empty, equals, mavg, avg, max,
          isObject } from '../functions.js';
 
 import { inRange, dateToDashString, getStartEndOfWeek, isToday, timeDiff, pad } from '../utils.js';
-import { addDays } from '../coaching/domain.js';
+import { addDays, localDay } from '../coaching/domain.js';
 
 import { LocalStorageItem } from '../storage/local-storage.js';
 import { idb } from '../storage/idb.js';
+import { encodeActivityData, putActivityData } from '../storage/activity-data.js';
+import { signatureFor } from '../activity/route-signature.js';
+import { terrainElevationIfAllowed } from './elevation.js';
 import { uuid } from '../storage/uuid.js';
 
 import API from './api.js';
@@ -922,6 +925,51 @@ class Activity extends Model {
         const record = this.pendingRecording;
         if(!record) throw new Error('No unsaved recording is available.');
         await idb.putManyChecked([['activity', record], ['session', {id: 0, elapsed: 0}]]);
+        if(record.ride?.route?.latlngs?.length >= 2) {
+            try {
+                let altitude = record.ride.routeStreams?.altitude;
+                let altitudeSource = record.ride.altitudeSource;
+                const finiteAltitude = Array.isArray(altitude) && altitude.length
+                    ? altitude.filter(Number.isFinite).length / altitude.length
+                    : 0;
+                if(finiteAltitude < 0.95) {
+                    try {
+                        const elevation = await terrainElevationIfAllowed(record.ride.route.latlngs);
+                        if(elevation) {
+                            altitude = elevation;
+                            altitudeSource = 'dem-altitude';
+                            record.ride.routeStreams.altitude = elevation;
+                            record.ride.altitudeSource = altitudeSource;
+                        }
+                    } catch(error) {
+                        record.ride.elevationError = error.message;
+                    }
+                }
+                await putActivityData(encodeActivityData({
+                    id: record.id,
+                    retained: true,
+                    start: record.ride.start,
+                    day: localDay(record.ride.start, record.ride.timeZone),
+                    sport: record.ride.sport,
+                    indoor: record.ride.indoor,
+                    timeZone: record.ride.timeZone,
+                    streams: {
+                        time: record.ride.routeStreams?.time,
+                        distance: record.ride.routeStreams?.distance,
+                        watts: record.ride.routeStreams?.watts,
+                        heartrate: record.ride.routeStreams?.heartrate,
+                        cadence: record.ride.routeStreams?.cadence,
+                        altitude,
+                    },
+                    altitudeSource,
+                    route: record.ride.route,
+                    signature: signatureFor(record.ride.route.latlngs),
+                }), {evict: false});
+            } catch(error) {
+                record.ride.fullDataError = error.message;
+                console.error('Ride saved, but climb route data could not be stored:', error);
+            }
+        }
         this.pendingRecording = null;
         const summary = record.summary;
         this.add(summary, db.activity);
@@ -1474,6 +1522,11 @@ function Session(args = {}) {
         db.powerTarget = 0;
         db.position_lat = 0;
         db.position_long = 0;
+        db.gpsPositionValid = false;
+        db.gpsPositionLat = 0;
+        db.gpsPositionLong = 0;
+        db.gpsAltitude = null;
+        db.gpsAltitudeAccuracy = null;
         db.altitude = virtualState.altitude;
         db.distance = virtualState.distance;
         db.ascent = virtualState.ascent;
@@ -1522,6 +1575,11 @@ function Session(args = {}) {
             altitude:   db.altitude,
             position_lat:                 db.position_lat,
             position_long:                db.position_long,
+            gps_position_lat:             db.gpsPositionLat,
+            gps_position_long:            db.gpsPositionLong,
+            gps_valid:                    db.gpsPositionValid === true && db.gpsStatus === 'active',
+            gps_altitude:                 db.gpsAltitude,
+            gps_altitude_accuracy:        db.gpsAltitudeAccuracy,
             saturated_hemoglobin_percent: db.smo2,
             total_hemoglobin_conc:        db.thb,
             core_temperature:             db.coreBodyTemperature,

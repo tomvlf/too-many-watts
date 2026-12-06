@@ -6,8 +6,8 @@ import { idb } from '../../src/storage/idb.js';
 import { encodeActivityData, putActivityData } from '../../src/storage/activity-data.js';
 import { getAllSegments, putSegment } from '../../src/storage/segments.js';
 import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
-    runAutomaticSegmentDiscovery, segmentDiscoveryIsCurrent, segmentDiscoveryState,
-    setAutomaticSegmentDiscovery } from '../../src/storage/segment-discovery.js';
+    dismissClimb, runAutomaticSegmentDiscovery, segmentDiscoveryIsCurrent, segmentDiscoveryState,
+    setAutomaticSegmentDiscovery, withSegmentLock } from '../../src/storage/segment-discovery.js';
 
 window.indexedDB = indexedDB;
 if(!globalThis.structuredClone) {
@@ -33,6 +33,7 @@ beforeEach(async () => {
     localStorage.clear();
     await idb.clear('activity-data');
     await idb.clear('segments');
+    await idb.clear('activity');
 });
 
 async function storeActivities(count) {
@@ -57,7 +58,7 @@ test('manual discovery persists automatic segments idempotently', async () => {
     expect(segments).toHaveLength(1);
     expect(segments[0]).toMatchObject({source: 'auto', sport: 'cycling',
         classification: 'sprint', evidenceCount: 3, directional: true,
-        discoveryVersion: 2});
+        discoveryVersion: 3});
     expect(segmentDiscoveryIsCurrent()).toBe(true);
     const {updateSegment} = await import('../../src/storage/segments.js');
     await updateSegment(segments[0].id, {enabled: false});
@@ -114,6 +115,26 @@ test('automatic discovery is enabled by default and can be disabled locally', ()
     expect(automaticSegmentDiscoveryEnabled()).toBe(false);
 });
 
+test('segment edit fallback serializes operations without Web Locks', async () => {
+    const order = [];
+    let release;
+    const first = withSegmentLock(() => new Promise(resolve => {
+        order.push('first-start');
+        release = () => {
+            order.push('first-end');
+            resolve();
+        };
+    }));
+    const second = withSegmentLock(() => {
+        order.push('second');
+    });
+    await Promise.resolve();
+    expect(order).toEqual(['first-start']);
+    release();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first-start', 'first-end', 'second']);
+});
+
 test('a pre-cancelled manual discovery does not write segments', async () => {
     await storeActivities(3);
     const controller = new AbortController();
@@ -121,6 +142,163 @@ test('a pre-cancelled manual discovery does not write segments', async () => {
     await expect(runAutomaticSegmentDiscovery(activities(3), {signal: controller.signal}))
         .rejects.toMatchObject({name: 'AbortError'});
     expect(await getAllSegments()).toEqual([]);
+});
+
+test('one qualifying outdoor ride persists a provisional climb', async () => {
+    const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
+    const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const activity = activities(1)[0];
+    await putActivityData(encodeActivityData({
+        id: activity.id,
+        start: activity.start,
+        streams: {time: altitude.map((_, index) => index), altitude},
+        altitudeSource: 'intervals-altitude',
+        advertisedStreamTypes: ['time', 'altitude', 'latlng'],
+        route: {latlngs: climbRoute},
+    }));
+    const result = await runAutomaticSegmentDiscovery([activity]);
+    expect(result.climbConfidenceCounts).toMatchObject({
+        provisional: 1, suggested: 0, automatic: 0,
+    });
+
+    const [segment] = await getAllSegments();
+    expect(segment).toMatchObject({
+        source: 'auto', sport: 'cycling', classification: 'climb',
+        climbConfidence: 'provisional', evidenceCount: 1, discoveryVersion: 3,
+    });
+    expect(segment.climbCategory).not.toBeNull();
+});
+
+test('route-relative DEM altitude is not remapped through provider stream indexes', async () => {
+    const altitude = Array.from({length: 11}, (_, index) => 100 + index * 4);
+    const route = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const activity = activities(1)[0];
+    await putActivityData(encodeActivityData({
+        id: activity.id, start: activity.start,
+        streams: {time: altitude.map((_, index) => index * 10), altitude},
+        altitudeSource: 'dem-altitude',
+        route: {latlngs: route, indexes: altitude.map((_, index) => index * 10)},
+    }));
+    await runAutomaticSegmentDiscovery([activity]);
+    expect((await getAllSegments()).find(segment => segment.classification === 'climb'))
+        .toMatchObject({climbConfidence: 'provisional', altitudeSource: 'dem-altitude'});
+});
+
+test('paired climb suggestions persist as suggested confidence', async () => {
+    const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.0);
+    const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const rides = activities(2);
+    for(const activity of rides) {
+        await putActivityData(encodeActivityData({
+            id: activity.id, start: activity.start,
+            streams: {time: altitude.map((_, index) => index), altitude},
+            altitudeSource: 'intervals-altitude', route: {latlngs: climbRoute},
+        }));
+    }
+    await runAutomaticSegmentDiscovery(rides);
+    const climbs = (await getAllSegments())
+        .filter(segment => segment.classification === 'climb');
+    expect(climbs).not.toHaveLength(0);
+    expect(climbs.every(climb => ['suggested', 'provisional'].includes(climb.climbConfidence)))
+        .toBe(true);
+});
+
+test('discovery rebuilds missing retained route data from a saved local ride', async () => {
+    const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
+    const route = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const start = '2026-11-01T08:00:00Z';
+    await idb.putChecked('activity', {
+        id: 'local-climb', summary: {id: 'local-climb'},
+        ride: {
+            id: 'local-climb', start, timeZone: 'UTC',
+            sport: 'cycling', indoor: false, duration: 79,
+            route: {latlngs: route},
+            routeStreams: {
+                time: altitude.map((_, index) => index),
+                distance: altitude.map((_, index) => index * 27),
+                altitude, watts: altitude.map(() => 200),
+            },
+            altitudeSource: 'gps-altitude',
+        },
+    });
+    await runAutomaticSegmentDiscovery([]);
+    const stored = await idb.getAllChecked('activity-data');
+    expect(stored.find(record => record.id === 'local-climb')).toMatchObject({retained: true});
+    expect((await getAllSegments())[0]).toMatchObject({
+        classification: 'climb', climbConfidence: 'provisional',
+    });
+});
+
+test('similar climb evidence upgrades provisional to suggested then automatic', async () => {
+    const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
+    const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const rides = activities(3);
+    for(const activity of rides) {
+        await putActivityData(encodeActivityData({
+            id: activity.id,
+            start: activity.start,
+            streams: {time: altitude.map((_, index) => index), altitude},
+            altitudeSource: 'intervals-altitude',
+            route: {latlngs: climbRoute},
+        }));
+    }
+    await runAutomaticSegmentDiscovery(rides.slice(0, 2));
+    let [climb] = await getAllSegments();
+    expect(climb).toMatchObject({evidenceCount: 2, climbConfidence: 'suggested'});
+    const id = climb.id;
+
+    const result = await runAutomaticSegmentDiscovery(rides);
+    expect(result.climbConfidenceCounts.automatic).toBeGreaterThanOrEqual(1);
+    [climb] = await getAllSegments();
+    expect(climb).toMatchObject({id, evidenceCount: 3, climbConfidence: 'automatic'});
+});
+
+test('deleted climb tombstones prevent geometry-equivalent rediscovery', async () => {
+    const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
+    const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const activity = activities(1)[0];
+    await putActivityData(encodeActivityData({
+        id: activity.id,
+        start: activity.start,
+        streams: {time: altitude.map((_, index) => index), altitude},
+        altitudeSource: 'intervals-altitude',
+        route: {latlngs: climbRoute},
+    }));
+    await runAutomaticSegmentDiscovery([activity]);
+    const [segment] = await getAllSegments();
+    dismissClimb(segment);
+    await idb.clear('segments');
+    await runAutomaticSegmentDiscovery([activity]);
+    expect(await getAllSegments()).toEqual([]);
+    expect(segmentDiscoveryState().dismissedClimbs).toHaveLength(1);
+    expect(segmentDiscoveryState().dismissedClimbs[0].points.length)
+        .toBeGreaterThanOrEqual(2);
+});
+
+test('v3 discovery reconciles a v2 climb by geometry and preserves user state', async () => {
+    const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
+    const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const rides = activities(3);
+    for(const activity of rides) {
+        await putActivityData(encodeActivityData({
+            id: activity.id, start: activity.start,
+            streams: {time: altitude.map((_, index) => index), altitude},
+            altitudeSource: 'intervals-altitude', route: {latlngs: climbRoute},
+        }));
+    }
+    await putSegment({
+        id: 'legacy-climb-v2', name: 'My hill', source: 'auto',
+        sport: 'cycling', classification: 'climb',
+        latlngs: climbRoute, altitude, fingerprint: '2-old-climb',
+        discoveryVersion: 2, enabled: false, evidenceCount: 2, evidenceDays: 2,
+    });
+    const result = await runAutomaticSegmentDiscovery(rides);
+    expect(result.createdByClassification.climb).toBe(0);
+    const [segment] = await getAllSegments();
+    expect(segment).toMatchObject({
+        id: 'legacy-climb-v2', name: 'My hill', enabled: false,
+        discoveryVersion: 3, climbConfidence: 'automatic',
+    });
 });
 
 test('v2 discovery supersedes an equivalent legacy auto-flat but preserves manual segments', async () => {

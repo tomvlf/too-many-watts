@@ -183,6 +183,7 @@ const progressRowsWithRoutes = (activities, recordsOrById) => {
     return activities.map(activity => ({
         ...activity,
         latlngs: routesById.get(String(activity.id))?.map?.latlngs,
+        streamIndexes: routesById.get(String(activity.id))?.map?.indexes,
         streams: routesById.get(String(activity.id))?.streams ?? activity.streams,
     })).filter(activity => Array.isArray(activity.latlngs) && activity.latlngs.length >= 2);
 };
