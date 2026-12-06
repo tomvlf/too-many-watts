@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "taskId": "push-gate-coverage-fix",
+  "title": "Restore db.js and climb-map coverage floors; deflake version-build test timeout",
+  "routeIds": [
+    "analysis-reports",
+    "ride-cockpit",
+    "parcel-build"
+  ],
+  "agent": "app-engineer",
+  "base": "382d9436ea59a968a16c89e3d8fff36f450f8465",
+  "branch": "feat/push-gate-coverage-fix",
+  "worktree": "../too-many-watts-worktrees/push-gate-coverage-fix",
+  "status": "completed",
+  "claimedAt": "2026-12-06T21:24:40.413Z",
+  "ownedPaths": [
+    "test/platform/db-state.test.js",
+    "test/platform/version-build.test.js",
+    "test/views/interactive-map.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 3 changed JavaScript module(s).",
+      "command": "npx eslint test/platform/db-state.test.js test/platform/version-build.test.js test/views/interactive-map.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/db-state.test.js test/platform/security-headers.test.js test/platform/version-build.test.js test/views/interactive-map.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-06T21:37:59.712Z"
+}

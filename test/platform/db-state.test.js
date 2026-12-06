@@ -184,3 +184,19 @@ test('page, data-tile, course and profile fields follow their ui events', () => 
     xf.dispatch('ui:ftp-set', 250);
 });
 
+test('course:position with a GPS fix records the position and keeps only finite altitude values', () => {
+    xf.dispatch('course:position', {gps: true, position_lat: 52.2, position_long: 5.2,
+        gps_altitude: 12.5, gps_altitude_accuracy: 4});
+    expect(db.gpsPositionValid).toBe(true);
+    expect(db.gpsPositionLat).toBe(52.2);
+    expect(db.gpsPositionLong).toBe(5.2);
+    expect(db.gpsAltitude).toBe(12.5);
+    expect(db.gpsAltitudeAccuracy).toBe(4);
+    // A missing or non-finite altitude is stored as null, never as a fabricated value.
+    xf.dispatch('course:position', {gps: true, position_lat: 52.3, position_long: 5.3,
+        gps_altitude: Number.NaN, gps_altitude_accuracy: Number.POSITIVE_INFINITY});
+    expect(db.gpsPositionLat).toBe(52.3);
+    expect(db.gpsAltitude).toBe(null);
+    expect(db.gpsAltitudeAccuracy).toBe(null);
+});
+
