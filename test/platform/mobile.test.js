@@ -70,13 +70,13 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     const tabLabels = () => [...root.querySelectorAll('nav > .tab')].map(tab => tab.textContent.trim());
     const activeTab = () => root.querySelector('nav > .tab.active').textContent.trim();
     const moreMenu = () => root.querySelector('#more-menu');
-    expect(tabLabels()).toEqual(['Today', 'Calendar', 'Ride', 'Progress', 'More']);
+    expect(tabLabels()).toEqual(['Today', 'Calendar', 'Train now', 'Progress', 'More']);
     expect(moreMenu().hidden).toBe(true);
     expect([...moreMenu().querySelectorAll('a')].map(a => a.getAttribute('href')))
         .toEqual(['#/library', '#/heatmap', '#/segments', '#/settings']);
     expect(document.body.dataset.route).toBe('player');
-    expect(activeTab()).toBe('Ride');
-    expect(root.querySelector('nav [aria-current="page"]').textContent.trim()).toBe('Ride');
+    expect(activeTab()).toBe('Train now');
+    expect(root.querySelector('nav [aria-current="page"]').textContent.trim()).toBe('Train now');
     expect(root.textContent).toContain('Ride recovered on this device');
     for(const id of ['power', 'target', 'cadence', 'hr', 'countdown', 'next', 'remaining']) {
         expect(root.querySelector(`#ride-${id}`)).not.toBeNull();
@@ -105,7 +105,7 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     await Promise.resolve();
     expect(document.body.classList.contains('mobile-app')).toBe(false);
     expect(root.querySelector('nav').textContent).toContain('Progress');
-    expect(root.querySelector('nav [aria-current="page"]').textContent).toBe('Ride');
+    expect(root.querySelector('nav [aria-current="page"]').textContent).toBe('Train now');
     expect(root.querySelector('.sidebar .app-versions').hidden).toBe(false);
     expect(powerSwitch.closest('[data-mobile-details]').open).toBe(true);
     expect(root.querySelector('#test-power-switch')).toBe(powerSwitch);
@@ -116,8 +116,8 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     window.innerWidth = 700;
     window.dispatchEvent(new Event('resize'));
     expect(document.body.classList.contains('mobile-app')).toBe(true);
-    expect(tabLabels()).toEqual(['Today', 'Calendar', 'Ride', 'Progress', 'More']);
-    expect(activeTab()).toBe('Ride');
+    expect(tabLabels()).toEqual(['Today', 'Calendar', 'Train now', 'Progress', 'More']);
+    expect(activeTab()).toBe('Train now');
     expect(root.querySelector('.sidebar .app-versions').hidden).toBe(true);
     expect(powerSwitch.closest('[data-mobile-details]').open).toBe(false);
     expect(root.querySelector('[data-action="ride-finish"]')).toBe(finish);
