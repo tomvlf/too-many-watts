@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "taskId": "decision-records",
+  "title": "ADR decision records with rejected alternatives",
+  "routeIds": [
+    "architecture-planning"
+  ],
+  "agent": "architect",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "feat/decision-records",
+  "worktree": "../too-many-watts-worktrees/decision-records",
+  "status": "completed",
+  "claimedAt": "2026-12-06T22:31:43.910Z",
+  "ownedPaths": [
+    "AGENTS.md",
+    "doc/adr"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-06T22:34:30.203Z"
+}
