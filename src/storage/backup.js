@@ -1,8 +1,9 @@
 /**
  * Creates and restores a downloadable copy of this browser's training data. A backup is a JSON text
- * file; recorded FIT files are converted to text so they fit inside it. Version 2 includes coaching
- * as well as device data. Only listed settings are copied: integration API keys are deliberately
- * excluded.
+ * file; recorded FIT files are converted to text so they fit inside it. Version 2 includes coaching,
+ * device data, the full synced activity data (sensor streams, GPS route, route signature) and the
+ * detected-segment state (pending suggestions and dismissed fingerprints). Only listed settings are
+ * copied: integration API keys are deliberately excluded.
  */
 
 import { CoachingService, validateCoachingState } from '../coaching/service.js';
@@ -11,6 +12,9 @@ import { microcycleAuditTrail } from '../coaching/microcycle-history.js';
 
 const SETTINGS = ['ftp', 'weight', 'theme', 'colorScheme', 'dockMode', 'measurement', 'volume',
     'dataTileSwitch', 'maps', 'segmentAutoDiscovery'];
+
+// Mirrors DISCOVERY_STATE_KEY in segment-discovery.js: pending and dismissed auto-detected segments.
+const SEGMENT_DISCOVERY_STATE_KEY = 'too-many-watts-segment-discovery-v1';
 
 // Bounds keep a hand-edited or hostile backup from exhausting memory before validation finishes.
 const MAX_RECORDS = 10000;
@@ -36,6 +40,51 @@ const validBackupSegment = segment => isPlainObject(segment) &&
     (segment.enabled == null || typeof segment.enabled === 'boolean') &&
     (segment.altitudeSource == null ||
         ['intervals-altitude', 'gpx-altitude'].includes(segment.altitudeSource));
+
+/** Accept a base64 field of a packed activity-data record, mirroring the activity blob check. */
+const packedField = text => typeof text === 'string' && text.length % 4 === 0 &&
+    /^[A-Za-z0-9+/]*={0,2}$/.test(text);
+
+/**
+ * Check one packed activity-data record (sensor streams, GPS route, route signature) from a backup
+ * and return its decoded byte size so the caller can bound the total. These records are already
+ * base64-packed text and are stored unchanged; only their shape is validated here.
+ */
+function backupActivityDataBytes(record) {
+    if(!isPlainObject(record) || typeof record.id !== 'string' || !record.id ||
+        (record.streams != null && !isPlainObject(record.streams)) ||
+        (record.route != null && !isPlainObject(record.route)) ||
+        (record.signature != null && !isPlainObject(record.signature))) {
+        throw new Error('Invalid activity data in local backup.');
+    }
+    let bytes = 0;
+    const count = text => {
+        if(text == null) return;
+        if(!packedField(text)) throw new Error('Invalid activity data in local backup.');
+        bytes += text.length * 3 / 4;
+    };
+    for(const value of Object.values(record.streams ?? {})) count(value);
+    count(record.route?.latlngs);
+    count(record.signature?.cells);
+    count(record.signature?.waypoints);
+    return bytes;
+}
+
+/**
+ * Check the detected-segment discovery state from a backup: pending suggestions and dismissed
+ * fingerprints. Bounds match the writer in segment-discovery.js (200 suggestions, 500 dismissals)
+ * so a hand-edited backup cannot smuggle in an unbounded list.
+ */
+const validBackupSegmentDiscovery = state => isPlainObject(state) &&
+    Array.isArray(state.suggestions) && state.suggestions.length <= 200 &&
+    state.suggestions.every(suggestion => isPlainObject(suggestion) &&
+        typeof suggestion.fingerprint === 'string' && suggestion.fingerprint.length > 0 &&
+        suggestion.fingerprint.length <= 100) &&
+    Array.isArray(state.dismissed) && state.dismissed.every(fingerprint =>
+        typeof fingerprint === 'string' && fingerprint.length > 0 && fingerprint.length <= 100) &&
+    state.dismissed.length <= 500 &&
+    (state.discoveryVersion == null || Number.isInteger(state.discoveryVersion)) &&
+    (state.lastCompletedAt == null || typeof state.lastCompletedAt === 'string');
 
 /** Decode one base64 activity recording with format and size checks before allocating the blob. */
 function decodeActivity(record) {
@@ -95,16 +144,19 @@ function base64(bytes) {
 }
 
 /**
- * Gather saved workouts, recordings, calendar, allowed settings and coaching into one version-2
- * backup object. Also keep copies of scheduled built-in workouts so their calendar IDs still
- * resolve after restoration, even if the built-in catalogue changes. The caller downloads the result.
+ * Gather saved workouts, recordings, calendar, allowed settings, coaching and full synced activity
+ * data into one version-2 backup object. Also keep copies of scheduled built-in workouts so their
+ * calendar IDs still resolve after restoration, even if the built-in catalogue changes. The caller
+ * downloads the result.
  */
 export async function createBackup(library = []) {
     const database = await openDatabase();
     try {
-        const [workouts, activityRecords, segmentRecords] = await Promise.all([
+        const [workouts, activityRecords, segmentRecords, activityDataRecords] = await Promise.all([
             records(database, 'workouts'), records(database, 'activity'),
             database.objectStoreNames.contains('segments') ? records(database, 'segments') : Promise.resolve([]),
+            database.objectStoreNames.contains(ACTIVITY_DATA_STORE) ?
+                records(database, ACTIVITY_DATA_STORE) : Promise.resolve([]),
         ]);
         const activities = await Promise.all(activityRecords.map(async record => ({
             ...record, blob: base64(new Uint8Array(await record.blob.arrayBuffer())),
@@ -112,6 +164,12 @@ export async function createBackup(library = []) {
         const calendar = JSON.parse(accountStorage.getItem('training-calendar') || '[]');
         const planned = JSON.parse(accountStorage.getItem('planned') || '{"workouts":[],"modified":{}}');
         if(!Array.isArray(calendar)) throw new Error('Stored training calendar must be an array.');
+        // Skip an unreadable discovery state rather than shipping a backup that restore would reject.
+        let segmentDiscovery = null;
+        try {
+            const stored = JSON.parse(window.localStorage.getItem(SEGMENT_DISCOVERY_STATE_KEY) || 'null');
+            if(validBackupSegmentDiscovery(stored)) segmentDiscovery = stored;
+        } catch { /* absent or corrupt state is not backed up */ }
         // Retain scheduled copies so their calendar IDs also resolve after a library update.
         for(const entry of calendar) {
             const workout = library.find(w => String(w.id) === entry.workoutId);
@@ -121,7 +179,8 @@ export async function createBackup(library = []) {
         let coaching;
         try { coaching = new CoachingService(storage).data; }
         finally { storage.close(); }
-        return {version: 2, savedAt: new Date().toISOString(), workouts, activities, segments: segmentRecords, coaching,
+        return {version: 2, savedAt: new Date().toISOString(), workouts, activities, segments: segmentRecords,
+            activityData: activityDataRecords, segmentDiscovery, coaching,
             microcycleAudit: microcycleAuditTrail(coaching),
             settings: Object.fromEntries(SETTINGS.map(key => [key, sanitizeSetting(key, accountStorage.getItem(key))])),
             calendar, planned};
@@ -145,7 +204,12 @@ export function prepareBackupRestore(backup) {
        backup.calendar.some(e => !e?.id || !e.workoutId || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) ||
        (backup.segments != null && (!Array.isArray(backup.segments) ||
            backup.segments.length > MAX_RECORDS ||
-           backup.segments.some(segment => !validBackupSegment(segment))))) {
+           backup.segments.some(segment => !validBackupSegment(segment)))) ||
+       (backup.activityData != null && (!Array.isArray(backup.activityData) ||
+           backup.activityData.length > MAX_RECORDS ||
+           backup.activityData.some(record => !isPlainObject(record) ||
+               typeof record.id !== 'string' || !record.id))) ||
+       (backup.segmentDiscovery != null && !validBackupSegmentDiscovery(backup.segmentDiscovery))) {
         throw new Error('Invalid local backup. No data was restored.');
     }
     if(backup.version === 2) {
@@ -171,6 +235,12 @@ export function prepareBackupRestore(backup) {
         if(totalBytes > MAX_TOTAL_ACTIVITY_BYTES) throw new Error('This backup contains too much activity data.');
         return {...record, blob: new Blob([bytes], {type: 'application/octet-stream'})};
     });
+    let activityDataBytes = 0;
+    const activityData = Array.isArray(backup.activityData) ? backup.activityData.map(record => {
+        activityDataBytes += backupActivityDataBytes(record);
+        if(activityDataBytes > TOTAL_BUDGET_BYTES) throw new Error('This backup contains too much activity data.');
+        return record;
+    }) : null;
     return {
         version: backup.version,
         workouts: backup.workouts,
@@ -179,6 +249,8 @@ export function prepareBackupRestore(backup) {
         calendar: backup.calendar,
         planned: backup.planned ?? null,
         segments: Array.isArray(backup.segments) ? backup.segments : null,
+        activityData,
+        segmentDiscovery: backup.segmentDiscovery ?? null,
         coaching: backup.coaching ?? null,
         microcycleAudit: backup.microcycleAudit ?? null,
     };
@@ -198,6 +270,8 @@ export async function commitBackupRestore(prepared) {
         settingsRestored: false,
         calendarRestored: false,
         segmentsRestored: false,
+        activityDataRestored: false, // set only when packed synced activity data is actually written
+        segmentDiscoveryRestored: false, // set only when detected-segment state is actually written
         coachingRestored: false, // set only when a v2 backup actually restores coaching data
         plannedRestored: prepared.planned !== null,
     };
@@ -206,6 +280,9 @@ export async function commitBackupRestore(prepared) {
         const stores = ['workouts', 'activity'];
         const restoreSegments = prepared.segments !== null && database.objectStoreNames.contains('segments');
         if(restoreSegments) stores.push('segments');
+        const restoreActivityData = prepared.activityData !== null &&
+            database.objectStoreNames.contains(ACTIVITY_DATA_STORE);
+        if(restoreActivityData) stores.push(ACTIVITY_DATA_STORE);
         await new Promise((resolve, reject) => {
             const transaction = database.transaction(stores, 'readwrite');
             transaction.oncomplete = resolve;
@@ -214,12 +291,20 @@ export async function commitBackupRestore(prepared) {
                 for(const workout of prepared.workouts) transaction.objectStore('workouts').put(workout);
                 for(const activity of prepared.activities) transaction.objectStore('activity').put(activity);
                 if(restoreSegments) for(const segment of prepared.segments) transaction.objectStore('segments').put(segment);
+                if(restoreActivityData) for(const record of prepared.activityData) {
+                    transaction.objectStore(ACTIVITY_DATA_STORE).put(record);
+                }
             } catch(error) {
                 transaction.abort();
                 reject(error);
             }
         });
         if(restoreSegments) report.segmentsRestored = true;
+        if(restoreActivityData) report.activityDataRestored = true;
+        if(prepared.segmentDiscovery) {
+            window.localStorage.setItem(SEGMENT_DISCOVERY_STATE_KEY, JSON.stringify(prepared.segmentDiscovery));
+            report.segmentDiscoveryRestored = true;
+        }
         for(const [key, value] of Object.entries(prepared.settings)) {
             if(value === null) accountStorage.removeItem(key);
             else accountStorage.setItem(key, value);
@@ -251,6 +336,7 @@ export async function restoreBackup(backup) {
 }
 import { accountDatabase, accountStorage } from '../storage/account.js';
 import { MAIN_DB_VERSION } from './migrations.js';
+import { ACTIVITY_DATA_STORE, TOTAL_BUDGET_BYTES } from './activity-data-codec.js';
 
 /**
  * Strip query string and fragment from a stored map tile URL so a token embedded in the URL can

@@ -84,6 +84,8 @@ program to run. Do not edit it unless you understand the format.
 | Cached FIT recordings | Merged by identifier, preserving their file bytes. |
 | Manual calendar and fetched planned-workout data | The supplied saved data replaces the corresponding local values. |
 | Allowed settings | Restores FTP, body mass, theme, color scheme, dock layout, measurement units, volume, data-tile, interactive-map and automatic-segment choices (`ftp`, `weight`, `theme`, `colorScheme`, `dockMode`, `measurement`, `volume`, `dataTileSwitch`, `maps`, `segmentAutoDiscovery`). This is not every possible preference. |
+| Segments and detected-segment state | User-defined and auto-detected segments are merged by their identifiers. Pending suggestions and dismissed fingerprints replace the local detected-segment state, so restore does not re-suggest segments you already dismissed. |
+| Full synced activity data | Sensor streams, GPS routes and route signatures merged by identifier, so restored devices keep ride analysis, heatmaps and similar efforts without a new Intervals.icu sync. |
 | Full Coach state | Replaces local Coach state with the backup's history, profile, goal, plan and revisions; it does not merge two training plans. |
 
 API keys are not included. Downloading a backup does not remove anything from
