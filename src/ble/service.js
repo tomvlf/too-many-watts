@@ -195,7 +195,7 @@ function Service(args = {}) {
                 await characteristics[key].startNotificationsWithRetry(
                     compose2(
                         spec[key].notify?.callback ?? defaultCallback,
-                        spec[key].notify?.parser?.decode ?? defaultParser,
+                        spec[key].notify?.parser?.decode ?? defaultParser.decode,
                     ),
                 );
             }
