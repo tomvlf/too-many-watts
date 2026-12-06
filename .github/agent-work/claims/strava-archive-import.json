@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "taskId": "strava-archive-import",
+  "title": "Strava archive import",
+  "routeIds": [
+    "settings-backup",
+    "calendar-activities"
+  ],
+  "agent": "app-engineer",
+  "base": "a58ac56241fef250be62b8b4d880a6d0110eac7e",
+  "branch": "fix/strava-archive-import",
+  "worktree": "../too-many-watts-worktrees/strava-archive-import",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T19:02:32.647Z",
+  "ownedPaths": [
+    "README.md",
+    "doc/code-guide.md",
+    "doc/module-map.md",
+    "proposals/strava-archive-import",
+    "src/models/strava.js",
+    "src/models/zip.js",
+    "src/platform/activities.js",
+    "src/platform/ui.js",
+    "test/models/strava.test.js",
+    "test/models/zip.test.js",
+    "test/platform/strava-import-ui.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 6 changed JavaScript module(s).",
+      "command": "npx eslint src/models/strava.js src/models/zip.js src/platform/ui.js test/models/strava.test.js test/models/zip.test.js test/platform/strava-import-ui.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/models/api.test.js test/models/intervals.test.js test/models/strava.test.js test/models/zip.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/router.test.js test/platform/strava-import-ui.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 3 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

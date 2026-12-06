@@ -439,7 +439,8 @@ export function renderActivityDetailPage(activity, local, {connected = false, pr
             {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'})
         : '';
     const source = activity.source === 'intervals' ? 'Intervals.icu'
-        : activity.source === 'too-many-watts' ? 'Local recording' : String(activity.source || 'Recording');
+        : activity.source === 'too-many-watts' ? 'Local recording'
+        : activity.source === 'strava' ? 'Strava archive' : String(activity.source || 'Recording');
     return html`<article class="activity-page">
         <header class="activity-page--hero">
             <span class="activity-heading">${activityIcon(activity)}<h2>${activity.name || 'Activity'}</h2></span>

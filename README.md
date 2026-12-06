@@ -134,6 +134,11 @@ below.
 - **Intervals.icu is optional.** Your personal API key is stored in this browser and sent
   only to `https://intervals.icu`; anyone with access to this browser profile can use it.
   Disconnecting keeps imported history. See the [Intervals.icu guide](doc/intervals-guide.md).
+- **Strava import is offline.** *Settings → Strava* reads the bulk-export ZIP you download
+  from your own Strava account (Strava → Settings → Download your data) entirely in this
+  browser: no Strava account is connected, no API key is stored and nothing is uploaded.
+  Summaries come from the archive's `activities.csv`; GPS routes and sensor samples come from
+  the per-activity GPX files. Re-importing an archive refreshes the same activities.
 - **Missing data stays missing.** Sensor or provider readings that are not available show
   as `--`, never as zero, and incomplete totals are labelled as known values.
 
