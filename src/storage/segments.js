@@ -11,6 +11,7 @@ import { packTypedArray, unpackTypedArray } from './activity-data.js';
 export const SEGMENTS_STORE = 'segments';
 export const MAX_SEGMENT_POINTS = 5000;
 export const MAX_SEGMENT_NAME = 80;
+export const MAX_SEGMENT_ACTIVITIES = 500;
 const CLIMB_CATEGORIES = ['hc', 'cat-1', 'cat-2', 'cat-3', 'cat-4',
     'short-hill', 'standard-climb', 'mountain-pass'];
 const CLIMB_CONFIDENCE = ['provisional', 'suggested', 'automatic'];
@@ -41,6 +42,12 @@ export function encodeSegment(raw) {
         raw.altitude.every(value => Number.isFinite(value))
         ? Float32Array.from(raw.altitude) : null;
     const source = raw.source === 'auto' ? 'auto' : 'manual';
+    // Auto segments record which activities back them, so a resumed discovery scan can
+    // union fresh evidence with already-persisted evidence instead of overwriting it.
+    const activityIds = [...new Set(Array.isArray(raw.activityIds) ? raw.activityIds : [])]
+        .filter(id => typeof id === 'string' && id).slice(0, MAX_SEGMENT_ACTIVITIES);
+    const activityDays = [...new Set(Array.isArray(raw.activityDays) ? raw.activityDays : [])]
+        .filter(day => typeof day === 'string' && day).slice(0, MAX_SEGMENT_ACTIVITIES);
     const sport = ['cycling', 'running'].includes(raw.sport) ? raw.sport : null;
     const classification = ['flat', 'sprint', 'climb'].includes(raw.classification) ? raw.classification : null;
     const climbCategory = CLIMB_CATEGORIES.includes(raw.climbCategory) ? raw.climbCategory : null;
@@ -65,6 +72,7 @@ export function encodeSegment(raw) {
         altitudeSource: ['gps-altitude', 'dem-altitude', 'intervals-altitude', 'gpx-altitude']
             .includes(raw.altitudeSource)
             ? raw.altitudeSource : null,
+        ...(activityIds.length ? {activityIds, activityDays} : {}),
         ...(altitude ? {altitude: packTypedArray(altitude)} : {}),
     };
 }
@@ -95,6 +103,10 @@ export function decodeSegment(record) {
         enabled: record.enabled !== false,
         altitudeSource: ['gps-altitude', 'dem-altitude', 'intervals-altitude', 'gpx-altitude']
             .includes(record.altitudeSource) ? record.altitudeSource : null,
+        activityIds: Array.isArray(record.activityIds) && record.activityIds.length
+            ? record.activityIds.filter(id => typeof id === 'string') : null,
+        activityDays: Array.isArray(record.activityDays) && record.activityDays.length
+            ? record.activityDays.filter(day => typeof day === 'string') : null,
     };
 }
 
