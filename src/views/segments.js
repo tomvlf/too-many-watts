@@ -3,8 +3,8 @@
  * spirit of Dreeve's /segments — a sortable, filterable table of user-defined segments with last
  * effort, best effort, distance, gradient and completion count, plus a per-segment effort history
  * with a route sketch. Row/filter/sort builders are pure and exported for tests; rendering only
- * uses html templates. Stored routes carry no elevation, so gradient renders as "--" (unavailable)
- * and is never fabricated as 0.
+ * uses html templates. Manual routes may carry no elevation, so an unavailable gradient renders
+ * as "--" and is never fabricated as 0.
  */
 
 import { html, setHTML } from '../html.js';
@@ -197,7 +197,7 @@ export function renderSegmentsPage(rows, filters, {discovery = {}} = {}) {
                 <div>
                     <h2>Automatic segments</h2>
                     <p class="muted">${automaticSegmentDiscoveryEnabled()
-                        ? 'Repeated flat and climb routes are checked automatically after Intervals.icu sync.'
+                        ? 'Repeated sprint and climb routes are checked automatically after Intervals.icu sync. A sprint is a flat, straight route class, not proof of a sprint effort.'
                         : 'Automatic checks are disabled. Existing segments remain available.'}</p>
                 </div>
                 <div class="button-row">

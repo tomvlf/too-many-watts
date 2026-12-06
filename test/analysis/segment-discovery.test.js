@@ -1,5 +1,5 @@
 import { classifyCandidate, discoverSegments, sampleRouteForDiscovery,
-    SEGMENT_DISCOVERY_VERSION } from '../../src/analysis/segment-discovery.js';
+    SEGMENT_DISCOVERY_VERSION, splitTerrainAtoms } from '../../src/analysis/segment-discovery.js';
 
 const route = (altitude, startLon = 4, reverse = false) => {
     const points = altitude.map((_, index) => [52, startLon + index * 0.0004]);
@@ -15,7 +15,7 @@ test('sample and classification distinguish flat routes from climbs and rolling 
     const flat = sampleRouteForDiscovery(
         Array.from({length: 80}, (_, index) => [52, 4 + index * 0.0002]),
         Array.from({length: 80}, (_, index) => 10 + index * 0.005), 20);
-    expect(classifyCandidate(flat.points, 'cycling').classification).toBe('flat');
+    expect(classifyCandidate(flat.points, 'cycling').classification).toBe('sprint');
     const climb = sampleRouteForDiscovery(
         Array.from({length: 80}, (_, index) => [52, 4 + index * 0.0002]),
         Array.from({length: 80}, (_, index) => index * 0.7), 20);
@@ -67,7 +67,7 @@ test('routes without an altitude stream are sampled flat and can form flat segme
     const found = discoverSegments([noAltitude(1), noAltitude(2), noAltitude(3)],
         {now: new Date('2026-11-10T00:00:00Z')});
     expect(found).toHaveLength(1);
-    expect(found[0].classification).toBe('flat');
+    expect(found[0].classification).toBe('sprint');
     expect(found[0].confidence).toBe('automatic');
 });
 
@@ -82,7 +82,7 @@ test('altitude noise no longer kills a true flat segment (smoothed merged classi
     }));
     const found = discoverSegments(activities, {now: new Date('2026-11-10T00:00:00Z')});
     expect(found).toHaveLength(1);
-    expect(found[0].classification).toBe('flat');
+    expect(found[0].classification).toBe('sprint');
     expect(found[0].confidence).toBe('automatic');
 });
 
@@ -158,7 +158,37 @@ test('a popular road consolidates evidence from partial overlaps into its main s
     expect(found.length).toBeGreaterThan(0);
     const main = found.reduce((best, candidate) =>
         candidate.evidenceCount > best.evidenceCount ? candidate : best);
-    expect(main.classification).toBe('flat');
+    expect(main.classification).toBe('sprint');
     expect(main.evidenceCount).toBeGreaterThanOrEqual(10);
     expect(main.confidence).toBe('automatic');
+});
+
+test('terrain splitting extracts a climb from an otherwise repeated straight route', () => {
+    const altitude = Array.from({length: 220}, (_, index) => {
+        if(index < 70) return 10;
+        if(index < 130) return 10 + (index - 70) * 1.2;
+        if(index < 150) return 82 - (index - 130);
+        return 62;
+    });
+    const route = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const atoms = splitTerrainAtoms(route, altitude, {hasAltitude: true, sport: 'cycling'});
+    expect(atoms.map(atom => atom.classification)).toEqual(['sprint', 'climb', 'sprint']);
+
+    const activities = [0, 1, 2].map(index => ({
+        id: `terrain-${index}`,
+        day: `2026-11-0${index + 1}`,
+        start: `2026-11-0${index + 1}T08:00:00Z`,
+        sport: 'cycling',
+        indoor: false,
+        latlngs: route.map(([lat, lon]) => [lat + index * 0.0000001, lon]),
+        streams: {altitude, time: altitude.map((_, sample) => sample)},
+        altitudeSource: 'intervals-altitude',
+    }));
+    const found = discoverSegments(activities);
+    const climb = found.find(candidate => candidate.classification === 'climb');
+    expect(climb).toMatchObject({confidence: 'automatic', evidenceCount: 3});
+    expect(climb.geometry.distance).toBeGreaterThanOrEqual(750);
+    expect(climb.elevation.gain).toBeGreaterThanOrEqual(30);
+    expect(climb.elevation.netGrade).toBeGreaterThanOrEqual(0.03);
+    expect(found.filter(candidate => candidate.classification === 'sprint')).not.toHaveLength(0);
 });

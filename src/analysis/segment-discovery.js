@@ -1,6 +1,6 @@
 import { haversineDistance, sanitize } from '../activity/route-signature.js';
 
-export const SEGMENT_DISCOVERY_VERSION = 1;
+export const SEGMENT_DISCOVERY_VERSION = 2;
 export const DISCOVERY_LIMITS = Object.freeze({
     maxActivities: 500,
     sampleMeters: 20,
@@ -12,18 +12,18 @@ export const DISCOVERY_LIMITS = Object.freeze({
     minAltitudeCoverage: 0.95,
     maxSeedOccurrences: 25,   // cap per seed window; bounds the pairing work per window
     maxPairEvaluations: 30000, // hard budget on corridor walks, in sorted seed order
-    maxFinalizeClusters: 1500,
+    maxTerrainAtoms: 5000,
     maxCandidates: 200,
     finalizeYieldEvery: 25,
 });
 
 const CLASS_RULES = Object.freeze({
     cycling: {
-        flat: {minimumMeters: 1000, minimumDirectness: 0.9},
+        sprint: {minimumMeters: 1000, minimumDirectness: 0.9},
         climb: {minimumMeters: 750, minimumGain: 30, minimumDirectness: 0.75},
     },
     running: {
-        flat: {minimumMeters: 400, minimumDirectness: 0.9},
+        sprint: {minimumMeters: 400, minimumDirectness: 0.9},
         climb: {minimumMeters: 300, minimumGain: 20, minimumDirectness: 0.75},
     },
 });
@@ -52,7 +52,7 @@ export function sampleRouteForDiscovery(latlngs, altitude, spacingMeters = DISCO
     const points = sanitize(latlngs ?? []);
     if(points.length < 2) return null;
     // Routes without an altitude stream still qualify; they are sampled as flat (0 m) so
-    // geometry-only flat segments can be detected from them. Climbs require real altitude.
+    // geometry-only sprint segments can be detected from them. Climbs require real altitude.
     const hasAltitude = Array.isArray(altitude) && altitude.length >= 2;
     const sourceDistance = cumulativeRoute(points);
     const total = sourceDistance.at(-1);
@@ -87,7 +87,7 @@ export function sampleRouteForDiscovery(latlngs, altitude, spacingMeters = DISCO
         const validAltitude = sampled.filter(item => Number.isFinite(item.altitude)).length / sampled.length;
         if(validAltitude < DISCOVERY_LIMITS.minAltitudeCoverage) return null;
     }
-    return {points: sampled, total};
+    return {points: sampled, total, hasAltitude};
 }
 
 function percentile(values, ratio) {
@@ -165,13 +165,13 @@ export function classifyCandidate(points, sport) {
     const geometry = routeGeometry(points);
     const elevation = elevationMetrics(points);
     if(geometry.progression < 0.9) return null;
-    if(geometry.distance >= rules.flat.minimumMeters &&
-        geometry.directness >= rules.flat.minimumDirectness &&
+    if(geometry.distance >= rules.sprint.minimumMeters &&
+        geometry.directness >= rules.sprint.minimumDirectness &&
         Math.abs(elevation.netGrade) <= 0.01 &&
         elevation.positiveGrade <= 0.015 &&
         elevation.percentilePositiveGrade <= 0.03 &&
         elevation.maxHundredMeterGrade <= 0.04) {
-        return {classification: 'flat', geometry, elevation};
+        return {classification: 'sprint', geometry, elevation};
     }
     if(geometry.distance >= rules.climb.minimumMeters &&
         geometry.directness >= rules.climb.minimumDirectness &&
@@ -226,10 +226,10 @@ function pairCandidate(a, ai, b, bi) {
         sport: a.sport,
         evidence: new Map([[String(a.id), {
             activityId: String(a.id), day: a.day ?? null, points: routeA,
-            altitudeSource: a.altitudeSource ?? null,
+            altitudeSource: a.altitudeSource ?? null, hasAltitude: a.sampled.hasAltitude,
         }], [String(b.id), {
             activityId: String(b.id), day: b.day ?? null, points: routeB,
-            altitudeSource: b.altitudeSource ?? null,
+            altitudeSource: b.altitudeSource ?? null, hasAltitude: b.sampled.hasAltitude,
         }]]),
         geometry: routeGeometry(routeA),
         points: routeA.map(entry => entry.point),
@@ -403,13 +403,17 @@ function representative(cluster) {
         const samples = supports.map(support => {
             const position = Math.max(0, Math.min(support.points.length - 1,
                 Math.round(ratio * (support.points.length - 1))));
-            return support.points[position];
+            return {sample: support.points[position], support};
         });
-        points.push([median(samples.map(sample => sample.point[0])),
-            median(samples.map(sample => sample.point[1]))]);
-        altitude.push(median(samples.map(sample => sample.altitude)));
+        points.push([median(samples.map(({sample}) => sample.point[0])),
+            median(samples.map(({sample}) => sample.point[1]))]);
+        const altitudeSamples = samples.filter(({support}) => support.hasAltitude)
+            .map(({sample}) => sample.altitude);
+        altitude.push(altitudeSamples.length
+            ? median(altitudeSamples)
+            : 0);
     }
-    return {points, altitude};
+    return {points, altitude, hasAltitude: supports.some(support => support.hasAltitude)};
 }
 
 // Moving average over ~2*smoothSamples+1 samples (~200 m each way at 20 m sampling) so ordinary
@@ -422,6 +426,120 @@ function smoothAltitude(values, window = DISCOVERY_LIMITS.smoothSamples) {
         for(let i = from; i <= to; i++) sum += values[i];
         return sum / (to - from + 1);
     });
+}
+
+const terrainLabel = grade => {
+    if(grade >= 0.025) return 'climb';
+    if(Math.abs(grade) <= 0.015) return 'sprint';
+    return null;
+};
+
+function windowGrades(points) {
+    const result = new Array(points.length).fill(null);
+    for(let index = 1; index < points.length; index++) {
+        let before = null;
+        for(let prior = index - 1; prior >= 0; prior--) {
+            if(points[prior].distance <= points[index].distance - 100) {
+                before = points[prior];
+                break;
+            }
+        }
+        if(!before) continue;
+        const span = points[index].distance - before.distance;
+        if(span > 0) result[index] = (points[index].altitude - before.altitude) / span;
+    }
+    return result;
+}
+
+function runsFromLabels(labels, distances) {
+    const runs = [];
+    for(let index = 0; index < labels.length;) {
+        const classification = labels[index];
+        if(!classification) {
+            index++;
+            continue;
+        }
+        const start = index;
+        let end = index;
+        while(end + 1 < labels.length && labels[end + 1] === classification) end++;
+        runs.push({classification, start, end});
+        index = end + 1;
+    }
+    return runs.reduce((merged, run) => {
+        const previous = merged.at(-1);
+        if(previous?.classification === run.classification &&
+            distances[run.start] - distances[previous.end] <= 40) {
+            previous.end = run.end;
+        } else merged.push(run);
+        return merged;
+    }, []);
+}
+
+/**
+ * Split a repeated representative into contiguous terrain atoms. Entry uses a short hysteresis
+ * confirmation; a climb keeps shallow positive or briefly neutral grades, while a sustained
+ * 100 m descent ends it. Routes without altitude are still eligible for sprint geometry.
+ */
+export function splitTerrainAtoms(points, altitude, {hasAltitude = true, sport = 'cycling'} = {}) {
+    const rules = CLASS_RULES[sport];
+    if(!rules || points.length < 2 || altitude.length !== points.length) return [];
+    const distance = cumulativeRoute(points);
+    if(!hasAltitude) return [{
+        classification: 'sprint', start: 0, end: points.length - 1,
+    }];
+    const detectionAltitude = smoothAltitude(altitude, 5);
+    const sampled = points.map((point, index) => ({
+        point, altitude: detectionAltitude[index], distance: distance[index],
+    }));
+    const grades = windowGrades(sampled);
+    const labels = new Array(points.length).fill(null);
+    let current = null;
+    let pending = null;
+    let pendingStart = -1;
+    let pendingCount = 0;
+    let gap = 0;
+    for(let index = 0; index < points.length; index++) {
+        const grade = grades[index];
+        const target = Number.isFinite(grade) ? terrainLabel(grade) : null;
+        if(current) {
+            const remains = current === 'climb' ? grade >= 0.015 : Math.abs(grade) <= 0.015;
+            if(remains) {
+                labels[index] = current;
+                gap = 0;
+                continue;
+            }
+            if(grade <= -0.02 || distance[index] - distance[Math.max(0, index - gap - 1)] > 40) {
+                current = null;
+                gap = 0;
+            } else {
+                labels[index] = current;
+                gap++;
+                continue;
+            }
+        }
+        if(!target) {
+            pending = null;
+            pendingStart = -1;
+            pendingCount = 0;
+            continue;
+        }
+        if(target === pending) pendingCount++;
+        else {
+            pending = target;
+            pendingStart = index;
+            pendingCount = 1;
+        }
+        if(pendingCount * DISCOVERY_LIMITS.sampleMeters >= 60) {
+            current = pending;
+            const start = Math.max(0, pendingStart - 5);
+            labels.fill(current, start, index + 1);
+            pending = null;
+            pendingStart = -1;
+            pendingCount = 0;
+        }
+    }
+    return runsFromLabels(labels, distance)
+        .filter(run => distance[run.end] - distance[run.start] >= rules[run.classification].minimumMeters);
 }
 
 function fingerprint(candidate) {
@@ -444,7 +562,7 @@ function fingerprint(candidate) {
 }
 
 /**
- * Discover repeated, directional flat/climb subroutes from already stored route and altitude
+ * Discover repeated, directional sprint/climb subroutes from already stored route and altitude
  * samples. It is deterministic and pure; callers decide whether to persist candidates.
  */
 function prepareDiscovery(activities) {
@@ -479,7 +597,7 @@ function corridorCoverage(shorter, longer) {
 }
 
 function duplicateGeometry(a, b) {
-    if(a.sport !== b.sport) return false;
+    if(a.sport !== b.sport || a.classification !== b.classification) return false;
     const aLength = a.geometry.distance;
     const bLength = b.geometry.distance;
     const shorter = aLength <= bLength ? a : b;
@@ -488,40 +606,106 @@ function duplicateGeometry(a, b) {
         corridorCoverage(shorter.points, longer.points) >= 0.85;
 }
 
-function prioritizeClusters(clusters) {
-    return [...clusters].sort((a, b) => b.evidence.size - a.evidence.size ||
+function prioritizeAtoms(atoms) {
+    return [...atoms].sort((a, b) => b.evidence.size - a.evidence.size ||
+        (a.classification === 'climb' ? -1 : 0) - (b.classification === 'climb' ? -1 : 0) ||
         b.geometry.distance - a.geometry.distance ||
         String(a.points[0]).localeCompare(String(b.points[0])))
-        .slice(0, DISCOVERY_LIMITS.maxFinalizeClusters);
+        .slice(0, DISCOVERY_LIMITS.maxTerrainAtoms);
 }
 
-function materializeCandidate(cluster) {
-    const sample = representative(cluster);
-    const altitude = smoothAltitude(sample.altitude);
+function withTerrainBudget(result, atomCount) {
+    const skipped = Math.max(0, atomCount -
+        Math.min(atomCount, DISCOVERY_LIMITS.maxTerrainAtoms));
+    if(skipped) result.terrainAtomsSkipped = skipped;
+    return result;
+}
+
+function nearestDistanceIndex(points, target) {
+    let low = 0;
+    let high = points.length - 1;
+    while(low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if(points[middle].distance < target) low = middle + 1;
+        else high = middle;
+    }
+    return low;
+}
+
+function projectSupport(support, startRatio, endRatio, classification) {
+    const firstDistance = support.points[0]?.distance ?? 0;
+    const total = (support.points.at(-1)?.distance ?? 0) - firstDistance;
+    if(!(total > 0)) return null;
+    const start = nearestDistanceIndex(support.points, firstDistance + startRatio * total);
+    const end = nearestDistanceIndex(support.points, firstDistance + endRatio * total);
+    if(end <= start) return null;
+    if(classification === 'climb' && !support.hasAltitude) return null;
+    return {...support, points: support.points.slice(start, end + 1)};
+}
+
+function materializeAtom(cluster, atom, broadSample) {
+    const broadDistance = cumulativeRoute(broadSample.points);
+    const broadTotal = broadDistance.at(-1);
+    const startRatio = broadDistance[atom.start] / broadTotal;
+    const endRatio = broadDistance[atom.end] / broadTotal;
+    const projected = new Map();
+    for(const [id, support] of cluster.evidence) {
+        const candidate = projectSupport(support, startRatio, endRatio, atom.classification);
+        if(!candidate) continue;
+        const altitude = candidate.hasAltitude
+            ? smoothAltitude(candidate.points.map(point => point.altitude))
+            : candidate.points.map(() => 0);
+        const distances = cumulativeRoute(candidate.points.map(point => point.point));
+        const classified = classifyCandidate(candidate.points.map((point, index) => ({
+            point: point.point, altitude: altitude[index], distance: distances[index],
+        })), cluster.sport);
+        if(classified?.classification === atom.classification) projected.set(id, candidate);
+    }
+    if(projected.size < 2) return null;
+    const projectedCluster = {...cluster, evidence: projected};
+    const sample = representative(projectedCluster);
+    const altitude = sample.hasAltitude ? smoothAltitude(sample.altitude) : [];
+    const classificationAltitude = sample.hasAltitude ? altitude : sample.altitude;
     const distance = cumulativeRoute(sample.points);
-    // Classify the merged representative once, on smoothed altitude, instead of requiring
-    // every evidence ride to classify independently — one noisy ride no longer kills a cluster.
     const classified = classifyCandidate(sample.points.map((point, index) => ({
-        point, altitude: altitude[index], distance: distance[index],
+        point, altitude: classificationAltitude[index], distance: distance[index],
     })), cluster.sport);
-    if(!classified || cluster.evidence.size < 2) return null;
-    const evidenceDays = new Set([...cluster.evidence.values()]
+    if(!classified || classified.classification !== atom.classification) return null;
+    const evidenceDays = new Set([...projected.values()]
         .map(support => support.day).filter(Boolean)).size;
+    const evidence = new Map([...projected].map(([id, support]) => [id, {
+        activityId: id, day: support.day ?? null, altitudeSource: support.altitudeSource ?? null,
+        hasAltitude: support.hasAltitude === true,
+    }]));
     return {
-        ...cluster,
-        ...sample,
+        sport: cluster.sport,
+        evidence,
+        points: sample.points,
+        hasAltitude: sample.hasAltitude,
         classification: classified.classification,
         geometry: classified.geometry,
         elevation: classified.elevation,
         altitude,
         latlngs: sample.points,
-        fingerprint: fingerprint({...cluster, classification: classified.classification,
+        fingerprint: fingerprint({sport: cluster.sport, classification: classified.classification,
             points: sample.points}),
-        evidenceCount: cluster.evidence.size,
+        evidenceCount: projected.size,
         evidenceDays,
-        activityIds: [...cluster.evidence.keys()],
-        confidence: cluster.evidence.size >= 3 && evidenceDays >= 2 ? 'automatic' : 'suggestion',
+        activityIds: [...projected.keys()],
+        confidence: projected.size >= 3 && evidenceDays >= 2 ? 'automatic' : 'suggestion',
     };
+}
+
+function materializeCandidates(cluster) {
+    const sample = representative(cluster);
+    return splitTerrainAtoms(sample.points, sample.altitude, {
+        hasAltitude: sample.hasAltitude, sport: cluster.sport,
+    }).map(atom => materializeAtom(cluster, atom, sample)).filter(Boolean);
+}
+
+function releaseCluster(cluster) {
+    cluster.evidence?.clear();
+    if(Array.isArray(cluster.points)) cluster.points.length = 0;
 }
 
 /**
@@ -589,26 +773,30 @@ async function selectCandidatesAsync(materialized, {
 }
 
 function finalizeCandidates(clusters) {
-    return selectCandidates(prioritizeClusters(clusters)
-        .map(materializeCandidate)
-        .filter(Boolean));
+    const atoms = [];
+    for(const cluster of clusters) {
+        atoms.push(...materializeCandidates(cluster));
+        releaseCluster(cluster);
+    }
+    return withTerrainBudget(selectCandidates(prioritizeAtoms(atoms)), atoms.length);
 }
 
 async function finalizeCandidatesAsync(clusters, {
     yieldControl, checkCancelled, onProgress,
 } = {}) {
-    const prioritized = prioritizeClusters(clusters);
     const candidates = [];
-    for(let index = 0; index < prioritized.length; index++) {
+    for(let index = 0; index < clusters.length; index++) {
         checkCancelled();
-        const candidate = materializeCandidate(prioritized[index]);
-        if(candidate) candidates.push(candidate);
+        candidates.push(...materializeCandidates(clusters[index]));
+        releaseCluster(clusters[index]);
         if(index % DISCOVERY_LIMITS.finalizeYieldEvery === DISCOVERY_LIMITS.finalizeYieldEvery - 1) {
-            onProgress({phase: 'classifying', total: prioritized.length, processed: index + 1});
+            onProgress({phase: 'classifying', total: clusters.length, processed: index + 1});
             await yieldControl();
         }
     }
-    return selectCandidatesAsync(candidates, {yieldControl, checkCancelled, onProgress});
+    const selected = await selectCandidatesAsync(prioritizeAtoms(candidates),
+        {yieldControl, checkCancelled, onProgress});
+    return withTerrainBudget(selected, candidates.length);
 }
 
 export function discoverSegments(activities) {

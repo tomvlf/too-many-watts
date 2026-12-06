@@ -39,7 +39,7 @@ export function encodeSegment(raw) {
         ? Float32Array.from(raw.altitude) : null;
     const source = raw.source === 'auto' ? 'auto' : 'manual';
     const sport = ['cycling', 'running'].includes(raw.sport) ? raw.sport : null;
-    const classification = ['flat', 'climb'].includes(raw.classification) ? raw.classification : null;
+    const classification = ['flat', 'sprint', 'climb'].includes(raw.classification) ? raw.classification : null;
     return {
         id: raw.id, name: raw.name.trim(), latlngs: packTypedArray(packed), count: latlngs.length,
         createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
@@ -70,7 +70,7 @@ export function decodeSegment(record) {
         id: record.id, name: record.name, latlngs, altitude, createdAt: record.createdAt ?? null,
         source: record.source === 'auto' ? 'auto' : 'manual',
         sport: ['cycling', 'running'].includes(record.sport) ? record.sport : null,
-        classification: ['flat', 'climb'].includes(record.classification) ? record.classification : null,
+        classification: ['flat', 'sprint', 'climb'].includes(record.classification) ? record.classification : null,
         directional: record.directional === true,
         fingerprint: typeof record.fingerprint === 'string' ? record.fingerprint : null,
         evidenceCount: Number.isInteger(record.evidenceCount) ? record.evidenceCount : 0,
