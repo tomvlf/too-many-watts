@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "taskId": "cyclotron-code-comparison",
+  "title": "Cyclotron code comparison",
+  "routeIds": [
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "5bf9a0fe5e2d899016b32b0a550d95ed3b473026",
+  "branch": "docs/cyclotron-code-comparison",
+  "worktree": "../too-many-watts-worktrees/cyclotron-code-comparison",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T21:28:59.550Z",
+  "ownedPaths": [
+    "proposals/cyclotron-code-comparison"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
