@@ -17,6 +17,7 @@
 
 import { xf } from '../functions.js';
 import intervals from '../models/intervals.js';
+import strava from '../models/strava.js';
 import { coachingData, coachingService } from '../coaching/service.js';
 import { toAppWorkout } from '../coaching/workouts.js';
 import { DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
@@ -272,6 +273,7 @@ export async function launchPlatform(root) {
     let integration;
     let integrationLoading = false;
     let integrationSync = null;
+    let stravaImport = null;
     const activityDataCache = new Map();
     let busy = false;
     let ready = false;
@@ -1111,6 +1113,7 @@ export async function launchPlatform(root) {
         ['settings-appearance', 'Appearance', 'appearance'],
         ['settings-devices', 'Devices', 'devices'],
         ['settings-intervals', 'Intervals.icu', 'integration'],
+        ['settings-strava', 'Strava', 'integration'],
         ['settings-backup', 'Backup', 'backup'],
         ['settings-storage', 'Storage', 'storage'],
         ['settings-danger', 'Delete', 'danger'],
@@ -1370,6 +1373,7 @@ export async function launchPlatform(root) {
             `)}
             ${settingsGroup('settings-devices', 'Devices', 'devices', devicesGroup())}
             ${settingsGroup('settings-intervals', 'Intervals.icu', 'integration', integrationView())}
+            ${settingsGroup('settings-strava', 'Strava', 'integration', stravaImportView())}
             ${settingsGroup('settings-backup', 'Local backup', 'backup', html`
                 <p class="settings-lede">Your coaching history, plans, workout files, recent FIT recordings, settings and calendar in one file. Keep one before clearing browser data or changing devices.</p>
                 ${settingsRow('Download backup', 'Creates the file on this device. Anyone who opens it can read your training data.',
@@ -1453,6 +1457,43 @@ export async function launchPlatform(root) {
                 <button type="button" class="secondary" data-action="disconnect">Disconnect</button>
             </div>
             <p class="settings-note">Your API key is stored in this browser, not on a Too Many Watts server. Disconnect removes it; imported history is retained.${integration.remembered === false ? ' This connection is kept only until you close this tab.' : ''}</p>`;
+    }
+    /**
+     * Present the one-file Strava archive import: no account is connected, the ZIP the rider
+     * downloaded is read in this browser, and progress, results and skipped activities stay
+     * visible. Choosing the same file again always works because the input clears after a run.
+     */
+    function stravaImportView() {
+        if(stravaImport?.running) {
+            const total = stravaImport.total || 0;
+            const processed = stravaImport.processed || 0;
+            return html`
+            <p class="settings-lede" role="status">Importing ${stravaImport.file}…</p>
+            <div class="settings-facts">
+                <div><span>Activities processed</span><strong>${processed.toLocaleString()} of ${total.toLocaleString()}</strong></div>
+            </div>
+            <p class="settings-note">Keep this tab open. The archive is read in this browser; nothing is uploaded.</p>`;
+        }
+        const result = stravaImport?.result;
+        return html`
+            <p class="settings-lede">Import history from the archive you download on Strava (Strava → Settings → Download your data). The ZIP is read in this browser: no Strava account is connected, no API key is stored and nothing is uploaded.</p>
+            ${settingsRow('Import archive', 'Adds activities with their summaries, GPS routes and available sensor samples to Activities, analytics and Coach. Re-importing an archive refreshes the same activities instead of duplicating them.',
+                html`<input id="strava-archive" class="settings-file" type="file" accept=".zip,application/zip"
+                    aria-describedby="strava-archive-help">`, {for: 'strava-archive', helpId: 'strava-archive-help'})}
+            ${stravaImport?.error ? html`<p class="settings-callout" role="alert">${stravaImport.error}</p>` : ''}
+            ${result ? html`
+                <div class="settings-facts">
+                    <div><span>Activities found</span><strong>${result.activitiesFound.toLocaleString()}</strong></div>
+                    <div><span>Imported</span><strong>${result.imported.toLocaleString()}</strong></div>
+                    <div><span>Refreshed</span><strong>${result.updated.toLocaleString()}</strong></div>
+                </div>
+                <div class="settings-facts">
+                    <div><span>Routes stored</span><strong>${result.routesStored.toLocaleString()}</strong></div>
+                    <div><span>Sensor samples stored</span><strong>${result.streamsStored.toLocaleString()}</strong></div>
+                </div>
+                ${result.truncated > 0 ? html`<p class="settings-callout" role="alert">${result.truncated} oldest activities exceeded the coaching history limit and were not kept.</p>` : ''}
+                ${result.skipped?.length ? html`<details class="settings-skipped"><summary>${result.skipped.length} activit${result.skipped.length === 1 ? 'y' : 'ies'} skipped</summary><ul>${result.skipped.map(label => html`<li>${label}</li>`)}</ul></details>` : ''}
+            ` : ''}`;
     }
     /**
      * Refresh connection status without overlapping another status load or overwriting a focused
@@ -2151,6 +2192,43 @@ export async function launchPlatform(root) {
                 } finally {
                     // Clear the choice so picking the same file again still fires a change event.
                     event.target.value = '';
+                }
+            });
+        }
+        if(event.target.id === 'strava-archive') {
+            const file = event.target.files[0];
+            if(!file) return;
+            void run(async () => {
+                try {
+                    if(db.watchStatus !== 'stopped') {
+                        throw new Error('Finish your current ride before importing a Strava archive.');
+                    }
+                    if(file.size > strava.MAX_ARCHIVE_BYTES) {
+                        throw new Error(`This archive is too large to import. Choose a file under ` +
+                            `${Math.floor(strava.MAX_ARCHIVE_BYTES / (1024 * 1024 * 1024))} GB.`);
+                    }
+                    if(!confirm(`Import activities from "${file.name}" into this browser?`)) return;
+                    stravaImport = {running: true, processed: 0, total: 0, file: file.name};
+                    if(route === 'settings') render();
+                    const result = await strava.importArchive(coachingService(), file, current => {
+                        stravaImport = {...stravaImport, ...current};
+                        if(route === 'settings') render();
+                    });
+                    stravaImport = {result};
+                    if(result.activitiesFound > 0) {
+                        report(`Strava import completed: ${result.imported} activit${result.imported === 1 ? 'y' : 'ies'} imported, ` +
+                            `${result.updated} refreshed${result.skipped.length ? `, ${result.skipped.length} skipped` : ''}.`);
+                    } else {
+                        report('The archive contains no activities to import.', true);
+                    }
+                    await refresh();
+                } catch(error) {
+                    stravaImport = {error: error.message};
+                    throw error;
+                } finally {
+                    // Clear the choice so picking the same file again still fires a change event.
+                    event.target.value = '';
+                    if(route === 'settings') render();
                 }
             });
         }

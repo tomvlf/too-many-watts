@@ -17,7 +17,7 @@ Too Many Watts has three main jobs:
 2. **Run training logic.** Communicate with equipment, play workout steps,
    record activities and calculate Coach plans.
 3. **Keep data.** Save in the browser, export files and optionally exchange data
-   with Intervals.icu.
+   with Intervals.icu, or import a downloaded Strava archive offline.
 
 There is no separate Too Many Watts account server. The web host delivers the app's
 files; your browser runs them. Node, Jest and Parcel are development/build
@@ -97,7 +97,11 @@ interfaces. They do not restore a login system.
    `app:ready` announces that this initialization has finished.
 5. If Intervals.icu is connected, provider-owned FTP/body mass are refreshed
    before the interface is enabled. A failure is shown and cached values are
-   retained. History import continues separately afterward.
+   retained. History import continues separately afterward. Strava history is
+   different: *Settings → Strava* reads the bulk-export ZIP the rider downloaded,
+   entirely offline ([models/strava.js](../src/models/strava.js) plus the ZIP
+   reader in [models/zip.js](../src/models/zip.js)), and feeds the same Coach
+   import path as Intervals.icu.
 6. [platform/pwa.js](../src/platform/pwa.js) registers supported offline
    behavior through [sw.js](../src/sw.js). A service worker is a browser-managed
    helper for caching website files, not a training-data server.
