@@ -18,6 +18,8 @@
 import { xf } from '../functions.js';
 import intervals from '../models/intervals.js';
 import strava from '../models/strava.js';
+import { ELEVATION_ATTRIBUTION, externalElevationEnabled,
+    setExternalElevationEnabled } from '../models/elevation.js';
 import { coachingData, coachingService } from '../coaching/service.js';
 import { toAppWorkout } from '../coaching/workouts.js';
 import { DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
@@ -36,12 +38,14 @@ import { setStopDialog } from '../activity/stop-dialog.js';
 import { initInteractiveMaps } from '../views/interactive-map.js';
 import { fillHeatmap } from '../views/heatmap.js';
 import { initialSegmentFilters, fillSegments } from '../views/segments.js';
+import { fillClimbs } from '../views/climbs.js';
 import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.js';
 import { fillProgressAnalysis } from './progress-analysis.js';
 import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
-import { putSegment, removeSegment, updateSegment } from '../storage/segments.js';
+import { getAllSegments, putSegment, removeSegment, updateSegment } from '../storage/segments.js';
 import { automaticSegmentDiscoveryEnabled, runAutomaticSegmentDiscovery,
-    segmentDiscoveryIsCurrent, setAutomaticSegmentDiscovery } from '../storage/segment-discovery.js';
+    dismissClimb, segmentDiscoveryIsCurrent, setAutomaticSegmentDiscovery,
+    withSegmentLock } from '../storage/segment-discovery.js';
 import { safeDownloadName } from '../file.js';
 import { uuid } from '../storage/uuid.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
@@ -69,6 +73,7 @@ const icons = {
     progress: icon('<path d="M6 19v-6M12 19V6M18 19v-9"/>'),
     heatmap: icon('<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>'),
     segments: icon('<path d="M4 19c4.5-1 3.5-8 8-9.5S17.5 8 20 4.5"/><circle cx="4" cy="19" r="1.7"/><circle cx="20" cy="4.5" r="1.7"/>'),
+    climbs: icon('<path d="m3 19 6-9 3 4 3-7 6 12"/><path d="M15 7h6v6"/>'),
     settings: icon('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
 };
 const devices = {
@@ -344,13 +349,17 @@ export async function launchPlatform(root) {
         const updatedClimbs = result?.updatedByClassification?.climb ?? 0;
         const sprintSuggestions = result?.suggestionsByClassification?.sprint ?? 0;
         const climbSuggestions = result?.suggestionsByClassification?.climb ?? 0;
+        const climbConfidence = result?.climbConfidenceCounts ?? {};
         return `${result?.created ?? createdSprints + createdClimbs} segments created ` +
             `(${createdSprints} sprint, ${createdClimbs} climb), ${result?.updated ?? updatedSprints + updatedClimbs} updated ` +
             `(${updatedSprints} sprint, ${updatedClimbs} climb), and ${result?.suggestions ?? sprintSuggestions + climbSuggestions} suggestions ` +
             `(${sprintSuggestions} sprint, ${climbSuggestions} climb). ` +
             `${result?.skippedWithoutRoute ?? 0} records lacked GPS, ${result?.routesWithoutAltitude ?? 0} lacked altitude for climbs, ` +
             `${result?.skippedUnsupported ?? 0} were unsupported, ${result?.terrainAtomsSkipped ?? 0} terrain candidates hit the work limit, ` +
-            `and ${result?.supersededLegacy ?? 0} legacy automatic flat segments were disabled.`;
+            `and ${result?.supersededLegacy ?? 0} legacy automatic flat segments were disabled; ` +
+            `climbs are ${climbConfidence.provisional ?? 0} provisional, ` +
+            `${climbConfidence.suggested ?? 0} suggested and ` +
+            `${climbConfidence.automatic ?? 0} automatic.`;
     };
     /**
      * Run one screen action at a time, mark the interface busy, surface failures and always release
@@ -970,6 +979,9 @@ export async function launchPlatform(root) {
     function segments(data) {
         return html`<div id="segments-panel"></div>`;
     }
+    function climbs() {
+        return html`<div id="climbs-panel"></div>`;
+    }
     /**
      * Build the full-screen ride cockpit (proposal 21: cinematic delta): a slim top bar, an
      * interval bar with the big countdown, a next-interval strip, a TARGET/REMAINING row, the
@@ -1370,6 +1382,9 @@ export async function launchPlatform(root) {
                     html`<input type="checkbox" id="maps-interactive" ${db.maps?.interactive ? 'checked' : ''}>`, {for: 'maps-interactive', helpId: 'maps-interactive-help'})}
                 ${settingsRow('Map tile URL', 'Defaults to the OpenStreetMap standard tiles (© OpenStreetMap contributors, linked on the map). You can also use tiles served from this app’s own origin, for example /tiles/{z}/{x}/{y}.png. Leave empty to draw routes without tiles and without any network request. Other third-party tile hosts are blocked by the app’s Content-Security-Policy.',
                     html`<input type="url" id="maps-tile-url" class="settings-text" inputmode="url" placeholder="https://tile.openstreetmap.org/{z}/{x}/{y}.png" value="${db.maps?.tileLayerUrl ?? ''}">`, {for: 'maps-tile-url', helpId: 'maps-tile-url-help'})}
+                ${settingsRow('External terrain elevation', 'Opt-in and off by default. When GPS altitude is unavailable, route coordinates are sent to Open-Meteo for 90 m Copernicus elevation. This setting is not included in backups.',
+                    html`<label class="settings-check"><input id="external-elevation" type="checkbox"
+                        ${externalElevationEnabled() ? 'checked' : ''}> Use external elevation lookup</label><p class="muted">${ELEVATION_ATTRIBUTION}</p>`)}
             `)}
             ${settingsGroup('settings-devices', 'Devices', 'devices', devicesGroup())}
             ${settingsGroup('settings-intervals', 'Intervals.icu', 'integration', integrationView())}
@@ -1758,6 +1773,7 @@ export async function launchPlatform(root) {
             progress: () => progress(),
             heatmap: () => heatmap(data),
             segments: () => segments(data),
+            climbs: () => climbs(),
             settings: () => settings(),
         };
         setHTML(content, (routeRenderers[route] ?? (() => html``))());
@@ -1778,6 +1794,10 @@ export async function launchPlatform(root) {
         if(route === 'segments') {
             void fillSegments(content.querySelector('#segments-panel'), data,
                 {selectedId, maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+        }
+        if(route === 'climbs') {
+            void fillClimbs(content.querySelector('#climbs-panel'), data,
+                {selectedId, maps: db.maps, discovery: segmentDiscovery});
         }
         if(route === 'activity') void fillActivityDetail(content, selectedId);
     }
@@ -2160,6 +2180,9 @@ export async function launchPlatform(root) {
                 interactive: document.getElementById('maps-interactive')?.checked ?? db.maps?.interactive,
                 tileLayerUrl: document.getElementById('maps-tile-url')?.value ?? db.maps?.tileLayerUrl,
             });
+        }
+        if(event.target.id === 'external-elevation') {
+            setExternalElevationEnabled(event.target.checked);
         }
         if(event.target.matches('[data-action="power-curve-period"]')) {
             powerCurvePeriod = String(event.target.value || 'allTime');
@@ -2624,7 +2647,11 @@ export async function launchPlatform(root) {
             const name = event.target.closest('li')?.querySelector('strong')?.textContent?.trim() || 'this segment';
             if(!confirm(`Delete segment "${name}"? This cannot be undone.`)) return;
             void run(async () => {
-                await removeSegment(id);
+                await withSegmentLock(async () => {
+                    const segment = (await getAllSegments()).find(entry => entry.id === id);
+                    dismissClimb(segment);
+                    await removeSegment(id);
+                });
                 report('Segment deleted.');
                 if(ready && route === 'progress') {
                     void fillProgressAnalysis(content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
@@ -2632,6 +2659,10 @@ export async function launchPlatform(root) {
                 if(ready && route === 'segments') {
                     void fillSegments(content.querySelector('#segments-panel'), coachingData(),
                         {selectedId, maps: db.maps, filters: segmentFilters});
+                }
+                if(ready && route === 'climbs') {
+                    void fillClimbs(content.querySelector('#climbs-panel'), coachingData(),
+                        {selectedId, maps: db.maps, discovery: segmentDiscovery});
                 }
             });
             return;
@@ -2649,7 +2680,7 @@ export async function launchPlatform(root) {
                 return;
             }
             void run(async () => {
-                await updateSegment(id, {name});
+                await withSegmentLock(() => updateSegment(id, {name}));
                 report(`Segment renamed to "${name}".`);
                 if(ready && route === 'segments') void fillSegments(
                     content.querySelector('#segments-panel'), coachingData(),
@@ -2662,7 +2693,7 @@ export async function launchPlatform(root) {
             const id = control?.dataset.segmentId || '';
             const currentlyEnabled = control?.dataset.segmentEnabled === 'true';
             void run(async () => {
-                await updateSegment(id, {enabled: !currentlyEnabled});
+                await withSegmentLock(() => updateSegment(id, {enabled: !currentlyEnabled}));
                 report(`Segment ${currentlyEnabled ? 'disabled' : 'enabled'}.`);
                 if(ready && route === 'progress') void fillProgressAnalysis(
                     content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
@@ -2676,7 +2707,9 @@ export async function launchPlatform(root) {
             if(segmentDiscovery.running) return;
             const controller = new AbortController();
             segmentDiscovery = {running: true, controller, message: 'Scanning local activity routes…', error: false};
-            void fillSegments(content.querySelector('#segments-panel'), coachingData(),
+            if(route === 'climbs') void fillClimbs(content.querySelector('#climbs-panel'),
+                coachingData(), {maps: db.maps, discovery: segmentDiscovery});
+            else void fillSegments(content.querySelector('#segments-panel'), coachingData(),
                 {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
             void runAutomaticSegmentDiscovery(coachingData()?.activities || [], {
                 signal: controller.signal,
@@ -2690,10 +2723,16 @@ export async function launchPlatform(root) {
                     if(ready && route === 'segments') void fillSegments(
                         content.querySelector('#segments-panel'), coachingData(),
                         {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+                    if(ready && route === 'climbs') void fillClimbs(
+                        content.querySelector('#climbs-panel'), coachingData(),
+                        {maps: db.maps, discovery: segmentDiscovery});
                 },
             }).then(result => {
                 segmentDiscovery = {running: false, controller: null, error: false,
                     message: discoverySummary(result)};
+                if(route === 'climbs') void fillClimbs(
+                    content.querySelector('#climbs-panel'), coachingData(),
+                    {selectedId, maps: db.maps, discovery: segmentDiscovery});
                 report(segmentDiscovery.message);
             }).catch(error => {
                 segmentDiscovery = {running: false, controller: null, error: true, message: error.message};
@@ -2701,6 +2740,8 @@ export async function launchPlatform(root) {
             }).finally(() => {
                 if(ready && route === 'segments') void fillSegments(content.querySelector('#segments-panel'),
                     coachingData(), {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+                if(ready && route === 'climbs') void fillClimbs(content.querySelector('#climbs-panel'),
+                    coachingData(), {maps: db.maps, discovery: segmentDiscovery});
             });
             return;
         }
@@ -3080,7 +3121,29 @@ export async function launchPlatform(root) {
     xf.sub(ACTIVITY_EVENTS.saveSuccess, ride => {
         savingRide = false;
         void requestPersistentStorage();
+        if(ride?.fullDataError || ride?.elevationError) report(
+            `Ride saved, but climb data is incomplete: ${ride.fullDataError ?? ride.elevationError}`,
+            true);
         if(route === 'player') window.location.hash = '/calendar';
+        if(automaticSegmentDiscoveryEnabled() && !segmentDiscovery.running && !ride?.fullDataError) {
+            segmentDiscovery = {running: true, controller: null,
+                message: 'Finding climbs from the saved GPS route…', error: false};
+            void runAutomaticSegmentDiscovery(coachingData()?.activities || [])
+                .then(result => {
+                    const changed = (result.created ?? 0) + (result.updated ?? 0) +
+                        (result.suggestions ?? 0);
+                    segmentDiscovery = {running: false, controller: null, error: false,
+                        message: changed > 0 ? discoverySummary(result) : ''};
+                    if(changed > 0 && route === 'climbs') void fillClimbs(
+                        content.querySelector('#climbs-panel'), coachingData(),
+                        {selectedId, maps: db.maps, discovery: segmentDiscovery});
+                })
+                .catch(error => {
+                    segmentDiscovery = {running: false, controller: null, error: true,
+                        message: `Ride saved, but climb discovery failed: ${error.message}`};
+                    report(segmentDiscovery.message, true);
+                });
+        }
     });
     xf.sub(ACTIVITY_EVENTS.saveFail, () => {
         savingRide = false;
@@ -3172,6 +3235,24 @@ export async function launchPlatform(root) {
             .catch(error => report(error.message, true))
             .finally(() => {
                 if(!message.classList.contains('error')) message.textContent = '';
+            });
+    } else if(automaticSegmentDiscoveryEnabled() && !segmentDiscoveryIsCurrent()) {
+        segmentDiscovery = {running: true, controller: null,
+            message: 'Updating climb categories from local history…', error: false};
+        void runAutomaticSegmentDiscovery(coachingData()?.activities || [])
+            .then(result => {
+                const changed = (result.created ?? 0) + (result.updated ?? 0) +
+                    (result.suggestions ?? 0);
+                segmentDiscovery = {running: false, controller: null, error: false,
+                    message: changed > 0 ? discoverySummary(result) : ''};
+                if(changed > 0 && route === 'climbs') void fillClimbs(
+                    content.querySelector('#climbs-panel'), coachingData(),
+                    {selectedId, maps: db.maps, discovery: segmentDiscovery});
+            })
+            .catch(error => {
+                segmentDiscovery = {running: false, controller: null,
+                    message: error.message, error: true};
+                report(`Automatic climbs could not be refreshed: ${error.message}`, true);
             });
     }
     if(profileSyncError) report(profileSyncError, true);

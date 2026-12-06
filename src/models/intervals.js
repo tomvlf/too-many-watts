@@ -13,6 +13,7 @@ import { ACTIVITY_DATA_FORMAT_VERSION, encodeActivityData, decodeActivityData,
     evictActivityData, getActivityData, putActivityData } from '../storage/activity-data.js';
 import { signatureFor } from '../activity/route-signature.js';
 import { alignGpxAltitude } from './gpx.js';
+import { terrainElevationIfAllowed } from './elevation.js';
 import { ACTION_EVENTS, INTERVALS_EVENTS, MODEL_EVENTS, UI_EVENTS } from '../state/events.js';
 
 const API = 'https://intervals.icu/api/v1';
@@ -183,7 +184,7 @@ function parseStreams(received) {
     return {streams, unavailable};
 }
 
-/** Validate a /map response into a null-free latlng list; null when absent, 'invalid' when unusable. */
+/** Validate a /map response into null-free latlng/source-index lists; null/invalid when unavailable. */
 function parseMap(map) {
     if(!map) return null;
     const points = map.latlngs;
@@ -192,7 +193,8 @@ function parseMap(map) {
             Math.abs(point[0]) > 90 || Math.abs(point[1]) > 180))) {
         return 'invalid';
     }
-    return points.filter(point => point !== null);
+    const entries = points.flatMap((point, index) => point === null ? [] : [{point, index}]);
+    return {latlngs: entries.map(entry => entry.point), indexes: entries.map(entry => entry.index)};
 }
 
 /** Stream and route downloads can be large; they get a longer timeout than list/profile calls. */
@@ -200,8 +202,8 @@ const FULL_DATA_TIMEOUT_MS = 120000;
 
 /**
  * Fetch the full sensor streams and optional GPS route of one activity. Requested stream types
- * are limited to what the activity advertises in stream_types. Returns {streams, latlngs} with
- * latlngs null when there is no usable route.
+ * are limited to what the activity advertises in stream_types. Returns streams, route points and
+ * their original stream indexes; latlngs is null when there is no usable route.
  */
 async function fetchFullActivityData(providerId, {types = null, wantMap = false, connection} = {}) {
     const id = encodeURIComponent(providerId);
@@ -214,7 +216,9 @@ async function fetchFullActivityData(providerId, {types = null, wantMap = false,
     ]);
     const parsed = received ? parseStreams(received) : {streams: {}, unavailable: []};
     const streams = parsed.streams;
-    const latlngs = parseMap(map);
+    const parsedMap = parseMap(map);
+    const latlngs = parsedMap === 'invalid' ? 'invalid' : parsedMap?.latlngs ?? null;
+    const routeIndexes = parsedMap === 'invalid' ? null : parsedMap?.indexes ?? null;
     const requestedTypes = Array.isArray(types) ? types.filter(type => type !== 'latlng') : [];
     let altitudeSource = usableAltitude(streams.altitude, latlngs === 'invalid' ? [] : latlngs)
         ? 'intervals-altitude' : null;
@@ -240,8 +244,21 @@ async function fetchFullActivityData(providerId, {types = null, wantMap = false,
             unavailableResources.push(`gpx:${error.message}`);
         }
     }
+    if(!altitudeSource && Array.isArray(latlngs) && latlngs.length >= 2) {
+        try {
+            const elevation = await terrainElevationIfAllowed(latlngs);
+            if(elevation) {
+                streams.altitude = elevation;
+                altitudeSource = 'dem-altitude';
+                const altitudeIndex = unavailableResources.indexOf('stream:altitude');
+                if(altitudeIndex >= 0) unavailableResources.splice(altitudeIndex, 1);
+            }
+        } catch(error) {
+            unavailableResources.push(`dem:${error.message}`);
+        }
+    }
     if(!Array.isArray(latlngs) && wantMap) unavailableResources.push('map');
-    return {streams, latlngs: latlngs === 'invalid' ? null : latlngs, altitudeSource,
+    return {streams, latlngs: latlngs === 'invalid' ? null : latlngs, routeIndexes, altitudeSource,
         unavailableResources, routeError: latlngs === 'invalid'
             ? 'The route contains invalid locations. Activity measurements are still available.' : undefined};
 }
@@ -268,7 +285,7 @@ async function syncFullActivityData(item, activity, connection) {
         typeof type === 'string' && /^[a-z][a-z0-9_-]{0,63}$/.test(type));
     const wantMap = streamTypes === null ? true : streamTypes.includes('latlng');
     if(types?.length === 0 && !wantMap) return null;
-    const {streams, latlngs, altitudeSource, unavailableResources, routeError} =
+    const {streams, latlngs, routeIndexes, altitudeSource, unavailableResources, routeError} =
         await fetchFullActivityData(providerId, {types, wantMap, connection});
     let storageError = null;
     try {
@@ -277,11 +294,15 @@ async function syncFullActivityData(item, activity, connection) {
             externalId: providerId,
             analyzed: activity.details?.analyzed ?? null,
             start: typeof activity.start === 'string' ? activity.start : null,
+            day: activity.day,
+            sport: activity.sport,
+            indoor: activity.indoor,
+            timeZone: activity.timeZone,
             streams,
             advertisedStreamTypes: streamTypes ?? [],
             altitudeSource,
             unavailableResources,
-            route: latlngs ? {latlngs} : undefined,
+            route: latlngs ? {latlngs, indexes: routeIndexes} : undefined,
             signature: latlngs ? signatureFor(latlngs) : undefined,
         }), {evict: false});
     } catch(error) {
@@ -637,9 +658,9 @@ async function activityData(activityId) {
             return {streams: decoded.streams, map: decoded.map};
         }
     }
-    const {streams, latlngs, routeError, altitudeSource, unavailableResources} =
+    const {streams, latlngs, routeIndexes, routeError, altitudeSource, unavailableResources} =
         await fetchFullActivityData(activityId, {types: null, wantMap: true});
-    const result = {streams, map: latlngs ? {latlngs} : null};
+    const result = {streams, map: latlngs ? {latlngs, indexes: routeIndexes} : null};
     if(routeError) result.routeError = routeError;
     try {
         await putActivityData(encodeActivityData({
@@ -650,7 +671,7 @@ async function activityData(activityId) {
             streams,
             altitudeSource,
             unavailableResources,
-            route: latlngs ? {latlngs} : undefined,
+            route: latlngs ? {latlngs, indexes: routeIndexes} : undefined,
             signature: latlngs ? signatureFor(latlngs) : undefined,
         }));
     } catch(error) {

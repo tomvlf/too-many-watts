@@ -345,6 +345,7 @@ export async function fillSegments(container, data, {
         const routesById = new Map(records.map(record => [record.id, record]));
         const withRoutes = activities
             .map(activity => ({...activity, latlngs: routesById.get(String(activity.id))?.map?.latlngs,
+                streamIndexes: routesById.get(String(activity.id))?.map?.indexes,
                 streams: routesById.get(String(activity.id))?.streams ?? activity.streams}))
             .filter(activity => Array.isArray(activity.latlngs) && activity.latlngs.length >= 2);
         if(selectedId) {

@@ -65,6 +65,47 @@ test('automatic segment matching respects sport and direction', () => {
     expect(segmentEfforts({...automatic, enabled: false}, [activity('ride', 'cycling', route)])).toEqual([]);
 });
 
+test('GPS-only climb efforts use elapsed time without a power stream', () => {
+    const route = Array.from({length: 21}, (_, index) => [52 + index * 0.0005, 4]);
+    const effort = segmentEfforts({latlngs: route.slice(2, 19), sport: 'cycling',
+        directional: true}, [{
+        id: 'gps', sport: 'cycling', latlngs: route,
+        streams: {time: Array.from({length: 21}, (_, index) => index * 3)},
+    }])[0];
+    expect(effort.duration).toBeGreaterThan(40);
+    expect(effort.averagePower).toBeNull();
+});
+
+test('route source indexes align effort timing and power after dropped GPS samples', () => {
+    const route = Array.from({length: 21}, (_, index) => [52 + index * 0.0005, 4]);
+    const kept = [route[0], route[10], route[20]];
+    const streamIndexes = [0, 10, 20];
+    const effort = segmentEfforts({latlngs: kept, sport: 'cycling', directional: true}, [{
+        id: 'sparse', sport: 'cycling', latlngs: kept, streamIndexes,
+        streams: {
+            time: Array.from({length: 21}, (_, index) => index * 3),
+            watts: Array.from({length: 21}, (_, index) => 200 + index),
+        },
+    }])[0];
+    expect(effort.duration).toBe(60);
+    expect(effort.averagePower).toBeCloseTo(210);
+
+    const missingEnd = segmentEfforts({latlngs: kept, sport: 'cycling', directional: true}, [{
+        id: 'missing-time', sport: 'cycling', latlngs: kept, streamIndexes,
+        streams: {time: Array.from({length: 21}, (_, index) => index === 20 ? null : index)},
+    }])[0];
+    expect(missingEnd.duration).toBeNull();
+});
+
+test('legacy mismatched route/time data reports timing unavailable', () => {
+    const route = Array.from({length: 3}, (_, index) => [52 + index * 0.0005, 4]);
+    const effort = segmentEfforts({latlngs: route, sport: 'cycling', directional: true}, [{
+        id: 'legacy', sport: 'cycling', latlngs: route,
+        streams: {time: Array.from({length: 21}, (_, index) => index)},
+    }])[0];
+    expect(effort.duration).toBeNull();
+});
+
 test('hrZoneDistribution bands one-second samples against profile zones', () => {
     const profile = {sport: 'cycling', maxHeartRate: 180, ftp: 250, timeZone: 'UTC',
         availableDays: [1], maxSessionMinutes: {1: 120}, longRideDay: 6, experience: 'beginner',

@@ -65,6 +65,8 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     segmentDiscoveryIsCurrent: jest.fn(() => false),
     setAutomaticSegmentDiscovery: jest.fn(),
     segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),
+    dismissClimb: jest.fn(),
+    withSegmentLock: jest.fn(operation => operation()),
     runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
         activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutRoute: 0,
         createdByClassification: {sprint: 1, climb: 0},

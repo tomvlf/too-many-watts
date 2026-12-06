@@ -54,7 +54,14 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     segmentDiscoveryIsCurrent: jest.fn(() => false),
     setAutomaticSegmentDiscovery: jest.fn(),
     segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),
-    runAutomaticSegmentDiscovery: jest.fn(),
+    runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
+        created: 0, updated: 0, suggestions: 0,
+        createdByClassification: {sprint: 0, climb: 0},
+        updatedByClassification: {sprint: 0, climb: 0},
+        suggestionsByClassification: {sprint: 0, climb: 0},
+    }),
+    dismissClimb: jest.fn(),
+    withSegmentLock: jest.fn(operation => operation()),
 }));
 jest.mock('../../src/storage/erase.js', () => ({eraseLocalData: jest.fn()}));
 jest.mock('../../src/models/models.js', () => ({models: {

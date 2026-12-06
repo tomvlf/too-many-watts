@@ -126,7 +126,7 @@ test.describe('Too Many Watts headless smoke journeys (no paired devices)', () =
     test('visits every smoke route and reloads without uncaught page errors', async ({page}) => {
         const pageErrors = [];
         page.on('pageerror', error => pageErrors.push(error.message));
-        for(const route of ['/', '/#/library', '/#/settings', '/#/coach', '/#/editor', '/#/pace-guide', '/#/calendar', '/#/progress']) {
+        for(const route of ['/', '/#/library', '/#/settings', '/#/coach', '/#/editor', '/#/pace-guide', '/#/calendar', '/#/progress', '/#/climbs']) {
             await page.goto(route);
             await expect(page.locator('#platform')).toBeVisible();
             await expect(page.locator('#route-title')).toBeVisible();

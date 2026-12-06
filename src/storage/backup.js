@@ -37,6 +37,11 @@ const validBackupSegment = segment => isPlainObject(segment) &&
     (segment.source == null || ['manual', 'auto'].includes(segment.source)) &&
     (segment.sport == null || ['cycling', 'running'].includes(segment.sport)) &&
     (segment.classification == null || ['flat', 'sprint', 'climb'].includes(segment.classification)) &&
+    (segment.climbCategory == null || ['hc', 'cat-1', 'cat-2', 'cat-3', 'cat-4',
+        'short-hill', 'standard-climb', 'mountain-pass'].includes(segment.climbCategory)) &&
+    (segment.climbCategoryVersion == null || Number.isInteger(segment.climbCategoryVersion)) &&
+    (segment.climbConfidence == null || ['provisional', 'suggested', 'automatic']
+        .includes(segment.climbConfidence)) &&
     (segment.directional == null || typeof segment.directional === 'boolean') &&
     (segment.fingerprint == null ||
         (typeof segment.fingerprint === 'string' && segment.fingerprint.length <= 100)) &&
@@ -47,7 +52,8 @@ const validBackupSegment = segment => isPlainObject(segment) &&
     (segment.discoveryVersion == null || Number.isInteger(segment.discoveryVersion)) &&
     (segment.enabled == null || typeof segment.enabled === 'boolean') &&
     (segment.altitudeSource == null ||
-        ['intervals-altitude', 'gpx-altitude'].includes(segment.altitudeSource));
+        ['gps-altitude', 'dem-altitude', 'intervals-altitude', 'gpx-altitude']
+            .includes(segment.altitudeSource));
 
 /** Accept a base64 field of a packed activity-data record, mirroring the activity blob check. */
 const packedField = text => typeof text === 'string' && text.length % 4 === 0 &&
@@ -73,6 +79,7 @@ function backupActivityDataBytes(record) {
     };
     for(const value of Object.values(record.streams ?? {})) count(value);
     count(record.route?.latlngs);
+    count(record.route?.indexes);
     count(record.signature?.cells);
     count(record.signature?.waypoints);
     return bytes;
@@ -91,6 +98,18 @@ const validBackupSegmentDiscovery = state => isPlainObject(state) &&
     Array.isArray(state.dismissed) && state.dismissed.every(fingerprint =>
         typeof fingerprint === 'string' && fingerprint.length > 0 && fingerprint.length <= 100) &&
     state.dismissed.length <= 500 &&
+    (state.dismissedClimbs == null || (Array.isArray(state.dismissedClimbs) &&
+        state.dismissedClimbs.length <= 1000 && state.dismissedClimbs.every(climb =>
+            isPlainObject(climb) && ['cycling', 'running'].includes(climb.sport) &&
+            Array.isArray(climb.start) && climb.start.length >= 2 &&
+            climb.start.every(Number.isFinite) &&
+            Array.isArray(climb.finish) && climb.finish.length >= 2 &&
+            climb.finish.every(Number.isFinite) &&
+            (climb.points == null || (Array.isArray(climb.points) &&
+                climb.points.length <= 250 && climb.points.length >= 2 &&
+                climb.points.every(point => Array.isArray(point) && point.length >= 2 &&
+                    point.every(Number.isFinite)))) &&
+            Number.isFinite(climb.distance) && climb.distance > 0))) &&
     (state.discoveryVersion == null || Number.isInteger(state.discoveryVersion)) &&
     (state.lastCompletedAt == null || typeof state.lastCompletedAt === 'string');
 

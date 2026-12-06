@@ -1,6 +1,6 @@
 import { haversineDistance, sanitize } from '../activity/route-signature.js';
 
-export const SEGMENT_DISCOVERY_VERSION = 2;
+export const SEGMENT_DISCOVERY_VERSION = 3;
 export const DISCOVERY_LIMITS = Object.freeze({
     maxActivities: 500,
     sampleMeters: 20,
@@ -20,7 +20,7 @@ export const DISCOVERY_LIMITS = Object.freeze({
 const CLASS_RULES = Object.freeze({
     cycling: {
         sprint: {minimumMeters: 1000, minimumDirectness: 0.9},
-        climb: {minimumMeters: 750, minimumGain: 30, minimumDirectness: 0.75},
+        climb: {minimumMeters: 200, minimumGain: 30, minimumDirectness: 0.75},
     },
     running: {
         sprint: {minimumMeters: 400, minimumDirectness: 0.9},
@@ -37,26 +37,55 @@ const cumulativeRoute = points => {
     return distance;
 };
 
-function interpolate(values, ratio) {
-    if(!Array.isArray(values) || values.length < 2 || !Number.isFinite(ratio)) return null;
-    const position = Math.max(0, Math.min(values.length - 1, ratio * (values.length - 1)));
-    const left = Math.floor(position);
-    const right = Math.min(values.length - 1, left + 1);
-    const weight = position - left;
-    const a = values[left];
-    const b = values[right];
+function interpolateByDistance(values, sourceDistance, target) {
+    if(!Array.isArray(values) || !Array.isArray(sourceDistance) ||
+        values.length !== sourceDistance.length || values.length < 2 ||
+        !Number.isFinite(target)) return null;
+    const first = sourceDistance[0];
+    const last = sourceDistance.at(-1);
+    if(!Number.isFinite(first) || !Number.isFinite(last) || last <= first) return null;
+    const position = Math.max(first, Math.min(last, target));
+    let low = 1;
+    let high = sourceDistance.length - 1;
+    while(low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if(sourceDistance[middle] < position) low = middle + 1;
+        else high = middle;
+    }
+    const right = Math.max(1, low);
+    const left = right - 1;
+    const span = sourceDistance[right] - sourceDistance[left];
+    const weight = span > 0 ? (position - sourceDistance[left]) / span : 0;
+    const a = values[left], b = values[right];
     return Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * weight : null;
 }
 
-export function sampleRouteForDiscovery(latlngs, altitude, spacingMeters = DISCOVERY_LIMITS.sampleMeters) {
+export function sampleRouteForDiscovery(latlngs, altitude, spacingMeters = DISCOVERY_LIMITS.sampleMeters,
+    altitudeDistance = null) {
     const points = sanitize(latlngs ?? []);
     if(points.length < 2) return null;
     // Routes without an altitude stream still qualify; they are sampled as flat (0 m) so
     // geometry-only sprint segments can be detected from them. Climbs require real altitude.
-    const hasAltitude = Array.isArray(altitude) && altitude.length >= 2;
+    const sourceWasSanitized = points.length !== (latlngs?.length ?? 0);
     const sourceDistance = cumulativeRoute(points);
     const total = sourceDistance.at(-1);
     if(!(total > 0)) return null;
+    let alignedDistance = null;
+    if(Array.isArray(altitudeDistance) && altitudeDistance.length === altitude?.length &&
+        altitudeDistance.every((value, index, values) => Number.isFinite(value) &&
+            (index === 0 || value >= values[index - 1]))) {
+        alignedDistance = [...altitudeDistance];
+    } else if(!sourceWasSanitized && Array.isArray(altitude) &&
+        altitude.length === latlngs.length) {
+        alignedDistance = sourceDistance;
+    }
+    const hasAltitude = Array.isArray(altitude) && altitude.length >= 2 &&
+        alignedDistance?.length === altitude.length;
+    if(hasAltitude && altitude.filter(Number.isFinite).length / altitude.length <
+        DISCOVERY_LIMITS.minAltitudeCoverage) return null;
+    const scaledAltitudeDistance = hasAltitude
+        ? alignedDistance.map(value => value / (alignedDistance.at(-1) || 1) * total)
+        : null;
     const stations = Math.max(1, Math.ceil(total / spacingMeters));
     const sampled = [];
     const sourceIndex = ratio => {
@@ -80,12 +109,30 @@ export function sampleRouteForDiscovery(latlngs, altitude, spacingMeters = DISCO
     for(let index = 0; index <= stations; index++) {
         const ratio = index / stations;
         sampled.push({point: sourceIndex(ratio),
-            altitude: hasAltitude ? interpolate(altitude, ratio) : 0,
+            altitude: hasAltitude ? interpolateByDistance(
+                altitude, scaledAltitudeDistance,
+                ratio * total) : 0,
             ratio, distance: ratio * total});
     }
     if(hasAltitude) {
         const validAltitude = sampled.filter(item => Number.isFinite(item.altitude)).length / sampled.length;
         if(validAltitude < DISCOVERY_LIMITS.minAltitudeCoverage) return null;
+        for(let index = 0; index < sampled.length; index++) {
+            if(Number.isFinite(sampled[index].altitude)) continue;
+            const left = index - 1;
+            let right = index;
+            while(right < sampled.length && !Number.isFinite(sampled[right].altitude)) right++;
+            if(left >= 0 && Number.isFinite(sampled[left].altitude) &&
+                right < sampled.length && right - index <= 5) {
+                const span = right - left;
+                for(let missing = index; missing < right; missing++) {
+                    const ratio = (missing - left) / span;
+                    sampled[missing].altitude = sampled[left].altitude +
+                        (sampled[right].altitude - sampled[left].altitude) * ratio;
+                }
+            }
+            index = right - 1;
+        }
     }
     return {points: sampled, total, hasAltitude};
 }
@@ -190,7 +237,8 @@ const cellFor = point => `${Math.floor(point[0] * 100000 / DISCOVERY_LIMITS.cell
 
 function prepareActivity(activity) {
     if(activity?.indoor || !CLASS_RULES[activity?.sport]) return null;
-    const sampled = sampleRouteForDiscovery(activity.latlngs, activity.streams?.altitude);
+    const sampled = sampleRouteForDiscovery(activity.latlngs, activity.streams?.altitude,
+        DISCOVERY_LIMITS.sampleMeters, activity.streams?.distance);
     if(!sampled) return null;
     const cells = sampled.points.reduce((result, sample, index) => {
         const key = cellFor(sample.point);

@@ -69,6 +69,21 @@ test('v2 sprint classification round-trips while v1 flat records remain readable
         .toMatchObject({classification: 'flat', discoveryVersion: 1});
 });
 
+test('v3 climb category, confidence and DEM provenance round-trip', () => {
+    const decoded = decodeSegment(encodeSegment({
+        id: 'auto-climb-v3', name: 'Auto Category 4 · 2.4 km',
+        latlngs: [[52, 4], [52.01, 4.01], [52.02, 4.02]],
+        altitude: [10, 50, 100], source: 'auto', classification: 'climb',
+        sport: 'cycling', climbCategory: 'cat-4', climbCategoryVersion: 1,
+        climbConfidence: 'provisional', discoveryVersion: 3,
+        altitudeSource: 'dem-altitude',
+    }));
+    expect(decoded).toMatchObject({
+        climbCategory: 'cat-4', climbCategoryVersion: 1,
+        climbConfidence: 'provisional', altitudeSource: 'dem-altitude',
+    });
+});
+
 test('encodeSegment rejects invalid input', () => {
     expect(() => encodeSegment({name: 'x', latlngs: [[1, 2], [3, 4]]})).toThrow('stable id');
     expect(() => encodeSegment({id: 'a', name: ' ', latlngs: [[1, 2], [3, 4]]})).toThrow('name');

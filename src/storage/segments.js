@@ -11,6 +11,9 @@ import { packTypedArray, unpackTypedArray } from './activity-data.js';
 export const SEGMENTS_STORE = 'segments';
 export const MAX_SEGMENT_POINTS = 5000;
 export const MAX_SEGMENT_NAME = 80;
+const CLIMB_CATEGORIES = ['hc', 'cat-1', 'cat-2', 'cat-3', 'cat-4',
+    'short-hill', 'standard-climb', 'mountain-pass'];
+const CLIMB_CONFIDENCE = ['provisional', 'suggested', 'automatic'];
 let revision = 0;
 
 export function getSegmentsRevision() {
@@ -40,6 +43,9 @@ export function encodeSegment(raw) {
     const source = raw.source === 'auto' ? 'auto' : 'manual';
     const sport = ['cycling', 'running'].includes(raw.sport) ? raw.sport : null;
     const classification = ['flat', 'sprint', 'climb'].includes(raw.classification) ? raw.classification : null;
+    const climbCategory = CLIMB_CATEGORIES.includes(raw.climbCategory) ? raw.climbCategory : null;
+    const climbConfidence = CLIMB_CONFIDENCE.includes(raw.climbConfidence)
+        ? raw.climbConfidence : null;
     return {
         id: raw.id, name: raw.name.trim(), latlngs: packTypedArray(packed), count: latlngs.length,
         createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
@@ -52,7 +58,12 @@ export function encodeSegment(raw) {
             ? raw.evidenceDays : 0,
         discoveryVersion: Number.isInteger(raw.discoveryVersion) ? raw.discoveryVersion : null,
         enabled: raw.enabled !== false,
-        altitudeSource: raw.altitudeSource === 'intervals-altitude' || raw.altitudeSource === 'gpx-altitude'
+        climbCategory,
+        climbCategoryVersion: Number.isInteger(raw.climbCategoryVersion)
+            ? raw.climbCategoryVersion : null,
+        climbConfidence,
+        altitudeSource: ['gps-altitude', 'dem-altitude', 'intervals-altitude', 'gpx-altitude']
+            .includes(raw.altitudeSource)
             ? raw.altitudeSource : null,
         ...(altitude ? {altitude: packTypedArray(altitude)} : {}),
     };
@@ -71,13 +82,19 @@ export function decodeSegment(record) {
         source: record.source === 'auto' ? 'auto' : 'manual',
         sport: ['cycling', 'running'].includes(record.sport) ? record.sport : null,
         classification: ['flat', 'sprint', 'climb'].includes(record.classification) ? record.classification : null,
+        climbCategory: CLIMB_CATEGORIES.includes(record.climbCategory) ? record.climbCategory : null,
+        climbCategoryVersion: Number.isInteger(record.climbCategoryVersion)
+            ? record.climbCategoryVersion : null,
+        climbConfidence: CLIMB_CONFIDENCE.includes(record.climbConfidence)
+            ? record.climbConfidence : null,
         directional: record.directional === true,
         fingerprint: typeof record.fingerprint === 'string' ? record.fingerprint : null,
         evidenceCount: Number.isInteger(record.evidenceCount) ? record.evidenceCount : 0,
         evidenceDays: Number.isInteger(record.evidenceDays) ? record.evidenceDays : 0,
         discoveryVersion: Number.isInteger(record.discoveryVersion) ? record.discoveryVersion : null,
         enabled: record.enabled !== false,
-        altitudeSource: record.altitudeSource ?? null,
+        altitudeSource: ['gps-altitude', 'dem-altitude', 'intervals-altitude', 'gpx-altitude']
+            .includes(record.altitudeSource) ? record.altitudeSource : null,
     };
 }
 

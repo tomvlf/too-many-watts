@@ -122,23 +122,35 @@ export function encodeActivityData(raw) {
     }
 
     let route;
-    const latlngs = (raw.route?.latlngs ?? []).filter(point => point !== null);
-    if(latlngs.length) {
-        if(latlngs.length > MAX_STREAM_SAMPLES || latlngs.some(point => !Array.isArray(point) ||
+    const rawLatlngs = raw.route?.latlngs ?? [];
+    const suppliedIndexes = Array.isArray(raw.route?.indexes) ? raw.route.indexes : null;
+    const entries = rawLatlngs.flatMap((point, sourceIndex) => point === null ? [] : [{
+        point,
+        streamIndex: suppliedIndexes?.[sourceIndex] ?? sourceIndex,
+    }]);
+    if(entries.length) {
+        if(entries.length > MAX_STREAM_SAMPLES || entries.some(({point, streamIndex}) =>
+            !Array.isArray(point) || !Number.isInteger(streamIndex) || streamIndex < 0 ||
             point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1]) ||
             Math.abs(point[0]) > 90 || Math.abs(point[1]) > 180)) {
             throw new Error('Invalid activity route data.');
         }
-        const stride = Math.max(1, Math.ceil(latlngs.length / MAX_ROUTE_POINTS));
-        const kept = latlngs.filter((_, index) => index % stride === 0);
-        if(kept[kept.length - 1] !== latlngs[latlngs.length - 1]) kept.push(latlngs[latlngs.length - 1]);
+        const stride = Math.max(1, Math.ceil(entries.length / MAX_ROUTE_POINTS));
+        const kept = entries.filter((_, index) => index % stride === 0);
+        if(kept.at(-1) !== entries.at(-1)) kept.push(entries.at(-1));
         const packed = new Int32Array(kept.length * 2);
-        kept.forEach(([lat, lon], index) => {
+        const indexes = new Int32Array(kept.length);
+        kept.forEach(({point: [lat, lon], streamIndex}, index) => {
             packed[index * 2] = Math.round(lat * 1e7);
             packed[index * 2 + 1] = Math.round(lon * 1e7);
+            indexes[index] = streamIndex;
         });
-        route = {latlngs: packTypedArray(packed), count: kept.length};
-        bytes += packed.byteLength;
+        route = {
+            latlngs: packTypedArray(packed),
+            indexes: packTypedArray(indexes),
+            count: kept.length,
+        };
+        bytes += packed.byteLength + indexes.byteLength;
     }
 
     let signature;
@@ -159,12 +171,18 @@ export function encodeActivityData(raw) {
         externalId: raw.externalId != null ? String(raw.externalId) : undefined,
         analyzed: raw.analyzed ?? null,
         start: typeof raw.start === 'string' ? raw.start : null,
+        day: typeof raw.day === 'string' ? raw.day : null,
+        sport: raw.sport === 'cycling' || raw.sport === 'running' ? raw.sport : null,
+        indoor: typeof raw.indoor === 'boolean' ? raw.indoor : null,
+        timeZone: typeof raw.timeZone === 'string' ? raw.timeZone : null,
+        retained: raw.retained === true,
         bytes,
         streams,
         streamTypes,
         advertisedStreamTypes: Array.isArray(raw.advertisedStreamTypes)
             ? raw.advertisedStreamTypes.filter(streamName) : [],
-        altitudeSource: raw.altitudeSource === 'gpx-altitude' || raw.altitudeSource === 'intervals-altitude'
+        altitudeSource: ['gps-altitude', 'gpx-altitude', 'intervals-altitude', 'dem-altitude']
+            .includes(raw.altitudeSource)
             ? raw.altitudeSource : null,
         unavailableResources: Array.isArray(raw.unavailableResources)
             ? raw.unavailableResources.map(String).slice(0, 100) : [],
@@ -202,7 +220,15 @@ export function decodeActivityData(record, {streams: streamFilter = null, includ
         const packed = unpackTypedArray(record.route.latlngs, Int32Array);
         const latlngs = [];
         for(let i = 0; i + 1 < packed.length; i += 2) latlngs.push([packed[i] / 1e7, packed[i + 1] / 1e7]);
-        map = {latlngs};
+        const packedIndexes = record.route.indexes
+            ? [...unpackTypedArray(record.route.indexes, Int32Array)]
+            : [];
+        const indexes = packedIndexes.length === latlngs.length &&
+            packedIndexes.every(index => index >= 0)
+            ? packedIndexes : Array.isArray(streams.time) &&
+                streams.time.length === latlngs.length
+                ? latlngs.map((_, index) => index) : null;
+        map = {latlngs, indexes};
     }
     let signature = null;
     if(record.signature?.cells) {
@@ -215,6 +241,11 @@ export function decodeActivityData(record, {streams: streamFilter = null, includ
     }
     return {
         formatVersion: Number.isInteger(record.formatVersion) ? record.formatVersion : 1,
+        day: typeof record.day === 'string' ? record.day : null,
+        sport: record.sport === 'cycling' || record.sport === 'running' ? record.sport : null,
+        indoor: typeof record.indoor === 'boolean' ? record.indoor : null,
+        timeZone: typeof record.timeZone === 'string' ? record.timeZone : null,
+        start: typeof record.start === 'string' ? record.start : null,
         streams, map, signature,
         altitudeSource: record.altitudeSource ?? null,
         advertisedStreamTypes: Array.isArray(record.advertisedStreamTypes) ? [...record.advertisedStreamTypes] : [],

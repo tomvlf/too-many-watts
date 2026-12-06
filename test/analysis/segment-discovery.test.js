@@ -24,6 +24,49 @@ test('sample and classification distinguish flat routes from climbs and rolling 
     expect(missing).toBeNull();
 });
 
+test('altitude resampling follows cumulative distance instead of sample index', () => {
+    const sampled = sampleRouteForDiscovery(
+        [[0, 0], [0, 0.001], [0, 0.011]],
+        [0, 0, 100], 50, [0, 111, 1223]);
+    const point = sampled.points.reduce((nearest, item) =>
+        Math.abs(item.distance - 600) < Math.abs(nearest.distance - 600) ? item : nearest);
+    expect(point.altitude).toBeGreaterThan(35);
+    expect(point.altitude).toBeLessThan(55);
+});
+
+test('short altitude gaps are interpolated without fabricating zero elevation', () => {
+    const altitude = Array.from({length: 101}, (_, index) => 100 + index);
+    altitude[50] = null;
+    altitude[51] = null;
+    const sampled = sampleRouteForDiscovery(
+        altitude.map((_, index) => [52, 4 + index * 0.0001]),
+        altitude);
+    expect(sampled.points.every(point => Number.isFinite(point.altitude))).toBe(true);
+});
+
+test('source altitude coverage is checked before resampling hides missing samples', () => {
+    const route = Array.from({length: 1000}, (_, index) =>
+        [52, 4 + index * 0.00001]);
+    const altitude = Array.from({length: 1000}, (_, index) => 100 + index * 0.1);
+    for(let index = 470; index < 530; index++) altitude[index] = null;
+    expect(sampleRouteForDiscovery(route, altitude, 1000000)).toBeNull();
+});
+
+test('cycling climbs can be as short as 200 metres when the other gates pass', () => {
+    const short = Array.from({length: 11}, (_, index) => ({
+        point: [52, 4 + index * 0.0003],
+        altitude: 10 + index * 3,
+        distance: index * 20,
+    }));
+    const tooShort = Array.from({length: 10}, (_, index) => ({
+        point: [52, 4 + index * 0.0003],
+        altitude: 10 + index * 4,
+        distance: index * 20,
+    }));
+    expect(classifyCandidate(short, 'cycling').classification).toBe('climb');
+    expect(classifyCandidate(tooShort, 'cycling')).toBeNull();
+});
+
 test('discovery creates a suggestion at two activities and an automatic candidate at three', () => {
     const values = Array.from({length: 180}, (_, index) => 20 + index * 0.01);
     const activities = (count, sport = 'cycling') => Array.from({length: count}, (_, index) => ({

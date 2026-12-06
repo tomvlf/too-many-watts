@@ -32,6 +32,7 @@ test('keeps the platform route and mobile navigation catalog together', () => {
     expect(moreRoutes).not.toContain('progress');
     expect(moreRoutes).toContain('heatmap');
     expect(moreRoutes).toContain('segments');
+    expect(moreRoutes).toContain('climbs');
     expect(moreRoutes).toContain('settings');
     expect(moreRoutes).not.toContain('devices');
 });

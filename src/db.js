@@ -36,6 +36,11 @@ let db = {
     skinTemperature: 0,
     position_lat: 0,
     position_long: 0,
+    gpsPositionValid: false,
+    gpsPositionLat: 0,
+    gpsPositionLong: 0,
+    gpsAltitude: null,
+    gpsAltitudeAccuracy: null,
     gpsStatus: 'off',
     gpsAccuracy: null,
     lastSplitSeconds: 0,
@@ -510,6 +515,14 @@ xf.reg(MODEL_EVENTS.index, (index, db) => {
 xf.reg(MODEL_EVENTS.position, (position, db) => {
     db.position_lat = position.position_lat;
     db.position_long = position.position_long;
+    if(position.gps === true) {
+        db.gpsPositionValid = true;
+        db.gpsPositionLat = position.position_lat;
+        db.gpsPositionLong = position.position_long;
+        db.gpsAltitude = Number.isFinite(position.gps_altitude) ? position.gps_altitude : null;
+        db.gpsAltitudeAccuracy = Number.isFinite(position.gps_altitude_accuracy)
+            ? position.gps_altitude_accuracy : null;
+    }
 });
 
 // Wake Lock

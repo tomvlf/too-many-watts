@@ -255,22 +255,37 @@ export function segmentEfforts(segment, activities) {
         }
         const power = activity.streams?.power ?? activity.streams?.watts;
         const time = activity.streams?.time;
+        const indexes = Array.isArray(activity.streamIndexes)
+            ? activity.streamIndexes
+            : Array.isArray(time) && time.length === latlngs.length
+                ? latlngs.map((_, index) => index) : null;
+        const streamIndex = routeIndex => Number.isInteger(indexes?.[routeIndex])
+            ? indexes[routeIndex] : routeIndex;
+        const streamStart = streamIndex(window.startIndex);
+        const streamEnd = streamIndex(window.endIndex);
         let duration = null;
         let averagePower = null;
         let distance = window.coveredMeters;
-        if(Array.isArray(power) && Array.isArray(time)) {
-            const start = time[window.startIndex] ?? 0;
-            const end = time[Math.min(window.endIndex, time.length - 1)] ?? start;
-            duration = Math.max(0, end - start);
-            const slice = power.slice(window.startIndex, window.endIndex + 1)
-                .filter(v => Number.isFinite(v) && v >= 0);
-            if(slice.length) averagePower = slice.reduce((a, b) => a + b, 0) / slice.length;
+        if(Array.isArray(time) && indexes) {
+            const start = time[streamStart];
+            const end = time[streamEnd];
+            if(Number.isFinite(start) && Number.isFinite(end)) {
+                duration = Math.max(0, end - start);
+            }
         }
-        if(duration == null) {
-            duration = window.endIndex - window.startIndex; // one-second samples
+        if(Array.isArray(power) && indexes) {
+            const slice = power.slice(streamStart, streamEnd + 1);
+            const valid = slice
+                .filter(v => Number.isFinite(v) && v >= 0);
+            if(valid.length) averagePower = valid.reduce((a, b) => a + b, 0) / valid.length;
         }
         efforts.push({activityId: String(activity.id ?? ''), day: activity.day ?? null,
             start: activity.start ?? null, duration, distance, averagePower, window});
     }
-    return efforts.sort((a, b) => (a.duration - b.duration) || String(b.day ?? '').localeCompare(String(a.day ?? '')));
+    return efforts.sort((a, b) => {
+        if(a.duration == null && b.duration != null) return 1;
+        if(a.duration != null && b.duration == null) return -1;
+        return (a.duration ?? 0) - (b.duration ?? 0) ||
+            String(b.day ?? '').localeCompare(String(a.day ?? ''));
+    });
 }

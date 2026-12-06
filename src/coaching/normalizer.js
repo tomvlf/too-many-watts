@@ -8,6 +8,11 @@
 import { VERSION, DEFAULTS, positive, mean, metric, localDay, date } from './domain.js';
 import { powerAccumulator } from './power.js';
 import { sports } from './activity-types.js';
+import { haversineDistance } from '../activity/route-signature.js';
+
+export const degreesFromSemicircles = value => Number.isFinite(value)
+    ? value * 180 / (2 ** 31)
+    : null;
 
 /**
  * Accept a measurement only when it is finite and inside its allowed range. Missing input stays
@@ -212,6 +217,43 @@ export function fromRecordedRide(db, id, timestamp) {
     const valid = key => records.every(record =>
         record[key === 'power' ? 'powerValid' : 'heartRateValid'] !== false);
     const complete = key => contiguous && valid(key) && records.every(r => Number.isFinite(r[key]));
+    const positioned = records.flatMap(record => {
+        const positionLat = Number.isFinite(record?.gps_position_lat)
+            ? record.gps_position_lat : record?.position_lat;
+        const positionLong = Number.isFinite(record?.gps_position_long)
+            ? record.gps_position_long : record?.position_long;
+        if(record?.gps_valid !== true || !Number.isFinite(positionLat) ||
+            !Number.isFinite(positionLong) || !Number.isFinite(record.timestamp)) return [];
+        const lat = degreesFromSemicircles(positionLat);
+        const lon = degreesFromSemicircles(positionLong);
+        if(lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return [];
+        return [{
+            record, point: [lat, lon],
+            time: Math.max(0, Math.round((record.timestamp - start) / 1000)),
+        }];
+    }).filter((sample, index, samples) => index === 0 ||
+        sample.point[0] !== samples[index - 1].point[0] ||
+        sample.point[1] !== samples[index - 1].point[1]);
+    let routeDistance = 0;
+    const routeDistances = [0];
+    for(let index = 1; index < positioned.length; index++) {
+        routeDistance += haversineDistance(...positioned[index - 1].point, ...positioned[index].point);
+        routeDistances.push(routeDistance);
+    }
+    const outdoor = positioned.length >= 2 && routeDistance >= 200;
+    const route = outdoor ? {latlngs: positioned.map(sample => sample.point)} : null;
+    const altitude = outdoor ? positioned.map(sample =>
+        Number.isFinite(sample.record.gps_altitude) ? sample.record.gps_altitude : null) : null;
+    const routeStreams = outdoor ? {
+        time: positioned.map(sample => sample.time),
+        distance: routeDistances,
+        watts: positioned.map(sample => Number.isFinite(sample.record.power) ? sample.record.power : null),
+        heartrate: positioned.map(sample => Number.isFinite(sample.record.heart_rate)
+            ? sample.record.heart_rate : null),
+        cadence: positioned.map(sample => Number.isFinite(sample.record.cadence)
+            ? sample.record.cadence : null),
+        altitude,
+    } : null;
     return {
         id, source: 'too-many-watts', name: db.workout?.meta?.name || 'Free ride',
         sport: db.workout?.meta?.sportType === 'run' ? 'running' : 'cycling',
@@ -219,7 +261,7 @@ export function fromRecordedRide(db, id, timestamp) {
         trainNowReasoning: db.workout?.trainNow?.reasoning ?? null,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         start: new Date(start).toISOString(),
-        duration: db.elapsed, ftp: db.ftp, indoor: true,
+        duration: db.elapsed, ftp: db.ftp, indoor: !outdoor,
         averagePower: valid('power') ? db.powerAvg : null,
         averageHeartRate: valid('heart_rate') ? db.heartRateAvg || null : null,
         maximumHeartRate: valid('heart_rate') ? db.heartRateMax || null : null,
@@ -229,5 +271,8 @@ export function fromRecordedRide(db, id, timestamp) {
             heartRate: complete('heart_rate') && records.every(r => r.heart_rate > 0)
                 ? records.map(r => r.heart_rate) : undefined,
         },
+        route,
+        routeStreams,
+        altitudeSource: altitude?.some(Number.isFinite) ? 'gps-altitude' : null,
     };
 }

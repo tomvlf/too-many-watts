@@ -132,6 +132,31 @@ test('backups include segments and strip query strings from stored tile URLs', a
     expect(restored).toEqual(segment);
 });
 
+test('v3 climb category and DEM provenance restore compatibly', async () => {
+    const segment = {
+        id: 'auto-climb-v3', name: 'Auto Category 4', latlngs: 'packed-e7', count: 2,
+        createdAt: '2026-01-01T00:00:00Z', source: 'auto', sport: 'cycling',
+        classification: 'climb', climbCategory: 'cat-4', climbCategoryVersion: 1,
+        climbConfidence: 'provisional', directional: true, fingerprint: '3-abc',
+        evidenceCount: 1, evidenceDays: 1, discoveryVersion: 3,
+        altitudeSource: 'dem-altitude',
+    };
+    const backup = await createBackup();
+    backup.segments = [segment];
+    const report = await restoreBackup(backup);
+    expect(report.segmentsRestored).toBe(true);
+    expect((await createBackup()).segments).toContainEqual(segment);
+});
+
+test('external terrain consent is device-local and excluded from backups', async () => {
+    localStorage.setItem('externalElevationLookup', 'true');
+    const backup = await createBackup();
+    expect(backup.settings).not.toHaveProperty('externalElevationLookup');
+    localStorage.removeItem('externalElevationLookup');
+    await restoreBackup(backup);
+    expect(localStorage.getItem('externalElevationLookup')).toBeNull();
+});
+
 test('invalid automatic segment metadata is rejected during restore', async () => {
     const backup = await createBackup();
     backup.segments = [{id: 'auto', name: 'Bad', latlngs: 'packed', source: 'provider'}];
@@ -186,7 +211,10 @@ test('invalid packed activity data is rejected during restore', async () => {
 test('backups include detected-segment state and restore it', async () => {
     const state = {suggestions: [{fingerprint: 'fp-1', sport: 'cycling', classification: 'climb',
         distance: 1200, evidenceCount: 3, evidenceDays: 2}],
-        dismissed: ['fp-2'], discoveryVersion: 3, lastCompletedAt: '2026-01-01T00:00:00Z'};
+        dismissed: ['fp-2'],
+        dismissedClimbs: [{sport: 'cycling', start: [52, 4], finish: [52.01, 4.01],
+            distance: 1300, points: [[52, 4], [52.005, 4.005], [52.01, 4.01]]}],
+        discoveryVersion: 3, lastCompletedAt: '2026-01-01T00:00:00Z'};
     localStorage.setItem('too-many-watts-segment-discovery-v1', JSON.stringify(state));
     const backup = await createBackup();
     expect(backup.segmentDiscovery).toEqual(state);

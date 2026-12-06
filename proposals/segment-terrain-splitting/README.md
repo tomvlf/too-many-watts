@@ -1,6 +1,6 @@
 # Automatic segments: terrain-first sprint and climb splitting
 
-**Status: accepted** (implementation complete on
+**Status: accepted** (v2 terrain splitting and v3 Climbs page implementation complete on
 `agents/how-to-fix-and-make-sure-climbs-are`, pending integration)
 
 ## Context
@@ -223,7 +223,7 @@ Use hysteresis so ordinary altitude noise does not flicker between states:
 These are candidate-building thresholds, not physiological constants. Final classification still
 uses the strict existing climb and flat-grade gates:
 
-- cycling climb: at least 750 m, 30 m gain, 3% net grade, 80% non-negative distance, and no
+- cycling climb: at least 200 m, 30 m gain, 3% net grade, 80% non-negative distance, and no
   100 m downhill reversal below -2%;
 - running climb: at least 300 m, 20 m gain, with the same grade/profile checks;
 - sprint: the existing flat directness and grade limits, with one extension: detect stable flat
@@ -330,6 +330,34 @@ resident memory; the terrain-splitting probe completed in about 7.3-7.5 s and pe
 626-660 MB. Most memory is already consumed by parsing and decoding the backup. The UI uses the
 cooperative async path, which yields during seed matching, classification and deduplication, so
 cancellation remains available during the added work.
+
+The v3 Climbs extension then adds direct one-activity detection, category metadata, provisional
+confidence, a dedicated `#/climbs` page and category map:
+
+| v3 export metric | Result |
+|---|---:|
+| Persistable climb candidates | 5 |
+| Provisional, one-ride climbs | 0 |
+| Suggested, two-ride climbs | 5 |
+| Automatic, three-ride/two-day climbs | 0 |
+| Short hills | 2 |
+| Standard climbs | 2 |
+| Unclassified climbs | 1 |
+
+The repeated climbs now include:
+
+- 612.9 m / 31.8 m / 5.19% — suggested Short hill;
+- 746.7 m / 40.5 m / 5.42% — suggested Short hill;
+- 904.9 m / 64.4 m / 7.12% — suggested but unclassified because 750–1000 m is a deliberate
+  category gap;
+- 1.053 km / 53.7 m / 5.10% — suggested Standard climb; and
+- 1.239 km / 53.8 m / 4.34% — suggested Standard climb.
+
+The stricter final alignment requires real source/distance alignment, so this export currently has
+no provisional-only climb. New one-ride climbs still appear immediately and upgrade in place when
+a later matching ride provides repeated evidence. Browser GPS altitude is stored separately from
+virtual trainer altitude. Missing GPS altitude can use the
+Open-Meteo/Copernicus DEM only after the user enables the default-off Settings option.
 
 ## Acceptance criteria
 

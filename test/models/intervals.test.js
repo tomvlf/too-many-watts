@@ -244,7 +244,7 @@ test('route and measurement requests use the provider and omit malformed optiona
     fetch.mockResolvedValueOnce(response([{type: 'watts', data: [100, 200]}]))
         .mockResolvedValueOnce(response({latlngs: [[50, 4], null]}));
     expect(await intervals.activityData('ride-1')).toEqual({
-        streams: {watts: [100, 200]}, map: {latlngs: [[50, 4]]},
+        streams: {watts: [100, 200]}, map: {latlngs: [[50, 4]], indexes: [0]},
     });
     fetch.mockResolvedValueOnce(response([{type: 'watts', data: ['invalid']}]))
         .mockResolvedValueOnce(response(null));

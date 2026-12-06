@@ -29,7 +29,20 @@ export { DEFAULT_TILE_LAYER_URL };
 
 const ROUTE_COLOR = '#fc6719';
 const MAX_ROUTE_POINTS = 5000;
+const MAX_CLIMB_MARKERS = 500;
 const MAX_ZOOM = 19;
+
+export const CLIMB_CATEGORY_MARKERS = Object.freeze({
+    hc: {label: 'HC', color: '#f7d046', radius: 10},
+    'cat-1': {label: '1', color: '#d33cff', radius: 9},
+    'cat-2': {label: '2', color: '#00c7d9', radius: 8},
+    'cat-3': {label: '3', color: '#f0a13a', radius: 7},
+    'cat-4': {label: '4', color: '#fc6719', radius: 6},
+    'mountain-pass': {label: 'M', color: '#65a4ff', radius: 9},
+    'standard-climb': {label: 'S', color: '#65a4ff', radius: 7},
+    'short-hill': {label: 'H', color: '#7edc8a', radius: 6},
+    unclassified: {label: '?', color: '#9aa6b2', radius: 6},
+});
 
 /** True only for exact openstreetmap.org hosts (apex or subdomains), never look-alikes. */
 export function isOpenStreetMapHost(hostname) {
@@ -164,6 +177,58 @@ export async function mountInteractiveMap(container, payload) {
     return map;
 }
 
+/** Mount a privacy-safe category overview map; markers link back to accessible climb list rows. */
+export async function mountClimbOverviewMap(container, payload) {
+    const climbs = (Array.isArray(payload?.climbs) ? payload.climbs : [])
+        .filter(climb => Array.isArray(climb?.point) && climb.point.length >= 2 &&
+            Number.isFinite(climb.point[0]) && Number.isFinite(climb.point[1]))
+        .slice(0, MAX_CLIMB_MARKERS);
+    if(!climbs.length) throw new Error('No climb locations are available.');
+    const L = await loadLeaflet();
+    container.setAttribute('role', 'region');
+    container.setAttribute('aria-label',
+        'Map of discovered climbs by category; use the linked climb list for full keyboard access');
+    const map = L.map(container, mapInitOptions());
+    const bounds = [];
+    for(const climb of climbs) {
+        const marker = CLIMB_CATEGORY_MARKERS[climb.category] ??
+            CLIMB_CATEGORY_MARKERS.unclassified;
+        bounds.push(climb.point);
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
+            `<circle cx="16" cy="16" r="${marker.radius + 4}" fill="${marker.color}" ` +
+            'stroke="#101820" stroke-width="2"/>' +
+            `<text x="16" y="20" text-anchor="middle" font-size="11" ` +
+            'font-family="sans-serif" font-weight="700" fill="#101820">' +
+            `${marker.label}</text></svg>`;
+        const icon = L.icon({
+            iconUrl: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+            iconSize: [32, 32],
+            iconAnchor: [16, 16],
+        });
+        L.marker(climb.point, {
+            icon, keyboard: true,
+            title: `${climb.name ?? 'Climb'}: category ${marker.label}`,
+            alt: `${climb.name ?? 'Climb'}, category ${marker.label}`,
+        }).addTo(map).on('click', () => {
+            globalThis.location.hash = `/climbs/${encodeURIComponent(String(climb.id))}`;
+        });
+    }
+    const tileLayerUrl = isValidTileLayerUrl(payload?.tileLayerUrl)
+        ? String(payload.tileLayerUrl).trim() : '';
+    if(tileLayerUrl) {
+        const crossOrigin = new URL(tileLayerUrl, globalThis.location?.href).origin !==
+            globalThis.location?.origin;
+        L.tileLayer(tileLayerUrl, {
+            maxZoom: MAX_ZOOM,
+            attribution: attributionForTileUrl(tileLayerUrl),
+            ...(crossOrigin ? {referrerPolicy: 'origin'} : {}),
+        }).addTo(map);
+    }
+    map.fitBounds(L.latLngBounds(bounds), {padding: [28, 28]});
+    addMapChrome(container, map, tileLayerUrl);
+    return map;
+}
+
 /** Re-render the precomputed SVG route sketch into the container (offline/disabled fallback). */
 export function renderRouteFallback(container, payload) {
     const {path, start, finish, width = 320, height = 140} = payload ?? {};
@@ -190,6 +255,7 @@ export function initInteractiveMaps(root) {
         } catch {
             payload = null;
         }
+
         if(!payload) {
             insertHTML(node, 'beforeend', html`<p class="muted" role="status">Map unavailable for this activity.</p>`);
             continue;
@@ -198,5 +264,29 @@ export function initInteractiveMaps(root) {
         mountInteractiveMap(node, payload)
             .then(() => { node.querySelector('[data-map-loading]')?.remove(); })
             .catch(() => renderRouteFallback(node, payload));
+    }
+}
+
+export function initClimbMaps(root) {
+    if(!root || typeof root.querySelectorAll !== 'function') return;
+    for(const node of root.querySelectorAll('[data-climb-map]')) {
+        let payload = null;
+        try {
+            payload = JSON.parse(node.getAttribute('data-climb-map'));
+        } catch {
+            payload = null;
+        }
+        if(!payload) {
+            insertHTML(node, 'beforeend',
+                html`<p class="muted" role="status">Climb map unavailable.</p>`);
+            continue;
+        }
+        insertHTML(node, 'beforeend',
+            html`<p class="muted" role="status" data-map-loading>Loading climbs…</p>`);
+        mountClimbOverviewMap(node, payload)
+            .then(() => node.querySelector('[data-map-loading]')?.remove())
+            .catch(() => {
+                setHTML(node, html`<p class="muted" role="status">Map unavailable. Use the climb list below.</p>`);
+            });
     }
 }
