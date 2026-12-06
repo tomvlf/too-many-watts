@@ -9,7 +9,7 @@
   "base": "5bf9a0fe5e2d899016b32b0a550d95ed3b473026",
   "branch": "docs/openradlr-code-comparison",
   "worktree": "../too-many-watts-worktrees/openradlr-code-comparison",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T21:11:35.464Z",
   "ownedPaths": [
     "proposals/openradlr-code-comparison"
@@ -25,5 +25,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T23:08:51.611353.000Z"
 }
