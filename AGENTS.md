@@ -9,6 +9,7 @@ Too Many Watts is a browser-only indoor training application. It is Parcel-bundl
 ## Required Reading
 
 - For project conventions: `.github/instructions/too-many-watts-standards.instructions.md`
+- For settled irreversible decisions: `doc/adr/`
 - For security-sensitive work: `.github/instructions/too-many-watts-security.instructions.md`
 - For testing: `.github/instructions/too-many-watts-testing.instructions.md`
 - For Docker, CI/CD, and releases: `.github/instructions/too-many-watts-devops.instructions.md`
