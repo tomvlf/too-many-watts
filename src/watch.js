@@ -14,6 +14,7 @@ import { stopRide } from './activity/stop.js';
 import { confirmStopDialog } from './activity/stop-dialog.js';
 import { evaluatePedalState, movementReading } from './activity/pedal.js';
 import { isRunWorkout } from './coaching/running.js';
+import { stepTargets } from './workouts/target.js';
 import { countdownBeep } from './countdown.js';
 import { timer } from './timer-worker.js';
 import { COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from './state/events.js';
@@ -570,42 +571,30 @@ xf.reg(WATCH_EVENTS.workoutTextEvent, (message, db) => {
 });
 xf.reg(WATCH_EVENTS.intervalIndex, (index, db) => db.intervalIndex    = index);
 /**
- * Translate the chosen step into trainer commands. Slope takes simulation mode; power without slope
- * takes ERG mode. Absent cadence/power targets are cleared so the previous step cannot leak into
- * this one.
+ * Translate the chosen step into trainer commands. The pure target computation
+ * lives in src/workouts/target.js; this handler only dispatches its result. Slope
+ * takes simulation mode; power without slope takes ERG mode. Absent cadence and
+ * power targets are cleared so the previous step cannot leak into this one.
  */
 xf.reg(WATCH_EVENTS.stepIndex,     (index, db) => {
-    db.stepIndex         = index;
-    const intervalIndex  = db.intervalIndex;
-    const powerTarget    = db.workout.intervals[intervalIndex].steps[index].power;
-    const slopeTarget    = db.workout.intervals[intervalIndex].steps[index].slope;
-    const cadenceTarget  = db.workout.intervals[intervalIndex].steps[index].cadence;
-    const distanceTarget = db.workout.intervals[intervalIndex].steps[index].distance;
+    db.stepIndex        = index;
+    const step          = db.workout.intervals[db.intervalIndex].steps[index];
+    const targets       = stepTargets(step, {
+        ftp:        db.ftp,
+        bias:       db.workoutBias,
+        toAbsolute: (fraction, ftp) => models.ftp.toAbsolute(fraction, ftp),
+    });
 
-    if(exists(slopeTarget)) {
-        xf.dispatch(UI_EVENTS.slopeTargetSet, slopeTarget);
-        if(!equals(db.mode, ControlMode.sim)) {
-            xf.dispatch(UI_EVENTS.modeSet, ControlMode.sim);
-        }
+    if(exists(targets.slopeTarget)) {
+        xf.dispatch(UI_EVENTS.slopeTargetSet, targets.slopeTarget);
     }
-    if(exists(distanceTarget)) {
-        xf.dispatch(UI_EVENTS.distanceTargetSet, distanceTarget);
+    if(exists(targets.distanceTarget)) {
+        xf.dispatch(UI_EVENTS.distanceTargetSet, targets.distanceTarget);
     }
-    if(exists(cadenceTarget)) {
-        xf.dispatch(UI_EVENTS.cadenceTargetSet, cadenceTarget);
-    } else {
-        xf.dispatch(UI_EVENTS.cadenceTargetSet, 0);
-    }
-    if(exists(powerTarget)) {
-        // A session-wide workout bias scales every ERG target; zero keeps the prescribed watts.
-        const bias = Number.isFinite(db.workoutBias) ? db.workoutBias : 0;
-        xf.dispatch(UI_EVENTS.powerTargetSet,
-            Math.round(models.ftp.toAbsolute(powerTarget, db.ftp) * (1 + bias / 100)));
-        if(!exists(slopeTarget) && !equals(db.mode, ControlMode.erg)) {
-            xf.dispatch(UI_EVENTS.modeSet, ControlMode.erg);
-        }
-    } else {
-        xf.dispatch(UI_EVENTS.powerTargetSet, 0);
+    xf.dispatch(UI_EVENTS.cadenceTargetSet, targets.cadenceTarget);
+    xf.dispatch(UI_EVENTS.powerTargetSet, targets.powerTarget);
+    if(exists(targets.mode) && !equals(db.mode, targets.mode)) {
+        xf.dispatch(UI_EVENTS.modeSet, targets.mode);
     }
 });
 xf.reg(MODEL_EVENTS.started, (x, db) => db.workoutStatus = 'started');
