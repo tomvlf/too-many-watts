@@ -9,6 +9,8 @@
 import { equals, exists, compose2, print, } from '../functions.js';
 import { Characteristic } from './characteristic.js';
 import { Service, serviceToString, gattListToObject, } from './service.js';
+import { Reconnector } from './reconnector.js';
+import { connectGatt, FIRST_CONNECT_ATTEMPTS, } from './gatt-connect.js';
 import FTMS from './ftms/ftms.js';
 import FEC from './fec/fec.js';
 import WCPS from './wcps/wcps.js';
@@ -218,6 +220,26 @@ function Connectable(args = {}) {
     let abortController;
     let signal;
 
+    // Reconnect after a dropped link: escalating delays, the last one repeating, until the
+    // link is back or the connection is closed on purpose (see reconnector.js).
+    const reconnector = Reconnector({
+        open: attemptReconnect,
+        onLost:   () => print.log(`ble: dropout: reconnecting: ${getName()}`),
+        onBack:   () => print.log(`ble: dropout: reconnected: ${getName()}`),
+        onFailed: (error, attempt) => print.log(`ble: reconnect attempt ${attempt} failed (${error.message})`),
+    });
+
+    // One reconnect attempt: a full connect, failing unless it ends connected.
+    async function attemptReconnect() {
+        await connect({
+            watching: watchAdvertisementsSupported(),
+            requesting: false,
+        });
+        if(!equals(getStatus(), Status.connected)) {
+            throw new Error(`reconnect attempt failed for ${getName()}`);
+        }
+    }
+
     // end private state
 
     // accesor methods
@@ -342,7 +364,10 @@ function Connectable(args = {}) {
             if(requesting) {
                 _device = await request();
             }
-            _server              = await _device.gatt.connect();
+            _server              = await connectGatt(_device, {
+                attempts: FIRST_CONNECT_ATTEMPTS,
+                log: print.log,
+            });
             print.log(`ble: gatt: connected: to: ${getName()} 'setting up ...'`);
             _primaryServicesList = await _server.getPrimaryServices();
             _primaryServices     = gattListToObject(_primaryServicesList);
@@ -390,33 +415,39 @@ function Connectable(args = {}) {
             reject = rej;
         });
 
+        // The watch gets its own controller: aborting it stops only the advertisement wait.
+        // Aborting the generation controller would also kill the signal the reconnect's
+        // gattserverdisconnected listener still needs, leaving later dropouts undetected.
+        const watchController = new AbortController();
+        signal.signal.addEventListener('abort', () => watchController.abort());
+
         const timeout = 1 * 60 * 1000; // 60s
         const timeoutId = setTimeout(function() {
             print.log(`ble: watch: timeout:`);
-            abortController.abort();
+            watchController.abort();
             reject();
         }, timeout);
 
-        // Use the instance controller (no shadowing) so disconnect() also cancels a pending watch.
+        // Use the watch controller (no shadowing) so disconnect() also cancels a pending watch.
         device.addEventListener(
             'advertisementreceived',
             onAdvertisementReceived,
             {
-                signal: signal.signal,
+                signal: watchController.signal,
                 once: true,
             }
         );
 
         // Resolve with the rediscovered device and remove both the listener and timeout.
         async function onAdvertisementReceived(e) {
-            abortController.abort();
+            watchController.abort();
             clearTimeout(timeoutId);
 
             print.log(`ble: watch: advertisement: received:`);
             resolve(e.device);
         }
 
-        await device.watchAdvertisements({signal: signal.signal});
+        await device.watchAdvertisements({signal: watchController.signal});
 
         return maybeDevice;
     }
@@ -440,6 +471,8 @@ function Connectable(args = {}) {
         _status = Status.disconnected;
         _autoReconnect = false;
 
+        // A deliberate closure stops the reconnect ladder before the link is dropped.
+        reconnector.close();
         abortController.abort();
 
         const res = await _device.gatt.disconnect();
@@ -450,19 +483,7 @@ function Connectable(args = {}) {
     function _onDisconnect() {
         _status = Status.disconnected;
         onDisconnect();
-        if(_autoReconnect) onDropout();
-    }
-
-    // Prefer waiting for a fresh advertisement; otherwise reconnect using the retained device handle.
-    async function onDropout() {
-        print.warn(`ble: dropout: ${_device.name}`);
-
-        if(watchAdvertisementsSupported()) {
-            connect({watching: true, requesting: false});
-        } else {
-            print.log(`:connectable 'watchAdvertisements not supported falling back to device.connect ${_device.name}'`);
-            connect({watching: false, requesting: false});
-        }
+        if(_autoReconnect) reconnector.lost();
     }
 
     // Advertisement watching is an optional browser feature, separate from basic Bluetooth support.

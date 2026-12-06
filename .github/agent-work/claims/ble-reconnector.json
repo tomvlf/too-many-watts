@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "taskId": "ble-reconnector",
+  "title": "Shared BLE reconnector with connect timeout and retryability",
+  "routeIds": [
+    "ble-devices"
+  ],
+  "agent": "app-engineer",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "fix/ble-reconnector",
+  "worktree": "../too-many-watts-worktrees/ble-reconnector",
+  "status": "completed",
+  "claimedAt": "2026-12-06T22:31:55.132Z",
+  "ownedPaths": [
+    "src/ble/connectable.js",
+    "src/ble/gatt-connect.js",
+    "src/ble/reconnector.js",
+    "src/ble/service.js",
+    "test/ble/gatt-connect.test.js",
+    "test/ble/reconnector.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 6 changed JavaScript module(s).",
+      "command": "npx eslint src/ble/connectable.js src/ble/gatt-connect.js src/ble/reconnector.js src/ble/service.js test/ble/gatt-connect.test.js test/ble/reconnector.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/ble/ test/ble/gatt-connect.test.js test/ble/reconnector.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-06T22:40:57.567Z"
+}
