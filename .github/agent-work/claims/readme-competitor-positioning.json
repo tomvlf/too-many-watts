@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "taskId": "readme-competitor-positioning",
+  "title": "README competitor positioning rewrite with comparison proposal",
+  "routeIds": [
+    "documentation",
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "5bf9a0fe5e2d899016b32b0a550d95ed3b473026",
+  "branch": "docs/readme-competitor-positioning",
+  "worktree": "../too-many-watts-worktrees/readme-competitor-positioning",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T19:43:38.599Z",
+  "ownedPaths": [
+    ".github/agent-work/claims/repo-file-cleanup.json",
+    "README.md",
+    "doc/images/screenshots",
+    "doc/repository-ai-audit.md",
+    "proposals/competitor-positioning"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/agentic/affected-checks.test.js test/agentic/agent-guard.test.js test/agentic/agent-task.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
