@@ -1,9 +1,10 @@
 /*
- * Heatmap cell aggregation/projection and the milestones timeline.
+ * Heatmap cell aggregation/projection, the fine-grained track lines and the milestones timeline.
  */
 
 import { aggregateBlocks, aggregateCells, blockBounds, blockFactor, cellBounds, cellCenter,
-    cellPixelSize, heatmapView, summarizeCells } from '../../src/analysis/heatmap.js';
+    cellPixelSize, decodeRouteLine, encodeRouteLine, heatmapLinesView, heatmapView,
+    lineHeatSegments, simplifyRouteLine, summarizeCells } from '../../src/analysis/heatmap.js';
 import { milestones } from '../../src/analysis/milestones.js';
 import { cellsFor } from '../../src/activity/route-signature.js';
 
@@ -110,6 +111,86 @@ test('summarizeCells counts covered cells, total visits and the max', () => {
     expect(summarizeCells(new Map())).toEqual({cells: 0, visits: 0, max: 0});
     expect(summarizeCells(new Map([[1, 0], [2, -1], [3, 2]]))).toEqual({cells: 1, visits: 2, max: 2});
     expect(summarizeCells(null)).toEqual({cells: 0, visits: 0, max: 0});
+});
+
+test('simplifyRouteLine drops invalid points, caps the count, keeps the finish and quantizes to E5', () => {
+    const route = Array.from({length: 500}, (_, i) => [(5_237_000 + i * 10) / 100_000, (489_000 + i * 10) / 100_000]);
+    const line = simplifyRouteLine(route, 50);
+    expect(line.length).toBeLessThanOrEqual(51); // stride keeps the count under the cap...
+    expect(line.at(-1)).toEqual([5_241_990 / 100_000, 493_990 / 100_000]); // ...and the finish
+    for(const [lat, lng] of line) {
+        expect(Math.round(lat * 100_000) / 100_000).toBe(lat); // E5-exact
+        expect(Math.round(lng * 100_000) / 100_000).toBe(lng);
+    }
+    // Invalid points never enter the line; duplicated vertices collapse.
+    expect(simplifyRouteLine([[52.37, 4.89], [NaN, 4.9], [52.37, 4.89], [52.38, 4.9], [91, 0]]))
+        .toEqual([[52.37, 4.89], [52.38, 4.9]]);
+    expect(simplifyRouteLine([[52.37, 4.89]])).toEqual([]); // a single point is no route
+    expect(simplifyRouteLine(null)).toEqual([]);
+});
+
+test('encodeRouteLine and decodeRouteLine round-trip the delta encoding and reject malformed input', () => {
+    const line = simplifyRouteLine([[52.37, 4.89], [52.375, 4.895], [52.38, 4.90]]);
+    expect(decodeRouteLine(encodeRouteLine(line))).toEqual(line);
+    // The stored form is flat ints with small deltas after the absolute first point.
+    const flat = encodeRouteLine(line);
+    expect(flat.every(Number.isInteger)).toBe(true);
+    expect(flat[0]).toBe(5_237_000);
+    expect(flat.slice(2).every(delta => Math.abs(delta) < 1000)).toBe(true);
+    expect(encodeRouteLine([[52.37, 4.89]])).toBeNull(); // a single point cannot encode
+    expect(encodeRouteLine([[52.37, NaN]])).toBeNull();
+    expect(encodeRouteLine(null)).toBeNull();
+    expect(decodeRouteLine([1, 2, 3])).toBeNull(); // odd length
+    expect(decodeRouteLine([1.5, 2])).toBeNull();   // non-integer
+    expect(decodeRouteLine([9_200_000, 0])).toBeNull(); // outside the grid
+    expect(decodeRouteLine(null)).toBeNull();
+});
+
+// One horizontal line through the centers of two adjacent cells, with the shared cell boundary
+// as its middle vertex: the first segment's midpoint lies in the western cell, the second's in
+// the eastern one, so different visit counts split the line into two heat runs.
+const adjacentCells = () => {
+    const west = cellsFor([[52.37, 4.89]])[0];
+    const [south, westCorner] = cellCenter(west);
+    return {
+        counts: new Map([[west, 1], [west + 1, 10]]),
+        line: [[south + 0.0005, westCorner + 0.0005], [south + 0.0005, westCorner + 0.001],
+            [south + 0.0005, westCorner + 0.0015]],
+    };
+};
+
+test('lineHeatSegments splits a track line into heat runs with shared boundary vertices', () => {
+    const {counts, line} = adjacentCells();
+    const segments = lineHeatSegments(line, counts, 10);
+    expect(segments.length).toBe(2); // cold western cell (count 1), then the hot eastern one (10)
+    expect(segments[0].points.at(-1)).toEqual(segments[1].points[0]); // no gap between runs
+    expect(segments[0].t).toBeLessThan(segments[1].t); // the more-ridden stretch runs hotter
+    expect(segments.at(-1).t).toBe(1); // the most-ridden cell reaches the top of the ramp
+    // Missing counts map to the cold end, and a broken line yields no segments.
+    expect(lineHeatSegments(line, new Map(), 10)).toHaveLength(1);
+    expect(lineHeatSegments(line, new Map(), 10)[0].t).toBe(0);
+    expect(lineHeatSegments([[52.37, 4.89]], counts, 10)).toEqual([]);
+    expect(lineHeatSegments(null, counts, 10)).toEqual([]);
+});
+
+test('heatmapLinesView projects heat-bucketed track lines into SVG polylines', () => {
+    const {counts, line} = adjacentCells();
+    const view = heatmapLinesView([line], counts, 10, 320, 220);
+    expect(view.max).toBe(10);
+    expect(view.segments.length).toBe(2);
+    for(const segment of view.segments) {
+        const points = segment.points.split(' ');
+        expect(points.length).toBeGreaterThanOrEqual(2);
+        for(const pair of points) {
+            const [x, y] = pair.split(',').map(Number);
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(x).toBeLessThanOrEqual(320);
+            expect(y).toBeGreaterThanOrEqual(0);
+            expect(y).toBeLessThanOrEqual(220);
+        }
+    }
+    expect(heatmapLinesView([], counts, 10)).toEqual({segments: [], max: 0, width: 320, height: 220});
+    expect(heatmapLinesView([[[NaN, NaN]]], counts, 10).segments).toEqual([]);
 });
 
 const rides = [

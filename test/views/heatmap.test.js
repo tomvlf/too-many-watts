@@ -1,12 +1,13 @@
 /*
  * The Route heatmap page (src/views/heatmap.js): model aggregation with the sport filter,
- * legend/stats/select rendering, the Leaflet mount (with a fake vendored Leaflet) and the
- * SVG fallback used when interactive maps are off or the map chunk fails.
+ * legend/stats/select rendering, the track-line budget, the Leaflet mount (with a fake vendored
+ * Leaflet: thin heat-colored polylines for cached routes, block rectangles for lineless ones)
+ * and the SVG fallback used when interactive maps are off or the map chunk fails.
  */
 
 /** @jest-environment jsdom */
 
-import { heatColor, heatOpacity, heatmapModel, heatmapEntries, heatmapSportSelect, heatmapLegend,
+import { heatColor, heatOpacity, heatmapModel, heatmapEntries, heatmapLines, heatmapSportSelect, heatmapLegend,
     renderHeatmap, renderHeatmapFallback, mountHeatmapMap, fillHeatmap } from '../../src/views/heatmap.js';
 import { aggregateCells, heatRampColor } from '../../src/analysis/heatmap.js';
 import { cellsFor } from '../../src/activity/route-signature.js';
@@ -17,9 +18,11 @@ jest.mock('../../src/storage/heatmap-cache.js', () => ({
 }));
 jest.mock('../../src/storage/segments.js', () => ({getAllSegments: jest.fn()}));
 
-// Fake the vendored Leaflet chunk: enough surface for mountHeatmapMap (map, rectangle,
-// tileLayer, latLngBounds, zoom handling) plus a switch to simulate the offline chunk-load failure.
+// Fake the vendored Leaflet chunk: enough surface for mountHeatmapMap (map, polyline,
+// rectangle, tileLayer, latLngBounds, zoom handling) plus a switch to simulate the offline
+// chunk-load failure.
 const drawnRectangles = [];
+const drawnPolylines = [];
 const tileLayers = [];
 const zoomHandlers = {};
 let mockZoom = 14; // zoom 14 keeps the native cells; lower zooms exercise block merging
@@ -36,6 +39,18 @@ jest.mock('../../src/vendor/leaflet-src.js', () => ({
                 getZoom: () => mockZoom,
                 on: (event, handler) => { zoomHandlers[event] = handler; },
             };
+        }),
+        polyline: jest.fn((points, options) => {
+            const line = {
+                points,
+                options,
+                addTo() { drawnPolylines.push(line); return line; },
+                remove() {
+                    const index = drawnPolylines.indexOf(line);
+                    if(index >= 0) drawnPolylines.splice(index, 1);
+                },
+            };
+            return line;
         }),
         rectangle: jest.fn((bounds, options) => {
             const rect = {
@@ -64,15 +79,19 @@ const element = fragment => {
 
 const routeA = [[52.37, 4.89], [52.38, 4.90]];
 const routeB = [[52.37, 4.89], [52.375, 4.895]];
+const lineA = [[52.37, 4.89], [52.375, 4.895], [52.38, 4.90]];
+const lineB = [[52.37, 4.89], [52.375, 4.895]];
+const lineless = {id: 'd', signature: {cellCount: 2, cells: cellsFor([[52.40, 4.95], [52.41, 4.96]])}};
 const records = [
-    {id: 'a', signature: {cellCount: 2, cells: cellsFor(routeA)}},
-    {id: 'b', signature: {cellCount: 2, cells: cellsFor(routeB)}},
+    {id: 'a', signature: {cellCount: 2, cells: cellsFor(routeA)}, line: lineA},
+    {id: 'b', signature: {cellCount: 2, cells: cellsFor(routeB)}, line: lineB},
     {id: 'c', signature: null},
 ];
-const activities = [{id: 'a', sport: 'Ride'}, {id: 'b', sport: 'Run'}];
+const activities = [{id: 'a', sport: 'Ride'}, {id: 'b', sport: 'Run'}, {id: 'd', sport: 'Ride'}];
 
 beforeEach(() => {
     drawnRectangles.length = 0;
+    drawnPolylines.length = 0;
     tileLayers.length = 0;
     for(const event of Object.keys(zoomHandlers)) delete zoomHandlers[event];
     mockZoom = 14;
@@ -117,13 +136,34 @@ test('heatmapModel aggregates signatures, lists sports and applies the sport fil
     expect(all.stats.cells).toBe(counts.size);
     expect(all.stats.max).toBe(Math.max(...counts.values())); // routeA and routeB share cells
     expect(all.sports).toEqual(['Ride', 'Run']);
+    expect(all.lines).toEqual([lineA, lineB]); // cached track lines follow the same filter
+    expect(all.linelessCounts.size).toBe(0); // every route has a cached line
     const rides = heatmapModel(records, activities, 'Ride');
     expect(rides.routes).toBe(1);
     expect(rides.stats.cells).toBe(cellsFor(routeA).length);
+    expect(rides.lines).toEqual([lineA]);
     // a record without Coach history is kept for "all" but dropped by a sport filter
     const orphan = heatmapModel([{id: 'x', signature: {cells: [1]}}], activities, 'Ride');
     expect(orphan.routes).toBe(0);
     expect(heatmapModel(null, null).stats).toEqual({cells: 0, visits: 0, max: 0});
+    expect(heatmapModel(null, null).lines).toEqual([]);
+});
+
+test('heatmapModel keeps lineless records as cells instead of dropping them', () => {
+    const model = heatmapModel([lineless, ...records], activities);
+    expect(model.routes).toBe(3);
+    expect(model.lines).toEqual([lineA, lineB]); // only the records with a cached line
+    expect([...model.linelessCounts.keys()]).toEqual(cellsFor([[52.40, 4.95], [52.41, 4.96]]));
+});
+
+test('heatmapLines keeps the longest routes first and respects the point budget', () => {
+    const long = Array.from({length: 30}, (_, i) => [52 + i * 0.001, 4.9]);
+    const short = Array.from({length: 10}, (_, i) => [51 + i * 0.001, 4.8]);
+    const kept = heatmapLines([short, long, [[NaN, 4.9], [52, 4.9]]], 35);
+    expect(kept).toEqual([long]); // invalid lines drop out, the budget stops before the short route
+    expect(heatmapLines([short, long], 45)).toEqual([long, short]); // both fit a larger budget
+    expect(heatmapLines([], 10)).toEqual([]);
+    expect(heatmapLines(null)).toEqual([]);
 });
 
 test('heatmapEntries keeps integer pairs, sorts by visits and caps the list', () => {
@@ -161,37 +201,45 @@ test('heatmapSportSelect marks the active sport and heatmapLegend announces the 
     expect(legend.querySelector('[role="img"]').getAttribute('aria-label')).toContain('7 times');
 });
 
-test('mountHeatmapMap draws one rectangle per cell and adds only a valid tile layer', async () => {
+test('mountHeatmapMap draws thin heat-colored track lines for cached routes and only a valid tile layer', async () => {
     const container = document.createElement('div');
     document.body.append(container);
-    const counts = aggregateCells(records.slice(0, 2).map(r => r.signature));
-    const map = await mountHeatmapMap(container, counts, 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+    const model = heatmapModel(records, activities);
+    const map = await mountHeatmapMap(container, model, 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
     expect(map).toBeTruthy();
-    expect(drawnRectangles).toHaveLength(counts.size);
-    expect(drawnRectangles[0].options.fillOpacity).toBeLessThanOrEqual(1);
-    expect(drawnRectangles.some(r => r.options.fillOpacity === 1)).toBe(true); // most-ridden cell
-    expect(drawnRectangles.every(r => /^rgb\(/.test(r.options.fillColor))).toBe(true); // ramp color per cell
-    expect(new Set(drawnRectangles.map(r => r.options.fillColor)).size).toBeGreaterThan(1); // not one flat hue
+    expect(drawnPolylines.length).toBeGreaterThan(0);
+    expect(drawnRectangles).toHaveLength(0); // every route has a cached line: no cell rectangles
+    for(const line of drawnPolylines) {
+        expect(line.points.length).toBeGreaterThanOrEqual(2); // a polyline needs a direction
+        expect(line.options.weight).toBe(3); // thin, Strava/Komoot-style screen pixels
+        expect(line.options.opacity).toBeGreaterThanOrEqual(0.4);
+        expect(line.options.opacity).toBeLessThanOrEqual(1);
+        expect(/^rgb\(/.test(line.options.color)).toBe(true); // ramp color per heat run
+    }
+    expect(drawnPolylines.some(line => line.options.opacity === 1)).toBe(true); // hottest run
+    expect(new Set(drawnPolylines.map(line => line.options.color)).size).toBeGreaterThan(1);
     expect(tileLayers).toHaveLength(1);
     expect(tileLayers[0].url).toContain('openstreetmap.org');
     expect(tileLayers[0].options.referrerPolicy).toBe('origin');
     // a hostile tile URL never becomes a layer
     tileLayers.length = 0;
-    await mountHeatmapMap(container, counts, 'https://evil.example/{z}/{x}/{y}.png');
+    await mountHeatmapMap(container, model, 'https://evil.example/{z}/{x}/{y}.png');
     expect(tileLayers).toHaveLength(0);
-    await expect(mountHeatmapMap(container, new Map(), '')).rejects.toThrow('No heatmap cells');
+    await expect(mountHeatmapMap(container, heatmapModel([], []), '')).rejects.toThrow('No heatmap cells');
     container.remove();
 });
 
-test('mountHeatmapMap merges cells into screen-sized blocks when zoomed out', async () => {
+test('mountHeatmapMap merges lineless records into screen-sized blocks when zoomed out', async () => {
     const container = document.createElement('div');
     document.body.append(container);
-    const counts = aggregateCells(records.slice(0, 2).map(r => r.signature));
+    const model = heatmapModel([lineless], activities);
+    const cells = cellsFor([[52.40, 4.95], [52.41, 4.96]]);
     mockZoom = 8; // one cell is ~0.18px on screen: 32-cell blocks stay ~5.8px wide
-    await mountHeatmapMap(container, counts, '');
+    await mountHeatmapMap(container, model, '');
     expect(typeof zoomHandlers.zoomend).toBe('function');
+    expect(drawnPolylines).toHaveLength(0); // no cached lines: nothing to draw as a track
     expect(drawnRectangles.length).toBeGreaterThan(0);
-    expect(drawnRectangles.length).toBeLessThan(counts.size); // zoomed-out blocks replace cells
+    expect(drawnRectangles.length).toBeLessThan(cells.length); // zoomed-out blocks replace cells
     for(const rect of drawnRectangles) {
         const [[south, west], [north, east]] = rect.bounds;
         expect(north - south).toBeCloseTo(0.032, 6); // 32 cells wide, not sub-pixel dots
@@ -204,7 +252,7 @@ test('mountHeatmapMap merges cells into screen-sized blocks when zoomed out', as
     const zoomedOut = [...drawnRectangles];
     mockZoom = 16;
     zoomHandlers.zoomend();
-    expect(drawnRectangles).toHaveLength(counts.size);
+    expect(drawnRectangles).toHaveLength(cells.length);
     for(const rect of drawnRectangles) {
         const [[south, west], [north, east]] = rect.bounds;
         expect(north - south).toBeCloseTo(0.001, 6);
@@ -218,12 +266,27 @@ test('mountHeatmapMap merges cells into screen-sized blocks when zoomed out', as
     container.remove();
 });
 
+test('mountHeatmapMap draws lines and lineless cell blocks side by side for mixed records', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const model = heatmapModel([lineless, ...records], activities);
+    mockZoom = 8;
+    await mountHeatmapMap(container, model, '');
+    expect(drawnPolylines.length).toBeGreaterThan(0); // cached routes keep their fine-grained lines
+    expect(drawnRectangles.length).toBeGreaterThan(0); // the lineless record still shows its cells
+    for(const line of drawnPolylines) {
+        expect(line.options.opacity).toBeGreaterThanOrEqual(0.4); // ramp-consistent even mixed
+    }
+    container.remove();
+});
+
 test('fillHeatmap renders the SVG fallback directly when interactive maps are off', async () => {
     routeHeatmapRecords.mockResolvedValue(records);
     const container = document.createElement('div');
     document.body.append(container);
     await fillHeatmap(container, {activities}, {interactive: false});
-    expect(container.querySelector('[data-heatmap-map] svg')).not.toBeNull();
+    expect(container.querySelector('[data-heatmap-map] svg polyline')).not.toBeNull();
+    expect(container.querySelector('[data-heatmap-map] svg rect')).toBeNull(); // lines, not cell blocks
     expect(container.textContent).toContain('Routes with GPS');
     container.remove();
 });
@@ -235,7 +298,7 @@ test('fillHeatmap falls back to the SVG sketch when the Leaflet mount fails', as
     document.body.append(container);
     await fillHeatmap(container, {activities}, {interactive: true, tileLayerUrl: ''});
     await new Promise(resolve => setTimeout(resolve, 20)); // let the rejected mount settle
-    expect(container.querySelector('[data-heatmap-map] svg')).not.toBeNull();
+    expect(container.querySelector('[data-heatmap-map] svg polyline')).not.toBeNull();
     container.remove();
 });
 
@@ -254,9 +317,20 @@ test('fillHeatmap shows the empty state and an error state without inventing dat
     failing.remove();
 });
 
-test('renderHeatmapFallback paints the aggregated cells as SVG rects', () => {
+test('renderHeatmapFallback paints track lines when available and cell rects otherwise', () => {
+    const withLines = document.createElement('div');
+    renderHeatmapFallback(withLines, heatmapModel(records, activities));
+    const polylines = withLines.querySelectorAll('svg polyline');
+    expect(polylines.length).toBeGreaterThan(0);
+    expect(withLines.querySelectorAll('svg rect')).toHaveLength(0);
+    for(const line of polylines) {
+        expect(Number(line.getAttribute('opacity'))).toBeGreaterThanOrEqual(0.4);
+        expect(Number(line.getAttribute('opacity'))).toBeLessThanOrEqual(1);
+    }
+    // A record without a cached line still gets its aggregated cells as rects.
+    const linelessModel = heatmapModel([{id: 'd', signature: {cells: cellsFor(routeA)}}], []);
     const container = document.createElement('div');
-    renderHeatmapFallback(container, aggregateCells([{cells: cellsFor(routeA)}, {cells: cellsFor(routeA)}]));
+    renderHeatmapFallback(container, linelessModel);
     const rects = container.querySelectorAll('svg rect');
     expect(rects.length).toBe(cellsFor(routeA).length);
     expect(Math.max(...[...rects].map(r => Number(r.getAttribute('opacity'))))).toBe(1);

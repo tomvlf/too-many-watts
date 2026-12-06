@@ -15,6 +15,7 @@ import { idb } from './idb.js';
 import { heatmapCacheAdd, heatmapCacheRemove } from './heatmap-cache.js';
 import { ACTIVITY_DATA_STORE, TOTAL_BUDGET_BYTES, unpackTypedArray,
     getActivityData, getAllActivityData } from './activity-data-codec.js';
+import { encodeRouteLine, simplifyRouteLine } from '../analysis/heatmap.js';
 
 export { ACTIVITY_DATA_STORE, ACTIVITY_DATA_FORMAT_VERSION, MAX_RECORD_BYTES, TOTAL_BUDGET_BYTES,
     MAX_ROUTE_POINTS, packTypedArray, unpackTypedArray, encodeActivityData, decodeActivityData,
@@ -63,13 +64,31 @@ function signatureCellsOf(record) {
 }
 
 /**
+ * Simplified track line of a packed record, delta-encoded for the route-heatmap cache; null
+ * when it has no route. The line is strided down to the heatmap's point cap, so a long ride
+ * costs a bounded number of cache bytes.
+ */
+
+function routeLineOf(record) {
+    if(!record?.route?.latlngs) return null;
+    try {
+        const packed = unpackTypedArray(record.route.latlngs, Int32Array);
+        const latlngs = [];
+        for(let i = 0; i + 1 < packed.length; i += 2) latlngs.push([packed[i] / 1e7, packed[i + 1] / 1e7]);
+        return encodeRouteLine(simplifyRouteLine(latlngs));
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Store one packed record, update the route-heatmap cache incrementally (so heatmap pages never
  * have to re-read the store), then evict if the budget was exceeded.
  */
 
 export async function putActivityData(record, {evict = true} = {}) {
     await idb.putChecked(ACTIVITY_DATA_STORE, record);
-    await heatmapCacheAdd(String(record.id), signatureCellsOf(record));
+    await heatmapCacheAdd(String(record.id), signatureCellsOf(record), routeLineOf(record));
     revision++;
     return evict ? evictActivityData() : 0;
 }

@@ -1,6 +1,8 @@
 /*
- * heatmap-cache.js: derived cache of route-signature cell lists (activity id -> grid cells) for
- * the route heatmap pages. Instead of reading and decoding every full activity-data record on
+ * heatmap-cache.js: derived cache of route-signature cell lists and simplified track lines
+ * (activity id -> {cells, line}) for the route heatmap pages. The line feeds the fine-grained
+ * Strava/Komoot-style rendering; it is stored delta-encoded so the persisted document stays
+ * small next to the cells. Instead of reading and decoding every full activity-data record on
  * each page visit, the pages aggregate this small map. The cache is updated incrementally when
  * activity data is written or evicted (Intervals.icu sync/import pays that cost once per change)
  * and persisted to localStorage so visits stay fast across reloads. The activity-data store
@@ -9,13 +11,15 @@
  */
 import { accountStorage } from './account.js';
 import { getAllActivityDataChecked, decodeActivityData } from './activity-data-codec.js';
+import { decodeRouteLine, encodeRouteLine, simplifyRouteLine } from '../analysis/heatmap.js';
 
 export const HEATMAP_CACHE_KEY = 'route-heatmap-cache';
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 const PERSIST_DEBOUNCE_MS = 400;
 
-// In-memory id -> cell keys. null means "not loaded yet"; a load either restores the persisted
-// document or rebuilds from the activity-data store, so the two never diverge silently.
+// In-memory id -> {cells: number[], line: number[] (delta-encoded, possibly empty)}. null means
+// "not loaded yet"; a load either restores the persisted document or rebuilds from the
+// activity-data store, so the two never diverge silently.
 let records = null;
 let loadingPromise = null;
 let persistTimer = null;
@@ -28,9 +32,11 @@ function parseCache(text) {
         const parsed = JSON.parse(text);
         if(parsed?.version !== CACHE_VERSION || !parsed.records || typeof parsed.records !== 'object') return null;
         const map = new Map();
-        for(const [id, cells] of Object.entries(parsed.records)) {
-            if(!id || !Array.isArray(cells) || cells.some(cell => !Number.isInteger(cell))) return null;
-            if(cells.length) map.set(id, cells);
+        for(const [id, entry] of Object.entries(parsed.records)) {
+            if(!id || !entry || typeof entry !== 'object') return null;
+            if(!Array.isArray(entry.cells) || entry.cells.some(cell => !Number.isInteger(cell))) return null;
+            if(!Array.isArray(entry.line) || entry.line.some(delta => !Number.isInteger(delta))) return null;
+            if(entry.cells.length) map.set(id, {cells: entry.cells, line: entry.line});
         }
         return map;
     } catch {
@@ -66,16 +72,21 @@ function schedulePersist() {
     }, PERSIST_DEBOUNCE_MS);
 }
 
-/** Rebuild the cache from the activity-data store, decoding signatures only. */
+/**
+ * Rebuild the cache from the activity-data store. Routes are decoded too (the signature-only
+ * decode no longer suffices): the rebuild is the one place that pays for reading the packed
+ * routes, and every visit after it aggregates the small cached lines instead.
+ */
 async function buildFromStore() {
     const map = new Map();
     // Checked read: a storage failure must propagate, never rebuild as an empty cache.
     for(const record of await getAllActivityDataChecked()) {
-        // Signature-only decode: streams and the GPS route stay packed.
-        const cells = decodeActivityData(record, {streams: [], includeRoute: false})?.signature?.cells;
-        if(Array.isArray(cells) && cells.length && cells.every(Number.isInteger)) {
-            map.set(String(record.id), cells);
-        }
+        // Signature plus route: the streams stay packed, the route is needed for the track line.
+        const decoded = decodeActivityData(record, {streams: [], includeRoute: true});
+        const cells = decoded?.signature?.cells;
+        if(!Array.isArray(cells) || !cells.length || !cells.every(Number.isInteger)) continue;
+        const line = encodeRouteLine(simplifyRouteLine(decoded?.map?.latlngs ?? [])) ?? [];
+        map.set(String(record.id), {cells, line});
     }
     return map;
 }
@@ -101,24 +112,30 @@ async function ensureLoaded() {
 }
 
 /**
- * Route signatures of every stored activity as [{id, signature: {cells}}], the shape the
- * heatmap model aggregates. Fast path: one localStorage read per session; the activity-data
- * store is only read when the cache has to be rebuilt.
+ * Route signatures and simplified track lines of every stored activity, as
+ * [{id, signature: {cells}, line}], the shape the heatmap model aggregates. line is the decoded
+ * [[lat, lng], ...] polyline, or null when the record has no cached route. Fast path: one
+ * localStorage read per session; the activity-data store is only read when the cache has to be
+ * rebuilt.
  */
 export async function routeHeatmapRecords() {
     const map = await ensureLoaded();
-    return [...map].map(([id, cells]) => ({id, signature: {cells}}));
+    return [...map].map(([id, entry]) =>
+        ({id, signature: {cells: entry.cells}, line: decodeRouteLine(entry.line)}));
 }
 
 /**
- * Record one activity's signature cells after its activity-data record was written. A null or
- * empty cells list removes the id, so a re-sync without a route cannot leave stale cells behind.
+ * Record one activity's signature cells and track line after its activity-data record was
+ * written. A null or empty cells list removes the id, so a re-sync without a route cannot leave
+ * stale cells or lines behind. The line is the delta-encoded form; a malformed line is stored as
+ * no line (the record keeps its cells until the next rebuild).
  * Awaits the one-time load so the first write after startup also sees every older record.
  */
-export async function heatmapCacheAdd(id, cells) {
+export async function heatmapCacheAdd(id, cells, line = null) {
     const map = await ensureLoaded();
     id = String(id);
-    if(Array.isArray(cells) && cells.length) map.set(id, cells);
+    const validLine = Array.isArray(line) && line.every(Number.isInteger) ? line : [];
+    if(Array.isArray(cells) && cells.length) map.set(id, {cells, line: validLine});
     else map.delete(id);
     schedulePersist();
 }
