@@ -126,6 +126,16 @@ function FakeCharacteristic(args = {}) {
     let busy = false;
     let value = args.value ? dataView(args.value) : null;
 
+    // A real trainer answers each control-point command with a response notification;
+    // the fake answers success so a command queue waiting for the reply can proceed.
+    const replyToCommands = args.replyToCommands === true;
+    function replyToCommand(request) {
+        if(!replyToCommands || !notifying) return;
+        const opCode = new Uint8Array(request.buffer, request.byteOffset, request.byteLength)[0];
+        value = dataView([0x80, opCode, 0x01]);
+        registry.dispatchEvent('characteristicvaluechanged');
+    }
+
     const writes = [];
 
     const api = {};
@@ -158,6 +168,7 @@ function FakeCharacteristic(args = {}) {
 
         value = dataView(input);
         writes.push({method: 'writeValueWithResponse', value: Array.from(new Uint8Array(value.buffer))});
+        replyToCommand(value);
     }
 
     // Some browsers only ship the deprecated writeValue; the connection layer
@@ -168,6 +179,7 @@ function FakeCharacteristic(args = {}) {
 
         value = dataView(input);
         writes.push({method: 'writeValue', value: Array.from(new Uint8Array(value.buffer))});
+        replyToCommand(value);
     }
 
     // Object.assign would flatten getters into plain values, so state

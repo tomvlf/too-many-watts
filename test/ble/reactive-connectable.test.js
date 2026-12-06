@@ -62,7 +62,7 @@ function announceSources(overrides = {}) {
 // An FTMS trainer with measurement and control point, plus a battery service.
 function makeReactiveTrainer() {
     const ibd = FakeCharacteristic({uuid: uuids.indoorBikeData});
-    const control = FakeCharacteristic({uuid: uuids.fitnessMachineControlPoint});
+    const control = FakeCharacteristic({uuid: uuids.fitnessMachineControlPoint, replyToCommands: true});
     const battery = FakeCharacteristic({uuid: uuids.batteryLevel});
 
     const device = FakeBluetoothDevice({
@@ -198,10 +198,12 @@ describe('ReactiveConnectable', () => {
         expect(control.writes).toHaveLength(2);
         expect(control.writes[1].value).toEqual([0x05, 200, 0x00]);
 
-        // Simulation mode forwards slope targets, not power targets.
+        // Simulation mode forwards slope targets, not power targets. The command queue
+        // serializes writes, so let the previous reply settle before asserting.
         xf.dispatch(DB_EVENTS.field('mode'), {mode: ControlMode.sim});
         xf.dispatch(DB_EVENTS.field('powerTarget'), {powerTarget: 250});
         xf.dispatch(DB_EVENTS.field('slopeTarget'), {slopeTarget: 8});
+        await settle();
 
         expect(control.writes).toHaveLength(3);
         expect(control.writes[2].value[0]).toBe(0x11);
@@ -210,6 +212,7 @@ describe('ReactiveConnectable', () => {
         xf.dispatch(DB_EVENTS.field('mode'), {mode: ControlMode.resistance});
         xf.dispatch(DB_EVENTS.field('powerTarget'), {powerTarget: 260});
         xf.dispatch(DB_EVENTS.field('resistanceTarget'), {resistanceTarget: 30});
+        await settle();
 
         expect(control.writes).toHaveLength(4);
         expect(control.writes[3].value[0]).toBe(0x04);

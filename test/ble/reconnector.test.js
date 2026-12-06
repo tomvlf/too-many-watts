@@ -25,12 +25,11 @@ function manualTimers() {
 }
 
 describe('Reconnector', () => {
-    test('retries with escalating delays and the last delay repeats', async () => {
+    test('the first attempt runs at once, then escalating delays repeat the last one', async () => {
         const timers = manualTimers();
         let attempts = 0;
-        const opens = [];
         const r = Reconnector({
-            open: () => { attempts += 1; opens.push(attempts); if(attempts < 4) return Promise.reject(new Error('no link')); return Promise.resolve(); },
+            open: () => { attempts += 1; if(attempts < 4) return Promise.reject(new Error('no link')); return Promise.resolve(); },
             delays: [10, 20, 50],
             setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout,
         });
@@ -38,13 +37,12 @@ describe('Reconnector', () => {
         const flush = () => new Promise(resolve => globalThis.setTimeout(resolve, 0));
 
         r.lost();
+        await flush();                          // attempt 1 runs immediately and fails
+        expect(attempts).toBe(1);
         expect(timers.scheduled[0].ms).toBe(10);
-        timers.fireNext();   // attempt 1 fails
-        await flush();
-        expect(timers.scheduled[0].ms).toBe(20);
         timers.fireNext();   // attempt 2 fails
         await flush();
-        expect(timers.scheduled[0].ms).toBe(50);
+        expect(timers.scheduled[0].ms).toBe(20);
         timers.fireNext();   // attempt 3 fails
         await flush();
         // The last delay repeats.
@@ -66,13 +64,15 @@ describe('Reconnector', () => {
         });
 
         r.lost();
-        timers.fireNext();
         await new Promise(resolve => globalThis.setTimeout(resolve, 0));
         expect(attempts).toBe(1);
         expect(timers.pending()).toBe(0);
 
+        // The next drop also gets its first attempt immediately.
         r.lost();
-        expect(timers.scheduled[0].ms).toBe(10);
+        await new Promise(resolve => globalThis.setTimeout(resolve, 0));
+        expect(attempts).toBe(2);
+        expect(timers.pending()).toBe(0);
     });
 
     test('a drop during an in-flight attempt does not schedule a second retry', async () => {
@@ -83,8 +83,7 @@ describe('Reconnector', () => {
             setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout,
         });
 
-        r.lost();
-        timers.fireNext();        // attempt 1 starts, hangs
+        r.lost();                 // attempt 1 starts immediately, hangs
         await new Promise(resolve => globalThis.setTimeout(resolve, 0));
         r.lost();                 // the link drops again mid-attempt
 
@@ -120,7 +119,7 @@ describe('Reconnector', () => {
         });
 
         r.lost();
-        timers.fireNext();   // attempt 1 fails, next retry scheduled
+        await new Promise(resolve => globalThis.setTimeout(resolve, 0)); // attempt 1 fails, retry scheduled
         r.close();
         timers.fireNext();  // the cancelled retry fires into a closed reconnector
 

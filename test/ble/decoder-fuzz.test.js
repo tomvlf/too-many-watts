@@ -104,8 +104,9 @@ describe('BLE decoder fuzzing', () => {
             averageCadance:  opt(u16),
             distance:        opt(u24),
             resistance:      opt(u16),
-            power:           opt(u16),
-            averagePower:    opt(u16),
+            // FTMS power fields are sint16 on the wire (freewheeling reads negative watts).
+            power:           opt(i16),
+            averagePower:    opt(i16),
             energy:          opt(fc.record({ total: i16, perHour: i16, perMinute: u8 })),
             heartRate:       opt(u8),
             metabolic:       opt(u8),
