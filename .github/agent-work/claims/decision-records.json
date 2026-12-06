@@ -9,7 +9,7 @@
   "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
   "branch": "feat/decision-records",
   "worktree": "../too-many-watts-worktrees/decision-records",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T22:31:43.910Z",
   "ownedPaths": [
     "AGENTS.md",
@@ -32,5 +32,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T22:34:30.203Z"
 }
