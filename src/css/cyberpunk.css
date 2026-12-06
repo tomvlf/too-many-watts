@@ -2653,6 +2653,33 @@ body[data-route="settings"] #platform .settings-check input {
     accent-color: var(--tmw-blue);
 }
 
+/*
+ * The collapsible advanced block is a settings section like the rows around it: keep the card
+ * inset on every side, one hairline above (the actions row below draws its own), a summary that
+ * reads like the skipped-activities disclosure, and a capped date grid so two date fields do
+ * not stretch across the full card width.
+ */
+body[data-route="settings"] #platform .settings-advanced {
+    margin: 0;
+    padding: 15px clamp(18px, 2.4vw, 26px) 16px;
+    border-top: 1px solid var(--platform-border);
+    border-bottom: 0;
+}
+
+body[data-route="settings"] #platform .settings-advanced > summary {
+    color: var(--tmw-strong);
+    font-size: 14.5px;
+    font-weight: 650;
+}
+
+body[data-route="settings"] #platform .settings-advanced .settings-field-grid {
+    max-width: 34rem;
+}
+
+body[data-route="settings"] #platform .settings-advanced .button-row {
+    margin: 4px 0 0;
+}
+
 body[data-route="settings"] #platform .settings-file {
     width: auto;
     max-width: 100%;
