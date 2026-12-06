@@ -17,14 +17,25 @@ those apps.
   delta-encoded as flat integers so the JSON stays compact next to the cells. Old (v1)
   documents are rebuilt automatically; `putActivityData` updates cells and line incrementally.
 - `src/analysis/heatmap.js`: pure helpers — `simplifyRouteLine` (stride + E5 quantization),
-  `encodeRouteLine`/`decodeRouteLine` (delta form), `lineHeatSegments` (splits a line into runs
-  of equal heat bucket, count from the cell under the segment midpoint, shared boundary
-  vertices) and `heatmapLinesView` (SVG projection of the heat runs).
-- `src/views/heatmap.js`: the Leaflet map draws one thin polyline per heat run (weight 3 px,
-  ramp color + opacity from the bucket) at every zoom — no block merging needed because line
-  width is in screen pixels. Records without a cached line keep the previous cell rectangles
-  (still block-merged when zoomed out). The SVG fallback draws the same heat runs as
-  polylines. Total rendered line vertices are capped at 60k, longest routes first.
+  `encodeRouteLine`/`decodeRouteLine` (delta form), `mergedHeatEdges` (segment merging, below)
+  and `heatmapLinesView` (SVG projection of the merged edges).
+- `src/views/heatmap.js`: the Leaflet map and the SVG fallback draw the merged edges as thin
+  heat-colored lines at every zoom — no block merging needed because line width is in screen
+  pixels. Records without a cached line keep the previous cell rectangles (still block-merged
+  when zoomed out). Total rendered line vertices are capped at 60k, longest routes first.
+
+## Segment merging (why it is not per-route tracing)
+
+Tracing each recorded activity separately fans a repeatedly-ridden road out into a blurry
+bundle of jittered strokes. Instead, like Strava's heatmap, the segments of all rendered
+routes merge into consensus edges: each segment falls into a bucket keyed by the grid cell of
+its midpoint and its quantized bearing (16 sectors), and all segments in a bucket collapse
+into one edge with averaged endpoints — the consensus line of that stretch of road. Two roads
+crossing the same cell keep separate bearings and therefore separate edges; the same road in
+opposite directions forms two buckets whose edges overlap on screen. An edge's heat is the
+visit count of its cell on the shared log-scaled amber→red ramp, so shared roads keep their
+full traffic color. The edges group by heat bucket into at most one multipolyline (map) or one
+multi-subpath SVG path (fallback) per ramp color.
 
 ## Why lines over smaller cells
 
@@ -36,17 +47,18 @@ look — thin lines that follow the road — without touching the matching grid.
 ## Verification
 
 - `test/analysis/heatmap-milestones.test.js`, `test/storage/heatmap-cache.test.js`,
-  `test/views/heatmap.test.js`: unit coverage for simplify/encode/decode round-trips, heat-run
-  splitting with shared boundary vertices, cache v2 parse/rebuild/eviction, line drawing on
-  the map and the fallback.
+  `test/views/heatmap.test.js`: unit coverage for simplify/encode/decode round-trips, consensus
+  merging (same road across routes collapses into one averaged edge, crossing roads stay
+  separate, heat grouping, malformed input), cache v2 parse/rebuild/eviction, merged-edge
+  drawing on the map and the fallback.
 - `npm run check:affected` on the branch: lint, 64 Jest suites (494 tests) and the
   `test/e2e/app.spec.js` Playwright spec all pass.
 - `heatmap-smoke.mjs` (this folder): seeds three synthetic rides (a shared ~8 km road plus an
   individual ~40 km loop each) into a running dev server (`npm start -- --port 4174`) and
   screenshots the page. Evidence: `heatmap-map.png` (Leaflet, tiles off) and
-  `heatmap-fallback.png` (SVG fallback) show thin heat-colored track lines — the shared road
-  in hot red (`rgb(224, 30, 27)`, 3 of 3 rides), the individual loops in pale amber
-  (`rgb(255, 210, 58)` at the 0.4 floor).
+  `heatmap-fallback.png` (SVG fallback) show one crisp consensus line per stretch of road —
+  the shared road in hot red (`rgb(224, 30, 27)`, 3 of 3 rides), the individual loops in pale
+  amber (`rgb(255, 210, 58)` at the 0.4 floor) — not three jittered traces each.
 
 ## Trade-offs
 

@@ -90,21 +90,18 @@ const seedScript = rides => {
 async function screenshotHeatmap(interactive, path) {
     const browser = await chromium.launch();
     const page = await browser.newPage({viewport: {width: 1280, height: 900}});
-    await page.addInitScript(() => {
-        if(localStorage.getItem('maps') === null) {
-            localStorage.setItem('maps', JSON.stringify({interactive: false, tileLayerUrl: ''}));
-        }
-    });
+    // The maps setting must exist before the app restores it: db.maps is read once at startup,
+    // so writing localStorage afterwards would not change what #/heatmap renders.
+    await page.addInitScript(interactive =>
+        localStorage.setItem('maps', JSON.stringify({interactive, tileLayerUrl: ''})), interactive);
     await page.goto(BASE, {waitUntil: 'domcontentloaded'});
     await page.waitForSelector('#platform', {timeout: 30_000});
     await page.waitForTimeout(2000);
     await page.evaluate(seedScript, [ridePoints(0), ridePoints(1), ridePoints(2)]);
-    await page.evaluate(interactive =>
-        localStorage.setItem('maps', JSON.stringify({interactive, tileLayerUrl: ''})), interactive);
     await page.evaluate(() => localStorage.removeItem('route-heatmap-cache'));
     await page.goto(`${BASE}/#/heatmap`);
-    await page.waitForSelector(interactive ? '.heatmap-map canvas' : '.heatmap-map svg polyline',
-        {timeout: 30_000});
+    await page.waitForSelector(interactive ? '.heatmap-map canvas' : '.heatmap-map svg path',
+        {timeout: 60_000, state: 'attached'});
     await page.waitForTimeout(1500);
     console.log(await page.textContent('.heatmap-page .stats'));
     await page.locator('.heatmap-map').screenshot({path});

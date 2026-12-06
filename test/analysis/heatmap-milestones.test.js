@@ -4,7 +4,7 @@
 
 import { aggregateBlocks, aggregateCells, blockBounds, blockFactor, cellBounds, cellCenter,
     cellPixelSize, decodeRouteLine, encodeRouteLine, heatmapLinesView, heatmapView,
-    lineHeatSegments, simplifyRouteLine, summarizeCells } from '../../src/analysis/heatmap.js';
+    mergedHeatEdges, simplifyRouteLine, summarizeCells } from '../../src/analysis/heatmap.js';
 import { milestones } from '../../src/analysis/milestones.js';
 import { cellsFor } from '../../src/activity/route-signature.js';
 
@@ -146,51 +146,89 @@ test('encodeRouteLine and decodeRouteLine round-trip the delta encoding and reje
     expect(decodeRouteLine(null)).toBeNull();
 });
 
-// One horizontal line through the centers of two adjacent cells, with the shared cell boundary
-// as its middle vertex: the first segment's midpoint lies in the western cell, the second's in
-// the eastern one, so different visit counts split the line into two heat runs.
-const adjacentCells = () => {
+// Deterministic fixtures inside one known grid cell: `west` is the cell containing (52.37, 4.89)
+// and (south, westCorner) its south-west corner, so every constructed midpoint lands inside a
+// chosen cell without depending on the densified route cells.
+const cellFixtures = () => {
     const west = cellsFor([[52.37, 4.89]])[0];
     const [south, westCorner] = cellCenter(west);
+    const lat = south + 0.0005, lng = westCorner + 0.0005; // the west cell's center
     return {
-        counts: new Map([[west, 1], [west + 1, 10]]),
-        line: [[south + 0.0005, westCorner + 0.0005], [south + 0.0005, westCorner + 0.001],
-            [south + 0.0005, westCorner + 0.0015]],
+        west,
+        east: west + 1,
+        south,
+        westCorner,
+        // one horizontal segment through the west cell's center, pointing east
+        horizontal: (atLat = lat) => [[atLat, lng - 0.0001], [atLat, lng + 0.0001]],
+        // one vertical segment through the same cell's center, pointing north
+        vertical: [[lat - 0.0001, lng], [lat + 0.0001, lng]],
+        // one horizontal segment through the center of the adjacent eastern cell
+        horizontalEast: [[lat, westCorner + 0.0015 - 0.0001], [lat, westCorner + 0.0015 + 0.0001]],
     };
 };
 
-test('lineHeatSegments splits a track line into heat runs with shared boundary vertices', () => {
-    const {counts, line} = adjacentCells();
-    const segments = lineHeatSegments(line, counts, 10);
-    expect(segments.length).toBe(2); // cold western cell (count 1), then the hot eastern one (10)
-    expect(segments[0].points.at(-1)).toEqual(segments[1].points[0]); // no gap between runs
-    expect(segments[0].t).toBeLessThan(segments[1].t); // the more-ridden stretch runs hotter
-    expect(segments.at(-1).t).toBe(1); // the most-ridden cell reaches the top of the ramp
-    // Missing counts map to the cold end, and a broken line yields no segments.
-    expect(lineHeatSegments(line, new Map(), 10)).toHaveLength(1);
-    expect(lineHeatSegments(line, new Map(), 10)[0].t).toBe(0);
-    expect(lineHeatSegments([[52.37, 4.89]], counts, 10)).toEqual([]);
-    expect(lineHeatSegments(null, counts, 10)).toEqual([]);
+test('mergedHeatEdges collapses the same road across routes into one averaged consensus edge', () => {
+    const {west, south, westCorner, horizontal} = cellFixtures();
+    const counts = new Map([[west, 2]]);
+    // Two rides down the same road, one with ~11 m of GPS jitter in latitude.
+    const groups = mergedHeatEdges([horizontal(), horizontal(south + 0.0006)], counts, 2);
+    expect(groups).toHaveLength(1); // one heat group...
+    expect(groups[0].segments).toHaveLength(1); // ...with one merged edge, not two strokes
+    expect(groups[0].t).toBe(1); // both rides visited the cell: full heat
+    // The consensus edge is the average of both traces, a single crisp line down the middle.
+    const [[aLat, aLng], [bLat, bLng]] = groups[0].segments[0];
+    expect(aLat).toBeCloseTo((south + 0.0005 + south + 0.0006) / 2, 10);
+    expect(bLat).toBeCloseTo((south + 0.0005 + south + 0.0006) / 2, 10);
+    expect(aLng).toBeCloseTo(westCorner + 0.0004, 10);
+    expect(bLng).toBeCloseTo(westCorner + 0.0006, 10);
 });
 
-test('heatmapLinesView projects heat-bucketed track lines into SVG polylines', () => {
-    const {counts, line} = adjacentCells();
-    const view = heatmapLinesView([line], counts, 10, 320, 220);
-    expect(view.max).toBe(10);
-    expect(view.segments.length).toBe(2);
-    for(const segment of view.segments) {
-        const points = segment.points.split(' ');
-        expect(points.length).toBeGreaterThanOrEqual(2);
-        for(const pair of points) {
-            const [x, y] = pair.split(',').map(Number);
-            expect(x).toBeGreaterThanOrEqual(0);
-            expect(x).toBeLessThanOrEqual(320);
-            expect(y).toBeGreaterThanOrEqual(0);
-            expect(y).toBeLessThanOrEqual(220);
-        }
+test('mergedHeatEdges keeps roads that cross one cell as separate edges', () => {
+    const {west, horizontal, vertical} = cellFixtures();
+    const groups = mergedHeatEdges([horizontal(), vertical], new Map([[west, 10]]), 10);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].segments).toHaveLength(2); // east and north bearings never merge
+    expect(groups[0].t).toBe(1);
+});
+
+test('mergedHeatEdges groups edges by heat bucket, cold group first', () => {
+    const {west, east, horizontal, horizontalEast} = cellFixtures();
+    const counts = new Map([[west, 1], [east, 10]]);
+    const groups = mergedHeatEdges([horizontal(), horizontalEast], counts, 10);
+    expect(groups).toHaveLength(2);
+    expect(groups[0].t).toBeLessThan(1); // the once-ridden western cell lands below the top
+    expect(groups[0].segments).toHaveLength(1);
+    expect(groups.at(-1).t).toBe(1); // the ten-times eastern cell reaches the top of the ramp
+    expect(groups.at(-1).segments).toHaveLength(1);
+    // Missing counts map to the cold end.
+    const cold = mergedHeatEdges([horizontal()], new Map(), 10);
+    expect(cold).toHaveLength(1);
+    expect(cold[0].t).toBe(0);
+});
+
+test('mergedHeatEdges skips malformed vertices and zero-length segments', () => {
+    const {horizontal} = cellFixtures();
+    expect(mergedHeatEdges([], new Map(), 10)).toEqual([]);
+    expect(mergedHeatEdges(null, new Map(), 10)).toEqual([]);
+    expect(mergedHeatEdges([[[52.37, 4.89], [52.37, 4.89]]], new Map(), 10)).toEqual([]); // no direction
+    expect(mergedHeatEdges([[[NaN, 4.89], [52.38, 4.90]]], new Map(), 10)).toEqual([]);
+});
+
+test('heatmapLinesView projects merged heat edges into multi-subpath SVG paths', () => {
+    const {west, horizontal, vertical} = cellFixtures();
+    const view = heatmapLinesView([horizontal(), vertical], new Map([[west, 4]]), 4, 320, 220);
+    expect(view.max).toBe(4);
+    expect(view.paths).toHaveLength(1); // one heat group, one path
+    expect(view.paths[0].d).toMatch(/^M[\d.]+,[\d.]+L[\d.]+,[\d.]+M/); // two subpaths, no stray connections
+    for(const pair of view.paths[0].d.matchAll(/[\d.]+,[\d.]+/g)) {
+        const [x, y] = pair[0].split(',').map(Number);
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x).toBeLessThanOrEqual(320);
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThanOrEqual(220);
     }
-    expect(heatmapLinesView([], counts, 10)).toEqual({segments: [], max: 0, width: 320, height: 220});
-    expect(heatmapLinesView([[[NaN, NaN]]], counts, 10).segments).toEqual([]);
+    expect(heatmapLinesView([], new Map(), 4)).toEqual({paths: [], max: 0, width: 320, height: 220});
+    expect(heatmapLinesView([[[NaN, NaN]]], new Map(), 4).paths).toEqual([]);
 });
 
 const rides = [

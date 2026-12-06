@@ -133,9 +133,10 @@ export function blockBounds(key, factor = 1) {
  * Fine-grained track lines, like Strava's and Komoot's activity heatmaps: the cells above are
  * ~111 m squares, which read as blocky blobs on a big course, especially zoomed out where
  * blockFactor merges them into fat blocks. Each recorded GPS route is therefore also kept as a
- * simplified polyline (E5-quantized, capped to MAX_ROUTE_LINE_POINTS) and drawn as a thin
- * heat-colored line at every zoom level. Line width is in screen pixels, so lines never need
- * the zoom-dependent merging the cells use.
+ * simplified polyline (E5-quantized, capped to MAX_ROUTE_LINE_POINTS), and at render time the
+ * segments of all routes merge into one consensus edge per stretch of road
+ * (mergedHeatEdges) — drawn as thin heat-colored lines at every zoom level. Line width is in
+ * screen pixels, so lines never need the zoom-dependent merging the cells use.
  */
 export const MAX_ROUTE_LINE_POINTS = 2000;
 
@@ -202,46 +203,71 @@ function cellKeyOf(lat, lng) {
         Math.floor((Math.round(lng * 100_000) + LNG_OFFSET) / CELL_SIZE);
 }
 
-/** Heat ramp steps: how many distinct colors a track line is split into. */
+/** Heat ramp steps: how many distinct colors the merged edges are grouped into. */
 export const HEAT_STEPS = 16;
 
+/** Bearing sectors for segment merging: two roads cross one cell without merging. */
+export const MERGE_SECTORS = 16;
+
 /**
- * Split one track line into runs of equal heat bucket (0..steps), like Strava/Komoot track
- * coloring: every stretch of road is drawn in the color of how often it was ridden. The count
- * is looked up in the cell containing the segment midpoint, so shared roads keep their full
- * visit count on every route's line. Runs share their boundary vertices, so the line has no
- * gaps; each run carries its normalized intensity t = bucket/steps for color and opacity.
+ * Merge the track segments of all rendered routes into consensus edges, like Strava's
+ * heatmap: instead of tracing every recorded activity separately (GPS jitter fans the same
+ * road out into a blurry bundle of strokes), each segment falls into a bucket keyed by the
+ * grid cell of its midpoint and its quantized bearing, and all segments in a bucket collapse
+ * into one edge with averaged endpoints — the consensus line of that stretch of road. Two
+ * roads crossing the same cell keep separate bearings and therefore separate edges; the same
+ * road in opposite directions forms two buckets whose edges overlap on screen. The edge's
+ * heat is the visit count of its cell, so shared roads keep their full traffic color.
+ * Returns the edges grouped by heat bucket as [{t, segments: [[a, b], ...]}] with a, b as
+ * [lat, lng] pairs, cold first; the groups map straight onto one colored layer per bucket.
  */
-export function lineHeatSegments(points, counts, max, steps = HEAT_STEPS) {
-    const segments = [];
-    if(!Array.isArray(points) || points.length < 2) return segments;
-    const bucketOf = (lat, lng) => {
-        const count = counts?.get?.(cellKeyOf(lat, lng)) ?? 0;
-        return Math.max(0, Math.min(steps, Math.round(heatScale(count, max) * steps)));
-    };
-    let run = null;
-    for(let i = 1; i < points.length; i++) {
-        const [aLat, aLng] = points[i - 1], [bLat, bLng] = points[i];
-        if(![aLat, aLng, bLat, bLng].every(Number.isFinite)) continue;
-        const bucket = bucketOf((aLat + bLat) / 2, (aLng + bLng) / 2);
-        if(run && run.bucket === bucket) run.points.push(points[i]);
-        else {
-            if(run) segments.push(run);
-            run = {bucket, t: bucket / steps, points: [points[i - 1], points[i]]};
+export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS, sectors = MERGE_SECTORS) {
+    const buckets = new Map(); // merge key -> summed endpoints, sample count, cell
+    for(const line of Array.isArray(lines) ? lines : []) {
+        if(!Array.isArray(line)) continue;
+        for(let i = 1; i < line.length; i++) {
+            const [aLat, aLng] = line[i - 1], [bLat, bLng] = line[i];
+            if(![aLat, aLng, bLat, bLng].every(Number.isFinite)) continue;
+            const dLat = bLat - aLat, dLng = bLng - aLng;
+            if(dLat === 0 && dLng === 0) continue; // a zero-length segment traces nothing
+            const midLat = (aLat + bLat) / 2, midLng = (aLng + bLng) / 2;
+            const cell = cellKeyOf(midLat, midLng);
+            const sector = Math.floor((Math.atan2(dLng, dLat) + Math.PI) / (2 * Math.PI) * sectors) % sectors;
+            const key = cell * sectors + sector;
+            const bucket = buckets.get(key) ?? {aLat: 0, aLng: 0, bLat: 0, bLng: 0, samples: 0, cell};
+            bucket.aLat += aLat;
+            bucket.aLng += aLng;
+            bucket.bLat += bLat;
+            bucket.bLng += bLng;
+            bucket.samples += 1;
+            buckets.set(key, bucket);
         }
     }
-    if(run) segments.push(run);
-    return segments;
+    const groups = new Map(); // heat bucket -> consensus edges
+    for(const bucket of buckets.values()) {
+        const count = counts?.get?.(bucket.cell) ?? 0;
+        const heatBucket = Math.max(0, Math.min(steps, Math.round(heatScale(count, max) * steps)));
+        const segments = groups.get(heatBucket) ?? [];
+        segments.push([
+            [bucket.aLat / bucket.samples, bucket.aLng / bucket.samples],
+            [bucket.bLat / bucket.samples, bucket.bLng / bucket.samples],
+        ]);
+        groups.set(heatBucket, segments);
+    }
+    return [...groups.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([heatBucket, segments]) => ({t: heatBucket / steps, segments}));
 }
 
 /**
- * Project heat-bucketed track lines into an SVG viewBox, the line counterpart of heatmapView:
- * an equirectangular projection scaled to fit, x scaled by cos(meanLat). Returns
- * {segments: [{points: 'x,y x,y ...', t}], max, width, height}.
+ * Project the merged heat edges into an SVG viewBox, the line counterpart of heatmapView: an
+ * equirectangular projection scaled to fit, x scaled by cos(meanLat). Every heat group becomes
+ * one multi-subpath path ('M..L.. M..L..'), so a group's edges never connect with stray lines.
+ * Returns {paths: [{d, t}], max, width, height}.
  */
 export function heatmapLinesView(lines, counts, max, width = 320, height = 220) {
     const all = (Array.isArray(lines) ? lines : []).flat();
-    if(!all.length) return {segments: [], max: 0, width, height};
+    if(!all.length) return {paths: [], max: 0, width, height};
     let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
     for(const [lat, lng] of all) {
         if(!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
@@ -250,7 +276,7 @@ export function heatmapLinesView(lines, counts, max, width = 320, height = 220) 
         if(lng < minLng) minLng = lng;
         if(lng > maxLng) maxLng = lng;
     }
-    if(!Number.isFinite(minLat)) return {segments: [], max: 0, width, height};
+    if(!Number.isFinite(minLat)) return {paths: [], max: 0, width, height};
     const latSpan = Math.max(maxLat - minLat, 1e-6);
     const lngSpan = Math.max(maxLng - minLng, 1e-6);
     const xScale = Math.cos((minLat + maxLat) / 2 * Math.PI / 180);
@@ -260,16 +286,15 @@ export function heatmapLinesView(lines, counts, max, width = 320, height = 220) 
         pad + (lng - minLng) * xScale * scale + (width - 2 * pad - lngSpan * xScale * scale) / 2,
         pad + (maxLat - lat) * scale + (height - 2 * pad - latSpan * scale) / 2,
     ];
-    const segments = [];
-    for(const line of Array.isArray(lines) ? lines : []) {
-        for(const segment of lineHeatSegments(line, counts, max)) {
-            segments.push({
-                t: segment.t,
-                points: segment.points.map(p => project(p).map(v => v.toFixed(1)).join(',')).join(' '),
-            });
-        }
+    const paths = [];
+    for(const group of mergedHeatEdges(lines, counts, max)) {
+        const d = group.segments.map(([a, b]) => {
+            const [ax, ay] = project(a), [bx, by] = project(b);
+            return `M${ax.toFixed(1)},${ay.toFixed(1)}L${bx.toFixed(1)},${by.toFixed(1)}`;
+        }).join('');
+        paths.push({d, t: group.t});
     }
-    return {segments, max, width, height};
+    return {paths, max, width, height};
 }
 
 /** [lat, lng] center of one cell key, in degrees. */
