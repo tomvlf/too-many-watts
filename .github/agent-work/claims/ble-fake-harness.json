@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "taskId": "ble-fake-harness",
+  "title": "Web Bluetooth fake harness and first connection-layer tests",
+  "routeIds": [
+    "ble-devices"
+  ],
+  "agent": "app-engineer",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "fix/ble-fake-harness",
+  "worktree": "../too-many-watts-worktrees/ble-fake-harness",
+  "status": "completed",
+  "claimedAt": "2026-12-06T22:10:53.764Z",
+  "ownedPaths": [
+    "scripts/coverage-ratchet.json",
+    "test/ble/characteristic.test.js",
+    "test/ble/connectable.test.js",
+    "test/ble/fake-bluetooth.js",
+    "test/ble/reactive-connectable.test.js",
+    "test/ble/service.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 5 changed JavaScript module(s).",
+      "command": "npx eslint test/ble/characteristic.test.js test/ble/connectable.test.js test/ble/fake-bluetooth.js test/ble/reactive-connectable.test.js test/ble/service.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/ble/ test/ble/characteristic.test.js test/ble/connectable.test.js test/ble/reactive-connectable.test.js test/ble/service.test.js test/platform/security-headers.test.js test/platform/version-build.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-06T22:31:12.397Z"
+}
