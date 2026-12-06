@@ -33,13 +33,14 @@ export function Reconnector(args = {}) {
         return closed;
     }
 
-    /** The link dropped (gattserverdisconnected): try again in a moment. */
+    /** The link dropped (gattserverdisconnected): the first attempt runs at once, like the
+     *  immediate recovery a dropout deserves; later attempts wait for their delay. */
     function lost() {
         // A failed attempt can drop the link again; its own retry is already planned.
         if(closed || reconnecting || timer !== null) return;
         onLost();
         attempt = 0;
-        scheduleRetry();
+        retry();
     }
 
     /** Stop trying, e.g. when the rider disconnects the device on purpose. */
@@ -50,8 +51,8 @@ export function Reconnector(args = {}) {
     }
 
     function scheduleRetry() {
-        const delay = delays[Math.min(attempt, delays.length - 1)];
-        attempt += 1;
+        // Delays wait between attempts: the first after delays[0], the last one repeating.
+        const delay = delays[Math.min(attempt - 1, delays.length - 1)];
         timer = schedule(() => retry(), delay);
     }
 
@@ -68,6 +69,7 @@ export function Reconnector(args = {}) {
             onBack();
         } catch(error) {
             reconnecting = false;
+            attempt += 1;
             onFailed(error, attempt);
             if(!closed) scheduleRetry();
         }

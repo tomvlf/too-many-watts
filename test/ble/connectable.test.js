@@ -33,10 +33,11 @@ function characteristic(uuid) {
     return FakeCharacteristic({uuid});
 }
 
-// An FTMS trainer: fitness machine service with measurement and control point.
+// An FTMS trainer: fitness machine service with measurement and control point. The
+// control point answers each command with a success response, like a real trainer.
 function ftmsDevice(args = {}) {
     const ibd = characteristic(uuids.indoorBikeData);
-    const control = characteristic(uuids.fitnessMachineControlPoint);
+    const control = FakeCharacteristic({uuid: uuids.fitnessMachineControlPoint, replyToCommands: true});
     const ftms = service(uuids.fitnessMachine, [ibd, control]);
 
     const device = FakeBluetoothDevice({
@@ -148,7 +149,7 @@ describe('Connectable', () => {
         });
 
         test('FTMS wins when FEC and WCPS are also present', async () => {
-            const ftmsControl = characteristic(uuids.fitnessMachineControlPoint);
+            const ftmsControl = FakeCharacteristic({uuid: uuids.fitnessMachineControlPoint, replyToCommands: true});
             const ibd = characteristic(uuids.indoorBikeData);
             const fec2 = characteristic(uuids.fec2);
             const fec3 = characteristic(uuids.fec3);
