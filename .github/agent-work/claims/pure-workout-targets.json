@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "taskId": "pure-workout-targets",
+  "title": "Pure workout target computation module",
+  "routeIds": [
+    "workout-library"
+  ],
+  "agent": "app-engineer",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "feat/pure-workout-targets",
+  "worktree": "../too-many-watts-worktrees/pure-workout-targets",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T22:10:58.124Z",
+  "ownedPaths": [
+    "src/watch.js",
+    "src/workouts/target.js",
+    "test/watch/watch.test.js",
+    "test/workouts/target.test.js",
+    "doc/module-map.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 4 changed JavaScript module(s).",
+      "command": "npx eslint src/watch.js src/workouts/target.js test/watch/watch.test.js test/workouts/target.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/library.test.js test/platform/ride-cockpit.test.js test/platform/ride.test.js test/server/ride-sync.test.js test/watch/ test/watch/discard.test.js test/watch/pedal.test.js test/watch/stop.test.js test/watch/watch.test.js test/workouts/ test/workouts/target.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
