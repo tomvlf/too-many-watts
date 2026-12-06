@@ -10,7 +10,7 @@
 import {
     isValidTileLayerUrl, isOpenStreetMapHost, attributionForTileUrl, mapInitOptions,
     sanitizeRoutePoints, mountInteractiveMap, mountClimbOverviewMap, renderRouteFallback,
-    initInteractiveMaps,
+    initInteractiveMaps, initClimbMaps,
     DEFAULT_TILE_LAYER_URL,
 } from '../../src/views/interactive-map.js';
 
@@ -70,6 +70,8 @@ describe('isValidTileLayerUrl', () => {
         expect(isValidTileLayerUrl('http://tile.openstreetmap.org/{z}/{x}/{y}.png')).toBe(false);
         expect(isValidTileLayerUrl('javascript:alert(1)')).toBe(false);
         expect(isValidTileLayerUrl('not a url')).toBe(false);
+        // A malformed absolute URL makes the URL constructor itself throw.
+        expect(isValidTileLayerUrl('http://[/{z}')).toBe(false);
         expect(isValidTileLayerUrl('/tiles/no-template.png')).toBe(false);
         expect(isValidTileLayerUrl('//tile.example.org/{z}/{x}/{y}.png')).toBe(false);
         // Look-alike hosts must never pass the openstreetmap.org allowlist.
@@ -157,6 +159,38 @@ describe('mountInteractiveMap', () => {
             const container = document.createElement('div');
             await expect(mountClimbOverviewMap(container, {climbs: [{id: 'x', point: [1]}]}))
                 .rejects.toThrow('No climb locations');
+        });
+
+        test('marker clicks navigate to the climb page and unknown categories fall back', async () => {
+            const container = document.createElement('div');
+            await mountClimbOverviewMap(container, {
+                climbs: [{id: 'hc 1', category: 'mystery', point: [52, 4]}],
+                tileLayerUrl: '',
+            });
+            // An unknown category uses the unclassified marker shape, not undefined.
+            expect(mockIcon.mock.calls[0][0].iconUrl).toContain('%239aa6b2');
+            const markerLayer = mockMarker.mock.results[0].value;
+            const click = markerLayer.on.mock.calls.find(([event]) => event === 'click');
+            click[1]();
+            expect(globalThis.location.hash).toBe('#/climbs/hc%201');
+        });
+
+        test('adds a tile layer with a referrer policy only for cross-origin tile URLs', async () => {
+            const container = document.createElement('div');
+            await mountClimbOverviewMap(container, {
+                climbs: [{id: 'x', category: 'cat-1', point: [52, 4]}],
+                tileLayerUrl: DEFAULT_TILE_LAYER_URL,
+            });
+            expect(mockTileLayer).toHaveBeenCalledTimes(1);
+            expect(mockTileLayer.mock.calls[0][1].referrerPolicy).toBe('origin');
+            const sameOrigin = document.createElement('div');
+            await mountClimbOverviewMap(sameOrigin, {
+                climbs: [{id: 'x', category: 'cat-1', point: [52, 4]}],
+                tileLayerUrl: `${location.origin}/tiles/{z}/{x}/{y}.png`,
+            });
+            expect(mockTileLayer).toHaveBeenCalledTimes(2);
+            expect(mockTileLayer.mock.calls[1][1].referrerPolicy).toBeUndefined();
+            expect(sameOrigin.querySelector('.interactive-map-attribution')).not.toBeNull();
         });
     });
 
@@ -261,5 +295,49 @@ describe('initInteractiveMaps', () => {
         await settle();
         expect(mockMap).not.toHaveBeenCalled();
         expect(node.textContent).toContain('Map unavailable');
+    });
+});
+
+describe('initClimbMaps', () => {
+    test('ignores roots without querySelectorAll', () => {
+        expect(() => initClimbMaps(null)).not.toThrow();
+    });
+
+    test('mounts every [data-climb-map] container and removes the loading note', async () => {
+        const root = document.createElement('div');
+        const node = document.createElement('div');
+        node.setAttribute('data-climb-map', JSON.stringify({
+            climbs: [{id: 'hc', category: 'hc', point: [52, 4]}], tileLayerUrl: '',
+        }));
+        root.append(node);
+        initClimbMaps(root);
+        expect(node.querySelector('[data-map-loading]')).not.toBeNull();
+        await settle();
+        expect(mockMap).toHaveBeenCalledTimes(1);
+        expect(mockMap.mock.calls[0][0]).toBe(node);
+        expect(node.querySelector('[data-map-loading]')).toBeNull();
+    });
+
+    test('renders a note when the payload is not valid JSON', async () => {
+        const root = document.createElement('div');
+        const node = document.createElement('div');
+        node.setAttribute('data-climb-map', '{not json');
+        root.append(node);
+        initClimbMaps(root);
+        await settle();
+        expect(mockMap).not.toHaveBeenCalled();
+        expect(node.textContent).toContain('Climb map unavailable');
+    });
+
+    test('falls back to the climb list note when the mount fails', async () => {
+        const root = document.createElement('div');
+        const node = document.createElement('div');
+        node.setAttribute('data-climb-map', JSON.stringify({
+            climbs: [{id: 'x', point: [1]}], tileLayerUrl: '',
+        }));
+        root.append(node);
+        initClimbMaps(root);
+        await settle();
+        expect(node.textContent).toContain('Map unavailable. Use the climb list below.');
     });
 });

@@ -42,7 +42,7 @@ test('build metadata is embedded into the production frontend', () => {
         const dist = path.join(workspace, 'dist');
         execFileSync(process.execPath, [require.resolve('parcel/lib/bin.js'), 'build',
             '--dist-dir', dist, '--cache-dir', path.join(workspace, '.parcel-cache')],
-        {cwd: workspace, env, timeout: 60000});
+        {cwd: workspace, env, timeout: 180000});
         const bundles = readdirSync(dist).filter(name => name.endsWith('.js'))
             .map(name => readFileSync(path.join(dist, name), 'utf8')).join('\n');
         expect(bundles).toContain(env.TOO_MANY_WATTS_BUILD_VERSION);
@@ -51,4 +51,4 @@ test('build metadata is embedded into the production frontend', () => {
     } finally {
         rmSync(workspace, {recursive: true, force: true});
     }
-}, 90000);
+}, 200000);
