@@ -10,7 +10,7 @@
   "base": "a58ac56241fef250be62b8b4d880a6d0110eac7e",
   "branch": "fix/strava-archive-import",
   "worktree": "../too-many-watts-worktrees/strava-archive-import",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T19:02:32.647Z",
   "ownedPaths": [
     "README.md",
@@ -57,5 +57,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T19:30:11.512Z"
 }
