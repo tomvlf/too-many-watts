@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "taskId": "climb-scan-throttling",
+  "title": "Throttle climb detection: idle yields, 10-route chunks with checkpoint persistence, worker offload",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "feat/climb-scan-throttling",
+  "worktree": "../too-many-watts-worktrees/climb-scan-throttling",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T22:14:57.169Z",
+  "ownedPaths": [
+    "proposals/climb-scan-throttling",
+    "src/analysis/climb-scan.js",
+    "src/analysis/climb-worker.js",
+    "src/scheduler.js",
+    "src/storage/climb-scan-worker.js",
+    "src/storage/segment-discovery.js",
+    "src/storage/segments.js",
+    "test/analysis/climb-scan.test.js",
+    "test/storage/segment-discovery.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "climb scan yields real idle time between chunks",
+    "climb analysis runs in a module worker with inline fallback",
+    "every 10 scanned routes are persisted idempotently with a resumable checkpoint"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 8 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/climb-scan.js src/analysis/climb-worker.js src/scheduler.js src/storage/climb-scan-worker.js src/storage/segment-discovery.js src/storage/segments.js test/analysis/climb-scan.test.js test/storage/segment-discovery.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/climb-scan.test.js test/platform/profile-sync.test.js test/platform/progress-analysis.test.js test/server/backup.test.js test/storage/ test/storage/segment-discovery.test.js test/storage/segments.test.js test/views/analysis.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
