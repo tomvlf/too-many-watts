@@ -6,6 +6,7 @@
  */
 
 import { RateAdjuster } from '../../src/ble/common.js';
+import { Spec } from '../../src/functions.js';
 
 global.console = {
     log: jest.fn(),
@@ -170,5 +171,34 @@ describe('RateAdjuster', () => {
         expect(rateAdjuster.getSampleSize()).toBe(20);
         expect(rateAdjuster.getRate()).toBe(10);
         expect(rateAdjuster.isDone()).toBe(true);
+    });
+});
+
+describe('Spec', () => {
+    // The shared encoder bound used by FTMS and WCPS command encoders.
+    const spec = Spec({definitions: {
+        level:     {resolution: 1,    min: 0,     max: 100,   default: 0},
+        tenths:    {resolution: 0.1,  min: 0,     max: 100,   default: 0},
+        signedPct: {resolution: 0.01, min: -40,   max: 40,    default: 0},
+    }});
+
+    test('encodeField keeps in-range values unchanged', () => {
+        expect(spec.encodeField('level', 50)).toBe(50);
+        expect(spec.encodeField('tenths', 15)).toBe(150);
+        expect(spec.encodeField('signedPct', -5)).toBe(-500);
+    });
+
+    test('encodeField clamps below the field minimum', () => {
+        expect(spec.encodeField('level', -100)).toBe(0);
+        expect(spec.encodeField('signedPct', -80)).toBe(-4000);
+    });
+
+    test('encodeField clamps above the field maximum', () => {
+        expect(spec.encodeField('level', 150)).toBe(100);
+        expect(spec.encodeField('signedPct', 80)).toBe(4000);
+    });
+
+    test('encodeField falls back to the default for missing input', () => {
+        expect(spec.encodeField('level', undefined)).toBe(0);
     });
 });

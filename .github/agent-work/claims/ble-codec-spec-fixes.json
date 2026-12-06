@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "taskId": "ble-codec-spec-fixes",
+  "title": "Fix BLE codec spec errors and unbounded WCPS retry",
+  "routeIds": [
+    "ble-devices"
+  ],
+  "agent": "app-engineer",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "fix/ble-codec-spec-fixes",
+  "worktree": "../too-many-watts-worktrees/ble-codec-spec-fixes",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T21:47:49.212Z",
+  "ownedPaths": [
+    "src/ble/fec/message.js",
+    "src/ble/ftms/control-point.js",
+    "src/ble/ftms/indoor-bike-data.js",
+    "src/ble/ftms/supported-ranges.js",
+    "src/ble/wcps/wcps.js",
+    "src/ble/wcps/control-point.js",
+    "test/ble",
+    "src/functions.js",
+    "src/ble/ftms/fitness-machine-status.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 5 changed JavaScript module(s).",
+      "command": "npx eslint src/ble/fec/message.js src/ble/ftms/control-point.js src/ble/ftms/indoor-bike-data.js src/ble/ftms/supported-ranges.js src/ble/wcps/control-point.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/ble/"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

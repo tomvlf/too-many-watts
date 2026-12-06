@@ -75,13 +75,14 @@ function SimulationParameters(args) {
     });
 }
 
-// Resistance level stored in tenths, with this implementation allowing input from -100 to 100.
+// Resistance level is one whole-number byte (FTMS spec 4.16: uint8, unitless).
+// App targets below 0 or above 100 clamp to that wire range.
 function ResistanceTarget() {
     const opCode = 0x04;
-    const length = 3; // 3
+    const length = 2;
 
     const definitions = {
-        resistance: {resolution: 0.1, unit: '', size: 2, min: -100, max: 100, default: 0},
+        resistance: {resolution: 1, unit: '', size: 1, min: 0, max: 100, default: 0},
     };
 
     const spec = Spec({definitions});
@@ -93,7 +94,7 @@ function ResistanceTarget() {
         const view   = new DataView(buffer);
 
         view.setUint8(0, opCode, true);
-        view.setInt16(1, resistance, true);
+        view.setUint8(1, resistance, true);
 
         print.log(`:tx :ftms :resistance ${args.resistance} -> ${resistance}`);
 
@@ -102,7 +103,7 @@ function ResistanceTarget() {
 
     function decode(dataview) {
         const opCode     = dataview.getUint8(0);
-        const resistance = spec.decodeField('resistance', dataview.getInt16(1, true));
+        const resistance = spec.decodeField('resistance', dataview.getUint8(1, true));
 
         return {
             resistance,
