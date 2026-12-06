@@ -290,6 +290,23 @@ function assignMessages(intervals, children) {
 }
 
 /**
+ * Step durations covering a ramp block exactly: whole timeDx-sized steps with the
+ * final step padded by any remainder, so the played steps always sum to the
+ * interval duration the countdown announces. A block shorter than one step plays
+ * as a single shorter step; an over-cap block stays clamped at 8640 steps.
+ */
+function rampStepDurations(duration, timeDx) {
+    const count = Math.max(0, Math.min(8640, parseInt(duration / timeDx) || 0));
+
+    if(count === 0) return (duration > 0) ? [duration] : [];
+
+    const durations = Array(count).fill(timeDx);
+    if(count < 8640) durations[count - 1] += (duration % timeDx);
+
+    return durations;
+}
+
+/**
  * Build the common interface for one XML tag. Default conversions handle a single steady step;
  * warm-ups, repeats and free riding supply their own conversions.
  */
@@ -588,7 +605,7 @@ function Warmup(args = {}) {
 
     /**
      * Build successive power/cadence targets across the block and attach its messages to the
-     * resulting steps. The legacy conversion uses whole timeDx-sized slices.
+     * resulting steps. The final step carries any remainder, so the steps play the full block.
      */
     function toInterval(element) {
         const duration    = element.Duration;
@@ -598,7 +615,8 @@ function Warmup(args = {}) {
         const cadenceLow  = element.CadenceLow;
         const cadenceHigh = element.CadenceHigh;
 
-        const stepsCount = Math.max(0, Math.min(8640, parseInt(duration / timeDx) || 0));
+        const durations = rampStepDurations(duration, timeDx);
+        const stepsCount = durations.length;
         const divisor    = Math.max(1, stepsCount - 1);
         const powerDx    = (powerHigh - powerLow) / divisor;
         const cadenceDx  = (cadenceHigh - cadenceLow) / divisor;
@@ -609,12 +627,12 @@ function Warmup(args = {}) {
 
         for(let i = 0; i < stepsCount; i++) {
             if(exists(cadenceLow) && exists(cadenceHigh)) {
-                steps.push({duration: timeDx, power: stepPower, cadence: Math.round(stepCadence),});
+                steps.push({duration: durations[i], power: stepPower, cadence: Math.round(stepCadence),});
                 stepCadence = (stepCadence + cadenceDx);
             } else if(exists(cadence)) {
-                steps.push({duration: timeDx, power: stepPower, cadence,});
+                steps.push({duration: durations[i], power: stepPower, cadence,});
             } else {
-                steps.push({duration: timeDx, power: stepPower});
+                steps.push({duration: durations[i], power: stepPower});
             }
             stepPower = (stepPower + powerDx);
         }
@@ -673,14 +691,15 @@ function Cooldown(args = {}) {
         const powerLow  = element.PowerHigh;
         const powerHigh = element.PowerLow;
 
-        const stepsCount = Math.max(0, Math.min(8640, parseInt(duration / timeDx) || 0));
+        const durations  = rampStepDurations(duration, timeDx);
+        const stepsCount = durations.length;
         const powerDx    = (powerHigh - powerLow) / Math.max(1, stepsCount - 1);
 
         let steps     = [];
         let stepPower = powerHigh;
 
         for(let i = 0; i < stepsCount; i++) {
-            steps.push({duration: timeDx, power: stepPower});
+            steps.push({duration: durations[i], power: stepPower});
             stepPower = (stepPower - powerDx);
         }
 

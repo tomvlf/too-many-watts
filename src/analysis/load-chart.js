@@ -4,7 +4,8 @@
  * used by Coach (src/coaching/state.js) into a per-day chart series, in the spirit of Dreeve's
  * TrainingLoad widget (TSB, AcRatio, rest days, forecast projection).
  *
- * Pure functions over [{day, load}]; missing days stay missing rather than becoming zero.
+ * Pure functions over [{day, load}]; calendar gaps become zero-load rest days, so the
+ * model decays through breaks exactly like the Coach's every-day load model.
  */
 
 import { DEFAULTS, addDays, mean } from '../coaching/domain.js';
@@ -13,15 +14,24 @@ const ewmaStep = (previous, load, days) => previous + (load - previous) * (1 - M
 
 /**
  * Per-day CTL (chronic), ATL (acute), TSB = CTL - ATL and AC ratio = ATL / CTL, zero-initialized
- * on the first dated entry, matching the Coach load model. Days without an entry get no row.
+ * on the first dated entry. Missing calendar days between entries carry zero load, so the model
+ * decays through gaps exactly like the Coach load model, which steps every calendar day.
  */
 export function pmcSeries(dailyLoad, config = DEFAULTS) {
     const rows = (Array.isArray(dailyLoad) ? dailyLoad : [])
         .filter(e => e && /^\d{4}-\d{2}-\d{2}$/.test(String(e.day)) && Number.isFinite(e.load))
         .sort((a, b) => String(a.day).localeCompare(String(b.day)));
+    const filled = [];
+    for(const entry of rows) {
+        // Bridge calendar gaps with zero-load rest days so both models age through breaks alike.
+        while(filled.length && addDays(filled[filled.length - 1].day, 1) < entry.day) {
+            filled.push({day: addDays(filled[filled.length - 1].day, 1), load: 0});
+        }
+        filled.push(entry);
+    }
     let ctl = 0;
     let atl = 0;
-    return rows.map(entry => {
+    return filled.map(entry => {
         ctl = ewmaStep(ctl, entry.load, config.chronicDays);
         atl = ewmaStep(atl, entry.load, config.acuteDays);
         return {day: entry.day, load: entry.load, ctl, atl, tsb: ctl - atl,

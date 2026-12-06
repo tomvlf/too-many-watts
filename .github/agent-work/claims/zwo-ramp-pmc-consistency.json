@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "taskId": "zwo-ramp-pmc-consistency",
+  "title": "Fix ZWO ramp quantization and align PMC gap convention",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "feat/zwo-ramp-pmc-consistency",
+  "worktree": "../too-many-watts-worktrees/zwo-ramp-pmc-consistency",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T21:58:53.745Z",
+  "ownedPaths": [
+    "src/analysis/load-chart.js",
+    "src/coaching/state.js",
+    "src/workouts/zwo.js",
+    "test/analysis/load-chart.test.js",
+    "test/coaching/state.test.js",
+    "test/workouts/zwo.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 6 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/load-chart.js src/coaching/state.js src/workouts/zwo.js test/analysis/load-chart.test.js test/coaching/state.test.js test/workouts/zwo.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/load-chart.test.js test/coaching/ test/coaching/microcycle.test.js test/coaching/planning.test.js test/coaching/state.test.js test/platform/library.test.js test/platform/progress-analysis.test.js test/storage/segments.test.js test/views/analysis.test.js test/views/imported-workout-xss.test.js test/workouts/ test/workouts/workouts.test.js test/workouts/zwo.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
