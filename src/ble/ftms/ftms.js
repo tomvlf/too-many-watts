@@ -1,19 +1,20 @@
 /*
  * Uses the standard Bluetooth Fitness Machine Service (FTMS) to read a trainer
- * and control its load. Measurement updates become app data; control-point
- * replies allow later simulation commands. The control point is the device's
- * command channel, and setup first asks permission to control the trainer.
+ * and control its load. Measurement updates become app data; control-point writes
+ * go through the command queue (command-queue.js), which serializes them,
+ * coalesces target bursts, checks result codes and re-requests control when the
+ * trainer reports it was lost. Setup first asks permission to control the trainer.
  */
 
 //
 // Fitness Machine Service
 //
-
-import { exists, expect, wait, } from '../../functions.js';
+import { equals, exists, expect, wait, print, } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
 import { indoorBikeData as indoorBikeDataParser } from './indoor-bike-data.js';
 import { control as controlParser } from './control-point.js';
+import { FtmsCommandQueue, RESULT_SUCCESS, } from './command-queue.js';
 
 // Wrap an existing trainer service and extend Service's setup/start/stop with load-control methods.
 function FTMS(args = {}) {
@@ -24,14 +25,29 @@ function FTMS(args = {}) {
         args.service, 'FTMS needs BluetoothRemoteGATTService!'
     );
 
-    // Service
-    // Any received command response releases the simulation write gate; result codes are not checked here.
+    // Write command bytes and resolve with the trainer's reply notification.
+    function send(bytes) {
+        const control = service.characteristics.control;
+        if(!exists(control)) return Promise.reject(new Error('FTMS: no control characteristic'));
+
+        return control.write(bytes).then(res => res);
+    }
+
+    // The queue bridges writes to the replies arriving on this notification.
+    const queue = FtmsCommandQueue({
+        send,
+        requestControl: () => controlParser.requestControl.encode(),
+    });
+
+    // Any received command response reaches the waiting command; the ordinary write
+    // gate is released as well, so older non-queued writers stay unblocked.
     function onControlResponse(msg) {
         const control = service.characteristics.control;
         // it's important to release the control characteristic for writes
         // but that can happen only when a response has been received from
         // the control point characteristic
         control.release();
+        queue.reply(msg);
     }
 
     // Request control after notifications are listening, so the trainer's reply can be received.
@@ -39,10 +55,12 @@ function FTMS(args = {}) {
         const control = service.characteristics.control;
 
         if(exists(control)) {
-            const res = await control.write(
-                controlParser.requestControl.encode()
-            );
-            return res;
+            const res = await queue.enqueue({
+                label:  'request control',
+                bytes:  controlParser.requestControl.encode(),
+                requestCode: controlParser.requestControl.opCode,
+            });
+            return equals(res?.resultCode, RESULT_SUCCESS);
         }
 
         return false;
@@ -75,46 +93,61 @@ function FTMS(args = {}) {
 
     // this service has special write methods
 
+    // Queue one trainer-control command in the shared target slot: a burst of changes
+    // sends only the latest, and the boolean reports the trainer's acceptance.
+    async function enqueueControl(label, encode, args, requestCode) {
+        try {
+            const response = await queue.enqueue({
+                label,
+                bytes: encode(args),
+                slot: 'target',
+                requestCode,
+            });
+            const accepted = equals(response?.resultCode, RESULT_SUCCESS);
+            if(!accepted) {
+                print.log(`:ftms :control-point ${label} refused: ${response?.resultCode}`);
+            }
+            return accepted;
+        } catch(error) {
+            print.log(`:ftms :control-point ${label} failed: ${error.message}`);
+            return false;
+        }
+    }
+
     // Send road grade (%), wind (m/s), rolling resistance and drag settings.
-    // Ignore new simulation requests while the previous one is awaiting a reply/timeout.
     async function setSimulation(args = {}) {
         const control = service.characteristics.control;
 
-        if(!exists(control) || !control.isReady()) return false;
+        if(!exists(control)) return false;
 
-        control.block();
-
-        const res = await control.write(
-            controlParser.simulationParameters.encode(args)
+        return enqueueControl(
+            'simulation', controlParser.simulationParameters.encode, args,
+            controlParser.simulationParameters.opCode,
         );
-
-        return res;
     }
 
-    // Send a watt target with retries; the boolean reports the write, not the trainer's acceptance.
+    // Send a watt target; the boolean reports the trainer's acceptance, not just the write.
     async function setPowerTarget(args = {}) {
         const control = service.characteristics.control;
 
         if(!exists(control)) return false;
 
-        const res = await control.writeWithRetry(
-            controlParser.powerTarget.encode(args),
-            4, 500,
+        return enqueueControl(
+            'power target', controlParser.powerTarget.encode, args,
+            controlParser.powerTarget.opCode,
         );
-        return res;
     }
 
-    // Send a resistance-level target with retries, using the encoder's tenth-level precision.
+    // Send a resistance-level target, in the encoder's whole-level precision.
     async function setResistanceTarget(args = {}) {
         const control = service.characteristics.control;
 
         if(!exists(control)) return false;
 
-        const res = await control.writeWithRetry(
-            controlParser.resistanceTarget.encode(args),
-            4, 500,
+        return enqueueControl(
+            'resistance target', controlParser.resistanceTarget.encode, args,
+            controlParser.resistanceTarget.opCode,
         );
-        return res;
     }
 
     // expose public methods and properties
@@ -125,6 +158,7 @@ function FTMS(args = {}) {
         setSimulation,
         setPowerTarget,
         setResistanceTarget,
+        clearCommandQueue: queue.clear,
     });
 }
 
