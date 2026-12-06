@@ -1,9 +1,11 @@
 # Too Many Watts
 
-**Turn a browser tab into an indoor cycling cockpit.** Too Many Watts runs structured
-workouts, drives a smart trainer, records every ride and plans the weeks ahead. Open the
-address, connect your trainer and start pedalling. Your training data stays on this
-device.
+**Plan the season. Ride the intervals. Keep the data.**
+
+Too Many Watts is a complete indoor cycling trainer that lives in a browser tab.
+Structured workouts drive your smart trainer, a built-in Coach lays out the weeks
+around the schedule you actually have, and every ride is recorded, analysed and kept
+on your own device. Free, open source, account-free.
 
 ![The ride cockpit during the Dijon session: interval 1 of 45, a 2:00 countdown, the next interval at 98 W, an 80 W target and the position marker on the workout profile](doc/images/screenshots/ride.webp)
 
@@ -13,35 +15,57 @@ device.
   <img alt="Training data stays on this device" src="https://img.shields.io/badge/data-on%20this%20device-123653">
 </p>
 
-## What makes it different
+## Everything a training day needs, in one tab
 
-- **It runs in a browser tab.** Chrome, Edge, Opera, Brave and Samsung Internet connect
-  to your trainer straight from the page over Web Bluetooth, or through a USB ANT+
+**Ride: the effort is the interface.** The cockpit is built around one number: the gap
+between target and actual power. Around it sit the interval countdown, the cadence the
+session asks for, the next-interval preview and a marker walking the workout profile,
+so you always know where you are and what comes next. ERG, resistance and slope modes
+drive the trainer; phone and desktop layouts switch automatically; an interrupted
+ride is recovered where you left it.
+
+**Plan: a coach with a paper trail.** Give the Coach a goal and a date. It paves the
+weeks between today and the start line in phases, picks every session for a stated
+reason, and shows that reason on the ride screen while you ride it. Life gets in the
+way? Missed sessions are reviewed, upcoming training eases off, and nothing is
+silently stacked onto later days. **Train Now** picks an ad-hoc session that fits the
+moment without touching the plan.
+
+**Review: every watt, kept.** Finished sessions become FIT files on your device,
+alongside weekly and monthly totals, fitness, fatigue and form, your observed power
+curve, Eddington numbers, a route heatmap and your own segment records. Upload to
+Intervals.icu when you want a second opinion, or import your Strava history by reading
+the bulk-export ZIP entirely in this browser.
+
+## Where Too Many Watts stands alone
+
+- **Open a tab and ride.** Chrome, Edge, Opera, Brave and Samsung Internet connect to
+  your trainer straight from the page over Web Bluetooth, or through a USB ANT+
   adapter. Install it to your home screen and it reopens offline as a progressive web
-  app. The well-known platforms ask for an installer and an account first.
-- **Your training data lives on this device.** Workouts, recordings, plans and settings
-  stay in this browser's storage. A one-file JSON backup from *Settings* carries
-  everything to another machine. The only network calls are the ones you configure.
-- **The Coach shows its reasoning.** Give it a goal, a date and the days you can train.
-  It lays out the phases, picks each session for a stated reason, shows that reason on
-  the ride screen, and reviews missed sessions instead of quietly stacking them onto
-  later days. It is deterministic and rule-based, so you can always check the logic.
-- **The whole loop lives in one place.** A workout library with power profiles, a
-  workout editor, `.zwo` import and `.FIT` course import. ERG, resistance and slope
-  trainer modes. FIT recordings, weekly and monthly totals, fitness/fatigue/form, a
-  power curve, Eddington numbers, a route heatmap and segment records.
-- **Integrations are opt-in and narrow.** Upload a ride to Intervals.icu with your own
-  API key when you want a second opinion. Import your Strava history by reading the
-  bulk-export ZIP entirely in this browser, with no Strava account connected.
-- **Free and open.** AGPL v3 source, no subscription, no account. Host it yourself as
-  static files: there is no backend, no database and no login to operate.
+  app. Every well-known platform asks for an installer and an account first.
+- **Free, open source, self-hostable.** AGPL v3 source and a static build you can
+  host yourself: drop the folder on any web server and it runs.
+- **Your training data lives on your device.** Workouts, recordings, plans and
+  settings stay in this browser's storage. A one-file JSON backup from *Settings*
+  carries everything to your next machine. The app runs entirely in your browser; the
+  only network traffic is the optional Intervals.icu upload.
+- **A coach you can audit.** The Coach is a deterministic rules engine. Every session
+  pick, phase and adaptation follows written rules you can check, and the reasoning
+  is stored with the ride it produced.
+- **Bring your data with you.** Import `.zwo` workouts and `.FIT` courses, build your
+  own sessions in the workout editor, read your Strava archive offline, and start or
+  end your season with a full local backup.
+
+How unique is that combination? Of the 146 smart-trainer apps tracked by
+[smarttrainerapps.com](https://smarttrainerapps.com/), the other free, source-available
+browser trainers stop at the workout itself: ERG sessions, maybe a 3D world. Too Many
+Watts adds the season around it: the planning Coach, the calendar, fitness tracking,
+the power curve, the heatmap and your segment records.
 
 ## How it compares
 
-Checked against each vendor's own pricing page in December 2026. The full research,
-including every app on [smarttrainerapps.com](https://smarttrainerapps.com/)
-(146 apps), lives in
-[proposals/competitor-positioning](proposals/competitor-positioning/README.md).
+Checked against each vendor's own pricing page in December 2026. The full research
+lives in [proposals/competitor-positioning](proposals/competitor-positioning/README.md).
 
 | App | Browser tab | Account | Price | Trainer control | Built-in coach | Data |
 |---|---|---|---|---|---|---|
@@ -56,47 +80,65 @@ including every app on [smarttrainerapps.com](https://smarttrainerapps.com/)
 | Strava | Web viewer | Required | $11.99/mo | None | Running, via bundle | Cloud |
 | Komoot | Web planner | Required | Regions, Premium ~EUR 60/yr | None | None | Cloud |
 
-Every row above trades something away that Too Many Watts keeps: the browser-first
-apps need accounts and the cloud, the free desktop suite has no coach, and the
-coaching leaders put their planner behind a subscription.
+## Training that fits your week
+
+The Coach works from the week you describe, in minutes per day, and tells you what it
+did with it:
+
+- **Plan from your real week.** Availability per weekday, a long-ride day, typical and
+  maximum weekly hours, experience, and a dated goal.
+- **Phases to race day.** Baseline, base, build, event-specific and taper, with
+  recovery weeks built in. The Today page shows where you are and what comes next.
+- **Sessions chosen for the moment.** Recovery is preferred when readiness signals or
+  recent load call for it; quality work only when history supports it.
+- **Explanations you can check.** "Why this workout?" is shown on the ride screen and
+  stored with the activity, together with the plan's current phase and objectives.
+- **Honest adaptation.** Missed sessions are reviewed rather than stacked, and
+  upcoming training can be made easier without being made up elsewhere.
+- **Stated limits.** The Coach needs your FTP and, ideally, some history. With little
+  evidence it stays conservative and says so. Running plans provide pace guidance,
+  executable run workouts, local plan exports and treadmill-aware FIT recording; they
+  do not issue trainer ERG commands. It is guidance, not medical advice.
 
 ## A look inside
 
-### Today: what to do now
+### Today: know what to do
 
 ![Today page with the Coach's recovery recommendation, training load, streak, goal countdown and weekly targets](doc/images/screenshots/dashboard.webp)
 
 One page holds today's session and its reasoning, the goal countdown, weekly targets
-against the plan, fitness/fatigue/form and the full Coach panel.
+against the plan, fitness, fatigue and form, and the full Coach panel.
 
-### Workout library: pick the shape of the effort
+### Library: pick the shape of the effort
 
 ![Workout library with category filters and a power profile on every card](doc/images/screenshots/library.webp)
 
-Each card carries the category, duration, interval count, cadence prescription and a
-power profile drawn from the session's own targets.
+Every card carries the category, duration, interval count, cadence prescription and a
+power profile drawn from the session's own targets. Import `.zwo` files, load `.FIT`
+courses, or build cycling and running sessions in the workout editor.
 
-### Workout details: know the work ahead
+### Details: know the work ahead
 
 ![Workout details for the Dijon VO2 max session: 57 minutes, 9 intervals, a target range of 80 to 303 W and the session's power profile](doc/images/screenshots/workout-details.webp)
 
-### Calendar: the next session is always visible
+### Calendar: see the season take shape
 
 ![Training calendar in month view with planned and completed sessions and a legend for plan, recording and missed sessions](doc/images/screenshots/calendar.webp)
 
-### Progress: the work you actually did
+### Progress: see the work land
 
 ![Progress page with the power curve table and the load and form card showing form, AC ratio and rest days](doc/images/screenshots/progress.webp)
 
-### Settings: profile, integrations and backups
+### Settings: profile, integrations, backups
 
 ![Settings page with the rider profile, Intervals.icu connection, Strava archive import, local backup and storage status](doc/images/screenshots/settings.webp)
 
-## Ride from your phone
+## Your pocket cockpit
 
-The same app switches to a touch layout below 700 px: a five-item bottom bar, compact
-cards and ride metrics that stay on screen. Open the HTTPS address in Chrome on Android
-and choose **Install app** (or **Add to Home screen**) to run it like a native app.
+Below 700 px the same app becomes a touch layout: a five-item bottom bar, compact
+cards and ride metrics that stay on screen. Open the HTTPS address in Chrome on
+Android and choose **Install app** (or **Add to Home screen**) to run it like a
+native app.
 
 <table>
   <tr>
@@ -126,31 +168,7 @@ A few words you will see on screen:
 | ZWO / FIT | A text workout file / a compact activity recording you can download or upload. |
 | RPE | Your own effort rating on a 0–10 scale, used as session feedback. |
 
-## The Coach, explained
-
-The Coach is a local rules engine, so you can always ask what it is thinking:
-
-- **Plan from your real week.** Availability in minutes per day, a long-ride day, typical
-  and maximum weekly hours, experience, and a dated goal.
-- **Phases to race day.** Baseline, base, build, event-specific and taper, with recovery
-  weeks built in. The Today page shows where you are and what comes next.
-- **Sessions chosen for the moment.** Recovery is preferred when readiness signals or
-  recent load call for it; quality work only when history supports it. **Train Now**
-  picks an ad-hoc session without changing the plan.
-- **Explanations you can check.** "Why this workout?" is shown on the ride screen and
-  stored with the activity, together with the plan's current phase and objectives.
-- **Honest adaptation.** Missed sessions are reviewed, not silently stacked onto later
-  days, and upcoming training can be made easier without being made up elsewhere.
-- **Stated limits.** It needs your FTP and, ideally, some history. With little evidence
-  it stays conservative and says so. Running plans provide pace guidance, executable
-  run workouts, local plan exports and treadmill-aware FIT recording; they do not
-  issue trainer ERG commands.
-
-## Your data stays in your browser
-
-Workouts, recordings, plans and settings live in this browser's storage on this device.
-The app itself sends nothing anywhere, except the optional Intervals.icu upload
-described below.
+## Your data, on your device
 
 - **Backups are yours to keep.** *Settings → Local backup* downloads one JSON file with
   your coaching history, plans, workouts, recent FIT recordings, settings and calendar.
@@ -163,10 +181,9 @@ described below.
   [Intervals.icu guide](doc/intervals-guide.md).
 - **Strava import is offline.** *Settings → Strava* reads the bulk-export ZIP you
   download from your own Strava account (Strava → Settings → Download your data)
-  entirely in this browser: no Strava account is connected, no API key is stored and
-  nothing is uploaded. Summaries come from the archive's `activities.csv`; GPS routes
-  and sensor samples come from the per-activity GPX files. Re-importing an archive
-  refreshes the same activities.
+  entirely in this browser. Summaries come from the archive's `activities.csv`; GPS
+  routes and sensor samples come from the per-activity GPX files. Re-importing an
+  archive refreshes the same activities.
 - **Missing data stays missing.** Sensor or provider readings that are not available
   show as `--`, never as zero, and incomplete totals are labelled as known values.
 
@@ -180,21 +197,20 @@ Too Many Watts speaks the protocols indoor bikes and sensors already use:
 - **ANT+ FE-C** over a compatible USB ANT+ adapter
 - Heart-rate, speed/cadence and Moxy muscle-oxygen sensors
 
-You choose every device from the browser's own pairing prompt; a website cannot connect
-to your sensors without permission. Trainer modes are ERG, resistance and slope
-simulation.
+You choose every device from the browser's own pairing prompt; a website cannot
+connect to your sensors without permission.
 
 **Supported browsers:** Chrome, Edge, Opera, Brave and Samsung Internet over HTTPS (or
-localhost during development). Firefox and Safari do not provide the Web Bluetooth path
-a trainer needs, and the web version is not supported on iOS. On Linux you may need to
-enable `chrome://flags/#enable-experimental-web-platform-features` (or the Edge/Opera
-equivalent).
+localhost during development). Firefox and Safari do not provide the Web Bluetooth
+path a trainer needs, and the web version is not supported on iOS. On Linux you may
+need to enable `chrome://flags/#enable-experimental-web-platform-features` (or the
+Edge/Opera equivalent).
 
 ## Run your own copy
 
-Host it once and riders only need the address. The app ships as static files, so there
-is no backend, database or login to operate. Node.js 22.18.0 or newer with npm is enough
-to develop locally.
+Host it once and riders only need the address. The app ships as static files: drop
+them on any web server and that server is the whole stack. Node.js 22.18.0 or newer
+with npm is enough to develop locally.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund   # install from the lockfile, no install scripts
@@ -263,8 +279,8 @@ cosign verify ghcr.io/tomvlf/too-many-watts:latest \
 The build derives a Content Security Policy from the exact HTML it ships, so scripts
 are limited to hashed inline blocks and this origin plus Intervals.icu. Rebuild the
 policy with the app; do not loosen it to silence a browser warning. Other static hosts
-must configure equivalent headers themselves, and offline loading is best-effort, so do
-not rely on it as a backup.
+must configure equivalent headers themselves, and offline loading is best-effort, so
+do not rely on it as a backup.
 
 ## Documentation
 

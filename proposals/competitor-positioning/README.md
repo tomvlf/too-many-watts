@@ -125,6 +125,18 @@ comparison role for visitors.
 Option B, implemented in `README.md` on this branch. Keep the repo's plain, verifiable
 voice; let the comparison table and the differentiator block carry the positioning.
 
+## Revision (2026-12-06, same branch)
+
+After review, the README text was rewritten a second time, borrowing the rhetorical
+energy of the field's own landing pages: Strava's three-verb hero ("Plan the season.
+Ride the intervals. Keep the data."), Zwift's "everything you need" scope line,
+TrainerDay's "training that fits you" framing for the Coach section, and
+TrainerRoad's confident comparison-table positioning. The factual content, the
+screenshot set and the table stayed as first implemented. The uniqueness claim in
+"Where Too Many Watts stands alone" was verified against the scraped dataset: of the
+146 tracked apps, the other free, source-available browser trainers (Auuki, BullWatt,
+Croissant Ride, Maximum Trainer) stop at ERG workouts in their own descriptions.
+
 ## Artifacts
 
 - `scrape-smarttrainerapps.mjs` and `smarttrainerapps.json`: the 146-app landscape.
