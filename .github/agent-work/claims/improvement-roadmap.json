@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "taskId": "improvement-roadmap",
+  "title": "TMW improvement roadmap from peer comparisons",
+  "routeIds": [
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "docs/improvement-roadmap",
+  "worktree": "../too-many-watts-worktrees/improvement-roadmap",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T23:07:14.041Z",
+  "ownedPaths": [
+    "proposals/improvement-roadmap"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
