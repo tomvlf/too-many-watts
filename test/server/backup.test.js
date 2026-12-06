@@ -9,7 +9,8 @@
 
 import { indexedDB } from 'fake-indexeddb';
 import { Blob as NodeBlob } from 'node:buffer';
-import { createBackup, prepareBackupRestore, commitBackupRestore, restoreBackup } from '../../src/storage/backup.js';
+import { createBackup, prepareBackupRestore, commitBackupRestore, restoreBackup,
+    MAX_BACKUP_FILE_BYTES } from '../../src/storage/backup.js';
 import { encodeActivityData, ACTIVITY_DATA_STORE } from '../../src/storage/activity-data-codec.js';
 import { MAIN_DB_VERSION } from '../../src/storage/migrations.js';
 import { openCoachingStorage } from '../../src/coaching/storage.js';
@@ -202,6 +203,13 @@ test('backups skip an unreadable detected-segment state instead of failing', asy
     localStorage.setItem('too-many-watts-segment-discovery-v1',
         JSON.stringify({suggestions: [], dismissed: 'corrupt'}));
     expect((await createBackup()).segmentDiscovery).toBeNull();
+});
+
+test('the restore file cap never refuses a backup the app can export', () => {
+    // Worst case: every allowed activity recording plus the packed activity-data budget,
+    // base64-expanded. If a bound or the cap changes so this fails, they have drifted apart.
+    const largestExportBytes = Math.ceil((250 * 1024 * 1024 + 100 * 1024 * 1024) * 4 / 3);
+    expect(MAX_BACKUP_FILE_BYTES).toBeGreaterThan(largestExportBytes);
 });
 
 test('invalid detected-segment state is rejected during restore', async () => {

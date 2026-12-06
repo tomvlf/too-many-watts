@@ -21,6 +21,14 @@ const MAX_RECORDS = 10000;
 const MAX_ACTIVITY_BYTES = 50 * 1024 * 1024;
 const MAX_TOTAL_ACTIVITY_BYTES = 250 * 1024 * 1024;
 
+/**
+ * The largest restore file the settings screen accepts. The largest backup this app can export is
+ * the activity recording and packed activity-data budgets base64-expanded, so this guard rejects
+ * absurd files without ever refusing a file the app created itself.
+ */
+export const MAX_BACKUP_FILE_BYTES =
+    Math.ceil((MAX_TOTAL_ACTIVITY_BYTES + TOTAL_BUDGET_BYTES) * 4 / 3) + 1024 * 1024;
+
 const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const validBackupSegment = segment => isPlainObject(segment) &&
     typeof segment.id === 'string' && Boolean(segment.id) &&
