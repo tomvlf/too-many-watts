@@ -9,7 +9,7 @@
   "base": "5bf9a0fe5e2d899016b32b0a550d95ed3b473026",
   "branch": "docs/cyclotron-code-comparison",
   "worktree": "../too-many-watts-worktrees/cyclotron-code-comparison",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T21:28:59.550Z",
   "ownedPaths": [
     "proposals/cyclotron-code-comparison"
@@ -25,5 +25,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T23:08:54.753994.000Z"
 }
