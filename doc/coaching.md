@@ -1033,3 +1033,36 @@ plausibility; they are **not** physiological validation of the thresholds.
   development; unregister it and clear its app-file cache before manual testing.
   Do not confuse that cache with training-data storage: clearing all site data
   can remove your rides and plans, so export a backup first.
+
+## Per-family progression levels calibrated from history
+
+`src/coaching/type-levels.js` (design ported from Cyclotron's
+`reco/levels.ts`, E11-3/E11-7/E11-14) calibrates one progression level 1-10
+per workout family by replaying the rider's session history each time it is
+computed, so there is nothing to store or migrate when the rules change:
+
+* Every family starts at a level keyed to its intensity (recovery and
+  endurance 5, durability 4, threshold/aerobic/sprint 3), lifted by up to
+  3 levels by fitness above CTL 30, so a fit rider new to the app is not
+  offered beginner work.
+* A completed session moves its family's level toward the difficulty
+  actually ridden: all the way for the first three sessions of a family
+  (the starting levels are guesses), then 60% of the remaining distance.
+* Session feedback adjusts the target: "easy" adds 1 level, "right" 0.2,
+  "hard" subtracts 0.2, and a session without feedback still drifts +0.1 —
+  completing work at a level means that level is sustainable. An "easy"
+  session at the level itself counts from the level, so riders who find
+  the picks easy still progress.
+* A failed session lowers the level (0.5 when the session was within
+  reach, 0.3 when it was clearly too hard), and a family left untrained
+  decays 0.02 levels per day after a 14-day grace period, capped at 2
+  levels and never below where a new rider starts.
+
+Status: the calibration module is implemented and tested, but it is not
+yet wired into the planner. Feeding history-calibrated levels into
+`progressWorkout` and the adaptation engine changes what training the
+Coach prescribes — a physiological-rule change that needs an explicit
+decision before it goes live. When that decision is made, the wiring
+belongs in `src/coaching/planner.js`/`adaptation.js` with the session
+records joined from activities and planned-session outcomes (including
+unplanned rides, which is the whole point).
