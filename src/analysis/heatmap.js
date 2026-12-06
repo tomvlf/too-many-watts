@@ -1,8 +1,10 @@
 /*
  * heatmap.js: aggregates the route-grid cells of all recorded GPS routes into a visit-count
  * heatmap, like Dreeve's heatmap (Geography/Grid + Leaflet). The cell keys come from
- * src/activity/route-signature.js (the RouteGrid port), so a heatmap is just a count per cell
- * rendered as SVG rectangles — no map tiles or new dependency. Pure functions.
+ * src/activity/route-signature.js (the RouteGrid port). On top of the per-cell counts this
+ * module also carries the fine-grained track lines (simplified GPS routes, Strava/Komoot-style
+ * thin heat-colored polylines) with their compact encoding, heat-bucket splitting and SVG
+ * projection. Pure functions.
  */
 
 // Must mirror the offsets in src/activity/route-signature.js.
@@ -125,6 +127,149 @@ export function blockBounds(key, factor = 1) {
     const south = (latIndex * factor * CELL_SIZE - LAT_OFFSET) / 100_000;
     const west = (lngIndex * factor * CELL_SIZE - LNG_OFFSET) / 100_000;
     return [[south, west], [south + size, west + size]];
+}
+
+/**
+ * Fine-grained track lines, like Strava's and Komoot's activity heatmaps: the cells above are
+ * ~111 m squares, which read as blocky blobs on a big course, especially zoomed out where
+ * blockFactor merges them into fat blocks. Each recorded GPS route is therefore also kept as a
+ * simplified polyline (E5-quantized, capped to MAX_ROUTE_LINE_POINTS) and drawn as a thin
+ * heat-colored line at every zoom level. Line width is in screen pixels, so lines never need
+ * the zoom-dependent merging the cells use.
+ */
+export const MAX_ROUTE_LINE_POINTS = 2000;
+
+/**
+ * Simplify a raw GPS route into a heatmap track line: drop invalid points, stride down to
+ * maxPoints (keeping the last point so the route always reaches its finish), quantize to E5
+ * and collapse consecutive duplicates. Returns [] for routes that do not span two distinct
+ * points; the output is exactly representable in the E5 line encoding.
+ */
+export function simplifyRouteLine(latlngs, maxPoints = MAX_ROUTE_LINE_POINTS) {
+    const points = [];
+    for(const [lat, lng] of Array.isArray(latlngs) ? latlngs : []) {
+        if(!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+        points.push([lat, lng]);
+    }
+    if(points.length < 2) return [];
+    const stride = Math.max(1, Math.ceil(points.length / Math.max(1, maxPoints)));
+    const kept = points.filter((_, index) => index % stride === 0);
+    if(kept[kept.length - 1] !== points[points.length - 1]) kept.push(points[points.length - 1]);
+    const line = [];
+    for(const [lat, lng] of kept) {
+        const latE5 = Math.round(lat * 100_000), lngE5 = Math.round(lng * 100_000);
+        const last = line[line.length - 1];
+        if(!last || last[0] !== latE5 || last[1] !== lngE5) line.push([latE5, lngE5]);
+    }
+    return line.length >= 2 ? line.map(([latE5, lngE5]) => [latE5 / 100_000, lngE5 / 100_000]) : [];
+}
+
+/**
+ * Encode a track line as flat delta-encoded E5 integers [lat0, lng0, dLat1, dLng1, ...]: the
+ * deltas are small numbers, so the JSON cache document stays compact. Returns null when a
+ * point is invalid; the first point is absolute, every later one is relative to its predecessor.
+ */
+export function encodeRouteLine(points) {
+    const flat = [];
+    let prevLat = null, prevLng = null;
+    for(const [lat, lng] of Array.isArray(points) ? points : []) {
+        if(!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+        const latE5 = Math.round(lat * 100_000), lngE5 = Math.round(lng * 100_000);
+        flat.push(prevLat == null ? latE5 : latE5 - prevLat, prevLng == null ? lngE5 : lngE5 - prevLng);
+        prevLat = latE5;
+        prevLng = lngE5;
+    }
+    return flat.length >= 4 && flat.every(Number.isInteger) ? flat : null;
+}
+
+/** Decode the flat delta form back into [[lat, lng], ...] degrees; null when malformed. */
+export function decodeRouteLine(flat) {
+    if(!Array.isArray(flat) || flat.length < 4 || flat.length % 2 || !flat.every(Number.isInteger)) return null;
+    const points = [];
+    let lat = 0, lng = 0;
+    for(let i = 0; i < flat.length; i += 2) {
+        lat += flat[i];
+        lng += flat[i + 1];
+        if(Math.abs(lat) > 9_100_000 || Math.abs(lng) > 18_100_000) return null; // outside the grid
+        points.push([lat / 100_000, lng / 100_000]);
+    }
+    return points;
+}
+
+/** Grid cell key of a [lat, lng] point, using the same key space as the signature cells. */
+function cellKeyOf(lat, lng) {
+    return Math.floor((Math.round(lat * 100_000) + LAT_OFFSET) / CELL_SIZE) * LNG_CELL_COUNT +
+        Math.floor((Math.round(lng * 100_000) + LNG_OFFSET) / CELL_SIZE);
+}
+
+/** Heat ramp steps: how many distinct colors a track line is split into. */
+export const HEAT_STEPS = 16;
+
+/**
+ * Split one track line into runs of equal heat bucket (0..steps), like Strava/Komoot track
+ * coloring: every stretch of road is drawn in the color of how often it was ridden. The count
+ * is looked up in the cell containing the segment midpoint, so shared roads keep their full
+ * visit count on every route's line. Runs share their boundary vertices, so the line has no
+ * gaps; each run carries its normalized intensity t = bucket/steps for color and opacity.
+ */
+export function lineHeatSegments(points, counts, max, steps = HEAT_STEPS) {
+    const segments = [];
+    if(!Array.isArray(points) || points.length < 2) return segments;
+    const bucketOf = (lat, lng) => {
+        const count = counts?.get?.(cellKeyOf(lat, lng)) ?? 0;
+        return Math.max(0, Math.min(steps, Math.round(heatScale(count, max) * steps)));
+    };
+    let run = null;
+    for(let i = 1; i < points.length; i++) {
+        const [aLat, aLng] = points[i - 1], [bLat, bLng] = points[i];
+        if(![aLat, aLng, bLat, bLng].every(Number.isFinite)) continue;
+        const bucket = bucketOf((aLat + bLat) / 2, (aLng + bLng) / 2);
+        if(run && run.bucket === bucket) run.points.push(points[i]);
+        else {
+            if(run) segments.push(run);
+            run = {bucket, t: bucket / steps, points: [points[i - 1], points[i]]};
+        }
+    }
+    if(run) segments.push(run);
+    return segments;
+}
+
+/**
+ * Project heat-bucketed track lines into an SVG viewBox, the line counterpart of heatmapView:
+ * an equirectangular projection scaled to fit, x scaled by cos(meanLat). Returns
+ * {segments: [{points: 'x,y x,y ...', t}], max, width, height}.
+ */
+export function heatmapLinesView(lines, counts, max, width = 320, height = 220) {
+    const all = (Array.isArray(lines) ? lines : []).flat();
+    if(!all.length) return {segments: [], max: 0, width, height};
+    let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+    for(const [lat, lng] of all) {
+        if(!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        if(lat < minLat) minLat = lat;
+        if(lat > maxLat) maxLat = lat;
+        if(lng < minLng) minLng = lng;
+        if(lng > maxLng) maxLng = lng;
+    }
+    if(!Number.isFinite(minLat)) return {segments: [], max: 0, width, height};
+    const latSpan = Math.max(maxLat - minLat, 1e-6);
+    const lngSpan = Math.max(maxLng - minLng, 1e-6);
+    const xScale = Math.cos((minLat + maxLat) / 2 * Math.PI / 180);
+    const pad = 6;
+    const scale = Math.min((width - 2 * pad) / (lngSpan * xScale), (height - 2 * pad) / latSpan);
+    const project = ([lat, lng]) => [
+        pad + (lng - minLng) * xScale * scale + (width - 2 * pad - lngSpan * xScale * scale) / 2,
+        pad + (maxLat - lat) * scale + (height - 2 * pad - latSpan * scale) / 2,
+    ];
+    const segments = [];
+    for(const line of Array.isArray(lines) ? lines : []) {
+        for(const segment of lineHeatSegments(line, counts, max)) {
+            segments.push({
+                t: segment.t,
+                points: segment.points.map(p => project(p).map(v => v.toFixed(1)).join(',')).join(' '),
+            });
+        }
+    }
+    return {segments, max, width, height};
 }
 
 /** [lat, lng] center of one cell key, in degrees. */

@@ -9,7 +9,7 @@
   "base": "117197485a1ec5723be7c609150a1ef33f2468da",
   "branch": "feat/heatmap-subtle-ramp",
   "worktree": "../too-many-watts-worktrees/heatmap-subtle-ramp",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-05T11:56:36.360Z",
   "ownedPaths": [
     "src/analysis/heatmap.js",
@@ -42,5 +42,7 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T13:33:09.474Z",
+  "note": "Stale claim closed 2026-12-06: branch feat/heatmap-subtle-ramp and its worktree no longer existed, and the acceptance criteria (0.4 opacity floor, 4px minimum zoomed-out blocks, 32-cell blocks at zoom 8) are already present in master (see src/analysis/heatmap.js MIN_BLOCK_PX and test/views/heatmap.test.js). Closed with user approval so the heatmap files can be claimed again."
 }

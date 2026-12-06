@@ -1,17 +1,21 @@
 /*
  * heatmap.js: the dedicated Route heatmap page (#/heatmap), ported from Dreeve's /heatmap
- * geography view. All recorded GPS routes are aggregated into route-grid cells
- * (src/analysis/heatmap.js); with the opt-in interactive-map setting enabled the cells render
- * as Leaflet rectangles on a pannable map, otherwise as the inline SVG sketch (which also
- * serves as the offline fallback when the Leaflet chunk cannot load). On the map, zoomed-out
- * views merge the cells into power-of-two blocks so the heat stays visible at every zoom
- * (blockFactor/aggregateBlocks in src/analysis/heatmap.js). Pure aggregation stays in
- * src/analysis/heatmap.js; this module owns DOM and the Leaflet mount.
+ * geography view. All recorded GPS routes are aggregated into route-grid cells and simplified
+ * track lines (src/analysis/heatmap.js); with the opt-in interactive-map setting enabled the
+ * routes render as thin heat-colored Leaflet polylines on a pannable map — like Strava's and
+ * Komoot's heatmaps, fine grained at every zoom — otherwise as the inline SVG sketch (which
+ * also serves as the offline fallback when the Leaflet chunk cannot load). Records whose
+ * signature has no cached track line keep the cell rectangles, merged into power-of-two blocks
+ * when zoomed out so their heat also stays visible (blockFactor/aggregateBlocks in
+ * src/analysis/heatmap.js). Pure aggregation stays in src/analysis/heatmap.js; this module
+ * owns DOM and the Leaflet mount.
  */
 import { html, setHTML } from '../html.js';
 import { card, stat } from '../platform/markup.js';
 import { number } from '../platform/format.js';
-import { aggregateCells, aggregateBlocks, blockBounds, blockFactor, cellBounds, heatmapView, summarizeCells, heatColor, heatOpacity, heatRampColor, HEAT_MIN_OPACITY } from '../analysis/heatmap.js';
+import { aggregateCells, aggregateBlocks, blockBounds, blockFactor, cellBounds, heatmapView,
+    heatmapLinesView, lineHeatSegments, summarizeCells, heatColor, heatOpacity, heatRampColor,
+    HEAT_MIN_OPACITY } from '../analysis/heatmap.js';
 import { heatmapSvg } from './analysis.js';
 import { routeHeatmapRecords } from '../storage/heatmap-cache.js';
 import { loadLeaflet, mapInitOptions, isValidTileLayerUrl, addMapChrome } from './interactive-map.js';
@@ -20,14 +24,29 @@ export { heatColor, heatOpacity } from '../analysis/heatmap.js';
 
 const MAX_HEATMAP_CELLS = 5000; // cap rendered rectangles, top cells by visits first
 
+// Canvas-rendered polylines redraw on every pan, so the total number of rendered line vertices
+// is bounded; the longest routes are kept first so a big course never loses its track.
+const MAX_HEATMAP_LINE_POINTS = 60_000;
+
+/** True for a decoded track line: at least two finite [lat, lng] vertices. */
+function isTrackLine(line) {
+    return Array.isArray(line) && line.length >= 2 &&
+        line.every(point => Array.isArray(point) && point.length >= 2 &&
+            Number.isFinite(point[0]) && Number.isFinite(point[1]));
+}
+
 /**
- * Aggregate stored route signatures into per-cell visit counts. records are decoded
- * activity-data rows; activities (Coach history) only supply the sport filter, so a record
- * without history still counts when no sport filter is active.
+ * Aggregate stored route signatures into per-cell visit counts, and collect the cached track
+ * lines for the fine-grained rendering. records are decoded activity-data rows; activities
+ * (Coach history) only supply the sport filter, so a record without history still counts when
+ * no sport filter is active. Records without a cached line (older cache entries) keep their
+ * cells in linelessCounts, so they still render as rectangles instead of disappearing.
  */
 export function heatmapModel(records, activities = [], sport = 'all') {
     const sportById = new Map((activities || []).map(a => [String(a.id), a.sport]));
     const signatures = [];
+    const lineless = [];
+    const lines = [];
     let routes = 0;
     for(const record of records || []) {
         const signature = record?.signature;
@@ -35,11 +54,14 @@ export function heatmapModel(records, activities = [], sport = 'all') {
         if(sport !== 'all' && sportById.get(String(record.id)) !== sport) continue;
         signatures.push(signature);
         routes += 1;
+        if(isTrackLine(record?.line)) lines.push(record.line);
+        else lineless.push(signature);
     }
     const counts = aggregateCells(signatures);
     const sports = [...new Set((activities || []).map(a => a?.sport).filter(Boolean))]
         .sort((a, b) => String(a).localeCompare(String(b)));
-    return {routes, counts, stats: summarizeCells(counts), sports, sport};
+    return {routes, counts, stats: summarizeCells(counts), sports, sport, lines,
+        linelessCounts: aggregateCells(lineless)};
 }
 
 /** Sport filter select; "all" keeps every recorded route. */
@@ -78,37 +100,93 @@ export function heatmapEntries(counts, maxCells = MAX_HEATMAP_CELLS) {
     return entries.slice(0, maxCells);
 }
 
-/** Render the SVG fallback (no Leaflet, no tiles) into a container. */
-export function renderHeatmapFallback(container, counts) {
-    setHTML(container, html`${heatmapSvg(heatmapView(counts))}`);
+/**
+ * Keep valid track lines, longest routes first, until the point budget is spent. Big courses
+ * keep their full track; beyond the budget the shortest routes drop out first.
+ */
+export function heatmapLines(lines, budget = MAX_HEATMAP_LINE_POINTS) {
+    const valid = (Array.isArray(lines) ? lines : []).filter(isTrackLine);
+    valid.sort((a, b) => b.length - a.length);
+    const kept = [];
+    let points = 0;
+    for(const line of valid) {
+        if(points + line.length > budget && kept.length) break;
+        kept.push(line);
+        points += line.length;
+        if(points >= budget) break;
+    }
+    return kept;
+}
+
+/** Thin heat-colored polylines for the SVG fallback, drawn like the map's track lines. */
+export function heatmapLinesSvg(view) {
+    const segments = view?.segments || [];
+    if(!segments.length) return '';
+    return html`<div class="analysis-chart" role="img"
+        aria-label="Heatmap of recorded routes: ${segments.length} track sections, most-ridden cell ${Math.max(view.max, 0)} times">
+        <svg viewBox="0 0 ${view.width} ${view.height}" aria-hidden="true">${segments.map(segment =>
+            html`<polyline points="${segment.points}" fill="none" stroke="${heatRampColor(segment.t)}"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                opacity="${(HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * segment.t).toFixed(2)}"
+                vector-effect="non-scaling-stroke"></polyline>`)}</svg></div>`;
+}
+
+/** Render the SVG fallback (no Leaflet, no tiles): track lines when available, else cell rects. */
+export function renderHeatmapFallback(container, model) {
+    const lines = heatmapLines(model?.lines);
+    if(lines.length) {
+        setHTML(container, html`${heatmapLinesSvg(heatmapLinesView(lines, model?.counts, model?.stats?.max))}`);
+    } else {
+        setHTML(container, html`${heatmapSvg(heatmapView(model?.counts))}`);
+    }
 }
 
 /**
- * Mount the interactive Leaflet heatmap: the visited route cells as filled rectangles, colored
- * and faded on the shared log-scaled heat ramp, plus the validated tile layer. Zoomed out, the
- * ~111 m cells would shrink to a couple of pixels and disappear, so the cells are merged into
- * power-of-two blocks that keep a minimum on-screen size (blockFactor) and redrawn on zoom.
- * Throws when Leaflet or the cells are unavailable so the caller can fall back to the SVG sketch.
+ * Mount the interactive Leaflet heatmap. The recorded routes render as thin heat-colored
+ * polylines (like Strava's and Komoot's heatmaps): each route's line is split into runs of
+ * equal heat bucket, colored on the shared log-scaled ramp by the visit count of the cell under
+ * the segment. Line width is in screen pixels, so the lines stay fine grained at every zoom
+ * without the cells' block merging. Records without a cached track line fall back to the
+ * per-cell rectangles, merged into power-of-two blocks when zoomed out (blockFactor), redrawn
+ * on zoom. Throws when Leaflet or the route data is unavailable so the caller can fall back to
+ * the SVG sketch.
  */
-export async function mountHeatmapMap(container, counts, tileLayerUrl) {
+export async function mountHeatmapMap(container, model, tileLayerUrl) {
     const L = await loadLeaflet();
-    const entries = heatmapEntries(counts);
-    if(!entries.length) throw new Error('No heatmap cells to show.');
+    const lines = heatmapLines(model?.lines);
+    const entries = heatmapEntries(model?.linelessCounts);
+    if(!lines.length && !entries.length) throw new Error('No heatmap cells to show.');
     container.setAttribute('role', 'region');
     container.setAttribute('aria-label',
         'Interactive heatmap of your recorded routes; use arrow keys to pan, plus and minus buttons to zoom');
     const map = L.map(container, mapInitOptions());
     const rectangles = [];
+    const polylines = [];
     let drawnFactor = 0;
+    const max = model?.stats?.max || 0;
+    // Track lines: one polyline per heat run, thin and non-interactive, like the heat ramps in
+    // Strava's and Komoot's heatmaps. They are zoom independent, so they draw exactly once.
+    for(const line of lines) {
+        for(const segment of lineHeatSegments(line, model?.counts, max)) {
+            polylines.push(L.polyline(segment.points, {
+                color: heatRampColor(segment.t),
+                opacity: HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * segment.t,
+                weight: 3,
+                lineCap: 'round',
+                lineJoin: 'round',
+                interactive: false,
+            }).addTo(map));
+        }
+    }
     const drawCells = () => {
+        // Only the records without a cached track line still draw cells; theirs merge into
+        // aligned power-of-two blocks so a zoomed-out cell never fades to nothing.
+        if(!entries.length) return;
         const factor = blockFactor(map.getZoom());
         if(factor === drawnFactor) return; // only zoom steps that change the block size redraw
         drawnFactor = factor;
         while(rectangles.length) rectangles.pop().remove();
-        // Blocks sum their cells' visits; the cap and the color ramp then apply to the blocks,
-        // so the most-ridden block keeps the top of the ramp at every zoom level.
-        const blocks = heatmapEntries(aggregateBlocks(counts, factor));
-        const max = blocks[0]?.[1];
+        const blocks = heatmapEntries(aggregateBlocks(model.linelessCounts, factor));
         for(const [block, count] of blocks) {
             rectangles.push(L.rectangle(blockBounds(block, factor), {
                 weight: 0,
@@ -128,7 +206,10 @@ export async function mountHeatmapMap(container, counts, tileLayerUrl) {
         }).addTo(map);
     }
     // fitBounds sets the initial zoom (getZoom is undefined before it), so draw afterwards.
-    map.fitBounds(L.latLngBounds(entries.map(([cell]) => cellBounds(cell)).flat()), {padding: [20, 20]});
+    const bounds = lines.length
+        ? lines.flat()
+        : entries.map(([cell]) => cellBounds(cell)).flat();
+    map.fitBounds(L.latLngBounds(bounds), {padding: [20, 20]});
     map.on('zoomend', drawCells);
     drawCells();
     addMapChrome(container, map, tileUrl);
@@ -174,10 +255,10 @@ export async function fillHeatmap(container, data, maps, sport = 'all') {
         const mapHost = container.querySelector('[data-heatmap-map]');
         if(!mapHost || !model.stats.cells) return;
         if(maps?.interactive) {
-            mountHeatmapMap(mapHost, model.counts, maps.tileLayerUrl)
-                .catch(() => { if(container.isConnected) renderHeatmapFallback(mapHost, model.counts); });
+            mountHeatmapMap(mapHost, model, maps.tileLayerUrl)
+                .catch(() => { if(container.isConnected) renderHeatmapFallback(mapHost, model); });
         } else {
-            renderHeatmapFallback(mapHost, model.counts);
+            renderHeatmapFallback(mapHost, model);
         }
     } catch(error) {
         if(token !== fillToken || !container.isConnected) return;

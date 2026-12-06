@@ -17,6 +17,7 @@ import { ACTIVITY_DATA_STORE, encodeActivityData, putActivityData, evictActivity
          getAllActivityData } from '../../src/storage/activity-data.js';
 import { HEATMAP_CACHE_KEY, routeHeatmapRecords, heatmapCacheAdd, heatmapCacheRemove,
          heatmapCacheReset, flushHeatmapCache } from '../../src/storage/heatmap-cache.js';
+import { encodeRouteLine } from '../../src/analysis/heatmap.js';
 
 window.indexedDB = indexedDB;
 if(!globalThis.structuredClone) {
@@ -25,9 +26,12 @@ if(!globalThis.structuredClone) {
 
 const signatureA = {checksum: 'a', cellCount: 2, cells: [11, 12], waypoints: [0, 1]};
 const signatureB = {checksum: 'b', cellCount: 2, cells: [12, 13], waypoints: [0, 1]};
+const signatureR = {checksum: 'r', cellCount: 2, cells: [14, 15], waypoints: [0, 1]};
 
 const recordA = () => encodeActivityData({id: 'act-a', streams: {time: [0, 1]}, signature: signatureA});
 const recordB = () => encodeActivityData({id: 'act-b', streams: {time: [0, 1]}, signature: signatureB});
+const recordR = () => encodeActivityData({id: 'act-r', streams: {time: [0, 1]}, signature: signatureR,
+    route: {latlngs: [[52.37, 4.89], [52.38, 4.90]]}});
 const noSignature = () => encodeActivityData({id: 'act-c', streams: {time: [0, 1]}});
 
 // Seed the store directly, bypassing the cache, to exercise the rebuild path.
@@ -55,34 +59,47 @@ afterEach(() => {
 });
 
 test('rebuilds from the activity-data store when no persisted cache exists', async () => {
-    await seedStore(recordA(), recordB(), noSignature());
+    await seedStore(recordA(), recordB(), recordR(), noSignature());
     const records = await routeHeatmapRecords();
-    expect(records).toHaveLength(2); // the record without a signature is skipped
+    expect(records).toHaveLength(3); // the record without a signature is skipped
     expect(records.find(r => r.id === 'act-a').signature.cells).toEqual([11, 12]);
-    // The rebuild is persisted for the next visit.
-    expect(persistedIds().sort()).toEqual(['act-a', 'act-b']);
+    expect(records.find(r => r.id === 'act-a').line).toBeNull(); // no route: no track line
+    // The record with a GPS route carries its simplified, decoded track line.
+    expect(records.find(r => r.id === 'act-r').line).toEqual([[52.37, 4.89], [52.38, 4.9]]);
+    // The rebuild is persisted for the next visit, line included.
+    const persisted = JSON.parse(accountStorage.getItem(HEATMAP_CACHE_KEY)).records['act-r'];
+    expect(persisted.cells).toEqual([14, 15]);
+    expect(persisted.line).toEqual(encodeRouteLine([[52.37, 4.89], [52.38, 4.9]]));
+    expect(persistedIds().sort()).toEqual(['act-a', 'act-b', 'act-r']);
 });
 
-test('putActivityData updates the cache incrementally so page visits never re-read the store', async () => {
+test('putActivityData updates cells and track line incrementally so page visits never re-read the store', async () => {
     await putActivityData(recordA());
-    await putActivityData(recordB());
+    await putActivityData(recordR());
     flushHeatmapCache();
-    expect(persistedIds().sort()).toEqual(['act-a', 'act-b']);
+    expect(persistedIds().sort()).toEqual(['act-a', 'act-r']);
+    const records = await routeHeatmapRecords();
+    expect(records.find(r => r.id === 'act-r').line).toEqual([[52.37, 4.89], [52.38, 4.9]]);
     // Simulate a reload: memory is gone, the persisted document remains, the store is emptied.
     heatmapCacheReset();
     accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify({
-        version: 1, records: {['act-a']: [11, 12], ['act-b']: [12, 13]},
+        version: 2,
+        records: {
+            'act-a': {cells: [11, 12], line: []},
+            'act-r': {cells: [14, 15], line: encodeRouteLine([[52.37, 4.89], [52.38, 4.9]])},
+        },
     }));
     await evictActivityData(0);
-    const records = await routeHeatmapRecords();
-    expect(records.map(r => r.id).sort()).toEqual(['act-a', 'act-b']);
-    expect(records.find(r => r.id === 'act-b').signature.cells).toEqual([12, 13]);
+    const reloaded = await routeHeatmapRecords();
+    expect(reloaded.map(r => r.id).sort()).toEqual(['act-a', 'act-r']);
+    expect(reloaded.find(r => r.id === 'act-a').signature.cells).toEqual([11, 12]);
+    expect(reloaded.find(r => r.id === 'act-r').line).toEqual([[52.37, 4.89], [52.38, 4.9]]);
 });
 
-test('a re-sync without a route removes the stale cells', async () => {
-    await putActivityData(recordA());
+test('a re-sync without a route removes the stale cells and track line', async () => {
+    await putActivityData(recordR());
     // Same activity re-synced without GPS data: no signature, so no heatmap cells may remain.
-    await putActivityData(encodeActivityData({id: 'act-a', streams: {time: [0]}}));
+    await putActivityData(encodeActivityData({id: 'act-r', streams: {time: [0]}}));
     flushHeatmapCache();
     expect(await routeHeatmapRecords()).toEqual([]);
     expect(persistedIds()).toEqual([]);
@@ -134,9 +151,25 @@ test('a corrupt or outdated cache document is rebuilt from the store', async () 
     accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify({version: 99, records: {stale: [1]}}));
     records = await routeHeatmapRecords();
     expect(records.map(r => r.id)).toEqual(['act-a']);
-    // malformed cell values also force a rebuild
+    // malformed cell and line values also force a rebuild
     heatmapCacheReset();
     accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify({version: 1, records: {bad: [1.5]}}));
+    records = await routeHeatmapRecords();
+    expect(records.map(r => r.id)).toEqual(['act-a']);
+    heatmapCacheReset();
+    accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify(
+        {version: 2, records: {bad: {cells: [1.5], line: []}}}));
+    records = await routeHeatmapRecords();
+    expect(records.map(r => r.id)).toEqual(['act-a']);
+    heatmapCacheReset();
+    accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify(
+        {version: 2, records: {bad: {cells: [1], line: [1.5]}}}));
+    records = await routeHeatmapRecords();
+    expect(records.map(r => r.id)).toEqual(['act-a']);
+    // a v1 document (cells only, no lines) is outdated and rebuilt as well
+    heatmapCacheReset();
+    accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify(
+        {version: 1, records: {'act-a': [11, 12]}}));
     records = await routeHeatmapRecords();
     expect(records.map(r => r.id)).toEqual(['act-a']);
 });
