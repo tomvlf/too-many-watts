@@ -34,8 +34,9 @@ jest.mock('../../src/models/intervals.js', () => ({__esModule: true, default: {
     syncProfile: jest.fn().mockResolvedValue({ftp: 280, weight: 73}),
 }}));
 jest.mock('../../src/models/strava.js', () => ({__esModule: true, default: {
-    importArchive: jest.fn().mockResolvedValue({activitiesFound: 2, imported: 1, updated: 1,
-        routesStored: 1, streamsStored: 1, skipped: [], truncated: 0}),
+    importArchive: jest.fn().mockResolvedValue({activitiesFound: 3, imported: 1, updated: 1,
+        routesStored: 1, streamsStored: 1, skipped: ['22 nov 2026, 07:00:09 Ochtendrit (unreadable activity date)'],
+        skippedTotal: 2, truncated: 0}),
     MAX_ARCHIVE_BYTES: 2 * 1024 * 1024 * 1024,
 }}));
 jest.mock('../../src/coaching/service.js', () => ({
@@ -144,6 +145,10 @@ test('settings offers the Strava archive import and guards it with size, ride an
     const current = root.querySelector('#settings-strava');
     expect(current.textContent).toContain('Imported');
     expect(current.textContent).toContain('Refreshed');
+    // The skipped count is the true total, not the capped list length.
+    expect(root.querySelector('#settings-strava .settings-skipped summary').textContent)
+        .toContain('2 activities skipped');
+    expect(root.querySelector('#settings-strava .settings-skipped ul').children).toHaveLength(1);
     // The input clears so choosing the same archive again still fires a change event.
     expect(root.querySelector('#strava-archive').value).toBe('');
 });

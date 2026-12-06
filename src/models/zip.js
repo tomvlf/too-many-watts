@@ -100,6 +100,23 @@ function readZip64Extra(extra, uncompressedSize, compressedSize, localOffset) {
 }
 
 /**
+ * Decompress gzip data (the member format Strava wraps individual .fit.gz/.tcx.gz files in)
+ * with the platform stream API. As with inflate, tests inject their own decompression so jsdom
+ * never needs this path.
+ */
+export async function gunzip(bytes, {decompress = defaultGunzip} = {}) {
+    return decompress(bytes);
+}
+
+async function defaultGunzip(bytes) {
+    if(typeof DecompressionStream !== 'function') {
+        throw new Error('This browser cannot decompress the archive. Update your browser and retry.');
+    }
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/**
  * Open an archive without extracting it. Returns {size, names, entry(name), read(name),
  * readText(name)}: names lists file entries (directories excluded), entry exposes each entry's
  * byte size so callers can refuse oversized files before reading them, and read decompresses

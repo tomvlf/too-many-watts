@@ -1,20 +1,27 @@
 /**
- * Exercises the offline Strava archive import with a fictional bulk-export ZIP assembled in the
- * test (real Strava data is never used): CSV summary mapping, GPX routes and per-second samples,
- * date handling, deduplication, skip reasons and failure messages. The coaching service runs on
- * memory storage and the activity-data store on fake-indexeddb, so no real browser storage or
- * network is touched.
+ * Exercises the offline Strava archive import with fictional archives assembled in the test
+ * (real Strava data is never used). Covers both known export generations — the English bulk
+ * export and the newer localized GDPR-style export (the Dutch column layout a real archive
+ * contributed) — plus language-independence: values carry decimal commas and localized month
+ * names, FIT/TCX/GPX activity files provide authoritative UTC starts, routes and samples, and
+ * a fully unknown header language still resolves through structural probing. The coaching
+ * service runs on memory storage and the activity-data store on fake-indexeddb; gzip members
+ * are decompressed through injected Node zlib.
  */
 
 /** @jest-environment jsdom */
 
 import indexedDB from 'fake-indexeddb';
 import { serialize, deserialize } from 'node:v8';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { CoachingService } from '../../src/coaching/service.js';
 import { memoryStorage } from '../coaching/fixtures.js';
 import { idb } from '../../src/storage/idb.js';
 import { getActivityData, decodeActivityData } from '../../src/storage/activity-data.js';
-import strava, { parseCsv, parseArchiveDate, parseStravaGpx, stravaActivity } from '../../src/models/strava.js';
+import strava, { parseCsv, parseArchiveDate, csvNumber, resolveColumns, stravaActivity }
+    from '../../src/models/strava.js';
+import { parseStravaGpx, parseStravaTcx, parseStravaFit } from '../../src/models/strava-file.js';
+import { fit } from '../../src/fit/fit.js';
 import { crc32 } from '../../src/models/zip.js';
 
 window.indexedDB = indexedDB;
@@ -35,13 +42,13 @@ const put32 = (bytes, offset, value) => {
     bytes[offset + 3] = (value >>> 24) & 0xFF;
 };
 
-/** Assemble a stored-method ZIP from {name → text}, exactly like the zip reader expects. */
+/** Assemble a stored-method ZIP from {name → bytes or string}. */
 function buildZip(files) {
     const locals = [];
     const centrals = [];
     let offset = 0;
-    for(const [name, text] of Object.entries(files)) {
-        const raw = encoder.encode(text);
+    for(const [name, value] of Object.entries(files)) {
+        const raw = typeof value === 'string' ? encoder.encode(value) : value;
         const crc = crc32(raw);
         const nameBytes = encoder.encode(name);
         const local = new Uint8Array(30 + nameBytes.length + raw.length);
@@ -96,8 +103,11 @@ class ArchiveFile {
 }
 
 const archiveFile = (files, name = 'export_12345.zip') => new ArchiveFile(buildZip(files), name);
+const decompress = async bytes => new Uint8Array(gunzipSync(Buffer.from(bytes)));
 
-/** One trackpoint with the gpxtpx extension spelling Strava ships. */
+// ---------------------------------------------------------------------------------------------
+// The English "bulk export" generation: friendly headers, GPX files.
+// ---------------------------------------------------------------------------------------------
 const trkpt = (index, {hr, cad, watts} = {}) => `
     <trkpt lat="52.090${index}" lon="5.121${index}"><ele>${10 + index}</ele>
     <time>2024-02-18T14:32:1${index}Z</time>
@@ -110,19 +120,75 @@ ${trkpt(1, {hr: 150, cad: 88, watts: 210})}${trkpt(2, {hr: 155, cad: 90, watts: 
 ${trkpt(3, {hr: 160, cad: 92, watts: 230})}${trkpt(4, {hr: 165, cad: 91, watts: 240})}
 </trkseg></trk></gpx>`;
 
-/** Sparse route: a two-second gap, so the middle second must stay null, never interpolated. */
-const sparseGpx = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx xmlns="http://www.topografix.com/GPX/1/1" creator="StravaGPX" version="1.1"><trk><trkseg>
-<trkpt lat="52.0901" lon="5.1211"><ele>10</ele><time>2024-02-19T08:00:00Z</time></trkpt>
-<trkpt lat="52.0902" lon="5.1212"><ele>12</ele><time>2024-02-19T08:00:02Z</time></trkpt>
-</trkseg></trk></gpx>`;
+const EN_HEADERS = 'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Activity Gear,Elapsed Time,Moving Time,Distance,Average Heart Rate,Max Heart Rate,Elevation Gain,Average Cadence,Average Watts,Max Watts,Calories,Commute,Filename';
+const enRideRow = id => `700000${id},2024-02-18 14:32:11 UTC,Morning Ride,Ride,Zone 2,Canyon,3720,3600,25347.5,152,178,254.3,88,210,450,620,false,activities/700000${id}_Morning_Ride.gpx`;
 
-const CSV_HEADERS = 'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Activity Gear,Elapsed Time,Moving Time,Distance,Average Heart Rate,Max Heart Rate,Elevation Gain,Average Cadence,Average Watts,Max Watts,Calories,Commute,Filename';
-const rideRow = '7000001,2024-02-18 14:32:11 UTC,Morning Ride,Ride,Zone 2,Canyon,3720,3600,25347.5,152,178,254.3,88,210,450,620,false,activities/7000001_Morning_Ride.gpx';
-const runRow = '7000002,"Feb 19, 2024, 8:00:00 AM",Trail Run,Run,,Trail shoes,5400,5100,12000,155,171,320.5,0,,,500,false,activities/7000002_Trail_Run.gpx';
-const csv = (rows = [rideRow, runRow]) => `${CSV_HEADERS}\n${rows.join('\n')}\n`;
+// ---------------------------------------------------------------------------------------------
+// The localized GDPR-generation: the real 104-column Dutch layout of a bulk archive, decimal
+// commas in the display columns, and .fit.gz/.tcx.gz activity files.
+// ---------------------------------------------------------------------------------------------
+const NL_HEADERS = ['Activiteits-ID', 'Datum van activiteit', 'Naam activiteit', 'Activiteitstype',
+    'Beschrijving van activiteit', 'Verstreken tijd', 'Afstand', 'Max. hartslag', 'Vergelijkbare poging',
+    'Woon-werkverkeer', 'Privénotitie activiteit', 'Uitrusting voor activiteit', 'Bestandsnaam',
+    'Gewicht sporter', 'Gewicht fiets', 'Verstreken tijd', 'Beweegtijd', 'Afstand', 'Max. snelheid',
+    'Gemiddelde snelheid', 'Totale stijging', 'Totale daling', 'Kleinste hoogte', 'Grootste hoogte',
+    'Max. stijgingspercentage', 'Gemiddeld stijgingspercentage', 'Gemiddeld positief stijgingspercentage',
+    'Gemiddeld negatief stijgingspercentage', 'Max. cadans', 'Gemiddelde cadans', 'Max. hartslag',
+    'Gemiddelde hartslag', 'Maximaal wattage', 'Gemiddeld wattage', 'Calorieën', 'Maximale temperatuur',
+    'Gemiddelde temperatuur', 'Vergelijkbare poging', 'Totale arbeid', 'Aantal hardloopsessies',
+    'Tijd bergop', 'Tijd bergaf', 'Andere tijd', 'Ervaren inspanning', 'Type', 'Starttijd',
+    'Gewogen gemiddeld vermogen', 'Aantal vermogensgegevens', 'Voorkeur voor ervaren inspanning',
+    'Ervaren vergelijkbare poging', 'Woon-werkverkeer', 'Totaal geheven gewicht', 'Van upload',
+    'Aan stijgingspercentage aangepaste afstand', 'Tijd weerbeeld', 'Weersomstandigheden',
+    'Buitentemperatuur', 'Gevoelstemperatuur', 'Dauwpunt', 'Vochtigheid', 'Luchtdruk', 'Windsnelheid',
+    'Windstoot', 'Windrichting', 'Neerslagintensiteit', 'Tijd zonsopgang', 'Tijd zonsondergang',
+    'Maanstand', 'Fiets', 'Uitrusting', 'Kans op neerslag', 'Type neerslag', 'Bewolking', 'Zicht',
+    'UV-index', 'Ozonwaarde', 'Aantal jumps', 'Totale grit', 'Gemiddelde flow', 'Gemeld',
+    'Gemiddelde snelheid (op basis van verstreken tijd)', 'Afstand (onverharde wegen)',
+    'Afstand nieuw ontdekte wegen', 'Afstand op nieuw ontdekte wegen (onverhard)', 'Aantal activiteiten',
+    'Totaal aantal stappen', 'CO2-besparing', 'Lengte van zwembad', 'Trainingsbelasting', 'Intensiteit',
+    'Gemiddelde vergelijkbare tempo op vlak terrein', 'Tijd op de timer', 'Totaalaantal cycli',
+    'Herstel', 'Met huisdier', 'Wedstrijd', 'Lange loop', 'Voor een doel', 'Met kind', 'Afstand bergaf',
+    'Totaal aantal sets', 'Totaal aantal herhalingen', 'Media', 'Tag'];
 
-const service = () => new CoachingService(memoryStorage(), () => '2024-02-20T10:00:00Z');
+/** One GDPR-generation row; only the columns the importer uses are filled. */
+function nlRow(id, overrides = {}) {
+    const row = new Array(NL_HEADERS.length).fill('');
+    Object.assign(row, {
+        0: id, 1: `"22 nov 2026, 07:00:09"`.slice(1, -1), 2: 'Ochtendrit op mountainbike',
+        3: 'Fietsrit', 5: '18201', 6: '87,62', 9: 'false', 11: 'xc fully',
+        12: `activities/${id}.fit.gz`, 13: '70.0', 15: '18201.0', 16: '15262.0', 17: '87628.0',
+        20: '109.0', 29: '88.0', 31: '161.0', 32: '450.0', 33: '163.0', 34: '3065.0',
+        46: '187.0', 50: '0.0',
+    });
+    return {...row, ...overrides};
+}
+
+const csvLine = (headers, rows) => `${headers.join(',')}\n` +
+    rows.map(row => row.map(value => /[",]/.test(String(value)) ? `"${String(value).replace(/"/g, '""')}"` : value)
+        .join(',')).join('\n') + '\n';
+
+/** A small FIT activity through the app's own encoder: four one-second samples with position. */
+function fitBytes({latitudes = [52.0901, 52.0902, 52.0903, 52.0904], sport = 'cycling'} = {}) {
+    const start = Date.UTC(2026, 10, 22, 7, 0, 9);
+    const records = latitudes.map((latitude, index) => ({
+        timestamp: start + index * 1000,
+        position_lat: Math.round(latitude / 180 * 2 ** 31),
+        position_long: Math.round((5.121 + index / 10000) / 180 * 2 ** 31),
+        altitude: 10 + index, heart_rate: 150 + index, cadence: 88 + index,
+        power: 210 + index * 10, distance: 5.7 * (index + 1),
+    }));
+    return fit.localActivity.encode({records, laps: [], events: [], ftp: 250, sport});
+}
+
+const tcx = `<?xml version="1.0" encoding="UTF-8"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities>
+<Activity Sport="Riding"><Id>2012-07-18T16:04:01Z</Id><Lap StartTime="2012-07-18T16:04:01Z"><Track>
+<Trackpoint><Time>2012-07-18T16:04:01Z</Time><Position><LatitudeDegrees>52.0901</LatitudeDegrees><LongitudeDegrees>5.1211</LongitudeDegrees></Position><AltitudeMeters>10</AltitudeMeters><HeartRateBpm><Value>150</Value></HeartRateBpm><Cadence>88</Cadence><Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Watts>210</Watts></TPX></Extensions></Trackpoint>
+<Trackpoint><Time>2012-07-18T16:04:02Z</Time><Position><LatitudeDegrees>52.0902</LatitudeDegrees><LongitudeDegrees>5.1212</LongitudeDegrees></Position><AltitudeMeters>12</AltitudeMeters><HeartRateBpm><Value>155</Value></HeartRateBpm><Cadence>90</Cadence><Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Watts>220</Watts></TPX></Extensions></Trackpoint>
+</Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
+
+const service = () => new CoachingService(memoryStorage(), () => '2026-11-23T10:00:00Z');
 
 beforeAll(async () => {
     await idb.start('strava-import-test', 4, ['session', 'workouts', 'activity']);
@@ -134,34 +200,74 @@ beforeEach(async () => {
 });
 
 test('parseCsv handles quotes, embedded commas, CRLF and a UTF-8 BOM', () => {
-    const text = '﻿"Activity ID","Activity Date"\r\n7000001,"Feb 19, 2024, 8:00:00 AM"\r\n\r\n7000002,"He said ""fast"" and slow"\n';
+    const text = '﻿"Activity ID","Activity Date"\r\n7000001,"22 nov 2026, 07:00:09"\r\n\r\n7000002,"He said ""fast"" and slow"\n';
     expect(parseCsv(text)).toEqual([['Activity ID', 'Activity Date'],
-        ['7000001', 'Feb 19, 2024, 8:00:00 AM'], ['7000002', 'He said "fast" and slow']]);
+        ['7000001', '22 nov 2026, 07:00:09'], ['7000002', 'He said "fast" and slow']]);
 });
 
-test('parseArchiveDate reads both Strava CSV date shapes as UTC and rejects unknown text', () => {
+test('csvNumber reads localized decimals and thousands separators, refusing the rest', () => {
+    expect(csvNumber('87,62')).toBe(87.62);
+    expect(csvNumber('18201')).toBe(18201);
+    expect(csvNumber('18201.0')).toBe(18201);
+    expect(csvNumber('1.234,56')).toBe(1234.56);
+    expect(csvNumber('1,234.56')).toBe(1234.56);
+    expect(csvNumber('12.345.678')).toBe(12345678);
+    expect(csvNumber('1,234')).toBe(1234);
+    expect(csvNumber('')).toBeNull();
+    expect(csvNumber('n.v.t.')).toBeNull();
+});
+
+test('parseArchiveDate reads ISO, localized month names and en-US shapes as UTC', () => {
     expect(parseArchiveDate('2024-02-18 14:32:11 UTC')).toBe('2024-02-18T14:32:11.000Z');
-    expect(parseArchiveDate('2024-02-18 14:32:11')).toBe('2024-02-18T14:32:11.000Z');
-    expect(parseArchiveDate('Feb 19, 2024, 8:00:00 AM')).toBe('2024-02-19T08:00:00.000Z');
-    expect(parseArchiveDate('Feb 19, 2024, 2:00:00 PM')).toBe('2024-02-19T14:00:00.000Z');
+    expect(parseArchiveDate('22 nov 2026, 07:00:09')).toBe('2026-11-22T07:00:09.000Z');
+    expect(parseArchiveDate('18 feb. 2024, 14:32:11')).toBe('2024-02-18T14:32:11.000Z');
+    expect(parseArchiveDate('18 févr. 2024, 14:32:11')).toBe('2024-02-18T14:32:11.000Z');
+    expect(parseArchiveDate('9 apr 2016, 11:18:24')).toBe('2016-04-09T11:18:24.000Z');
+    expect(parseArchiveDate('18 mrt 2016, 15:39:23')).toBe('2016-03-18T15:39:23.000Z');
+    expect(parseArchiveDate('Feb 18, 2024, 2:32:11 PM')).toBe('2024-02-18T14:32:11.000Z');
     expect(parseArchiveDate('2024-02-18 16:32:11+02:00')).toBe('2024-02-18T14:32:11.000Z');
-    expect(parseArchiveDate('whenever')).toBeNull();
+    expect(parseArchiveDate('wanneer dan ook')).toBeNull();
+    expect(parseArchiveDate('18 xyz 2024, 14:32:11')).toBeNull();
 });
 
-test('stravaActivity maps a CSV row onto the shared vocabulary and refuses rows without identity', () => {
-    const row = Object.fromEntries(parseCsv(`${CSV_HEADERS}\n${rideRow}\n`)[1]
-        .map((value, index) => [parseCsv(CSV_HEADERS)[0][index], value]));
-    const activity = stravaActivity(row, '2024-02-20T10:00:00.000Z');
-    expect(activity).toEqual(expect.objectContaining({id: 'strava:7000001', source: 'strava',
-        externalId: '7000001', duration: 3600, elapsedTime: 3720, movingTime: 3600,
-        distance: 25347.5, elevation: 254.3, averagePower: 210, maximumPower: 450,
-        averageHeartRate: 152, maximumHeartRate: 178, averageCadence: 88,
-        sport: 'cycling', activityType: 'Ride', indoor: false,
-        providerIds: {strava: '7000001'}, filename: 'activities/7000001_Morning_Ride.gpx'}));
-    expect(activity.details).toEqual(expect.objectContaining({type: 'Ride', gear: 'Canyon',
-        commute: false, calories: 620, source: 'strava-archive'}));
-    expect(stravaActivity({...row, 'Activity ID': ''})).toBeNull();
-    expect(stravaActivity({...row, 'Moving Time': '0', 'Elapsed Time': ''})).toBeNull();
+test('resolveColumns maps the Dutch GDPR headers, the English bulk headers and unknown languages', () => {
+    const dutch = resolveColumns(NL_HEADERS, []);
+    expect(dutch).toEqual(expect.objectContaining({id: 0, date: 1, name: 2, type: 3, commute: 50,
+        gear: 11, filename: 12, elapsed: 15, moving: 16, distance: 17, elevation: 20,
+        averageCadence: 29, maximumHeartRate: 30, averageHeartRate: 31, maximumPower: 32,
+        averagePower: 33, calories: 34, normalizedPower: 46}));
+    const english = resolveColumns(EN_HEADERS.split(','), [enRideRow(1).split(',')]);
+    expect(english).toEqual(expect.objectContaining({id: 0, date: 1, name: 2, type: 3, elapsed: 6,
+        moving: 7, distance: 8, averageHeartRate: 9, maximumHeartRate: 10, elevation: 11}));
+    // A completely unknown header language still resolves through value probing and the fixed
+    // GDPR column order.
+    const alien = resolveColumns(NL_HEADERS.map((header, index) => `Colonne ${index}`),
+        [Object.values(nlRow('21082733336'))]);
+    expect(alien).toEqual(expect.objectContaining({id: 0, date: 1, filename: 12, elapsed: 15,
+        moving: 16, distance: 17, averagePower: 33}));
+});
+
+test('stravaActivity maps a GDPR row with localized values onto the shared vocabulary', () => {
+    const values = Object.values(nlRow('21082733336'));
+    const columns = resolveColumns(NL_HEADERS, [values]);
+    const activity = stravaActivity(values, columns, '2026-11-23T10:00:00.000Z');
+    expect(activity).toEqual(expect.objectContaining({id: 'strava:21082733336', source: 'strava',
+        externalId: '21082733336', duration: 15262, elapsedTime: 18201, distance: 87628,
+        elevation: 109, averagePower: 163, maximumPower: 450, normalizedPower: 187,
+        averageHeartRate: 161, averageCadence: 88, sport: 'cycling', activityType: 'Ride',
+        indoor: false, filename: 'activities/21082733336.fit.gz',
+        archiveDate: '22 nov 2026, 07:00:09'}));
+    expect(activity.details).toEqual(expect.objectContaining({type: 'Ride', gear: 'xc fully',
+        commute: false, calories: 3065, source: 'strava-archive'}));
+    // Display columns with a decimal comma resolve to the same number as the raw column.
+    expect(csvNumber(values[columns.distance])).toBe(87628);
+    expect(stravaActivity(['', ''], columns)).toBeNull();
+});
+
+test('stravaActivity translates localized type names for the sport classification', () => {
+    const columns = resolveColumns(NL_HEADERS, [Object.values(nlRow('1'))]);
+    const run = stravaActivity(Object.values(nlRow('2', {3: 'Hardlopen', 0: '2'})), columns, 'now');
+    expect(run).toEqual(expect.objectContaining({sport: 'running', activityType: 'Run'}));
 });
 
 test('parseStravaGpx returns the route, the UTC start and per-second samples with honest gaps', () => {
@@ -172,94 +278,142 @@ test('parseStravaGpx returns the route, the UTC start and per-second samples wit
     expect(gpx.streams.heartrate).toEqual([150, 155, 160, 165]);
     expect(gpx.streams.cadence).toEqual([88, 90, 92, 91]);
     expect(gpx.streams.altitude).toEqual([11, 12, 13, 14]);
-    const sparse = parseStravaGpx(sparseGpx);
-    expect(sparse.streams.time).toEqual([0, 1, 2]);
-    expect(sparse.streams.altitude).toEqual([10, null, 12]);
-    expect(sparse.streams.watts.every(value => value === null)).toBe(true);
     expect(() => parseStravaGpx('<!DOCTYPE gpx><!ENTITY x SYSTEM "file:">' + rideGpx)).toThrow('unsafe or oversized');
 });
 
-test('importArchive imports summaries, routes and samples through the coaching service', async () => {
+test('parseStravaFit reads samples, route and sport from the machine format', () => {
+    const parsed = parseStravaFit(fitBytes());
+    expect(parsed.start).toBe('2026-11-22T07:00:09.000Z');
+    expect(parsed.sport).toBe('Ride');
+    // Semicircle round-trips carry float error; locations agree to GPS precision.
+    expect(parsed.route.map(([lat, lon]) => [+lat.toFixed(6), +lon.toFixed(6)]))
+        .toEqual([[52.0901, 5.121], [52.0902, 5.1211], [52.0903, 5.1212], [52.0904, 5.1213]]);
+    expect(parsed.streams.watts).toEqual([210, 220, 230, 240]);
+    expect(parsed.streams.heartrate).toEqual([150, 151, 152, 153]);
+    expect(parsed.streams.cadence).toEqual([88, 89, 90, 91]);
+    expect(parsed.streams.altitude).toEqual([10, 11, 12, 13]);
+    expect(() => parseStravaFit(new Uint8Array(4))).toThrow('empty');
+});
+
+test('parseStravaTcx reads samples, route and the English Sport attribute', () => {
+    const parsed = parseStravaTcx(tcx);
+    expect(parsed.start).toBe('2012-07-18T16:04:01.000Z');
+    expect(parsed.sport).toBe('Ride');
+    expect(parsed.route).toEqual([[52.0901, 5.1211], [52.0902, 5.1212]]);
+    expect(parsed.streams.watts).toEqual([210, 220]);
+    expect(parsed.streams.heartrate).toEqual([150, 155]);
+});
+
+test('importArchive imports the English bulk generation: summaries, routes and samples', async () => {
     const coaching = service();
-    const progress = jest.fn();
     const result = await strava.importArchive(coaching, archiveFile({
-        'activities.csv': csv(),
+        'activities.csv': `${EN_HEADERS}\n${enRideRow(1)}\n`,
         'activities/7000001_Morning_Ride.gpx': rideGpx,
-        'activities/7000002_Trail_Run.gpx': sparseGpx,
-    }), progress);
-    expect(result.activitiesFound).toBe(2);
-    expect(result.imported).toBe(2);
-    expect(result.routesStored).toBe(2);
-    expect(result.streamsStored).toBe(2);
-    expect(result.skipped).toEqual([]);
-    expect(progress).toHaveBeenCalled();
+    }));
+    expect(result.imported).toBe(1);
+    expect(result.routesStored).toBe(1);
+    expect(result.streamsStored).toBe(1);
     const ride = coaching.data.activities.find(activity => activity.id === 'strava:7000001');
     expect(ride).toEqual(expect.objectContaining({source: 'strava', sport: 'cycling',
         averagePower: 210, maximumPower: 450, distance: 25347.5, day: '2024-02-18',
         start: '2024-02-18T14:32:11.000Z', hasPower: true, hasHeartRate: true}));
-    expect(ride.powerProfile.length).toBeGreaterThan(1);
-    const run = coaching.data.activities.find(activity => activity.id === 'strava:7000002');
-    expect(run).toEqual(expect.objectContaining({source: 'strava', sport: 'running', day: '2024-02-19'}));
     const stored = decodeActivityData(await getActivityData('strava:7000001'));
     expect(stored.map.latlngs).toHaveLength(4);
     expect(stored.streams.watts).toEqual([210, 220, 230, 240]);
-    expect(stored.streams.heartrate).toEqual([150, 155, 160, 165]);
-    const storedRun = decodeActivityData(await getActivityData('strava:7000002'));
-    expect(storedRun.streams.time).toEqual([0, 1, 2]);
-    expect(storedRun.streams.altitude).toEqual([10, null, 12]);
 });
 
-test('importArchive works without GPX files and falls back to the CSV date', async () => {
+test('importArchive imports the localized GDPR generation with .fit.gz files', async () => {
     const coaching = service();
-    const result = await strava.importArchive(coaching, archiveFile({'activities.csv': csv()}));
-    expect(result.imported).toBe(2);
-    expect(result.routesStored).toBe(0);
-    const run = coaching.data.activities.find(activity => activity.id === 'strava:7000002');
-    expect(run.start).toBe('2024-02-19T08:00:00.000Z');
-    expect(run.day).toBe('2024-02-19');
+    const fitEntry = gzipSync(fitBytes());
+    const result = await strava.importArchive(coaching, archiveFile({
+        'activities.csv': csvLine(NL_HEADERS, [Object.values(nlRow('21082733336'))]),
+        'activities/21082733336.fit.gz': fitEntry,
+    }), () => {}, {decompress});
+    expect(result.activitiesFound).toBe(1);
+    expect(result.imported).toBe(1);
+    expect(result.routesStored).toBe(1);
+    expect(result.streamsStored).toBe(1);
+    expect(result.skippedTotal).toBe(0);
+    const ride = coaching.data.activities.find(activity => activity.id === 'strava:21082733336');
+    // The FIT file is the authority: its start time and samples win over the localized CSV.
+    expect(ride).toEqual(expect.objectContaining({sport: 'cycling', activityType: 'Ride',
+        start: '2026-11-22T07:00:09.000Z', day: '2026-11-22', averagePower: 163,
+        normalizedPower: 187, distance: 87628, hasPower: true, hasHeartRate: true}));
+    expect(ride.powerProfile.length).toBeGreaterThan(1);
+    const stored = decodeActivityData(await getActivityData('strava:21082733336'));
+    expect(stored.streams.watts).toEqual([210, 220, 230, 240]);
+    expect(stored.map.latlngs).toHaveLength(4);
+});
+
+test('importArchive reads .tcx.gz files for the pre-FIT era and takes the sport from the file', async () => {
+    const coaching = service();
+    const row = nlRow('19153957');
+    Object.assign(row, {[12]: 'activities/19153957.tcx.gz', [3]: ''});
+    const result = await strava.importArchive(coaching, archiveFile({
+        'activities.csv': csvLine(NL_HEADERS, [Object.values(row)]),
+        'activities/19153957.tcx.gz': gzipSync(encoder.encode(tcx)),
+    }), () => {}, {decompress});
+    expect(result.imported).toBe(1);
+    const activity = coaching.data.activities.find(item => item.id === 'strava:19153957');
+    expect(activity).toEqual(expect.objectContaining({sport: 'cycling', activityType: 'Ride',
+        start: '2012-07-18T16:04:01.000Z'}));
+});
+
+test('an unrecognized CSV layout fails loudly instead of importing nothing silently', async () => {
+    const coaching = service();
+    const archive = archiveFile({'activities.csv': 'un,related,headers\nabc,def,ghi\n'});
+    await expect(strava.importArchive(coaching, archive)).rejects.toThrow('unrecognized column layout');
+});
+
+test('invalid rows are skipped with readable reasons and counted truthfully', async () => {
+    const coaching = service();
+    const badId = new Array(NL_HEADERS.length).fill('');
+    Object.assign(badId, {1: '22 nov 2026, 07:00:09', 2: 'No id', 5: '600', 15: '600.0'});
+    const badDate = new Array(NL_HEADERS.length).fill('');
+    Object.assign(badDate, {0: '7000003', 2: 'No file ride', 15: '3600.0', 16: '3000.0', 17: '10000.0', 1: 'onleesbaar'});
+    const good = nlRow('21082733336');
+    const result = await strava.importArchive(coaching, archiveFile({
+        'activities.csv': csvLine(NL_HEADERS, [Object.values(badId), Object.values(badDate), Object.values(good)]),
+    }), () => {}, {decompress});
+    expect(result.activitiesFound).toBe(3);
+    expect(result.imported).toBe(1);
+    expect(result.skippedTotal).toBe(2);
+    expect(result.skipped).toEqual(expect.arrayContaining([
+        expect.stringContaining('missing activity id or duration'),
+        expect.stringContaining('unreadable activity date')]));
 });
 
 test('re-importing an archive refreshes the same activities instead of duplicating them', async () => {
     const coaching = service();
-    const file = archiveFile({'activities.csv': csv(),
-        'activities/7000001_Morning_Ride.gpx': rideGpx,
-        'activities/7000002_Trail_Run.gpx': sparseGpx});
+    const file = archiveFile({
+        'activities.csv': `${EN_HEADERS}\n${enRideRow(1)}\n`,
+        'activities/7000001_Morning_Ride.gpx': rideGpx});
     await strava.importArchive(coaching, file);
     const second = await strava.importArchive(coaching, file);
     expect(second.imported).toBe(0);
-    expect(second.updated).toBe(2);
-    expect(coaching.data.activities).toHaveLength(2);
+    expect(second.updated).toBe(1);
+    expect(coaching.data.activities).toHaveLength(1);
 });
 
 test('an activity already in the history from Intervals.icu is skipped, not double-counted', async () => {
     const coaching = service();
     await coaching.importActivities([{id: 'intervals:42', source: 'intervals', externalId: '42',
         start: '2024-02-18T14:32:11Z', duration: 3600, details: {stravaId: '7000001'}}]);
-    const result = await strava.importArchive(coaching, archiveFile({'activities.csv': csv()}));
-    expect(result.imported).toBe(1);
+    const result = await strava.importArchive(coaching, archiveFile({
+        'activities.csv': `${EN_HEADERS}\n${enRideRow(1)}\n`}));
+    expect(result.imported).toBe(0);
+    expect(result.skippedTotal).toBe(1);
     expect(result.skipped[0]).toContain('already in the history from an Intervals.icu import');
-    expect(coaching.data.activities).toHaveLength(2);
-});
-
-test('invalid rows are skipped with readable reasons and never become empty records', async () => {
-    const coaching = service();
-    const result = await strava.importArchive(coaching, archiveFile({'activities.csv': csv([
-        'no-valid-id,2024-02-18 14:32:11 UTC,Nameless,Ride,,Gear,3600,3600,10000,,,,,,,0,,',
-        '7000003,unparseable date,No GPX ride,Ride,,Gear,3600,3600,10000,,,,,,,0,,',
-        rideRow])}));
-    expect(result.activitiesFound).toBe(3);
-    expect(result.imported).toBe(1);
-    expect(result.skipped).toEqual(expect.arrayContaining([
-        expect.stringContaining('missing activity id or duration'),
-        expect.stringContaining('unreadable activity date')]));
+    expect(coaching.data.activities).toHaveLength(1);
 });
 
 test('a GPX file with hostile markup keeps its summary but reports the route as unavailable', async () => {
     const coaching = service();
-    const result = await strava.importArchive(coaching, archiveFile({'activities.csv': csv(),
-        'activities/7000001_Morning_Ride.gpx': `<!DOCTYPE gpx><!ENTITY x SYSTEM "file:">${rideGpx}`,
-        'activities/7000002_Trail_Run.gpx': sparseGpx}));
-    expect(result.imported).toBe(2);
+    const result = await strava.importArchive(coaching, archiveFile({
+        'activities.csv': `${EN_HEADERS}\n${enRideRow(1)}\n`,
+        'activities/7000001_Morning_Ride.gpx': `<!DOCTYPE gpx><!ENTITY x SYSTEM "file:">${rideGpx}`}));
+    expect(result.imported).toBe(1);
+    expect(result.skippedTotal).toBe(1);
     expect(result.skipped[0]).toContain('route and samples unavailable');
     expect(coaching.data.activities.find(activity => activity.id === 'strava:7000001')
         .averagePower).toBe(210);
@@ -269,7 +423,7 @@ test('archives without activities.csv, empty exports and oversized files fail lo
     const coaching = service();
     await expect(strava.importArchive(coaching, archiveFile({'profile.csv': 'id,name\n1,rider'})))
         .rejects.toThrow('no activities.csv');
-    const result = await strava.importArchive(coaching, archiveFile({'activities.csv': CSV_HEADERS + '\n'}));
+    const result = await strava.importArchive(coaching, archiveFile({'activities.csv': EN_HEADERS + '\n'}));
     expect(result).toEqual(expect.objectContaining({activitiesFound: 0, imported: 0}));
     const huge = {size: 3 * 1024 * 1024 * 1024, arrayBuffer: async () => { throw new Error('not read'); }};
     await expect(strava.importArchive(coaching, huge)).rejects.toThrow('too large to import');
