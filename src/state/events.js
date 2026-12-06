@@ -49,6 +49,7 @@ export const WATCH_EVENTS = Object.freeze({
     beep: 'watch:beep',
     elapsed: 'watch:elapsed',
     event: 'watch:event',
+    ftpTestResult: 'watch:ftpTestResult',
     intervalDuration: 'watch:intervalDuration',
     intervalIndex: 'watch:intervalIndex',
     lap: 'watch:lap',

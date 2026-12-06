@@ -15,6 +15,7 @@ import { confirmStopDialog } from './activity/stop-dialog.js';
 import { evaluatePedalState, movementReading } from './activity/pedal.js';
 import { isRunWorkout } from './coaching/running.js';
 import { stepTargets } from './workouts/target.js';
+import { ftpTestKind, RampFailureDetector, analyzeFtpTest } from './analysis/ftp-test.js';
 import { countdownBeep } from './countdown.js';
 import { timer } from './timer-worker.js';
 import { COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from './state/events.js';
@@ -599,12 +600,18 @@ xf.reg(WATCH_EVENTS.stepIndex,     (index, db) => {
 });
 xf.reg(MODEL_EVENTS.started, (x, db) => db.workoutStatus = 'started');
 xf.reg(MODEL_EVENTS.stopped, (x, db) => db.workoutStatus = 'stopped');
-xf.reg(MODEL_EVENTS.done,    (x, db) => db.workoutStatus = 'done');
+// The workout-done reg, including the guided-test result, lives next to the other watch regs below.
+// The guided test of the current ride, or null for every other ride (see analysis/ftp-test.js).
+let ftpTest = null;
+
 xf.reg(WATCH_EVENTS.started,   (x, db) => {
     db.watchStatus = 'started';
     if(db.lapStartTime === false) {
         db.lapStartTime = Date.now(); // if first lap
     }
+    // A guided test ride gets its failure detector; every other ride rides without one.
+    const kind = ftpTestKind(db.workout?.meta);
+    ftpTest = kind ? {kind, detector: RampFailureDetector()} : null;
 });
 xf.reg(WATCH_EVENTS.paused,  (x, db) => db.watchStatus = 'paused');
 xf.reg(WATCH_EVENTS.stopped, (x, db) => {
@@ -616,6 +623,42 @@ xf.reg(WATCH_EVENTS.stopped, (x, db) => {
 xf.reg(WATCH_EVENTS.elapsed, models.session.elapsed);
 xf.reg(WATCH_EVENTS.lap, models.session.lap);
 xf.reg(WATCH_EVENTS.event, models.session.event);
+
+/**
+ * Feed a guided test's failure detector once per second. When the rider can no longer hold
+ * the target the workout ends itself, exactly like a rider-driven completion.
+ */
+xf.reg(WATCH_EVENTS.elapsed, (_, db) => {
+    if(ftpTest == null) return;
+
+    const failed = ftpTest.detector.sample({
+        power:       db.power1s,
+        powerTarget: db.powerTarget,
+        cadence:     db.cadence,
+    });
+    if(failed) {
+        xf.dispatch(MODEL_EVENTS.done);
+    }
+});
+
+/**
+ * A finished workout announces the guided test's result on the ride's message line and as an
+ * event for later UI; setting the profile FTP stays the rider's own decision.
+ */
+xf.reg(MODEL_EVENTS.done, (x, db) => {
+    db.workoutStatus = 'done';
+
+    const test = ftpTest;
+    ftpTest = null;
+    if(test == null) return;
+
+    const result = analyzeFtpTest(test.kind, db.records);
+    if(result == null) return;
+
+    xf.dispatch(WATCH_EVENTS.ftpTestResult, {...result, kind: test.kind});
+    xf.dispatch(WATCH_EVENTS.workoutTextEvent,
+        `FTP test result: ${result.ftp} W — ${Math.round(result.share * 100)}% of your best ${result.window} seconds.`);
+});
 
 const defaultDuration = 10;
 
