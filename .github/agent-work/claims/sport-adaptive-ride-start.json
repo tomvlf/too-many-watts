@@ -9,7 +9,7 @@
   "base": "f59490ce5c6de4b66618cdd59eae101549ceef92",
   "branch": "fix/sport-adaptive-ride-start",
   "worktree": "../too-many-watts-worktrees/sport-adaptive-ride-start",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T13:49:09.734Z",
   "ownedPaths": [
     "proposals/sport-adaptive-ride-start",
@@ -53,5 +53,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T14:08:49.181Z"
 }
