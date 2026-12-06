@@ -86,8 +86,9 @@ test('Train Now refuses an unfinished ride, then generates and starts an ad-hoc 
         id: 'train-now:test', coachingWorkoutId: null,
         trainNow: {reasoning: 'Threshold chosen because you were ready.'},
     }));
-    expect(xf.dispatch).toHaveBeenCalledWith('ui:watchStart');
-    expect(xf.dispatch).toHaveBeenCalledWith('ui:workoutStart');
+    // Train Now builds cycling sessions, so the cockpit arms and waits for the first pedal stroke.
+    expect(xf.dispatch).not.toHaveBeenCalledWith('ui:watchStart');
+    expect(xf.dispatch).not.toHaveBeenCalledWith('ui:workoutStart');
     expect(window.location.hash).toBe('#/player');
 
     const syncedData = {
@@ -192,7 +193,7 @@ test('Train Now starts even when the Coach profile FTP lags the device FTP (the 
     await settle();
     expect(root.querySelector('#platform-message').textContent).not.toMatch(/FTP/i);
     expect(xf.dispatch).toHaveBeenCalledWith('workout', expect.objectContaining({id: 'train-now:test'}));
-    expect(xf.dispatch).toHaveBeenCalledWith('ui:watchStart');
+    expect(xf.dispatch).not.toHaveBeenCalledWith('ui:watchStart');
     expect(window.location.hash).toBe('#/player');
     db.ftp = 250;
 });

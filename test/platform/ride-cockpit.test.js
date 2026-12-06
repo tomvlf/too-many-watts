@@ -316,3 +316,63 @@ test('stop questions use the cockpit dialog and resolve with the button choice',
     await settle();
     expect(await second).toBe(false);
 });
+
+test('manual start control follows the sport and the auto-start preference', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/#/player');
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.loadPlannedMonth = jest.fn();
+    const root = document.querySelector('#platform');
+
+    const launched = launchPlatform(root);
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+
+    const start = () => root.querySelector('[data-action="ride-start"]');
+
+    // A stopped bike session with pedal auto-start on waits for the first pedal stroke: the
+    // status line is the affordance and the manual start stays out of the actions row.
+    db.workout = {id: 'ride', meta: {name: 'Tempo Block', duration: 1200},
+        intervals: [{duration: 1200, steps: [{duration: 1200, power: .85}]}]};
+    db.watchStatus = 'stopped';
+    db.workoutStatus = 'stopped';
+    db.elapsed = 0;
+    delete db.sources;
+    xf.dispatch('db:watchStatus', db);
+    await settle();
+    expect(start().hidden).toBe(true);
+    expect(root.querySelector('#ride-status').textContent).toBe('Pedal to start');
+
+    // Turning auto-start off leaves pedaling inert, so the manual start becomes the way in.
+    db.sources = {autoStart: false};
+    xf.dispatch('db:sources', db);
+    await settle();
+    expect(start().hidden).toBe(false);
+    xf.dispatch.mockClear();
+    start().click();
+    await settle();
+    expect(xf.dispatch.mock.calls.map(([event]) => event)).toEqual(['ui:watchStart', 'ui:workoutStart']);
+
+    // Once the watch runs the manual start leaves the row again.
+    db.watchStatus = 'started';
+    xf.dispatch('db:watchStatus', db);
+    await settle();
+    expect(start().hidden).toBe(true);
+
+    // Runs always keep a manual start: GPS movement is slow or absent on a treadmill.
+    db.workout = {id: 'run', meta: {name: 'Threshold run', duration: 1800, sportType: 'run'},
+        intervals: [{duration: 1800, steps: [{duration: 1800, power: .98}]}]};
+    db.watchStatus = 'stopped';
+    db.sources = {};
+    await go('player');
+    expect(start().hidden).toBe(false);
+    expect(root.querySelector('#ride-status').textContent).toBe('Run to start');
+    xf.dispatch.mockClear();
+    start().click();
+    await settle();
+    expect(xf.dispatch.mock.calls.map(([event]) => event)).toEqual(['ui:watchStart', 'ui:workoutStart']);
+});

@@ -564,7 +564,7 @@ export async function launchPlatform(root) {
             return todayCard(`Today · ${escape(daily.session.family)} · ${minutes(daily.session.duration)}`, escape(title), '',
                 run ? html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start run</button>
                         ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View run', 'button secondary')}`
-                    : html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start training</button>
+                    : html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Open ride</button>
                         ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View training', 'button secondary')}`, snapshot, chips, form);
         }
         if(daily.status === 'rest') {
@@ -820,7 +820,7 @@ export async function launchPlatform(root) {
             ? `${planned.date} · ${planned.status} · Expected RPE ${planned.expectedRpe}/10`
             : 'Ready from your local workout library';
         const action = canStart
-            ? html`<button class="workout-detail--start" data-action="start-workout">${run ? 'Start run' : 'Start workout'}</button>`
+            ? html`<button class="workout-detail--start" data-action="start-workout">${run ? 'Start run' : 'Open ride'}</button>`
             : html`<p class="workout-detail--blocked">${blocked}</p>`;
         return html`<article class="workout-detail">
             <header class="workout-detail--hero">
@@ -962,6 +962,9 @@ export async function launchPlatform(root) {
      */
     function player() {
         const run = isRunWorkout(db.workout);
+        // Runs always offer a manual start (GPS speed is slow or absent); bike sessions only when
+        // pedal auto-start cannot fire, so the row keeps its compact four-button layout by default.
+        const manualStart = db.watchStatus === 'stopped' && (run || db.sources?.autoStart === false);
         const profile = coachingData()?.profile;
         const paceUnit = profile?.unitSystem === 'imperial' ? '/mi' : '/km';
         timeline = run ? runTimeline(db.workout, profile?.thresholdPace) : rideTimeline(db.workout, db.ftp, targetPower);
@@ -1060,6 +1063,7 @@ export async function launchPlatform(root) {
             </div>
             <div class="ride-actions" role="group" aria-label="${run ? 'Run' : 'Ride'} controls">
                 <button class="secondary" data-action="ride-back">Back</button>
+                <button class="secondary" data-action="ride-start" ${manualStart ? '' : 'hidden'}>Start</button>
                 <button class="secondary" data-action="ride-pause">Pause</button>
                 <button class="secondary" data-action="ride-skip">Skip</button>
                 <button data-action="ride-finish">Finish</button></div>
@@ -1772,6 +1776,7 @@ export async function launchPlatform(root) {
                 mode: root.querySelector('#ride-mode'),
                 skip: root.querySelector('[data-action="ride-skip"]'),
                 back: root.querySelector('[data-action="ride-back"]'),
+                start: root.querySelector('[data-action="ride-start"]'),
                 pause: root.querySelector('[data-action="ride-pause"]'),
                 finish: root.querySelector('[data-action="ride-finish"]'),
                 gradeCell: root.querySelector('#ride-grade-cell'),
@@ -1948,6 +1953,9 @@ export async function launchPlatform(root) {
         const mode = rideDom.mode;
         if(mode && document.activeElement !== mode) mode.value = db.mode;
         rideDom.skip.disabled = db.watchStatus !== 'started' || !intervals.length;
+        // The manual start stays available while the watch is stopped and pedaling (or GPS
+        // movement) cannot start it: every stopped run, or a bike session with auto-start off.
+        rideDom.start.hidden = db.watchStatus !== 'stopped' || (!run && db.sources?.autoStart !== false);
         // A free run marks splits, a workout skips intervals; the label follows the sport.
         const skipLabel = run && !intervals.length ? 'Split' : 'Skip';
         if(rideDom.skip.textContent !== skipLabel) rideDom.skip.textContent = skipLabel;
@@ -2759,8 +2767,8 @@ export async function launchPlatform(root) {
                 workout.trainNow = result.workout.trainNow;
                 xf.dispatch(MODEL_EVENTS.workout, workout);
                 window.location.hash = '/player';
-                xf.dispatch(WATCH_EVENTS.start);
-                xf.dispatch(WATCH_EVENTS.workoutStart);
+                // Train Now builds cycling sessions only, so the cockpit waits for the first
+                // pedal stroke instead of starting the clock on entry.
                 return;
             }
             if(action === 'start-workout') {
@@ -2783,8 +2791,12 @@ export async function launchPlatform(root) {
                     if(db.workout === previous || db.workout?.coachingWorkoutId !== workout.coachingWorkoutId) return;
                 } else xf.dispatch(MODEL_EVENTS.workout, workout);
                 window.location.hash = '/player';
-                xf.dispatch(WATCH_EVENTS.start);
-                xf.dispatch(WATCH_EVENTS.workoutStart);
+                // Runs start immediately: GPS speed is slow to acquire or absent on a treadmill.
+                // Indoor cycling arms the session; the first pedal stroke starts the watch.
+                if(isRunWorkout(workout)) {
+                    xf.dispatch(WATCH_EVENTS.start);
+                    xf.dispatch(WATCH_EVENTS.workoutStart);
+                }
             } else if(action === 'recover-download') {
                 const record = engineModels.activity.pendingRecording;
                 const {fileHandler} = await import('../file.js');
@@ -2793,6 +2805,14 @@ export async function launchPlatform(root) {
             } else if(action === 'recover-save') xf.dispatch(UI_EVENTS.activityRetrySave);
             else if(action === 'ride-skip') xf.dispatch(UI_EVENTS.watchLap);
             else if(action === 'ride-back') xf.dispatch(UI_EVENTS.watchBack);
+            else if(action === 'ride-start') {
+                // Manual start on the cockpit: the button only renders while the watch is
+                // stopped and pedaling or movement cannot start it.
+                if(db.watchStatus === 'stopped') {
+                    xf.dispatch(WATCH_EVENTS.start);
+                    xf.dispatch(WATCH_EVENTS.workoutStart);
+                }
+            }
             else if(action === 'stop-confirm' || action === 'stop-cancel') {
                 const dialog = root.querySelector('#stop-dialog');
                 if(dialog) {

@@ -248,8 +248,11 @@ test.describe('Too Many Watts critical browser journeys', () => {
         await page.setViewportSize({width: 390, height: 844});
         const cockpit = page.getByRole('region', {name: 'Ride cockpit', exact: true});
         await page.goto('/#/workout/builtin-0');
-        await page.getByRole('button', {name: 'Start workout', exact: true}).click();
+        await page.getByRole('button', {name: 'Open ride', exact: true}).click();
         await expect(cockpit).toBeVisible();
+        // The bike session arms without starting the clock: the status line carries the
+        // pedal-to-start affordance and the manual start stays out of the actions row.
+        await expect(cockpit.locator('#ride-status')).toHaveText('Pedal to start');
         await expect(cockpit.getByRole('link', {name: 'Choose a workout', exact: true})).toHaveCount(0);
 
         for(const viewport of [
