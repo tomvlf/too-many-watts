@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "taskId": "sport-adaptive-ride-start",
+  "title": "Sport-adaptive ride start",
+  "routeIds": [
+    "ride-cockpit"
+  ],
+  "agent": "app-engineer",
+  "base": "f59490ce5c6de4b66618cdd59eae101549ceef92",
+  "branch": "fix/sport-adaptive-ride-start",
+  "worktree": "../too-many-watts-worktrees/sport-adaptive-ride-start",
+  "status": "completed",
+  "claimedAt": "2026-12-06T13:49:09.734Z",
+  "ownedPaths": [
+    "proposals/sport-adaptive-ride-start",
+    "src/platform/router.js",
+    "src/platform/ui.js",
+    "test/e2e/app.spec.js",
+    "test/platform/dashboard-home.test.js",
+    "test/platform/mobile.test.js",
+    "test/platform/ride-cockpit.test.js",
+    "test/platform/router.test.js",
+    "test/platform/run-trainer-ui.test.js",
+    "test/platform/train-now-ui.test.js",
+    "test/platform/ui.test.js"
+  ],
+  "readOnlyPaths": [
+    "doc/repository-ai-audit.md"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 7 changed JavaScript module(s).",
+      "command": "npx eslint src/platform/ui.js test/platform/dashboard-home.test.js test/platform/mobile.test.js test/platform/ride-cockpit.test.js test/platform/run-trainer-ui.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/models/api.test.js test/models/intervals.test.js test/platform/branding.test.js test/platform/dashboard-home.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/ride-cockpit.test.js test/platform/ride.test.js test/platform/router.test.js test/platform/run-trainer-ui.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/ test/watch/"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-06T14:08:49.181Z"
+}

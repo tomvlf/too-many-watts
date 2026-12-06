@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "taskId": "backup-activity-data",
+  "title": "Include activity-data store in backup export and restore",
+  "routeIds": [
+    "settings-backup"
+  ],
+  "agent": "app-engineer",
+  "base": "f59490ce5c6de4b66618cdd59eae101549ceef92",
+  "branch": "fix/backup-activity-data",
+  "worktree": "../too-many-watts-worktrees/backup-activity-data",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T14:04:51.454Z",
+  "ownedPaths": [
+    "src/storage/backup.js",
+    "src/platform/ui.js",
+    "test/server/backup.test.js",
+    "doc/backend.md",
+    "proposals/backup-restore-file-cap"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/storage/backup.js test/server/backup.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/profile-sync.test.js test/server/backup.test.js test/storage/"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

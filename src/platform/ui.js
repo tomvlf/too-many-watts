@@ -335,6 +335,21 @@ export async function launchPlatform(root) {
         message.setAttribute('role', error ? 'alert' : 'status');
         message.classList.toggle('error', error);
     };
+    const discoverySummary = result => {
+        const createdSprints = result?.createdByClassification?.sprint ?? 0;
+        const createdClimbs = result?.createdByClassification?.climb ?? 0;
+        const updatedSprints = result?.updatedByClassification?.sprint ?? 0;
+        const updatedClimbs = result?.updatedByClassification?.climb ?? 0;
+        const sprintSuggestions = result?.suggestionsByClassification?.sprint ?? 0;
+        const climbSuggestions = result?.suggestionsByClassification?.climb ?? 0;
+        return `${result?.created ?? createdSprints + createdClimbs} segments created ` +
+            `(${createdSprints} sprint, ${createdClimbs} climb), ${result?.updated ?? updatedSprints + updatedClimbs} updated ` +
+            `(${updatedSprints} sprint, ${updatedClimbs} climb), and ${result?.suggestions ?? sprintSuggestions + climbSuggestions} suggestions ` +
+            `(${sprintSuggestions} sprint, ${climbSuggestions} climb). ` +
+            `${result?.skippedWithoutRoute ?? 0} records lacked GPS, ${result?.routesWithoutAltitude ?? 0} lacked altitude for climbs, ` +
+            `${result?.skippedUnsupported ?? 0} were unsupported, ${result?.terrainAtomsSkipped ?? 0} terrain candidates hit the work limit, ` +
+            `and ${result?.supersededLegacy ?? 0} legacy automatic flat segments were disabled.`;
+    };
     /**
      * Run one screen action at a time, mark the interface busy, surface failures and always release
      * the busy state.
@@ -564,7 +579,7 @@ export async function launchPlatform(root) {
             return todayCard(`Today · ${escape(daily.session.family)} · ${minutes(daily.session.duration)}`, escape(title), '',
                 run ? html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start run</button>
                         ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View run', 'button secondary')}`
-                    : html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Start training</button>
+                    : html`<button type="button" data-action="start-workout" data-workout-id="${escape(daily.session.id)}">Open ride</button>
                         ${link(`workout/${encodeURIComponent(daily.session.id)}`, 'View training', 'button secondary')}`, snapshot, chips, form);
         }
         if(daily.status === 'rest') {
@@ -820,7 +835,7 @@ export async function launchPlatform(root) {
             ? `${planned.date} · ${planned.status} · Expected RPE ${planned.expectedRpe}/10`
             : 'Ready from your local workout library';
         const action = canStart
-            ? html`<button class="workout-detail--start" data-action="start-workout">${run ? 'Start run' : 'Start workout'}</button>`
+            ? html`<button class="workout-detail--start" data-action="start-workout">${run ? 'Start run' : 'Open ride'}</button>`
             : html`<p class="workout-detail--blocked">${blocked}</p>`;
         return html`<article class="workout-detail">
             <header class="workout-detail--hero">
@@ -962,6 +977,9 @@ export async function launchPlatform(root) {
      */
     function player() {
         const run = isRunWorkout(db.workout);
+        // Runs always offer a manual start (GPS speed is slow or absent); bike sessions only when
+        // pedal auto-start cannot fire, so the row keeps its compact four-button layout by default.
+        const manualStart = db.watchStatus === 'stopped' && (run || db.sources?.autoStart === false);
         const profile = coachingData()?.profile;
         const paceUnit = profile?.unitSystem === 'imperial' ? '/mi' : '/km';
         timeline = run ? runTimeline(db.workout, profile?.thresholdPace) : rideTimeline(db.workout, db.ftp, targetPower);
@@ -1060,6 +1078,7 @@ export async function launchPlatform(root) {
             </div>
             <div class="ride-actions" role="group" aria-label="${run ? 'Run' : 'Ride'} controls">
                 <button class="secondary" data-action="ride-back">Back</button>
+                <button class="secondary" data-action="ride-start" ${manualStart ? '' : 'hidden'}>Start</button>
                 <button class="secondary" data-action="ride-pause">Pause</button>
                 <button class="secondary" data-action="ride-skip">Skip</button>
                 <button data-action="ride-finish">Finish</button></div>
@@ -1414,7 +1433,7 @@ export async function launchPlatform(root) {
             ${integration.retryAt && integration.status === 'queued' ? html`<p class="settings-note">Retry after ${new Date(integration.retryAt).toLocaleString()}</p>` : ''}
             ${integration.error ? html`<p class="settings-callout" role="alert">${integration.error}</p>` : ''}
             ${integration.skipped?.length ? html`<details class="settings-skipped"><summary>${integration.skipped.length} activit${integration.skipped.length === 1 ? 'y' : 'ies'} skipped or partially unavailable</summary><ul>${integration.skipped.map(label => html`<li>${label}</li>`)}</ul></details>` : ''}
-            ${settingsRow('Automatic segments', 'After a successful route-data sync, find repeated flat or climb sections using all locally stored evidence.',
+            ${settingsRow('Automatic segments', 'After a successful route-data sync, find repeated flat straight routes and sustained climbs using all locally stored evidence.',
                 html`<label class="settings-check"><input id="segment-auto-discovery" type="checkbox"
                     ${automaticSegmentDiscoveryEnabled() ? 'checked' : ''}> Discover after sync</label>`)}
             <details class="settings-advanced">
@@ -1502,7 +1521,7 @@ export async function launchPlatform(root) {
                             message: 'Discovering automatic segments…'};
                         const discovery = await runAutomaticSegmentDiscovery(coachingData()?.activities || []);
                         segmentDiscovery = {...segmentDiscovery, running: false, controller: null,
-                            message: `Automatic segments: ${discovery.created} created, ${discovery.updated} updated, ${discovery.suggestions} suggestions.`};
+                            message: `Automatic segments: ${discoverySummary(discovery)}`};
                     } catch(error) {
                         segmentDiscovery = {...segmentDiscovery, running: false, controller: null,
                             error: true, message: `History synced, but automatic segment discovery failed: ${error.message}`};
@@ -1772,6 +1791,7 @@ export async function launchPlatform(root) {
                 mode: root.querySelector('#ride-mode'),
                 skip: root.querySelector('[data-action="ride-skip"]'),
                 back: root.querySelector('[data-action="ride-back"]'),
+                start: root.querySelector('[data-action="ride-start"]'),
                 pause: root.querySelector('[data-action="ride-pause"]'),
                 finish: root.querySelector('[data-action="ride-finish"]'),
                 gradeCell: root.querySelector('#ride-grade-cell'),
@@ -1948,6 +1968,9 @@ export async function launchPlatform(root) {
         const mode = rideDom.mode;
         if(mode && document.activeElement !== mode) mode.value = db.mode;
         rideDom.skip.disabled = db.watchStatus !== 'started' || !intervals.length;
+        // The manual start stays available while the watch is stopped and pedaling (or GPS
+        // movement) cannot start it: every stopped run, or a bike session with auto-start off.
+        rideDom.start.hidden = db.watchStatus !== 'stopped' || (!run && db.sources?.autoStart !== false);
         // A free run marks splits, a workout skips intervals; the label follows the sport.
         const skipLabel = run && !intervals.length ? 'Split' : 'Skip';
         if(rideDom.skip.textContent !== skipLabel) rideDom.skip.textContent = skipLabel;
@@ -2115,12 +2138,20 @@ export async function launchPlatform(root) {
             const file = event.target.files[0];
             if(!file) return;
             void run(async () => {
-                if(db.watchStatus !== 'stopped') throw new Error('Finish your current ride before restoring data.');
-                if(file.size > 25 * 1024 * 1024) throw new Error('This backup is too large to restore. Choose a file under 25 MB.');
-                if(!confirm('Merge backup files and replace local coaching, settings and calendar?')) return;
-                const {restoreBackup} = await import('../storage/backup.js');
-                await restoreBackup(JSON.parse(await file.text()));
-                window.location.reload();
+                try {
+                    if(db.watchStatus !== 'stopped') throw new Error('Finish your current ride before restoring data.');
+                    const {restoreBackup, MAX_BACKUP_FILE_BYTES} = await import('../storage/backup.js');
+                    if(file.size > MAX_BACKUP_FILE_BYTES) {
+                        throw new Error(`This backup is too large to restore. Choose a file under ` +
+                            `${Math.floor(MAX_BACKUP_FILE_BYTES / (1024 * 1024))} MB.`);
+                    }
+                    if(!confirm('Merge backup files and replace local coaching, settings and calendar?')) return;
+                    await restoreBackup(JSON.parse(await file.text()));
+                    window.location.reload();
+                } finally {
+                    // Clear the choice so picking the same file again still fires a change event.
+                    event.target.value = '';
+                }
             });
         }
         if(event.target.id === 'platform-upload') {
@@ -2574,10 +2605,17 @@ export async function launchPlatform(root) {
                 onProgress: current => {
                     if(current.phase === 'matching') segmentDiscovery = {...segmentDiscovery,
                         message: `Comparing ${current.activities} eligible GPS routes…`};
+                    else if(current.phase === 'classifying') segmentDiscovery = {...segmentDiscovery,
+                        message: `Splitting and classifying terrain ${current.processed} of ${current.total}…`};
+                    else if(current.phase === 'deduplicating') segmentDiscovery = {...segmentDiscovery,
+                        message: `Consolidating terrain candidates ${current.processed} of ${current.total}…`};
+                    if(ready && route === 'segments') void fillSegments(
+                        content.querySelector('#segments-panel'), coachingData(),
+                        {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
                 },
             }).then(result => {
                 segmentDiscovery = {running: false, controller: null, error: false,
-                    message: `${result.created} segments created, ${result.updated} updated and ${result.suggestions} suggestions. ${result.skippedWithoutRoute} records lacked a GPS route.`};
+                    message: discoverySummary(result)};
                 report(segmentDiscovery.message);
             }).catch(error => {
                 segmentDiscovery = {running: false, controller: null, error: true, message: error.message};
@@ -2759,8 +2797,8 @@ export async function launchPlatform(root) {
                 workout.trainNow = result.workout.trainNow;
                 xf.dispatch(MODEL_EVENTS.workout, workout);
                 window.location.hash = '/player';
-                xf.dispatch(WATCH_EVENTS.start);
-                xf.dispatch(WATCH_EVENTS.workoutStart);
+                // Train Now builds cycling sessions only, so the cockpit waits for the first
+                // pedal stroke instead of starting the clock on entry.
                 return;
             }
             if(action === 'start-workout') {
@@ -2783,8 +2821,12 @@ export async function launchPlatform(root) {
                     if(db.workout === previous || db.workout?.coachingWorkoutId !== workout.coachingWorkoutId) return;
                 } else xf.dispatch(MODEL_EVENTS.workout, workout);
                 window.location.hash = '/player';
-                xf.dispatch(WATCH_EVENTS.start);
-                xf.dispatch(WATCH_EVENTS.workoutStart);
+                // Runs start immediately: GPS speed is slow to acquire or absent on a treadmill.
+                // Indoor cycling arms the session; the first pedal stroke starts the watch.
+                if(isRunWorkout(workout)) {
+                    xf.dispatch(WATCH_EVENTS.start);
+                    xf.dispatch(WATCH_EVENTS.workoutStart);
+                }
             } else if(action === 'recover-download') {
                 const record = engineModels.activity.pendingRecording;
                 const {fileHandler} = await import('../file.js');
@@ -2793,6 +2835,14 @@ export async function launchPlatform(root) {
             } else if(action === 'recover-save') xf.dispatch(UI_EVENTS.activityRetrySave);
             else if(action === 'ride-skip') xf.dispatch(UI_EVENTS.watchLap);
             else if(action === 'ride-back') xf.dispatch(UI_EVENTS.watchBack);
+            else if(action === 'ride-start') {
+                // Manual start on the cockpit: the button only renders while the watch is
+                // stopped and pedaling or movement cannot start it.
+                if(db.watchStatus === 'stopped') {
+                    xf.dispatch(WATCH_EVENTS.start);
+                    xf.dispatch(WATCH_EVENTS.workoutStart);
+                }
+            }
             else if(action === 'stop-confirm' || action === 'stop-cancel') {
                 const dialog = root.querySelector('#stop-dialog');
                 if(dialog) {

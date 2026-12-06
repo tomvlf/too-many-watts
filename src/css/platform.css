@@ -45,6 +45,12 @@ body.platform-app, body:has(.auth-screen) { margin: 0; background: var(--platfor
 .sidebar-bottom { margin-top: auto; display: grid; gap: 10px; font-size: 12px; color: var(--platform-muted); padding: 20px 10px 0; }
 #main-content { margin-left: 230px; max-width: 1800px; padding: 38px 44px 70px; }
 .platform-header { display: flex; justify-content: space-between; gap: 24px; align-items: center; margin-bottom: 36px; }
+/* The calendar page carries its own period heading inside one command bar, so its
+   route header stays compact instead of spending a second large title band. */
+body.platform-app:not(.mobile-app)[data-route="calendar"] .platform-header { margin-bottom: 14px; }
+body.platform-app:not(.mobile-app)[data-route="calendar"] #platform h1 { font-size: 22px; }
+body.platform-app:not(.mobile-app)[data-route="calendar"] #route-subtitle { margin-bottom: 2px; }
+body.platform-app:not(.mobile-app)[data-route="calendar"] #main-content { padding-top: 24px; }
 #platform .app-versions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 24px; color: var(--platform-muted); font-size: 12px; overflow-wrap: anywhere; }
 #platform .app-versions strong { color: var(--platform-text); font-weight: 600; }
 #platform .sidebar .app-versions { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 0 6px; margin: 10px 5px 0; padding-top: 8px; border-top: 1px solid var(--platform-border); font-size: 11px; line-height: 1.3; }
@@ -685,6 +691,8 @@ body[data-route="player"] #home-page-wrapper > :not(#graph-workout):not(#targets
 body[data-route="player"] #home-page-wrapper { display: block; }
 body[data-route="player"] #graph-workout { margin-top: 24px; }
 #legacy-slot .training-calendar { margin: 0; }
+/* The month grid's mobile disclosure adds no desktop whitespace of its own. */
+#legacy-slot .training-calendar .mobile-details { margin: 0; }
 
 .mobile-details > summary { display: none; }
 .mobile-details-body { min-width: 0; }
@@ -880,7 +888,7 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #platform .training-calendar--toolbar { padding: 8px 0 10px; margin-bottom: 10px; gap: 8px; }
 .mobile-app #platform .training-calendar--week-nav { grid-template-columns: 44px minmax(0, 1fr) 44px 60px; gap: 6px; }
 .mobile-app #platform .training-calendar--week-nav button { min-height: 44px; padding: 6px 10px; font-size: 14px; }
-.mobile-app #platform .training-calendar--week-nav button[aria-label] { font-size: 24px; line-height: 1; }
+.mobile-app #platform .training-calendar--week-nav button[aria-label] { width: 44px; padding: 6px 0; font-size: 24px; line-height: 1; }
 .mobile-app #platform .training-calendar--range { min-height: 44px; font-size: 16px; }
 .mobile-app #platform .training-calendar--view-switcher { width: 100%; margin-left: 0; }
 .mobile-app #platform .training-calendar--view-switcher button { flex: 1; min-height: 40px; }

@@ -10,7 +10,7 @@ export const routes = Object.freeze({
     workout: ['Workout details', 'Know the work ahead'],
 
     activity: ['Activity', 'One session, every detail'],
-    player: ['Ride', 'One interval at a time'],
+    player: ['Train now', 'One interval at a time'],
     progress: ['Progress', 'Consistency, made visible'],
     heatmap: ['Route heatmap', 'Every recorded route, at a glance'],
     segments: ['Segments', 'Your segments, your records'],
@@ -20,7 +20,7 @@ export const routes = Object.freeze({
 export const mobileTabs = Object.freeze([
     ['dashboard', 'Today'],
     ['calendar', 'Calendar'],
-    ['player', 'Ride'],
+    ['player', 'Train now'],
     ['progress', 'Progress'],
 ]);
 

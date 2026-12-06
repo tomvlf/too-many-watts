@@ -67,6 +67,9 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),
     runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
         activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutRoute: 0,
+        createdByClassification: {sprint: 1, climb: 0},
+        updatedByClassification: {sprint: 0, climb: 0},
+        suggestionsByClassification: {sprint: 0, climb: 0},
     }),
 }));
 jest.mock('../../src/storage/erase.js', () => ({eraseLocalData: jest.fn()}));
@@ -252,7 +255,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     delete db.workouts[0].intervals[0].steps[0].cadence;
     const dispatch = xf.dispatch;
     const startWorkout = root.querySelector('[data-action="start-workout"]');
-    expect(startWorkout.textContent).toBe('Start workout');
+    expect(startWorkout.textContent).toBe('Open ride');
     for(const [status, elapsed] of [['started', 0], ['paused', 30], ['stopped', 30]]) {
         db.watchStatus = status;
         db.elapsed = elapsed;
@@ -277,7 +280,8 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     await settle();
     expect(dispatch).toHaveBeenCalledWith('workout', expect.objectContaining({id: 'ride'}));
     expect(window.location.hash).toBe('#/player');
-    expect(dispatch.mock.calls.map(([event]) => event)).toEqual(['workout', 'ui:watchStart', 'ui:workoutStart']);
+    // Indoor cycling arms the cockpit; the watch starts on the first pedal stroke, not on entry.
+    expect(dispatch.mock.calls.map(([event]) => event)).toEqual(['workout']);
 
     /**
      * Follow the ride controls and live readings through start, pause, resume, skip, disconnect and
@@ -656,7 +660,8 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     dispatch.mockClear();
     root.querySelector('[data-action="start-workout"]').click();
     await settle();
-    expect(dispatch.mock.calls.map(([event]) => event)).toEqual(['ui:coaching:select', 'ui:watchStart', 'ui:workoutStart']);
+    // A cycling coach session arms the ride like a library workout; only runs start immediately.
+    expect(dispatch.mock.calls.map(([event]) => event)).toEqual(['ui:coaching:select']);
     expect(window.location.hash).toBe('#/player');
     expect(db.workout.coachingWorkoutId).toBe('coach-today');
 });
@@ -836,7 +841,8 @@ test('segments route applies and resets filters and supports keyboard-focusable 
     expect(runAutomaticSegmentDiscovery).toHaveBeenCalledWith([], expect.objectContaining({
         onProgress: expect.any(Function),
     }));
-    expect(root.querySelector('#platform-message').textContent).toContain('1 segments created');
+    expect(root.querySelector('#platform-message').textContent)
+        .toContain('1 segments created (1 sprint, 0 climb)');
 
     runAutomaticSegmentDiscovery.mockRejectedValueOnce(new Error('Automatic segment scan failed.'));
     root.querySelector('[data-action="segment-discover"]').click();

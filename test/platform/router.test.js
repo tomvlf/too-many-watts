@@ -24,7 +24,7 @@ test('falls back safely for malformed route IDs', () => {
 });
 
 test('keeps the platform route and mobile navigation catalog together', () => {
-    expect(routes.player).toEqual(['Ride', 'One interval at a time']);
+    expect(routes.player).toEqual(['Train now', 'One interval at a time']);
     expect(parsePlatformRoute('#/pace-guide')).toEqual({route: 'pace-guide', selectedId: ''});
     expect(parsePlatformRoute('#/heatmap')).toEqual({route: 'heatmap', selectedId: ''});
     expect(routes.heatmap[0]).toBe('Route heatmap');

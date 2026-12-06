@@ -9,7 +9,9 @@
 
 import { indexedDB } from 'fake-indexeddb';
 import { Blob as NodeBlob } from 'node:buffer';
-import { createBackup, prepareBackupRestore, commitBackupRestore, restoreBackup } from '../../src/storage/backup.js';
+import { createBackup, prepareBackupRestore, commitBackupRestore, restoreBackup,
+    MAX_BACKUP_FILE_BYTES } from '../../src/storage/backup.js';
+import { encodeActivityData, ACTIVITY_DATA_STORE } from '../../src/storage/activity-data-codec.js';
 import { MAIN_DB_VERSION } from '../../src/storage/migrations.js';
 import { openCoachingStorage } from '../../src/coaching/storage.js';
 import { CoachingService } from '../../src/coaching/service.js';
@@ -23,7 +25,7 @@ let database;
  * one individual request to succeed.
  */
 const transaction = (callback, mode = 'readwrite') => new Promise((resolve, reject) => {
-    const tx = database.transaction(['workouts', 'activity', 'segments'], mode);
+    const tx = database.transaction(['workouts', 'activity', 'segments', 'activity-data'], mode);
     callback(tx);
     tx.oncomplete = resolve;
     tx.onabort = () => reject(tx.error);
@@ -47,6 +49,7 @@ beforeAll(async () => {
             request.result.createObjectStore('workouts', {keyPath: 'id'});
             request.result.createObjectStore('activity', {keyPath: 'id'});
             request.result.createObjectStore('segments', {keyPath: 'id'});
+            request.result.createObjectStore('activity-data', {keyPath: 'id'});
         };
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
@@ -66,6 +69,7 @@ beforeEach(async () => {
         tx.objectStore('workouts').clear();
         tx.objectStore('activity').clear();
         tx.objectStore('segments').clear();
+        tx.objectStore('activity-data').clear();
     });
 });
 
@@ -134,6 +138,88 @@ test('invalid automatic segment metadata is rejected during restore', async () =
     await expect(restoreBackup(backup)).rejects.toThrow('Invalid local backup');
 });
 
+test('backups include full synced activity data and restore it unchanged', async () => {
+    const record = encodeActivityData({id: 'ride', externalId: 'ext-1',
+        analyzed: '2026-01-02T00:00:00Z', start: '2026-01-01T00:00:00Z',
+        streams: {time: [0, 3600], watts: [100, 250], heartrate: [130, null]},
+        route: {latlngs: [[52.0, 5.0], [52.1, 5.1]]},
+        signature: {checksum: 'abc', cellCount: 1, cells: [123456789012], waypoints: [0, 1]}});
+    await transaction(tx => tx.objectStore(ACTIVITY_DATA_STORE).put(record));
+    const backup = await createBackup();
+    expect(backup.activityData).toEqual([record]);
+    await transaction(tx => tx.objectStore(ACTIVITY_DATA_STORE).clear());
+    const report = await restoreBackup(backup);
+    expect(report.activityDataRestored).toBe(true);
+    let restored;
+    await transaction(tx => {
+        const request = tx.objectStore(ACTIVITY_DATA_STORE).get('ride');
+        request.onsuccess = () => { restored = request.result; };
+    }, 'readonly');
+    expect(restored).toEqual(record);
+});
+
+test('backups without packed activity data leave the local store untouched', async () => {
+    const record = encodeActivityData({id: 'local-only', start: '2026-01-01T00:00:00Z',
+        streams: {watts: [100]}});
+    await transaction(tx => tx.objectStore(ACTIVITY_DATA_STORE).put(record));
+    const backup = await createBackup();
+    delete backup.activityData;
+    const report = await restoreBackup(backup);
+    expect(report.activityDataRestored).toBe(false);
+    let kept;
+    await transaction(tx => {
+        const request = tx.objectStore(ACTIVITY_DATA_STORE).get('local-only');
+        request.onsuccess = () => { kept = request.result; };
+    }, 'readonly');
+    expect(kept).toEqual(record);
+});
+
+test('invalid packed activity data is rejected during restore', async () => {
+    const backup = await createBackup();
+    backup.activityData = [{id: 'ride', streams: {watts: '!!!!'}}];
+    await expect(restoreBackup(backup)).rejects.toThrow('Invalid activity data in local backup');
+    backup.activityData = [{id: 'ride', streams: 'not-an-object'}];
+    await expect(restoreBackup(backup)).rejects.toThrow('Invalid activity data in local backup');
+    expect((await createBackup()).activityData).toEqual([]);
+});
+
+test('backups include detected-segment state and restore it', async () => {
+    const state = {suggestions: [{fingerprint: 'fp-1', sport: 'cycling', classification: 'climb',
+        distance: 1200, evidenceCount: 3, evidenceDays: 2}],
+        dismissed: ['fp-2'], discoveryVersion: 3, lastCompletedAt: '2026-01-01T00:00:00Z'};
+    localStorage.setItem('too-many-watts-segment-discovery-v1', JSON.stringify(state));
+    const backup = await createBackup();
+    expect(backup.segmentDiscovery).toEqual(state);
+    localStorage.removeItem('too-many-watts-segment-discovery-v1');
+    const report = await restoreBackup(backup);
+    expect(report.segmentDiscoveryRestored).toBe(true);
+    expect(JSON.parse(localStorage.getItem('too-many-watts-segment-discovery-v1'))).toEqual(state);
+});
+
+test('backups skip an unreadable detected-segment state instead of failing', async () => {
+    localStorage.setItem('too-many-watts-segment-discovery-v1', '{not json');
+    const backup = await createBackup();
+    expect(backup.segmentDiscovery).toBeNull();
+    localStorage.setItem('too-many-watts-segment-discovery-v1',
+        JSON.stringify({suggestions: [], dismissed: 'corrupt'}));
+    expect((await createBackup()).segmentDiscovery).toBeNull();
+});
+
+test('the restore file cap never refuses a backup the app can export', () => {
+    // Worst case: every allowed activity recording plus the packed activity-data budget,
+    // base64-expanded. If a bound or the cap changes so this fails, they have drifted apart.
+    const largestExportBytes = Math.ceil((250 * 1024 * 1024 + 100 * 1024 * 1024) * 4 / 3);
+    expect(MAX_BACKUP_FILE_BYTES).toBeGreaterThan(largestExportBytes);
+});
+
+test('invalid detected-segment state is rejected during restore', async () => {
+    const backup = await createBackup();
+    backup.segmentDiscovery = {suggestions: 'nope'};
+    await expect(restoreBackup(backup)).rejects.toThrow('Invalid local backup');
+    backup.segmentDiscovery = {suggestions: [], dismissed: ['ok', 5]};
+    await expect(restoreBackup(backup)).rejects.toThrow('Invalid local backup');
+});
+
 test('invalid backups fail before changing stored data', async () => {
     await transaction(tx => tx.objectStore('workouts').put(workout));
     const backup = await createBackup();
@@ -180,6 +266,7 @@ test('backup restore can be prepared and committed as separate stages', async ()
         activityCount: 0,
         settingsRestored: true,
         calendarRestored: true,
+        activityDataRestored: true,
         coachingRestored: true,
     });
 });
