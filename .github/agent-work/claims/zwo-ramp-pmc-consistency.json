@@ -9,7 +9,7 @@
   "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
   "branch": "feat/zwo-ramp-pmc-consistency",
   "worktree": "../too-many-watts-worktrees/zwo-ramp-pmc-consistency",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T21:58:53.745Z",
   "ownedPaths": [
     "src/analysis/load-chart.js",
@@ -41,5 +41,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T22:11:28.846Z"
 }
