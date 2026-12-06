@@ -11,7 +11,7 @@
   "base": "382d9436ea59a968a16c89e3d8fff36f450f8465",
   "branch": "feat/push-gate-coverage-fix",
   "worktree": "../too-many-watts-worktrees/push-gate-coverage-fix",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T21:24:40.413Z",
   "ownedPaths": [
     "test/platform/db-state.test.js",
@@ -40,5 +40,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T21:37:59.712Z"
 }
