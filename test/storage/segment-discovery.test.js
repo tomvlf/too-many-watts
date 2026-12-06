@@ -7,7 +7,7 @@ import { encodeActivityData, putActivityData } from '../../src/storage/activity-
 import { getAllSegments, putSegment } from '../../src/storage/segments.js';
 import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
     dismissClimb, runAutomaticSegmentDiscovery, segmentDiscoveryIsCurrent, segmentDiscoveryState,
-    setAutomaticSegmentDiscovery, withSegmentLock } from '../../src/storage/segment-discovery.js';
+    setAutomaticSegmentDiscovery, withSegmentLock, DISCOVERY_STATE_KEY } from '../../src/storage/segment-discovery.js';
 
 window.indexedDB = indexedDB;
 if(!globalThis.structuredClone) {
@@ -317,4 +317,105 @@ test('v2 discovery supersedes an equivalent legacy auto-flat but preserves manua
     const segments = await getAllSegments();
     expect(segments.find(segment => segment.id === 'legacy-flat').enabled).toBe(false);
     expect(segments.find(segment => segment.id === 'manual-flat').enabled).toBe(true);
+});
+
+// Eleven rides over the same steady climb; the eleventh uses a slightly offset GPS trace so
+// a resumed scan produces a different fingerprint and must merge by geometry.
+const climbAltitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
+const resumeRides = Array.from({length: 11}, (_, index) => ({
+    id: `climb-resume-${index}`,
+    day: `2026-11-${String(index + 1).padStart(2, '0')}`,
+    start: `2026-11-${String(index + 1).padStart(2, '0')}T08:00:00Z`,
+    sport: 'cycling',
+    indoor: false,
+    latlngs: index === 10
+        ? climbAltitude.map((_, offset) => [52.0001, 4 + offset * 0.0004])
+        : climbAltitude.map((_, offset) => [52, 4 + offset * 0.0004]),
+}));
+
+async function storeResumeRides() {
+    for(const ride of resumeRides) {
+        await putActivityData(encodeActivityData({
+            id: ride.id,
+            start: ride.start,
+            streams: {time: climbAltitude.map((_, index) => index), altitude: climbAltitude},
+            altitudeSource: 'intervals-altitude',
+            advertisedStreamTypes: ['time', 'altitude', 'latlng'],
+            route: {latlngs: ride.latlngs},
+        }));
+    }
+}
+
+const climbSegments = async () => (await getAllSegments())
+    .filter(segment => segment.classification === 'climb');
+
+test('an aborted climb scan keeps persisted chunks and a resumable checkpoint', async () => {
+    await storeResumeRides();
+    const controller = new AbortController();
+    const run = runAutomaticSegmentDiscovery(resumeRides, {
+        signal: controller.signal,
+        onProgress: current => {
+            if(current.phase === 'climb-scan' && current.processed >= 10) controller.abort();
+        },
+    });
+    await expect(run).rejects.toMatchObject({name: 'AbortError'});
+    // Chunk one (ten rides) was persisted before the progress callback aborted the scan.
+    // Activity-data keys sort lexicographically, so the chunk membership is not the
+    // first ten rides by index; assert on the persisted state, not on the order.
+    const [climb] = await climbSegments();
+    expect(climb).toMatchObject({
+        classification: 'climb', evidenceCount: 10, climbConfidence: 'automatic',
+    });
+    expect(climb.activityIds).toHaveLength(10);
+    expect(new Set(segmentDiscoveryState().climbScan.activityIds))
+        .toEqual(new Set(climb.activityIds));
+    expect(segmentDiscoveryState().climbScan.activityIds).toHaveLength(10);
+    expect(segmentDiscoveryIsCurrent()).toBe(false);
+});
+
+test('a resumed scan skips checkpointed rides and unions evidence instead of overwriting it', async () => {
+    await storeResumeRides();
+    const controller = new AbortController();
+    await runAutomaticSegmentDiscovery(resumeRides, {
+        signal: controller.signal,
+        onProgress: current => {
+            if(current.phase === 'climb-scan' && current.processed >= 10) controller.abort();
+        },
+    }).catch(() => {});
+    const [before] = await climbSegments();
+    expect(before.evidenceCount).toBe(10);
+    const notYetScanned = resumeRides.find(ride =>
+        !before.activityIds.includes(ride.id));
+
+    const result = await runAutomaticSegmentDiscovery(resumeRides);
+    const climbs = await climbSegments();
+    expect(climbs).toHaveLength(1);
+    expect(climbs[0]).toMatchObject({
+        id: before.id,
+        evidenceCount: 11,
+        evidenceDays: 11,
+        climbConfidence: 'automatic',
+    });
+    expect(climbs[0].activityIds).toHaveLength(11);
+    expect(climbs[0].activityIds).toContain(notYetScanned.id);
+    // The climb existed at the resumed run's start, so it counts as updated, not created.
+    expect(result.createdByClassification.climb).toBe(0);
+    expect(result.updatedByClassification.climb).toBeGreaterThanOrEqual(1);
+    // Completing the run clears the checkpoint and stamps the state current.
+    expect(segmentDiscoveryState().climbScan).toBeUndefined();
+    expect(segmentDiscoveryIsCurrent()).toBe(true);
+});
+
+test('a checkpoint for another discovery version is ignored and rescanned', async () => {
+    await storeResumeRides();
+    localStorage.setItem(DISCOVERY_STATE_KEY, JSON.stringify({
+        suggestions: [], dismissed: [], dismissedClimbs: [],
+        climbScan: {version: 0, activityIds: ['climb-resume-0']},
+    }));
+    const result = await runAutomaticSegmentDiscovery(resumeRides.slice(0, 1));
+    expect(result.createdByClassification.climb).toBe(1);
+    expect(result.activitiesScanned).toBe(1);
+    const [climb] = await climbSegments();
+    expect(climb.evidenceCount).toBe(1);
+    expect(segmentDiscoveryState().climbScan).toBeUndefined();
 });

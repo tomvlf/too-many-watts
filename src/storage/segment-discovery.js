@@ -442,7 +442,8 @@ async function runDiscovery(activities, {
         const state = readState();
         for(const candidate of candidates) {
             if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
-            await persistCandidate(candidate, shared, counts, {state});
+            await persistCandidate(candidate, shared, counts, {state,
+                suggestions: [], suggestionsByClassification: {sprint: 0, climb: 0}});
         }
     };
     const [candidates, directClimbs] = await Promise.all([
@@ -455,19 +456,18 @@ async function runDiscovery(activities, {
     if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
     let created = 0;
     let updated = 0;
-    let supersededLegacy = 0;
     const createdByClassification = {sprint: 0, climb: 0};
     const updatedByClassification = {sprint: 0, climb: 0};
     const suggestionsByClassification = {sprint: 0, climb: 0};
     const climbConfidenceCounts = {provisional: 0, suggested: 0, automatic: 0};
+    const finalCounts = {supersededLegacy: 0, climbConfidenceCounts};
     const suggestions = [];
     const state = readState();
     for(const candidate of allCandidates) {
         if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
         const previousAtStart = previousFor(candidate, shared, {includePersisted: false});
-        await persistCandidate(candidate, shared,
-            {supersededLegacy: 0, climbConfidenceCounts}, {state, resumed, suggestions,
-                suggestionsByClassification});
+        await persistCandidate(candidate, shared, finalCounts, {state, resumed, suggestions,
+            suggestionsByClassification});
         if(previousAtStart) {
             updated++;
             updatedByClassification[candidate.classification]++;
@@ -475,7 +475,6 @@ async function runDiscovery(activities, {
             created++;
             createdByClassification[candidate.classification]++;
         }
-        supersededLegacy += 0;
         await yieldToBrowser();
     }
     state.suggestions = suggestions.slice(0, 200);
@@ -485,7 +484,8 @@ async function runDiscovery(activities, {
     window.localStorage.setItem(DISCOVERY_STATE_KEY, JSON.stringify(state));
     const result = {
         activitiesScanned: eligible.length,
-        created, updated, suggestions: suggestions.length, supersededLegacy,
+        created, updated, suggestions: suggestions.length,
+        supersededLegacy: finalCounts.supersededLegacy,
         createdByClassification, updatedByClassification, suggestionsByClassification,
         climbConfidenceCounts,
         routesWithoutAltitude: eligible.filter(activity => !activity.altitudeSource).length,

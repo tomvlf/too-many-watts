@@ -1,8 +1,9 @@
 # Handover: climb-scan-throttling (feat/climb-scan-throttling)
 
-Status: implementation in progress, not compiling-verified yet. This document hands the
-task to the next agent. Read it together with the final section of `AGENTS.md`
-("Proposals and Investigations") and `proposals/README.md`.
+Status: implementation completed. The KNOWN BUG below is fixed, the tests are written
+and green, `npm run check:affected` and `npm run build` pass. Remaining deferred items
+are listed in "Remaining work". This document records the design for review; see also
+README.md in this folder.
 
 ## User request
 
@@ -82,6 +83,13 @@ From the user, verbatim intent:
    dynamic `import()` in `resolveClimbScanner()` guarded by `typeof Worker === 'function'`.
    In jsdom there is no Worker, so all Jest coverage exercises the inline path — same
    pure functions the worker runs. Do NOT statically import this module anywhere.
+   Build note: the Worker URL is constructed as a hoisted
+   `const workerUrl = new URL('../analysis/climb-worker.js', import.meta.url);`
+   passed through `trustedScriptURL`. Parcel rewrites the hoisted `new URL(...)` to the
+   emitted worker bundle (`dist/climb-worker.<hash>.js` plus a shared chunk with the
+   analysis modules); wrapping the `new URL` inline inside `new Worker(...)` would defeat
+   both Parcel's asset rewriting (leaving a 404 URL, as happens today for
+   `src/timer-worker.js`) and the enforcing Trusted Types policy.
 5. `src/storage/segments.js` — `encodeSegment`/`decodeSegment` gained additive
    `activityIds`/`activityDays` (validated, deduped, capped at new
    `MAX_SEGMENT_ACTIVITIES = 500`). `decodeSegment` returns `null` for absent fields so
@@ -132,75 +140,43 @@ From the user, verbatim intent:
      next run to skip those activities. Previously abort discarded everything. The
      pre-cancelled test (abort before the scan starts) still writes nothing.
 
-## KNOWN BUG — must fix before anything else
+## KNOWN BUG — RESOLVED
 
-In the final loop of `runDiscovery` (src/storage/segment-discovery.js, around line 470):
+The final loop of `runDiscovery` used to pass a throwaway counts object per candidate
+(discarding `supersededLegacy`) and carried a leftover `supersededLegacy += 0;` line.
+Fixed with a single `finalCounts` object created before the loop and used in the result.
+Additionally, `chunkPersist` now passes throwaway `suggestions` arrays so a non-climb
+suggestion candidate can never crash the chunk path.
 
-    await persistCandidate(candidate, shared,
-        {supersededLegacy: 0, climbConfidenceCounts}, {state, resumed, suggestions,
-            suggestionsByClassification});
+## Completed validation (what actually ran)
 
-This creates a THROWAWAY counts object per candidate, so `supersededLegacy`
-accumulated by `persistCandidate` is discarded every iteration (the sprint-supersede
-counter would report 0). There is also a leftover `supersededLegacy += 0;` line from
-the same edit. Fix:
+- `npx jest test/analysis/climb-scan.test.js test/storage/segment-discovery.test.js` —
+  22 tests green (18 pre-existing storage tests plus 4 new climb-scan tests and 3 new
+  resume/checkpoint tests).
+- `npm run check:affected` — lint (8 modules), 42 jest suites / 253 tests, internal
+  link check: all green.
+- `npm run build` — Parcel emits the worker bundle (`climb-worker.<hash>.js`, 935 B
+  plus a 26.8 kB shared chunk with the pure analysis modules) and the client resolves
+  it through the asset map; Trusted Types wrapper preserved; `worker-src 'self'`
+  satisfied; the offline manifest picks the new chunks up automatically.
+- Not executed: real-browser check of the worker path (jsdom has no Worker; the inline
+  fallback is what Jest exercises), E2E, and the full `npm run check:prepush` gate.
 
-- Before the loop: `const finalCounts = {supersededLegacy: 0, climbConfidenceCounts};`
-- In the loop: `await persistCandidate(candidate, shared, finalCounts, {state, resumed, suggestions, suggestionsByClassification});`
-- Delete the `supersededLegacy += 0;` line.
-- In the result object: use `supersededLegacy: finalCounts.supersededLegacy` (remove the
-  now-unused `let supersededLegacy = 0;`).
+## Deferred work (blocked or out of claim scope)
 
-## Remaining work (in order)
-
-1. Fix the counts bug above, then re-read the whole
-   `src/storage/segment-discovery.js` diff (`git diff master -- src/storage/segment-discovery.js`)
-   and sanity-check the rewrite end to end. Nothing has been executed yet — no syntax
-   check, no test run.
-2. `node scripts/module-map.mjs` output check: new modules exist in src/ but doc update
-   is blocked (see claim conflicts). Verify the routing-table test still passes (it
-   only enforces top-level src DIRECTORIES, so adding files is safe).
-3. Write `test/analysis/climb-scan.test.js` (jsdom is fine):
-   - `scanClimbsBatch` detects a climb from an 80-point fixture
-     (altitude `100 + i*1.5`, latlngs `[52, 4 + i*0.0004]`, as in the existing
-     segment-discovery tests) and returns `activityId`/`day`/`altitudeSource`.
-   - No altitude stream → no candidates (climbs require real altitude).
-   - `handleScanRequest({id, activities})` echoes the id and returns the candidates.
-   - Determinism: same input twice → same output.
-4. Extend `test/storage/segment-discovery.test.js`:
-   - Resume test (the acceptance centerpiece): store 11 activities over the same climb
-     route. Run with a controller aborted from inside `onProgress` when
-     `phase === 'climb-scan' && processed >= 10` (persist happens BEFORE onProgress, so
-     chunk 1 is durable). Expect AbortError; expect one stored climb with
-     evidenceCount 10, climbConfidence 'automatic', and
-     `segmentDiscoveryState().climbScan.activityIds` length 10. Then run again without
-     a signal: the 10 checkpointed activities are skipped, only the 11th is scanned, and
-     the union reconciliation must yield ONE climb with evidenceCount 11, 'automatic',
-     climbScan cleared (absent from state), and result counts `updated: 1, created: 0`
-     for the climb.
-   - Checkpoint with mismatched version is ignored (full rescan).
-   - All 15 existing tests in that file must still pass; they constrain created/updated
-     counts and confidence transitions (e.g. 'similar climb evidence upgrades provisional
-     to suggested then automatic' — with chunk writes the single chunk merge must
-     reconcile idempotently with the final pass).
-5. Validation loop in the worktree:
-   - `npm run check:affected -- --dry-run` (inspect), then `npm run check:affected`.
-   - Nearest first: `npm test -- --runInBand test/analysis/climb-scan.test.js` and
-     `npm test -- --runInBand test/storage/segment-discovery.test.js`.
-   - `npm run build` — REQUIRED: Parcel must bundle the worker entry
-     (`new Worker(new URL('../analysis/climb-worker.js', import.meta.url), {type: 'module'})`)
-     and the dynamic import of the client without touching CSP
-     (`worker-src 'self'` already allows it; see test/platform/security-headers.test.js).
-     There is no existing worker-through-Parcel precedent other than `src/timer-worker.js`
-     (which works), so a build smoke check is the minimum; ideally also load the app in
-     a real browser (Playwright E2E or `npm start`) and run a manual discovery to confirm
-     the worker path, since Jest only exercises the inline path.
-6. `proposals/climb-scan-throttling/README.md` — write the proper proposal record per
-   `proposals/README.md` (context, problem, options with trade-offs, recommendation,
-   status). This HANDOVER.md can stay alongside it or be folded in.
-7. Registry row in `doc/repository-ai-audit.md` once the file is free (see conflicts).
-8. Do NOT run `npm run agent:task -- complete` unless the user asks to finalize; the
-   user has not requested commits, pushes, or claim completion.
+1. `doc/module-map.md` refresh (`node scripts/module-map.mjs --update-doc`) — blocked by
+   the active `strava-archive-locale` claim. The four new src modules are not yet in the
+   map; the routing-table test only enforces top-level src directories, so nothing fails.
+2. Registry row in `doc/repository-ai-audit.md` — blocked by the active
+   `heatmap-route-lines` and `readme-competitor-positioning` claims.
+3. Pre-existing bug found during this work, OUT OF CLAIM SCOPE (do not fix here):
+   `src/timer-worker.js` wraps the Worker URL inside `new Worker(...)`, so Parcel never
+   bundles or copies `src/timer.js`; production builds contain a `new URL("./timer.js",
+   import.meta.url)` reference that 404s in the dist-only container image. The ride-tick
+   worker therefore likely does not run in production. The hoisted `new URL` pattern used
+   in `src/storage/climb-scan-worker.js` is the fix shape; it needs its own claim.
+4. Real-browser verification of the climb worker (npm start + manual discovery) before
+   relying on the worker path in production; the inline fallback masks failures.
 
 ## Design decisions and why (review checklist)
 

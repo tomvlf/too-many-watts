@@ -23,8 +23,11 @@ function resetWorker() {
 
 function scanWithWorker(activities, signal) {
     if(!worker) {
-        worker = new Worker(trustedScriptURL(new URL('../analysis/climb-worker.js', import.meta.url)),
-            {type: 'module'});
+        // The URL is hoisted out of the Worker call so bundlers can rewrite the
+        // import.meta.url reference to the emitted worker bundle; trustedScriptURL then
+        // wraps the resolved URL for the enforcing Trusted Types policy.
+        const workerUrl = new URL('../analysis/climb-worker.js', import.meta.url);
+        worker = new Worker(trustedScriptURL(workerUrl), {type: 'module'});
     }
     return new Promise((resolve, reject) => {
         const id = ++requestCounter;
