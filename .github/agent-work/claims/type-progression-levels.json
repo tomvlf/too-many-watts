@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "taskId": "type-progression-levels",
+  "title": "Per-type progression levels calibrated from ride history",
+  "routeIds": [
+    "training-plan"
+  ],
+  "agent": "app-engineer",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "feat/type-progression-levels",
+  "worktree": "../too-many-watts-worktrees/type-progression-levels",
+  "status": "completed",
+  "claimedAt": "2026-12-06T22:38:17.731Z",
+  "ownedPaths": [
+    "doc/coaching.md",
+    "src/coaching/type-levels.js",
+    "test/coaching/type-levels.test.js",
+    "doc/module-map.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/coaching/type-levels.js test/coaching/type-levels.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/coaching/ test/coaching/microcycle.test.js test/coaching/planning.test.js test/coaching/type-levels.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-06T22:50:15.400Z"
+}
