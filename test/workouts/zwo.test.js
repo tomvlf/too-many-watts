@@ -320,4 +320,44 @@ describe('Zwo', () => {
         </workout></workout_file>`);
         expect(repeats.intervals.length).toBeLessThanOrEqual(2000);
     });
+
+    // A ramp's steps must play exactly the block duration the countdown announces.
+    describe('ramp step coverage', () => {
+        const ramp = (tag, duration) => zwo.readToInterval(`<workout_file><name>Ramp</name><workout>
+            <${tag} Duration="${duration}" PowerLow="0.5" PowerHigh="0.7"/>
+        </workout></workout_file>`).intervals[0];
+
+        test('a 45-second warm-up pads its final step with the remainder', () => {
+            const interval = ramp('Warmup', 45);
+            expect(interval.duration).toBe(45);
+            expect(interval.steps.map(step => step.duration)).toEqual([10, 10, 10, 15]);
+        });
+
+        test('a whole-step ramp keeps uniform steps', () => {
+            const interval = ramp('Warmup', 40);
+            expect(interval.steps.map(step => step.duration)).toEqual([10, 10, 10, 10]);
+        });
+
+        test('a ramp shorter than one step plays a single shorter step', () => {
+            const interval = ramp('Warmup', 5);
+            expect(interval.duration).toBe(5);
+            expect(interval.steps.map(step => step.duration)).toEqual([5]);
+        });
+
+        test('a cooldown pads its final step the same way', () => {
+            const interval = ramp('Cooldown', 45);
+            expect(interval.duration).toBe(45);
+            expect(interval.steps.map(step => step.duration)).toEqual([10, 10, 10, 15]);
+        });
+
+        test('a ramp round-trips with its original duration', () => {
+            const interval = ramp('Warmup', 45);
+            const saved = zwo.write(zwo.fromInterval({
+                meta: {author: 'T', name: 'Ramp', category: 'Test', subcategory: '',
+                       description: '', sportType: 'bike', tags: ''},
+                intervals: [interval],
+            }));
+            expect(saved).toMatch(/<Warmup Duration="45"/);
+        });
+    });
 });
