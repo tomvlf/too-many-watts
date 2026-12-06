@@ -201,23 +201,32 @@ test('heatmapSportSelect marks the active sport and heatmapLegend announces the 
     expect(legend.querySelector('[role="img"]').getAttribute('aria-label')).toContain('7 times');
 });
 
-test('mountHeatmapMap draws thin heat-colored track lines for cached routes and only a valid tile layer', async () => {
+test('mountHeatmapMap draws merged heat-colored consensus edges and only a valid tile layer', async () => {
     const container = document.createElement('div');
     document.body.append(container);
     const model = heatmapModel(records, activities);
     const map = await mountHeatmapMap(container, model, 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
     expect(map).toBeTruthy();
     expect(drawnPolylines.length).toBeGreaterThan(0);
+    expect(drawnPolylines.length).toBeLessThanOrEqual(17); // one multipolyline per heat bucket
     expect(drawnRectangles).toHaveLength(0); // every route has a cached line: no cell rectangles
+    let segments = 0;
     for(const line of drawnPolylines) {
-        expect(line.points.length).toBeGreaterThanOrEqual(2); // a polyline needs a direction
+        segments += line.points.length;
+        for(const [a, b] of line.points) {
+            expect(a.length).toBe(2);
+            expect(b.length).toBe(2); // every edge is a consensus [start, end] pair
+        }
         expect(line.options.weight).toBe(3); // thin, Strava/Komoot-style screen pixels
         expect(line.options.opacity).toBeGreaterThanOrEqual(0.4);
         expect(line.options.opacity).toBeLessThanOrEqual(1);
-        expect(/^rgb\(/.test(line.options.color)).toBe(true); // ramp color per heat run
+        expect(/^rgb\(/.test(line.options.color)).toBe(true); // ramp color per heat bucket
     }
-    expect(drawnPolylines.some(line => line.options.opacity === 1)).toBe(true); // hottest run
-    expect(new Set(drawnPolylines.map(line => line.options.color)).size).toBeGreaterThan(1);
+    // routeA and routeB share their first segment, so the merged edges collapse 3 traced
+    // segments into 2 consensus edges: repeated roads never fan out into parallel strokes.
+    expect(segments).toBe(2);
+    expect(drawnPolylines.some(line => line.options.opacity === 1)).toBe(true); // hottest bucket
+    expect(new Set(drawnPolylines.map(line => line.options.color)).size).toBe(drawnPolylines.length);
     expect(tileLayers).toHaveLength(1);
     expect(tileLayers[0].url).toContain('openstreetmap.org');
     expect(tileLayers[0].options.referrerPolicy).toBe('origin');
@@ -285,7 +294,7 @@ test('fillHeatmap renders the SVG fallback directly when interactive maps are of
     const container = document.createElement('div');
     document.body.append(container);
     await fillHeatmap(container, {activities}, {interactive: false});
-    expect(container.querySelector('[data-heatmap-map] svg polyline')).not.toBeNull();
+    expect(container.querySelector('[data-heatmap-map] svg path')).not.toBeNull();
     expect(container.querySelector('[data-heatmap-map] svg rect')).toBeNull(); // lines, not cell blocks
     expect(container.textContent).toContain('Routes with GPS');
     container.remove();
@@ -298,7 +307,7 @@ test('fillHeatmap falls back to the SVG sketch when the Leaflet mount fails', as
     document.body.append(container);
     await fillHeatmap(container, {activities}, {interactive: true, tileLayerUrl: ''});
     await new Promise(resolve => setTimeout(resolve, 20)); // let the rejected mount settle
-    expect(container.querySelector('[data-heatmap-map] svg polyline')).not.toBeNull();
+    expect(container.querySelector('[data-heatmap-map] svg path')).not.toBeNull();
     container.remove();
 });
 
@@ -317,15 +326,16 @@ test('fillHeatmap shows the empty state and an error state without inventing dat
     failing.remove();
 });
 
-test('renderHeatmapFallback paints track lines when available and cell rects otherwise', () => {
+test('renderHeatmapFallback paints merged track lines when available and cell rects otherwise', () => {
     const withLines = document.createElement('div');
     renderHeatmapFallback(withLines, heatmapModel(records, activities));
-    const polylines = withLines.querySelectorAll('svg polyline');
-    expect(polylines.length).toBeGreaterThan(0);
+    const paths = withLines.querySelectorAll('svg path');
+    expect(paths.length).toBeGreaterThan(0);
     expect(withLines.querySelectorAll('svg rect')).toHaveLength(0);
-    for(const line of polylines) {
-        expect(Number(line.getAttribute('opacity'))).toBeGreaterThanOrEqual(0.4);
-        expect(Number(line.getAttribute('opacity'))).toBeLessThanOrEqual(1);
+    for(const path of paths) {
+        expect(path.getAttribute('d')).toMatch(/^M/);
+        expect(Number(path.getAttribute('opacity'))).toBeGreaterThanOrEqual(0.4);
+        expect(Number(path.getAttribute('opacity'))).toBeLessThanOrEqual(1);
     }
     // A record without a cached line still gets its aggregated cells as rects.
     const linelessModel = heatmapModel([{id: 'd', signature: {cells: cellsFor(routeA)}}], []);

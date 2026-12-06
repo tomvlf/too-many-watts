@@ -2,19 +2,19 @@
  * heatmap.js: the dedicated Route heatmap page (#/heatmap), ported from Dreeve's /heatmap
  * geography view. All recorded GPS routes are aggregated into route-grid cells and simplified
  * track lines (src/analysis/heatmap.js); with the opt-in interactive-map setting enabled the
- * routes render as thin heat-colored Leaflet polylines on a pannable map — like Strava's and
- * Komoot's heatmaps, fine grained at every zoom — otherwise as the inline SVG sketch (which
- * also serves as the offline fallback when the Leaflet chunk cannot load). Records whose
- * signature has no cached track line keep the cell rectangles, merged into power-of-two blocks
- * when zoomed out so their heat also stays visible (blockFactor/aggregateBlocks in
- * src/analysis/heatmap.js). Pure aggregation stays in src/analysis/heatmap.js; this module
- * owns DOM and the Leaflet mount.
+ * routes render on a pannable Leaflet map as thin heat-colored consensus edges — all rides of
+ * the same stretch of road merge into one line, like Strava's and Komoot's heatmaps, fine
+ * grained at every zoom — otherwise as the inline SVG sketch (which also serves as the offline
+ * fallback when the Leaflet chunk cannot load). Records whose signature has no cached track
+ * line keep the cell rectangles, merged into power-of-two blocks when zoomed out so their heat
+ * also stays visible (blockFactor/aggregateBlocks in src/analysis/heatmap.js). Pure
+ * aggregation stays in src/analysis/heatmap.js; this module owns DOM and the Leaflet mount.
  */
 import { html, setHTML } from '../html.js';
 import { card, stat } from '../platform/markup.js';
 import { number } from '../platform/format.js';
 import { aggregateCells, aggregateBlocks, blockBounds, blockFactor, cellBounds, heatmapView,
-    heatmapLinesView, lineHeatSegments, summarizeCells, heatColor, heatOpacity, heatRampColor,
+    heatmapLinesView, mergedHeatEdges, summarizeCells, heatColor, heatOpacity, heatRampColor,
     HEAT_MIN_OPACITY } from '../analysis/heatmap.js';
 import { heatmapSvg } from './analysis.js';
 import { routeHeatmapRecords } from '../storage/heatmap-cache.js';
@@ -118,17 +118,20 @@ export function heatmapLines(lines, budget = MAX_HEATMAP_LINE_POINTS) {
     return kept;
 }
 
-/** Thin heat-colored polylines for the SVG fallback, drawn like the map's track lines. */
+/**
+ * Merged track lines for the SVG fallback: one multi-subpath SVG path per heat group, drawn
+ * exactly like the map's consensus edges.
+ */
 export function heatmapLinesSvg(view) {
-    const segments = view?.segments || [];
-    if(!segments.length) return '';
+    const paths = view?.paths || [];
+    if(!paths.length) return '';
     return html`<div class="analysis-chart" role="img"
-        aria-label="Heatmap of recorded routes: ${segments.length} track sections, most-ridden cell ${Math.max(view.max, 0)} times">
-        <svg viewBox="0 0 ${view.width} ${view.height}" aria-hidden="true">${segments.map(segment =>
-            html`<polyline points="${segment.points}" fill="none" stroke="${heatRampColor(segment.t)}"
+        aria-label="Heatmap of recorded routes: ${paths.length} heat levels, most-ridden cell ${Math.max(view.max, 0)} times">
+        <svg viewBox="0 0 ${view.width} ${view.height}" aria-hidden="true">${paths.map(path =>
+            html`<path d="${path.d}" fill="none" stroke="${heatRampColor(path.t)}"
                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                opacity="${(HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * segment.t).toFixed(2)}"
-                vector-effect="non-scaling-stroke"></polyline>`)}</svg></div>`;
+                opacity="${(HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * path.t).toFixed(2)}"
+                vector-effect="non-scaling-stroke"></path>`)}</svg></div>`;
 }
 
 /** Render the SVG fallback (no Leaflet, no tiles): track lines when available, else cell rects. */
@@ -142,14 +145,16 @@ export function renderHeatmapFallback(container, model) {
 }
 
 /**
- * Mount the interactive Leaflet heatmap. The recorded routes render as thin heat-colored
- * polylines (like Strava's and Komoot's heatmaps): each route's line is split into runs of
- * equal heat bucket, colored on the shared log-scaled ramp by the visit count of the cell under
- * the segment. Line width is in screen pixels, so the lines stay fine grained at every zoom
- * without the cells' block merging. Records without a cached track line fall back to the
- * per-cell rectangles, merged into power-of-two blocks when zoomed out (blockFactor), redrawn
- * on zoom. Throws when Leaflet or the route data is unavailable so the caller can fall back to
- * the SVG sketch.
+ * Mount the interactive Leaflet heatmap. The recorded routes render like Strava's and Komoot's
+ * heatmaps: the segments of all routes merge into one consensus edge per stretch of road
+ * (mergedHeatEdges in src/analysis/heatmap.js — cell-of-midpoint plus bearing buckets), so a
+ * road ridden many times draws as one crisp thin line, not a bundle of jittered traces. The
+ * edges group by heat bucket into at most one multipolyline per ramp color, colored on the
+ * shared log-scaled ramp by the visit count of the underlying cell. Line width is in screen
+ * pixels, so the lines stay fine grained at every zoom without the cells' block merging.
+ * Records without a cached track line fall back to the per-cell rectangles, merged into
+ * power-of-two blocks when zoomed out (blockFactor), redrawn on zoom. Throws when Leaflet or
+ * the route data is unavailable so the caller can fall back to the SVG sketch.
  */
 export async function mountHeatmapMap(container, model, tileLayerUrl) {
     const L = await loadLeaflet();
@@ -164,19 +169,17 @@ export async function mountHeatmapMap(container, model, tileLayerUrl) {
     const polylines = [];
     let drawnFactor = 0;
     const max = model?.stats?.max || 0;
-    // Track lines: one polyline per heat run, thin and non-interactive, like the heat ramps in
-    // Strava's and Komoot's heatmaps. They are zoom independent, so they draw exactly once.
-    for(const line of lines) {
-        for(const segment of lineHeatSegments(line, model?.counts, max)) {
-            polylines.push(L.polyline(segment.points, {
-                color: heatRampColor(segment.t),
-                opacity: HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * segment.t,
-                weight: 3,
-                lineCap: 'round',
-                lineJoin: 'round',
-                interactive: false,
-            }).addTo(map));
-        }
+    // One multipolyline per heat bucket: every consensus edge of that heat in a single layer,
+    // zoom independent, so the merged track draws exactly once.
+    for(const group of mergedHeatEdges(lines, model?.counts, max)) {
+        polylines.push(L.polyline(group.segments, {
+            color: heatRampColor(group.t),
+            opacity: HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * group.t,
+            weight: 3,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false,
+        }).addTo(map));
     }
     const drawCells = () => {
         // Only the records without a cached track line still draw cells; theirs merge into
