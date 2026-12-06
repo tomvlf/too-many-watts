@@ -35,9 +35,9 @@ function PowerRange() {
         // (0x) 00-00-20-03-01-00
         // (10) [0, 0, 32, 3, 1, 0]
         // 0, 800, 1
-        const min = dataview.getUint16(0, dataview, true);
-        const max = dataview.getUint16(2, dataview, true);
-        const inc = dataview.getUint16(4, dataview, true);
+        const min = dataview.getUint16(0, true);
+        const max = dataview.getUint16(2, true);
+        const inc = dataview.getUint16(4, true);
 
         return { min, max, inc };
     }
@@ -72,9 +72,9 @@ function ResistanceRange() {
         // (0x) 00-00-E8-03-01-00
         // (10) [0, 0, 232, 3, 1, 0]
         // 0, 1000, 1
-        const min = dataview.getUint16(0, dataview, true);
-        const max = dataview.getUint16(2, dataview, true);
-        const inc = dataview.getUint16(4, dataview, true);
+        const min = dataview.getUint16(0, true);
+        const max = dataview.getUint16(2, true);
+        const inc = dataview.getUint16(4, true);
 
         return { min, max, inc };
     }

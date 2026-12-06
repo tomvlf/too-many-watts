@@ -131,6 +131,18 @@ describe('Indoor Bike Data', () => {
                 expected: { power: 300 },
             },
             {
+                name: 'negative freewheeling power as a signed value',
+                // flags 0x0041: speed omitted, power present; 0xFFFC as int16 is -4 W.
+                bytes: [65, 0, 252, 255],
+                expected: { power: -4 },
+            },
+            {
+                name: 'negative power and average power',
+                // flags 0x00C1: speed omitted, power and average power present.
+                bytes: [193, 0, 252, 255, 254, 255],
+                expected: { power: -4, AveragePower: -2 },
+            },
+            {
                 name: 'cadence, power and heart rate',
                 bytes: [69, 2, 45, 1, 44, 1, 143],
                 expected: { cadence: 150.5, power: 300, heartRate: 143 },

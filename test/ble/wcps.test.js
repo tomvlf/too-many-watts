@@ -5,7 +5,7 @@
  * Unsupported ERG-decoding examples remain skipped, not active coverage.
  */
 
-import { control } from '../../src/ble/wcps/control-point.js';
+import { control, SimModeRetry } from '../../src/ble/wcps/control-point.js';
 import { dataviewToArray } from '../../src/functions.js';
 
 global.console = {
@@ -431,6 +431,33 @@ describe('Control Point', () => {
                 status:  'success',
                 request: 'unlock',
             });
+        });
+    });
+
+    describe('SimModeRetry', () => {
+        test('allows retries up to the default limit, then refuses', () => {
+            const retry = SimModeRetry();
+
+            expect(retry.tryAgain()).toBe(true);
+            expect(retry.tryAgain()).toBe(true);
+            expect(retry.tryAgain()).toBe(false);
+            expect(retry.attempts()).toBe(2);
+        });
+
+        test('a success resets the retry count', () => {
+            const retry = SimModeRetry();
+
+            retry.tryAgain();
+            retry.succeeded();
+
+            expect(retry.attempts()).toBe(0);
+            expect(retry.tryAgain()).toBe(true);
+        });
+
+        test('the limit is configurable', () => {
+            const retry = SimModeRetry({maxRetries: 0});
+
+            expect(retry.tryAgain()).toBe(false);
         });
     });
 });

@@ -9,12 +9,12 @@
 // Wahoo Cycling Power Service
 //
 
-import { exists, expect, wait, } from '../../functions.js';
+import { exists, expect, wait, print, } from '../../functions.js';
 import { Service } from '../service.js';
 import {
     cyclingPowerMeasurement as cyclingPowerMeasurementParser
 } from '../cps/cycling-power-measurement.js';
-import { control as controlParser} from './control-point.js';
+import { control as controlParser, SimModeRetry, } from './control-point.js';
 import { uuids,} from '../web-ble.js';
 import { ControlMode, } from '../enums.js';
 import { userData } from '../userData.js';
@@ -37,22 +37,30 @@ function WCPS(args = {}) {
     let controlMode = ControlMode.sim;
     let q = [];
     let msgSeqLock = false;
+    const simModeRetry = SimModeRetry();
 
-    // After simulation mode is accepted, send the waiting grade; retry mode setup on rejection.
-    // Other replies release the ordinary busy flag.
+    // After simulation mode is accepted, send the waiting grade. A rejected mode
+    // change is retried up to the retry limit, then gives up: the waiting grade is
+    // dropped and the write gate released, so a rejecting trainer cannot loop writes
+    // forever. Other replies release the ordinary busy flag.
     function onControlResponse(msg) {
         let control = service.characteristics.control;
 
         if(msgSeqLock) {
             if(msg.request === 'setSimMode') {
                 if(msg.status === 'success') {
+                    simModeRetry.succeeded();
                     msgSeqLock = false;
                     setSimulation(q.pop()?.params ?? {grade: 0});
                     return;
                 } else {
-                    msgSeqLock = true;
-                    setSimMode();
-                    return;
+                    if(simModeRetry.tryAgain()) {
+                        setSimMode();
+                        return;
+                    }
+                    print.log(`rx: wcps: setSimMode rejected; giving up and dropping the waiting grade`);
+                    msgSeqLock = false;
+                    q = [];
                 }
             }
         }

@@ -6,7 +6,7 @@
  * values. Actual Bluetooth writes and command ordering live in wcps.js.
  */
 
-import { equals, exists, toFixed, Spec, hex, dataviewToArray, print, } from '../../functions.js';
+import { equals, exists, existance, toFixed, Spec, hex, dataviewToArray, print, } from '../../functions.js';
 
 // Wahoo's fixed three-byte unlock request; this is a protocol code, not an account password.
 function RequestControl() {
@@ -414,6 +414,36 @@ function LoadLevel() {
     });
 }
 
+// Counts failed setSimMode replies so the service can give up: a trainer that keeps
+// rejecting the mode command must not be retried forever.
+function SimModeRetry(args = {}) {
+    const maxRetries = existance(args.maxRetries, 2);
+
+    let retries = 0;
+
+    // Whether one more attempt is allowed; consumes one when it is.
+    function tryAgain() {
+        if(retries >= maxRetries) return false;
+        retries += 1;
+        return true;
+    }
+
+    // A success returns the counter to its starting state.
+    function succeeded() {
+        retries = 0;
+    }
+
+    function attempts() {
+        return retries;
+    }
+
+    return Object.freeze({
+        tryAgain,
+        succeeded,
+        attempts,
+    });
+}
+
 // Read command replies for mode sequencing; encode is an empty, unsupported placeholder.
 function Response() {
     // Format:
@@ -520,5 +550,6 @@ const control = {
 
 export {
     control,
+    SimModeRetry,
 };
 

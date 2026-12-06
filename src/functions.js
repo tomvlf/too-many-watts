@@ -722,8 +722,9 @@ function Spec(args = {}) {
      */
     function encodeField(prop, input, transform = applyResolution(prop)) {
         const fallback = definitions[prop].default;
-        const min      = applyResolution(definitions[prop].min);
-        const max      = applyResolution(definitions[prop].max);
+        // The bounds travel through the same resolution as the value itself.
+        const min      = definitions[prop].min / definitions[prop].resolution;
+        const max      = definitions[prop].max / definitions[prop].resolution;
         const value    = input ?? fallback;
 
         return Math.floor(clamp(min, max, transform(value)));

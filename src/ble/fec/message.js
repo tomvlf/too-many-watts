@@ -1,11 +1,12 @@
 /*
  * Wraps FE-C trainer pages in the 13-byte ANT-shaped packets carried over Bluetooth.
  * A packet is one complete message: four introductory bytes, an eight-byte page
- * and a checksum used to detect corruption. Outgoing packets get a checksum;
- * incoming decoding currently reads the page without validating that checksum.
+ * and a checksum used to detect corruption. The checksum covers every earlier
+ * byte, so a packet that also XORs it to zero is intact; decoding drops the
+ * page when a full-length packet fails that test.
  */
 
-import { xor } from '../../functions.js';
+import { xor, print, } from '../../functions.js';
 import messages from './messages.js';
 
 // Create the fixed channel-5 message format used by this Bluetooth FE-C connection.
@@ -65,6 +66,12 @@ function AcknowledgedData() {
         // A packet too short to hold the page byte decodes to no fields.
         if(dataview.byteLength < 5) return {};
 
+        // A full packet XORs to zero including its checksum; anything else is corruption.
+        if(dataview.byteLength >= length && xor(dataview, 0, length) !== 0) {
+            print.log(`rx: fec: checksum mismatch: dropping page`);
+            return {};
+        }
+
         return order.reduce(function(acc, fieldName) {
             const field = fields[fieldName];
             if(field.type === 'DataPage') {
@@ -85,7 +92,7 @@ function AcknowledgedData() {
     // Dispatch the page body at byte 4; unrecognized or truncated pages contribute no decoded fields.
     function decodeDataPage(dataview, dataPage) {
         if(dataview.byteLength < 5) return {};
-        return messages[`dataPage${dataPage}`]?.decode(dataview, 4, 12) ?? {};
+        return messages[`dataPage${dataPage}`]?.decode?.(dataview, 4, 12) ?? {};
     }
 
     return Object.freeze({

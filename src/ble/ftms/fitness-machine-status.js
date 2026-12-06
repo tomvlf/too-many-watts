@@ -1,8 +1,9 @@
 /*
  * Interprets trainer status notices, such as a changed target or lost control
  * permission. An operation code names the event; some events also carry a new
- * value. Supported value layouts reuse the command decoders, because their
- * setting bytes appear in the same positions after the first byte.
+ * value. Most value layouts reuse the command decoders, because their setting
+ * bytes appear in the same positions after the first byte; the resistance
+ * level carries a signed status-only layout instead.
  */
 
 //
@@ -25,6 +26,13 @@ function log(msg) {
     }
 }
 
+// The status resistance parameter: one signed whole-number level after the op code.
+function statusResistanceLevel(dataview) {
+    return {
+        resistance: dataview.getInt16(1, true),
+    };
+}
+
 const fitnessMachineStatusOpCodes = {
     '0x00': {param: false, name: 'Reserved for Future Use'},
     '0x01': {param: false, name: 'Reset'},
@@ -34,7 +42,9 @@ const fitnessMachineStatusOpCodes = {
     '0x05': {param: true,  name: 'Target Speed Changed'},
     '0x06': {param: true,  name: 'Target Incline Changed'},
     '0x07': {param: true,
-             decoder: control.resistanceTarget.decode,
+             // The status parameter is a signed whole-number level, unlike the
+             // one-byte control-point command (FTMS spec 4.3: sint16, unitless).
+             decoder: statusResistanceLevel,
              name: 'Target Resistance Level Changed'},
     '0x08': {param: true,
              decoder: control.powerTarget.decode,
@@ -80,7 +90,7 @@ function FitnessMachineStatus() {
 
     // Resolve the event name and optional setting, log them, and return {operation, value}.
     function decode(dataview) {
-        const opCode = dataview.getUint8(0, dataview, true);
+        const opCode = dataview.getUint8(0, true);
 
         const operation = existance(fitnessMachineStatusOpCodes[hex(opCode)],
                                     unknownOperation);

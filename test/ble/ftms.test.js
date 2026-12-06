@@ -127,21 +127,31 @@ describe('Control Point', () => {
 
         test('length', () => {
             const res = control.resistanceTarget.length;
-            expect(res).toEqual(3);
+            expect(res).toEqual(2);
         });
 
         test('encode', () => {
             const res = control.resistanceTarget.encode({resistance: 10});
             const view = new DataView(res);
+            expect(view.byteLength).toBe(2);
             expect(view.getUint8(0, true)).toBe(4);
-            expect(view.getInt16(1, true)).toBe(100);
+            expect(view.getUint8(1, true)).toBe(10);
+        });
+
+        test('encode clamps below the wire range to zero', () => {
+            const res = control.resistanceTarget.encode({resistance: -100});
+            const view = new DataView(res);
+            expect(view.getUint8(1, true)).toBe(0);
+        });
+
+        test('encode clamps above the wire range to one hundred', () => {
+            const res = control.resistanceTarget.encode({resistance: 150});
+            const view = new DataView(res);
+            expect(view.getUint8(1, true)).toBe(100);
         });
 
         test('decode', () => {
-            const view = new DataView((new Uint8Array(3)).buffer);
-            view.setUint8(0, 4, true);
-            view.setInt16(1, 100, true);
-            // []
+            const view = new DataView((new Uint8Array([4, 10])).buffer);
 
             const res = control.resistanceTarget.decode(view);
             expect(res).toEqual({resistance: 10});
@@ -324,13 +334,21 @@ describe('FitnessMachineStatus', () => {
         });
 
         test('Target Resistance Level Changed', () => {
-            const view = new DataView((new Uint8Array([7, 100, 0])).buffer);
+            const view = new DataView((new Uint8Array([7, 10, 0])).buffer);
 
             const res = status.decode(view);
             expect(res).toEqual({
                 operation: 'Target Resistance Level Changed',
                 value: {resistance: 10},
             });
+        });
+
+        test('Target Resistance Level Changed with a negative level', () => {
+            // The status parameter is signed, unlike the one-byte command: -4 as int16.
+            const view = new DataView((new Uint8Array([7, 252, 255])).buffer);
+
+            const res = status.decode(view);
+            expect(res.value).toEqual({resistance: -4});
         });
 
         test('Indoor Bike Simulation Parameters Changed', () => {
