@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "taskId": "ftp-tests",
+  "title": "Guided FTP tests with ramp auto-stop and result analysis",
+  "routeIds": [
+    "ride-cockpit"
+  ],
+  "agent": "app-engineer",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "fix/ftp-tests",
+  "worktree": "../too-many-watts-worktrees/ftp-tests",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T22:14:17.276Z",
+  "ownedPaths": [
+    "src/analysis/ftp-test.js",
+    "src/state/events.js",
+    "src/watch.js",
+    "test/analysis/ftp-test.test.js",
+    "test/watch/watch.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 5 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/ftp-test.js src/state/events.js src/watch.js test/analysis/ftp-test.test.js test/watch/watch.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/ftp-test.test.js test/platform/progress-analysis.test.js test/platform/ride-cockpit.test.js test/platform/ride.test.js test/server/ride-sync.test.js test/state/events.test.js test/storage/segments.test.js test/views/analysis.test.js test/watch/ test/watch/discard.test.js test/watch/pedal.test.js test/watch/stop.test.js test/watch/watch.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
