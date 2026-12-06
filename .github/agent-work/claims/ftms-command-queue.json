@@ -9,7 +9,7 @@
   "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
   "branch": "fix/ftms-command-queue",
   "worktree": "../too-many-watts-worktrees/ftms-command-queue",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T22:17:32.077Z",
   "ownedPaths": [
     "src/ble/ftms/command-queue.js",
@@ -38,5 +38,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T22:35:38.908Z"
 }
