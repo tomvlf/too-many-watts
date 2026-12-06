@@ -212,11 +212,6 @@ function cellKeyOfE5(latE5, lngE5) {
         Math.floor((lngE5 + LNG_OFFSET) / CELL_SIZE);
 }
 
-/** Grid cell key of a [lat, lng] point, using the same key space as the signature cells. */
-function cellKeyOf(lat, lng) {
-    return cellKeyOfE5(Math.round(lat * 100_000), Math.round(lng * 100_000));
-}
-
 /**
  * Split one route chord at every grid line it crosses, so each cell the chord passes through
  * receives the piece covering it (midpoint inside that cell). Without this, a chord longer

@@ -255,6 +255,30 @@ test('mergedHeatEdges skips malformed vertices and zero-length segments', () => 
     expect(mergedHeatEdges([[[NaN, 4.89], [52.38, 4.90]]], new Map(), 10)).toEqual([]);
 });
 
+test('mergedHeatEdges walks a chain backwards to its first edge', () => {
+    const {west, east, westPiece, eastPiece} = cellFixtures();
+    const counts = new Map([[west, 1], [east, 1]]);
+    // The pieces arrive east-first; the chain walk must still render one west-to-east line.
+    const groups = mergedHeatEdges([eastPiece(), westPiece], counts, 1);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].paths).toHaveLength(1);
+    const path = groups[0].paths[0];
+    expect(path).toHaveLength(3);
+    expect(path[0][1]).toBeLessThan(path[1][1]);
+    expect(path[1][1]).toBeLessThan(path[2][1]);
+});
+
+test('mergedHeatEdges degrades a hostile globe-spanning chord to one piece', () => {
+    const groups = mergedHeatEdges([[[50, 4.9], [-50, 4.9]]], new Map(), 10);
+    // A 100-degree chord crosses more cells than the raster cap: one piece, no explosion.
+    // Directions normalize to the upper half-plane, so the line runs south-to-north.
+    expect(groups).toHaveLength(1);
+    expect(groups[0].paths).toHaveLength(1);
+    expect(groups[0].paths[0]).toHaveLength(2);
+    expect(groups[0].paths[0][0]).toEqual([-50, 4.9]);
+    expect(groups[0].paths[0][1]).toEqual([50, 4.9]);
+});
+
 test('heatmapLinesView projects chained heat runs into SVG subpaths', () => {
     const {west, east, westPiece, eastPiece} = cellFixtures();
     const view = heatmapLinesView([westPiece, eastPiece()],
