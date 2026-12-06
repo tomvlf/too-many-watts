@@ -9,7 +9,7 @@
   "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
   "branch": "fix/ble-codec-spec-fixes",
   "worktree": "../too-many-watts-worktrees/ble-codec-spec-fixes",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T21:47:49.212Z",
   "ownedPaths": [
     "src/ble/fec/message.js",
@@ -44,5 +44,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T21:56:41.069Z"
 }
