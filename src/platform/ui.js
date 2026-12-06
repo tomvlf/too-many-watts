@@ -335,6 +335,21 @@ export async function launchPlatform(root) {
         message.setAttribute('role', error ? 'alert' : 'status');
         message.classList.toggle('error', error);
     };
+    const discoverySummary = result => {
+        const createdSprints = result?.createdByClassification?.sprint ?? 0;
+        const createdClimbs = result?.createdByClassification?.climb ?? 0;
+        const updatedSprints = result?.updatedByClassification?.sprint ?? 0;
+        const updatedClimbs = result?.updatedByClassification?.climb ?? 0;
+        const sprintSuggestions = result?.suggestionsByClassification?.sprint ?? 0;
+        const climbSuggestions = result?.suggestionsByClassification?.climb ?? 0;
+        return `${result?.created ?? createdSprints + createdClimbs} segments created ` +
+            `(${createdSprints} sprint, ${createdClimbs} climb), ${result?.updated ?? updatedSprints + updatedClimbs} updated ` +
+            `(${updatedSprints} sprint, ${updatedClimbs} climb), and ${result?.suggestions ?? sprintSuggestions + climbSuggestions} suggestions ` +
+            `(${sprintSuggestions} sprint, ${climbSuggestions} climb). ` +
+            `${result?.skippedWithoutRoute ?? 0} records lacked GPS, ${result?.routesWithoutAltitude ?? 0} lacked altitude for climbs, ` +
+            `${result?.skippedUnsupported ?? 0} were unsupported, ${result?.terrainAtomsSkipped ?? 0} terrain candidates hit the work limit, ` +
+            `and ${result?.supersededLegacy ?? 0} legacy automatic flat segments were disabled.`;
+    };
     /**
      * Run one screen action at a time, mark the interface busy, surface failures and always release
      * the busy state.
@@ -1418,7 +1433,7 @@ export async function launchPlatform(root) {
             ${integration.retryAt && integration.status === 'queued' ? html`<p class="settings-note">Retry after ${new Date(integration.retryAt).toLocaleString()}</p>` : ''}
             ${integration.error ? html`<p class="settings-callout" role="alert">${integration.error}</p>` : ''}
             ${integration.skipped?.length ? html`<details class="settings-skipped"><summary>${integration.skipped.length} activit${integration.skipped.length === 1 ? 'y' : 'ies'} skipped or partially unavailable</summary><ul>${integration.skipped.map(label => html`<li>${label}</li>`)}</ul></details>` : ''}
-            ${settingsRow('Automatic segments', 'After a successful route-data sync, find repeated flat or climb sections using all locally stored evidence.',
+            ${settingsRow('Automatic segments', 'After a successful route-data sync, find repeated flat straight routes and sustained climbs using all locally stored evidence.',
                 html`<label class="settings-check"><input id="segment-auto-discovery" type="checkbox"
                     ${automaticSegmentDiscoveryEnabled() ? 'checked' : ''}> Discover after sync</label>`)}
             <details class="settings-advanced">
@@ -1506,7 +1521,7 @@ export async function launchPlatform(root) {
                             message: 'Discovering automatic segments…'};
                         const discovery = await runAutomaticSegmentDiscovery(coachingData()?.activities || []);
                         segmentDiscovery = {...segmentDiscovery, running: false, controller: null,
-                            message: `Automatic segments: ${discovery.created} created, ${discovery.updated} updated, ${discovery.suggestions} suggestions.`};
+                            message: `Automatic segments: ${discoverySummary(discovery)}`};
                     } catch(error) {
                         segmentDiscovery = {...segmentDiscovery, running: false, controller: null,
                             error: true, message: `History synced, but automatic segment discovery failed: ${error.message}`};
@@ -2582,10 +2597,17 @@ export async function launchPlatform(root) {
                 onProgress: current => {
                     if(current.phase === 'matching') segmentDiscovery = {...segmentDiscovery,
                         message: `Comparing ${current.activities} eligible GPS routes…`};
+                    else if(current.phase === 'classifying') segmentDiscovery = {...segmentDiscovery,
+                        message: `Splitting and classifying terrain ${current.processed} of ${current.total}…`};
+                    else if(current.phase === 'deduplicating') segmentDiscovery = {...segmentDiscovery,
+                        message: `Consolidating terrain candidates ${current.processed} of ${current.total}…`};
+                    if(ready && route === 'segments') void fillSegments(
+                        content.querySelector('#segments-panel'), coachingData(),
+                        {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
                 },
             }).then(result => {
                 segmentDiscovery = {running: false, controller: null, error: false,
-                    message: `${result.created} segments created, ${result.updated} updated and ${result.suggestions} suggestions. ${result.skippedWithoutRoute} records lacked a GPS route.`};
+                    message: discoverySummary(result)};
                 report(segmentDiscovery.message);
             }).catch(error => {
                 segmentDiscovery = {running: false, controller: null, error: true, message: error.message};

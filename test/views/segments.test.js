@@ -146,6 +146,7 @@ test('renderSegmentsPage shows automatic discovery progress and keeps the discov
     expect(host.querySelector('.segments-suggestions')).toBeNull();
     expect(host.querySelector('[data-segment-fingerprint="1-a"]')).toBeNull();
     expect(host.querySelector('.segments-discovery-head [data-action="segment-discover"]')).not.toBeNull();
+    expect(host.textContent).toContain('A sprint is a flat, straight route class');
 });
 
 test('renderSegmentsPage shows distinct empty states for no segments and no matches', () => {

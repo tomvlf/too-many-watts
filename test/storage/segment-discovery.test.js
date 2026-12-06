@@ -4,7 +4,7 @@ import indexedDB from 'fake-indexeddb';
 import { serialize, deserialize } from 'node:v8';
 import { idb } from '../../src/storage/idb.js';
 import { encodeActivityData, putActivityData } from '../../src/storage/activity-data.js';
-import { getAllSegments } from '../../src/storage/segments.js';
+import { getAllSegments, putSegment } from '../../src/storage/segments.js';
 import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
     runAutomaticSegmentDiscovery, segmentDiscoveryIsCurrent, segmentDiscoveryState,
     setAutomaticSegmentDiscovery } from '../../src/storage/segment-discovery.js';
@@ -56,7 +56,8 @@ test('manual discovery persists automatic segments idempotently', async () => {
     const segments = await getAllSegments();
     expect(segments).toHaveLength(1);
     expect(segments[0]).toMatchObject({source: 'auto', sport: 'cycling',
-        classification: 'flat', evidenceCount: 3, directional: true});
+        classification: 'sprint', evidenceCount: 3, directional: true,
+        discoveryVersion: 2});
     expect(segmentDiscoveryIsCurrent()).toBe(true);
     const {updateSegment} = await import('../../src/storage/segments.js');
     await updateSegment(segments[0].id, {enabled: false});
@@ -89,7 +90,7 @@ test('records without an altitude stream are scanned and can form flat segments'
     expect(result).toMatchObject({activitiesScanned: 3, skippedWithoutRoute: 0, created: 1});
     const segments = await getAllSegments();
     expect(segments).toHaveLength(1);
-    expect(segments[0]).toMatchObject({source: 'auto', classification: 'flat',
+    expect(segments[0]).toMatchObject({source: 'auto', classification: 'sprint',
         evidenceCount: 3, altitudeSource: null});
 });
 
@@ -120,4 +121,22 @@ test('a pre-cancelled manual discovery does not write segments', async () => {
     await expect(runAutomaticSegmentDiscovery(activities(3), {signal: controller.signal}))
         .rejects.toMatchObject({name: 'AbortError'});
     expect(await getAllSegments()).toEqual([]);
+});
+
+test('v2 discovery supersedes an equivalent legacy auto-flat but preserves manual segments', async () => {
+    await storeActivities(3);
+    await putSegment({
+        id: 'legacy-flat', name: 'Existing automatic flat', latlngs: route,
+        source: 'auto', sport: 'cycling', classification: 'flat',
+        fingerprint: '1-legacy', discoveryVersion: 1, enabled: true,
+    });
+    await putSegment({
+        id: 'manual-flat', name: 'My manual route', latlngs: route,
+        source: 'manual', classification: 'flat', enabled: true,
+    });
+    const result = await runAutomaticSegmentDiscovery(activities(3));
+    expect(result).toMatchObject({created: 1, supersededLegacy: 1});
+    const segments = await getAllSegments();
+    expect(segments.find(segment => segment.id === 'legacy-flat').enabled).toBe(false);
+    expect(segments.find(segment => segment.id === 'manual-flat').enabled).toBe(true);
 });

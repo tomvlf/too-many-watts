@@ -57,6 +57,18 @@ test('automatic segment metadata and altitude round-trip compatibly', () => {
     expect(decoded.altitude[2]).toBeCloseTo(20);
 });
 
+test('v2 sprint classification round-trips while v1 flat records remain readable', () => {
+    const route = [[52.37, 4.89], [52.371, 4.891], [52.372, 4.892]];
+    expect(decodeSegment(encodeSegment({
+        id: 'auto-sprint', name: 'Auto cycling sprint', latlngs: route,
+        classification: 'sprint', discoveryVersion: 2,
+    }))).toMatchObject({classification: 'sprint', discoveryVersion: 2});
+    expect(decodeSegment({...encodeSegment({
+        id: 'auto-flat', name: 'Auto cycling flat', latlngs: route,
+    }), classification: 'flat', discoveryVersion: 1}))
+        .toMatchObject({classification: 'flat', discoveryVersion: 1});
+});
+
 test('encodeSegment rejects invalid input', () => {
     expect(() => encodeSegment({name: 'x', latlngs: [[1, 2], [3, 4]]})).toThrow('stable id');
     expect(() => encodeSegment({id: 'a', name: ' ', latlngs: [[1, 2], [3, 4]]})).toThrow('name');

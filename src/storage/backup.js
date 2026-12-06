@@ -28,7 +28,7 @@ const validBackupSegment = segment => isPlainObject(segment) &&
     (segment.altitude == null || typeof segment.altitude === 'string') &&
     (segment.source == null || ['manual', 'auto'].includes(segment.source)) &&
     (segment.sport == null || ['cycling', 'running'].includes(segment.sport)) &&
-    (segment.classification == null || ['flat', 'climb'].includes(segment.classification)) &&
+    (segment.classification == null || ['flat', 'sprint', 'climb'].includes(segment.classification)) &&
     (segment.directional == null || typeof segment.directional === 'boolean') &&
     (segment.fingerprint == null ||
         (typeof segment.fingerprint === 'string' && segment.fingerprint.length <= 100)) &&

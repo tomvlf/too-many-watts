@@ -67,6 +67,9 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),
     runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
         activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutRoute: 0,
+        createdByClassification: {sprint: 1, climb: 0},
+        updatedByClassification: {sprint: 0, climb: 0},
+        suggestionsByClassification: {sprint: 0, climb: 0},
     }),
 }));
 jest.mock('../../src/storage/erase.js', () => ({eraseLocalData: jest.fn()}));
@@ -838,7 +841,8 @@ test('segments route applies and resets filters and supports keyboard-focusable 
     expect(runAutomaticSegmentDiscovery).toHaveBeenCalledWith([], expect.objectContaining({
         onProgress: expect.any(Function),
     }));
-    expect(root.querySelector('#platform-message').textContent).toContain('1 segments created');
+    expect(root.querySelector('#platform-message').textContent)
+        .toContain('1 segments created (1 sprint, 0 climb)');
 
     runAutomaticSegmentDiscovery.mockRejectedValueOnce(new Error('Automatic segment scan failed.'));
     root.querySelector('[data-action="segment-discover"]').click();

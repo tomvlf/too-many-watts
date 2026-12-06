@@ -1,4 +1,5 @@
 import { discoverSegmentsAsync, SEGMENT_DISCOVERY_VERSION } from '../analysis/segment-discovery.js';
+import { haversineDistance } from '../activity/route-signature.js';
 import { decodeActivityData, ACTIVITY_DATA_STORE } from './activity-data.js';
 import { getAllSegments, putSegment } from './segments.js';
 import { idb } from './idb.js';
@@ -40,9 +41,12 @@ export function dismissSegmentSuggestion(fingerprint) {
 }
 
 const autoName = candidate => `Auto ${candidate.sport} ${candidate.classification} · ` +
-    `${(candidate.geometry.distance / 1000).toFixed(1)} km`;
+    `${(candidate.geometry.distance / 1000).toFixed(1)} km` +
+    (candidate.classification === 'climb'
+        ? ` · ${(candidate.elevation.netGrade * 100).toFixed(1)}%`
+        : '');
 
-function eligibleActivities(activities, records) {
+function activitiesWithRoutes(activities, records) {
     const byId = new Map((Array.isArray(activities) ? activities : [])
         .map(activity => [String(activity.id), activity]));
     return records.flatMap(record => {
@@ -58,6 +62,30 @@ function eligibleActivities(activities, records) {
     });
 }
 
+const routeDistance = points => points.slice(1).reduce((total, point, index) =>
+    total + haversineDistance(points[index][0], points[index][1], point[0], point[1]), 0);
+
+const corridorCoverage = (shorter, longer) => {
+    if(shorter.length < 2 || longer.length < 2) return 0;
+    return shorter.filter(point => longer.some(other =>
+        haversineDistance(...point, ...other) <= 30)).length / shorter.length;
+};
+
+function legacyAutoCovered(candidate, segment) {
+    if(segment.source !== 'auto' || segment.classification !== 'flat' ||
+        segment.sport !== candidate.sport || segment.enabled === false ||
+        segment.discoveryVersion >= SEGMENT_DISCOVERY_VERSION) return false;
+    const candidateDistance = routeDistance(candidate.latlngs);
+    const segmentDistance = routeDistance(segment.latlngs);
+    if(haversineDistance(...candidate.latlngs[0], ...segment.latlngs[0]) > 50 ||
+        haversineDistance(...candidate.latlngs.at(-1), ...segment.latlngs.at(-1)) > 50) return false;
+    const shorter = candidateDistance <= segmentDistance ? candidate : segment;
+    const longer = shorter === candidate ? segment : candidate;
+    return candidateDistance / segmentDistance >= 0.8 &&
+        segmentDistance / candidateDistance >= 0.8 &&
+        corridorCoverage(shorter.latlngs, longer.latlngs) >= 0.85;
+}
+
 /**
  * Run discovery over the complete checked activity-data store. The write for every automatic
  * candidate is idempotent by fingerprint and failures remain visible to the caller.
@@ -71,7 +99,9 @@ export async function runAutomaticSegmentDiscovery(activities, {
         idb.getAllChecked(ACTIVITY_DATA_STORE),
         getAllSegments(),
     ]);
-    const eligible = eligibleActivities(activities, records);
+    const withRoutes = activitiesWithRoutes(activities, records);
+    const eligible = withRoutes.filter(activity =>
+        !activity.indoor && ['cycling', 'running'].includes(activity.sport));
     onProgress({phase: 'matching', activities: eligible.length});
     const candidates = await discoverSegmentsAsync(eligible, {signal, onProgress});
     if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
@@ -79,8 +109,13 @@ export async function runAutomaticSegmentDiscovery(activities, {
         .map(segment => [segment.fingerprint, segment]));
     let created = 0;
     let updated = 0;
+    let supersededLegacy = 0;
+    const createdByClassification = {sprint: 0, climb: 0};
+    const updatedByClassification = {sprint: 0, climb: 0};
+    const suggestionsByClassification = {sprint: 0, climb: 0};
     const suggestions = [];
     const state = readState();
+    const superseded = new Set();
     for(const candidate of candidates) {
         if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
         if(state.dismissed.includes(candidate.fingerprint)) continue;
@@ -93,6 +128,7 @@ export async function runAutomaticSegmentDiscovery(activities, {
                 evidenceCount: candidate.evidenceCount,
                 evidenceDays: candidate.evidenceDays,
             });
+            suggestionsByClassification[candidate.classification]++;
             continue;
         }
         const previous = previousByFingerprint.get(candidate.fingerprint);
@@ -111,11 +147,24 @@ export async function runAutomaticSegmentDiscovery(activities, {
             evidenceDays: candidate.evidenceDays,
             discoveryVersion: SEGMENT_DISCOVERY_VERSION,
             enabled: previous?.enabled !== false,
-            altitudeSource: candidate.evidence.values().next().value?.altitudeSource ?? null,
+            altitudeSource: [...candidate.evidence.values()]
+                .find(support => support.altitudeSource)?.altitudeSource ?? null,
         };
         await putSegment(segment);
+        for(const legacy of existing) {
+            if(superseded.has(legacy.id) || !legacyAutoCovered(candidate, legacy)) continue;
+            await putSegment({...legacy, enabled: false});
+            superseded.add(legacy.id);
+            supersededLegacy++;
+        }
         await new Promise(resolve => setTimeout(resolve, 0));
-        if(previous) updated++; else created++;
+        if(previous) {
+            updated++;
+            updatedByClassification[candidate.classification]++;
+        } else {
+            created++;
+            createdByClassification[candidate.classification]++;
+        }
     }
     state.suggestions = suggestions.slice(0, 200);
     state.discoveryVersion = SEGMENT_DISCOVERY_VERSION;
@@ -123,8 +172,12 @@ export async function runAutomaticSegmentDiscovery(activities, {
     window.localStorage.setItem(DISCOVERY_STATE_KEY, JSON.stringify(state));
     const result = {
         activitiesScanned: eligible.length,
-        created, updated, suggestions: suggestions.length,
-        skippedWithoutRoute: records.length - eligible.length,
+        created, updated, suggestions: suggestions.length, supersededLegacy,
+        createdByClassification, updatedByClassification, suggestionsByClassification,
+        routesWithoutAltitude: eligible.filter(activity => !activity.altitudeSource).length,
+        skippedWithoutRoute: records.length - withRoutes.length,
+        skippedUnsupported: withRoutes.length - eligible.length,
+        terrainAtomsSkipped: candidates.terrainAtomsSkipped ?? 0,
     };
     onProgress({phase: 'done', result});
     return result;
