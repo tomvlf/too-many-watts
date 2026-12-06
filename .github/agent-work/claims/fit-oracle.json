@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "taskId": "fit-oracle",
+  "title": "Official FIT SDK round-trip oracle tests",
+  "routeIds": [
+    "fit-files"
+  ],
+  "agent": "app-engineer",
+  "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
+  "branch": "fix/fit-oracle",
+  "worktree": "../too-many-watts-worktrees/fit-oracle",
+  "status": "completed",
+  "claimedAt": "2026-12-06T22:16:56.020Z",
+  "ownedPaths": [
+    "package.json",
+    "test/fit/fit-oracle.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 1 changed JavaScript module(s).",
+      "command": "npx eslint test/fit/fit-oracle.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/fit/ test/fit/fit-oracle.test.js test/models/activity.test.js test/platform/activities.test.js test/platform/version-build.test.js"
+    },
+    {
+      "type": "build",
+      "reason": "Build because a bundling/runtime path changed: package.json",
+      "command": "npm run build"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-06T22:31:22.147Z"
+}

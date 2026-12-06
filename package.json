@@ -43,6 +43,7 @@
         "@babel/plugin-transform-dynamic-import": "^7.29.7",
         "@babel/plugin-transform-modules-commonjs": "^7.29.7",
         "@eslint/js": "^10.0.1",
+        "@garmin/fitsdk": "21.223.0",
         "@parcel/packager-raw-url": "^2.16.4",
         "@parcel/transformer-webmanifest": "^2.16.4",
         "@playwright/test": "^1.65.1",
