@@ -154,7 +154,7 @@ describe('training calendar', () => {
         calendar.entries = [];
 
         const container = document.createElement('div');
-        container.innerHTML = calendar.renderMonth();
+        container.innerHTML = calendar.renderMonth().body;
 
         const dates = [...container.querySelectorAll('.calendar-day--select')]
             .map((day) => day.dataset.date);
@@ -466,7 +466,7 @@ describe('training calendar', () => {
         }];
 
         const container = document.createElement('div');
-        container.innerHTML = calendar.renderMonth();
+        container.innerHTML = calendar.renderMonth().body;
 
         expect(container.querySelector('img')).toBeNull();
         const cell = container.querySelector('.calendar-day--select[data-date="2026-11-03"]');
@@ -671,7 +671,7 @@ describe('training calendar', () => {
         ['week', []],
         ['month', ['Plan', 'Recording', 'Missed plan', 'Intervals.icu']],
         ['year', []],
-    ])('%s shows only its applicable legend and keeps the view switcher above its period heading', (view, labels) => {
+    ])('%s shows only its applicable legend and keeps its period heading and the view switcher in one command bar', (view, labels) => {
         const calendar = createCalendar();
         calendar.view = view;
         calendar.render();
@@ -679,7 +679,10 @@ describe('training calendar', () => {
         const toolbar = calendar.firstElementChild;
         expect(toolbar.querySelector('[aria-label="Calendar view"]')).not.toBeNull();
         expect(calendar.querySelectorAll('[aria-label="Calendar view"]')).toHaveLength(1);
-        expect(toolbar.nextElementSibling.querySelector('.training-calendar--range')).not.toBeNull();
+        expect(toolbar.querySelector('.training-calendar--range')).not.toBeNull();
+        expect(toolbar.querySelector('.training-calendar--view-switcher')).not.toBeNull();
+        // A view without a session summary must not leak an "undefined" text node into the bar.
+        expect(toolbar.textContent).not.toContain('undefined');
         const legend = calendar.querySelector('.training-calendar--legend');
         expect(legend ? [...legend.querySelectorAll('span')].map(item => item.textContent.trim()) : [])
             .toEqual(labels);

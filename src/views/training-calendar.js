@@ -156,7 +156,7 @@ class TrainingCalendar extends HTMLElement {
         this.listLimit = this.listPageSize;
         this.listFilters = {q: '', sport: 'all', period: 'all'};
         this.yearMetric = 'load';
-        this.yearViewCache = {key: null, html: ''};
+        this.yearViewCache = {key: null, view: null};
     }
 
     /**
@@ -323,7 +323,7 @@ class TrainingCalendar extends HTMLElement {
     }
 
     // Period navigation uses the same slots in each view; Activities needs only its heading.
-    renderViewHeader(heading, summary, nav) {
+    renderViewHeader(heading, nav) {
         return `
             <div class="training-calendar--week-nav">
                     ${nav ? `<button type="button" data-action="${nav.previous}" aria-label="${nav.previousLabel}">
@@ -334,15 +334,21 @@ class TrainingCalendar extends HTMLElement {
                         ${navigationIcon('next')}
                     </button>
                     <button type="button" data-action="${nav.today}">Today</button>` : ''}
-            </div>
-            ${summary && this.view !== 'year' ? `<header class="training-calendar--header">
+            </div>`;
+    }
+
+    // Session totals for the inspected period, plus the marker legend in the month view.
+    // Rendered after the view switcher so the varying summary never moves the command bar.
+    renderViewSummary(summary) {
+        if(!summary || this.view === 'year') return '';
+        return `<header class="training-calendar--header">
                 <div class="training-calendar--period-summary" aria-label="${summary.total} calendar sessions">
                     <span><strong>${summary.total}</strong> sessions</span>
                     <span><strong>${summary.planned}</strong> planned</span>
                     <span><strong>${summary.completed}</strong> completed</span>
                 </div>
                 ${this.renderLegend()}
-            </header>` : ''}`;
+            </header>`;
     }
 
     // Seven day buttons for the selected week, shared by the Week, Month and Year views.
@@ -544,7 +550,7 @@ class TrainingCalendar extends HTMLElement {
         };
     }
 
-    // Return the month heading/grid in standard chronological order on every viewport.
+    // Return the month command-bar header and grid in standard chronological order on every viewport.
     renderMonth() {
         const dates = this.monthDates();
         const weeks = [];
@@ -553,16 +559,18 @@ class TrainingCalendar extends HTMLElement {
         }
         const heading = monthYearLabel(this.displayMonth);
         const summary = this.periodSummary(dates);
-        return `
-            ${this.renderViewHeader(heading, summary, {
+        return {
+            nav: this.renderViewHeader(heading, {
                 previous: 'previous', next: 'next', today: 'today',
                 previousLabel: 'Previous month', nextLabel: 'Next month',
-            })}
-            <details class="mobile-details" data-mobile-details="calendar-month"
+            }),
+            summary: this.renderViewSummary(summary),
+            body: `<details class="mobile-details" data-mobile-details="calendar-month"
                 ${(this.querySelector('[data-mobile-details="calendar-month"]')?.open ?? true) ? 'open' : ''}>
                 <summary>Month overview</summary>
                 <div class="mobile-details-body">${this.renderCalendarTable(weeks, heading, this.displayMonth.getMonth())}</div>
-            </details>`;
+            </details>`,
+        };
     }
 
     // Build labelled date buttons and session previews for each week of the month.
@@ -919,18 +927,20 @@ class TrainingCalendar extends HTMLElement {
                     : '<span class="empty">No recording</span>'}</span>
             </button>`;
         }).join('');
-        return `
-            ${this.renderViewHeader(heading, summary, {
+        return {
+            nav: this.renderViewHeader(heading, {
                 previous: 'week-previous', next: 'week-next', today: 'week-today',
                 previousLabel: 'Previous week', nextLabel: 'Next week',
-            })}
-            <div class="training-calendar--ledger">
+            }),
+            summary: this.renderViewSummary(summary),
+            body: `<div class="training-calendar--ledger">
                 <div class="training-calendar--ledger-head" aria-hidden="true">
                     <span>Date</span><span>The intention</span><span>What happened</span>
                 </div>
                 ${rows}
             </div>
-            <div class="training-calendar--ledger-summary">${this.weekSummary(dates, entriesByDate)}</div>`;
+            <div class="training-calendar--ledger-summary">${this.weekSummary(dates, entriesByDate)}</div>`,
+        };
     }
 
     // All local dates of one year, in chronological order.
@@ -997,9 +1007,9 @@ class TrainingCalendar extends HTMLElement {
     // so visiting the page or unrelated redraws render instantly from the cached markup.
     renderYear() {
         const key = this.yearViewKey();
-        if(this.yearViewCache.key === key) return this.yearViewCache.html;
+        if(this.yearViewCache.key === key) return this.yearViewCache.view;
         const built = this.buildYearView();
-        this.yearViewCache = {key, html: built};
+        this.yearViewCache = {key, view: built};
         return built;
     }
 
@@ -1010,7 +1020,6 @@ class TrainingCalendar extends HTMLElement {
         const leading = (new Date(year, 0, 1).getDay() + 6) % 7;
         const today = isoDate();
         const calendarEntries = this.calendarEntries();
-        const summary = this.periodSummary(dates, calendarEntries);
         const cells = [
             ...Array.from({length: leading}, () => '<span class="year-blank" aria-hidden="true"></span>'),
             ...dates.map(date => {
@@ -1040,11 +1049,12 @@ class TrainingCalendar extends HTMLElement {
                 </button>`;
             }),
         ];
-        return `
-            ${this.renderViewHeader(String(year), summary, {
+        return {
+            nav: this.renderViewHeader(String(year), {
                 previous: 'year-previous', next: 'year-next', today: 'year-today',
                 previousLabel: 'Previous year', nextLabel: 'Next year',
-            })}
+            }),
+            body: `
             <div class="training-calendar--year-heading">
                 <h3>Activity heatmap</h3>
                 <div class="training-calendar--year-metrics" role="group" aria-label="Heatmap metric">
@@ -1075,7 +1085,8 @@ class TrainingCalendar extends HTMLElement {
                 </div>
               </div>
             </div>
-            ${this.renderYearLegend()}`;
+            ${this.renderYearLegend()}`,
+        };
     }
 
     // The shared day-detail panel (prototype 17): "The intention" versus "What happened",
@@ -1203,12 +1214,19 @@ class TrainingCalendar extends HTMLElement {
     }
 
     renderPage() {
-        const toolbar = `<div class="training-calendar--toolbar">${this.renderViewSwitcher()}</div>`;
-        if(this.view === 'list') return `${toolbar}${this.renderListView()}`;
-        const body = this.view === 'year' ? this.renderYear()
+        const switcher = this.renderViewSwitcher();
+        if(this.view === 'list') {
+            return `<div class="training-calendar--toolbar">${this.renderViewHeader('Activities')}${switcher}</div>
+                ${this.renderListView()}`;
+        }
+        // One command bar: period navigation and the view switcher share the first row, and
+        // the varying session summary follows on its own row, so desktop spends one row on
+        // chrome instead of three stacked headers without moving controls between views.
+        const view = this.view === 'year' ? this.renderYear()
             : this.view === 'month' ? this.renderMonth() : this.renderWeek();
-        return `${toolbar}<div class="training-calendar--content">
-                <section class="training-calendar--panel" aria-label="Calendar">${body}</section>
+        return `<div class="training-calendar--toolbar">${view.nav}${switcher}${view.summary || ''}</div>
+            <div class="training-calendar--content">
+                <section class="training-calendar--panel" aria-label="Calendar">${view.body}</section>
                 ${this.renderActivityChooser()}
                 ${[this.storageError, this.weekStateError, this.actionMessage].filter(Boolean)
                     .map(message => `<p class="training-calendar--error" role="alert">${escapeHTML(message)}</p>`).join('')}
@@ -1309,9 +1327,7 @@ class TrainingCalendar extends HTMLElement {
     renderListView() {
         const data = coachingData();
         const lists = activityLists(data, db.activity, false);
-        return `
-            ${this.renderViewHeader('Activities')}
-            ${this.renderListFilters()}
+        return `${this.renderListFilters()}
             <section class="training-calendar--panel" aria-label="Recorded activities">
                 ${this.renderActivitiesList(lists)}
             </section>`;

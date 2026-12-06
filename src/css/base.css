@@ -2634,10 +2634,12 @@ coaching-panel textarea {
 }
 
 .training-calendar--header {
-    display: grid;
-    align-items: start;
-    gap: 12px 24px;
-    padding-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 24px;
+    flex: 1 1 100%;
+    padding-bottom: 0;
 }
 
 .training-calendar--heading {
@@ -2733,41 +2735,51 @@ coaching-panel textarea {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px 14px;
-    padding: 0 0 20px;
+    gap: 6px 16px;
+    padding: 0 0 12px;
     border-bottom: 1px solid var(--tmw-line, var(--white-opacity-01));
-    margin-bottom: 16px;
+    margin-bottom: 12px;
 }
 
+/* Fixed tracks with a fixed flex basis: the nav keeps identical control positions in every
+   view and viewport, whether it shares the command row with the switcher or wraps alone. */
 .training-calendar--week-nav {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 44px 64px;
+    grid-template-columns: 38px minmax(0, 1fr) 38px 64px;
     align-items: center;
     gap: 7px;
-    width: 100%;
-    max-width: 620px;
+    flex: 1 1 260px;
+    min-width: 0;
 }
 
 .training-calendar--range {
-    display: grid;
     grid-column: 2;
     grid-row: 1;
-    align-items: center;
-    min-height: 64px;
     min-width: 0;
     margin: 0;
-    text-align: center;
-    font-size: clamp(18px, 2vw, 24px);
+    text-align: left;
+    font-size: clamp(20px, 1.9vw, 26px);
     font-weight: 800;
-    line-height: 1.3;
+    line-height: 1.2;
     letter-spacing: -0.01em;
     font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--tmw-strong, var(--foreground-color));
 }
 
+/* The theme's `#platform h2 { text-wrap: balance }` re-enables wrapping through the
+   text-wrap-mode longhand, which out-specifies the white-space shorthand above; the
+   period heading needs the ID-scoped longhand to keep one line, because a wrapped
+   heading would change the command bar's height between views. */
+#platform .training-calendar--week-nav .training-calendar--range {
+    text-wrap-mode: nowrap;
+}
+
 #platform .training-calendar--week-nav button {
-    min-height: 44px;
-    padding: 6px 12px;
+    min-height: 38px;
+    padding: 4px 12px;
     border: 1px solid var(--tmw-line, var(--white-opacity-01));
     border-radius: 10px;
     background: var(--tmw-card, var(--background-color-2));
@@ -2786,8 +2798,8 @@ coaching-panel textarea {
 }
 
 #platform .training-calendar--week-nav button[aria-label] {
-    width: 44px;
-    padding: 6px 0;
+    width: 38px;
+    padding: 4px 0;
 }
 
 #platform .training-calendar--week-nav button:hover {
@@ -2995,7 +3007,7 @@ coaching-panel textarea {
     align-items: flex-start;
     gap: 4px;
     width: 100%;
-    min-height: 112px;
+    min-height: 96px;
     padding: 8px;
     border: 1px solid var(--tmw-line, var(--white-opacity-01));
     border-radius: 10px;
@@ -3746,9 +3758,9 @@ coaching-panel textarea {
 .training-calendar--content {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
+    gap: 16px;
     align-items: start;
-    margin-top: 4px;
+    margin-top: 0;
 }
 
 .training-calendar--panel {
@@ -4074,13 +4086,13 @@ coaching-panel textarea {
     }
 
     .training-calendar--week-nav {
-        flex: 1;
+        flex: 1 1 100%;
     }
 
     .training-calendar--range {
         min-width: 0;
-        flex: 1;
         font-size: 13px;
+        text-align: center;
     }
 
     .training-calendar--view-switcher {
