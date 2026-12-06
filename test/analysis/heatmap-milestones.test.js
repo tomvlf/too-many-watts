@@ -158,52 +158,93 @@ const cellFixtures = () => {
         east: west + 1,
         south,
         westCorner,
+        lat,
+        lng,
         // one horizontal segment through the west cell's center, pointing east
         horizontal: (atLat = lat) => [[atLat, lng - 0.0001], [atLat, lng + 0.0001]],
         // one vertical segment through the same cell's center, pointing north
         vertical: [[lat - 0.0001, lng], [lat + 0.0001, lng]],
-        // one horizontal segment through the center of the adjacent eastern cell
-        horizontalEast: [[lat, westCorner + 0.0015 - 0.0001], [lat, westCorner + 0.0015 + 0.0001]],
+        // a road piece inside the west cell, then a continuation piece inside the east cell
+        westPiece: [[lat, westCorner + 0.0002], [lat, westCorner + 0.0008]],
+        eastPiece: (atLat = lat + 0.0002) => [[atLat, westCorner + 0.0012], [atLat, westCorner + 0.0018]],
     };
 };
 
-test('mergedHeatEdges collapses the same road across routes into one averaged consensus edge', () => {
-    const {west, south, westCorner, horizontal} = cellFixtures();
+test('mergedHeatEdges collapses the same road across routes and directions into one consensus edge', () => {
+    const {west, south, westCorner, lat, lng, horizontal} = cellFixtures();
     const counts = new Map([[west, 2]]);
-    // Two rides down the same road, one with ~11 m of GPS jitter in latitude.
-    const groups = mergedHeatEdges([horizontal(), horizontal(south + 0.0006)], counts, 2);
+    // Two rides down the same road — one offset ~22 m in latitude, one reversed.
+    const groups = mergedHeatEdges([horizontal(), horizontal(lat + 0.0002).reverse()], counts, 2);
     expect(groups).toHaveLength(1); // one heat group...
-    expect(groups[0].segments).toHaveLength(1); // ...with one merged edge, not two strokes
-    expect(groups[0].t).toBe(1); // both rides visited the cell: full heat
-    // The consensus edge is the average of both traces, a single crisp line down the middle.
-    const [[aLat, aLng], [bLat, bLng]] = groups[0].segments[0];
-    expect(aLat).toBeCloseTo((south + 0.0005 + south + 0.0006) / 2, 10);
-    expect(bLat).toBeCloseTo((south + 0.0005 + south + 0.0006) / 2, 10);
-    expect(aLng).toBeCloseTo(westCorner + 0.0004, 10);
-    expect(bLng).toBeCloseTo(westCorner + 0.0006, 10);
+    expect(groups[0].t).toBe(1); // ...at full heat (both rides visited the cell)
+    expect(groups[0].paths).toHaveLength(1); // ...with one merged line, not two parallel strokes
+    const [start, end] = groups[0].paths[0];
+    // The consensus line is the average of both traces, a single crisp line down the middle.
+    expect(start[0]).toBeCloseTo(lat + 0.0001, 10);
+    expect(end[0]).toBeCloseTo(lat + 0.0001, 10);
+    expect(start[1]).toBeCloseTo(lng - 0.0001, 10);
+    expect(end[1]).toBeCloseTo(lng + 0.0001, 10);
+    expect(south).toBeLessThan(start[0]);
+    expect(westCorner).toBeLessThan(start[1]);
 });
 
-test('mergedHeatEdges keeps roads that cross one cell as separate edges', () => {
+test('mergedHeatEdges keeps roads that cross one cell as separate lines', () => {
     const {west, horizontal, vertical} = cellFixtures();
     const groups = mergedHeatEdges([horizontal(), vertical], new Map([[west, 10]]), 10);
     expect(groups).toHaveLength(1);
-    expect(groups[0].segments).toHaveLength(2); // east and north bearings never merge
+    expect(groups[0].paths).toHaveLength(2); // east and north bearings never merge
     expect(groups[0].t).toBe(1);
 });
 
-test('mergedHeatEdges groups edges by heat bucket, cold group first', () => {
-    const {west, east, horizontal, horizontalEast} = cellFixtures();
+test('mergedHeatEdges chains the consensus edges of adjacent cells into one continuous line', () => {
+    const {west, east, westPiece, eastPiece, lat} = cellFixtures();
+    const counts = new Map([[west, 1], [east, 1]]);
+    const groups = mergedHeatEdges([westPiece, eastPiece()], counts, 1);
+    expect(groups).toHaveLength(1); // same heat on both cells: one group...
+    expect(groups[0].paths).toHaveLength(1); // ...with one chained line bridging the cell boundary
+    const path = groups[0].paths[0];
+    expect(path).toHaveLength(3); // west end, west joint, east end — one unbroken polyline
+    // The line is continuous and monotonic: no dash where the cells meet.
+    for(const point of path) for(const value of point) expect(Number.isFinite(value)).toBe(true);
+    expect(path[0][0]).toBeCloseTo(lat, 10);
+    expect(path[1][0]).toBeCloseTo(lat, 10); // the west edge ends inside its own cell
+    expect(path[2][0]).toBeCloseTo(lat + 0.0002, 10); // the east edge reaches its finish
+    expect(path[0][1]).toBeLessThan(path[1][1]);
+    expect(path[1][1]).toBeLessThan(path[2][1]);
+});
+
+test('mergedHeatEdges splits a chained line into heat runs where the traffic changes', () => {
+    const {west, east, westPiece, eastPiece} = cellFixtures();
     const counts = new Map([[west, 1], [east, 10]]);
-    const groups = mergedHeatEdges([horizontal(), horizontalEast], counts, 10);
+    const groups = mergedHeatEdges([westPiece, eastPiece()], counts, 10);
     expect(groups).toHaveLength(2);
     expect(groups[0].t).toBeLessThan(1); // the once-ridden western cell lands below the top
-    expect(groups[0].segments).toHaveLength(1);
     expect(groups.at(-1).t).toBe(1); // the ten-times eastern cell reaches the top of the ramp
-    expect(groups.at(-1).segments).toHaveLength(1);
+    // The runs share the joint, so the color changes without a gap in the line.
+    const coldRun = groups[0].paths[0], hotRun = groups.at(-1).paths[0];
+    expect(coldRun.at(-1)[0]).toBeCloseTo(hotRun[0][0], 10);
+    expect(coldRun.at(-1)[1]).toBeCloseTo(hotRun[0][1], 10);
     // Missing counts map to the cold end.
-    const cold = mergedHeatEdges([horizontal()], new Map(), 10);
+    const cold = mergedHeatEdges([westPiece], new Map(), 10);
     expect(cold).toHaveLength(1);
     expect(cold[0].t).toBe(0);
+});
+
+test('mergedHeatEdges rasterizes a long chord so every cell along the road is covered', () => {
+    const route = [[[52.37, 4.89], [52.375, 4.895]]]; // one chord crossing several cells
+    const groups = mergedHeatEdges(route, new Map(), 10);
+    expect(groups).toHaveLength(1); // cold counts: a single heat group
+    expect(groups[0].paths).toHaveLength(1); // ...chained into one unbroken line
+    const path = groups[0].paths[0];
+    expect(path.length).toBeGreaterThanOrEqual(5); // one vertex per crossed cell, not one dash
+    expect(path[0]).toEqual([52.37, 4.89]);
+    expect(path.at(-1)[0]).toBeCloseTo(52.375, 10);
+    expect(path.at(-1)[1]).toBeCloseTo(4.895, 10);
+    // The chained vertices walk the road without turning back: no dashes.
+    for(let i = 1; i < path.length; i++) {
+        expect(path[i][0]).toBeGreaterThan(path[i - 1][0]);
+        expect(path[i][1]).toBeGreaterThan(path[i - 1][1]);
+    }
 });
 
 test('mergedHeatEdges skips malformed vertices and zero-length segments', () => {
@@ -214,12 +255,13 @@ test('mergedHeatEdges skips malformed vertices and zero-length segments', () => 
     expect(mergedHeatEdges([[[NaN, 4.89], [52.38, 4.90]]], new Map(), 10)).toEqual([]);
 });
 
-test('heatmapLinesView projects merged heat edges into multi-subpath SVG paths', () => {
-    const {west, horizontal, vertical} = cellFixtures();
-    const view = heatmapLinesView([horizontal(), vertical], new Map([[west, 4]]), 4, 320, 220);
+test('heatmapLinesView projects chained heat runs into SVG subpaths', () => {
+    const {west, east, westPiece, eastPiece} = cellFixtures();
+    const view = heatmapLinesView([westPiece, eastPiece()],
+        new Map([[west, 4], [east, 4]]), 4, 320, 220);
     expect(view.max).toBe(4);
-    expect(view.paths).toHaveLength(1); // one heat group, one path
-    expect(view.paths[0].d).toMatch(/^M[\d.]+,[\d.]+L[\d.]+,[\d.]+M/); // two subpaths, no stray connections
+    expect(view.paths).toHaveLength(1); // one heat group...
+    expect(view.paths[0].d).toMatch(/^M[\d.]+,[\d.]+(L[\d.]+,[\d.]+)+$/); // ...one continuous subpath
     for(const pair of view.paths[0].d.matchAll(/[\d.]+,[\d.]+/g)) {
         const [x, y] = pair[0].split(',').map(Number);
         expect(x).toBeGreaterThanOrEqual(0);

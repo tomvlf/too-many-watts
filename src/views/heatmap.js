@@ -146,15 +146,15 @@ export function renderHeatmapFallback(container, model) {
 
 /**
  * Mount the interactive Leaflet heatmap. The recorded routes render like Strava's and Komoot's
- * heatmaps: the segments of all routes merge into one consensus edge per stretch of road
- * (mergedHeatEdges in src/analysis/heatmap.js — cell-of-midpoint plus bearing buckets), so a
- * road ridden many times draws as one crisp thin line, not a bundle of jittered traces. The
- * edges group by heat bucket into at most one multipolyline per ramp color, colored on the
- * shared log-scaled ramp by the visit count of the underlying cell. Line width is in screen
- * pixels, so the lines stay fine grained at every zoom without the cells' block merging.
- * Records without a cached track line fall back to the per-cell rectangles, merged into
- * power-of-two blocks when zoomed out (blockFactor), redrawn on zoom. Throws when Leaflet or
- * the route data is unavailable so the caller can fall back to the SVG sketch.
+ * heatmaps: the segments of all routes merge into one consensus road edge per stretch of road
+ * and chain into continuous lines (mergedHeatEdges in src/analysis/heatmap.js), so a road
+ * ridden many times draws as one crisp unbroken line, not a bundle of jittered traces. The
+ * chained runs group by heat bucket into at most one multipolyline per ramp color, colored on
+ * the shared log-scaled ramp by the visit count of the underlying cell. Line width is in
+ * screen pixels, so the lines stay fine grained at every zoom without the cells' block
+ * merging. Records without a cached track line fall back to the per-cell rectangles, merged
+ * into power-of-two blocks when zoomed out (blockFactor), redrawn on zoom. Throws when Leaflet
+ * or the route data is unavailable so the caller can fall back to the SVG sketch.
  */
 export async function mountHeatmapMap(container, model, tileLayerUrl) {
     const L = await loadLeaflet();
@@ -169,10 +169,10 @@ export async function mountHeatmapMap(container, model, tileLayerUrl) {
     const polylines = [];
     let drawnFactor = 0;
     const max = model?.stats?.max || 0;
-    // One multipolyline per heat bucket: every consensus edge of that heat in a single layer,
-    // zoom independent, so the merged track draws exactly once.
+    // One multipolyline per heat bucket: every chained road run of that heat in a single
+    // layer, zoom independent, so the merged track draws exactly once.
     for(const group of mergedHeatEdges(lines, model?.counts, max)) {
-        polylines.push(L.polyline(group.segments, {
+        polylines.push(L.polyline(group.paths, {
             color: heatRampColor(group.t),
             opacity: HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * group.t,
             weight: 3,

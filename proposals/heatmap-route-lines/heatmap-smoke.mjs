@@ -12,17 +12,24 @@ import { chromium } from 'playwright';
 
 const BASE = 'http://127.0.0.1:4174';
 
-// One ride: the shared main road, then a big loop back to the start.
+// One ride: the shared main road (with per-ride GPS jitter and ride 2 riding it in reverse),
+// then a big loop back to the start. The jitter and direction changes exercise the segment
+// merging: the shared road must render as one continuous consensus line, not parallel or
+// dashed strokes.
 function ridePoints(i) {
     const points = [];
-    for(let t = 0; t <= 1.0001; t += 1 / 120) {
-        points.push([52.30 + 0.02 * t, 4.70 + 0.10 * t]); // ~8 km shared road everyone rides
+    const jitter = i * 0.00003; // ~3 m of lateral GPS drift per ride
+    const road = t => [52.30 + 0.02 * t, 4.70 + 0.10 * t];
+    for(let t = 0; t <= 1.0001; t += 1 / 120) { // ~8 km shared road everyone rides
+        const [lat, lng] = road(t);
+        points.push([lat + jitter, lng]);
     }
     const radius = 0.06 + i * 0.015; // ~7..10 km loops, so a "big course"
     const phase = i * 1.1;
     for(let a = 0; a <= 2 * Math.PI + 1e-9; a += 2 * Math.PI / 160) {
         points.push([52.32 + radius * Math.sin(a + phase), 4.80 + radius * Math.cos(a + phase)]);
     }
+    if(i === 2) points.reverse(); // one ride runs the whole course backwards
     return points;
 }
 

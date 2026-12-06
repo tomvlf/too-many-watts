@@ -28,14 +28,26 @@ those apps.
 
 Tracing each recorded activity separately fans a repeatedly-ridden road out into a blurry
 bundle of jittered strokes. Instead, like Strava's heatmap, the segments of all rendered
-routes merge into consensus edges: each segment falls into a bucket keyed by the grid cell of
-its midpoint and its quantized bearing (16 sectors), and all segments in a bucket collapse
-into one edge with averaged endpoints — the consensus line of that stretch of road. Two roads
-crossing the same cell keep separate bearings and therefore separate edges; the same road in
-opposite directions forms two buckets whose edges overlap on screen. An edge's heat is the
-visit count of its cell on the shared log-scaled amber→red ramp, so shared roads keep their
-full traffic color. The edges group by heat bucket into at most one multipolyline (map) or one
-multi-subpath SVG path (fallback) per ramp color.
+routes merge into consensus road edges (`mergedHeatEdges` in `src/analysis/heatmap.js`):
+
+1. Every route chord is **rastered** into per-cell pieces at the grid lines it crosses, so each
+   cell along a ridden road holds its own samples (long chords no longer skip cells).
+2. Within a cell, pieces **cluster by similarity** — bearing within 30° of the seed and
+   midpoint within ~28 m of the seed's line — so GPS jitter and opposite-direction rides of
+   the same road merge into one cluster, while crossing roads stay separate. Similarity
+   clustering replaced the earlier fixed 16-sector bearing buckets, which redrew the same road
+   whenever a ride's noise crossed a sector line (parallel duplicate strokes).
+3. Each cluster collapses into one **consensus edge**: the mean direction through the averaged
+   endpoints, spanning the union of its samples.
+4. Edges whose endpoints meet within ~55 m with matching direction **chain** into continuous
+   polylines (a joint may not run backwards along the road, which keeps the two carriageways
+   of a dual carriageway from zig-zagging into one). Chaining replaced the earlier isolated
+   per-cell edges, whose independent averaging left a gap at every cell boundary (dashes).
+
+An edge's heat is the visit count of its cell on the shared log-scaled amber→red ramp, so
+shared roads keep their full traffic color. Chains split into runs wherever the heat bucket
+changes, and group into at most one multipolyline (map) or one multi-subpath SVG path
+(fallback) per ramp color.
 
 ## Why lines over smaller cells
 
@@ -48,17 +60,20 @@ look — thin lines that follow the road — without touching the matching grid.
 
 - `test/analysis/heatmap-milestones.test.js`, `test/storage/heatmap-cache.test.js`,
   `test/views/heatmap.test.js`: unit coverage for simplify/encode/decode round-trips, consensus
-  merging (same road across routes collapses into one averaged edge, crossing roads stay
-  separate, heat grouping, malformed input), cache v2 parse/rebuild/eviction, merged-edge
-  drawing on the map and the fallback.
-- `npm run check:affected` on the branch: lint, 64 Jest suites (494 tests) and the
-  `test/e2e/app.spec.js` Playwright spec all pass.
-- `heatmap-smoke.mjs` (this folder): seeds three synthetic rides (a shared ~8 km road plus an
-  individual ~40 km loop each) into a running dev server (`npm start -- --port 4174`) and
-  screenshots the page. Evidence: `heatmap-map.png` (Leaflet, tiles off) and
-  `heatmap-fallback.png` (SVG fallback) show one crisp consensus line per stretch of road —
-  the shared road in hot red (`rgb(224, 30, 27)`, 3 of 3 rides), the individual loops in pale
-  amber (`rgb(255, 210, 58)` at the 0.4 floor) — not three jittered traces each.
+  merging (same road across jittered and reversed rides collapses into one line, crossing roads
+  stay separate, long chords raster into every cell, adjacent cells chain into one unbroken
+  line, heat runs split at traffic changes, malformed input), cache v2 parse/rebuild/eviction
+  and the merged-line drawing on the map and the fallback.
+- `npm run check:affected` on the branch: lint, Jest suites and the `test/e2e/app.spec.js`
+  Playwright spec all pass.
+- `heatmap-smoke.mjs` (this folder): seeds three synthetic rides — a shared ~8 km road with
+  ~3 m per-ride GPS jitter (one ride reversed) plus an individual ~40 km loop each — into a
+  running dev server (`npm start -- --port 4174`) and screenshots the page. Evidence:
+  `heatmap-map.png` and `heatmap-fallback.png` show one continuous consensus line per stretch
+  of road (connected-component analysis of the map screenshot: a single 8686-pixel component
+  for the whole road-plus-loops network, no dashes, no parallel strokes), with the shared road
+  in hot red (`rgb(224, 30, 27)`, 3 of 3 rides) and the individual loops in pale amber
+  (`rgb(255, 210, 58)` at the 0.4 floor).
 
 ## Trade-offs
 

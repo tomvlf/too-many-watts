@@ -197,73 +197,271 @@ export function decodeRouteLine(flat) {
     return points;
 }
 
-/** Grid cell key of a [lat, lng] point, using the same key space as the signature cells. */
-function cellKeyOf(lat, lng) {
-    return Math.floor((Math.round(lat * 100_000) + LAT_OFFSET) / CELL_SIZE) * LNG_CELL_COUNT +
-        Math.floor((Math.round(lng * 100_000) + LNG_OFFSET) / CELL_SIZE);
-}
-
 /** Heat ramp steps: how many distinct colors the merged edges are grouped into. */
 export const HEAT_STEPS = 16;
 
-/** Bearing sectors for segment merging: two roads cross one cell without merging. */
-export const MERGE_SECTORS = 16;
+// Segment-merge tolerances, in scaled E5 plane units (~meters) and radians.
+export const MERGE_ANGLE = Math.PI / 6;   // curve chords of one road merge, crossings stay apart
+export const MERGE_LATERAL = 25;         // same road across rides and directions; parallel roads stay apart
+export const CHAIN_GAP = 50;             // bridges the fit gap between consensus edges of adjacent cells
+export const CHAIN_ANGLE = Math.PI / 6;  // chained edges keep the road's direction
+
+/** Grid cell key of an E5 point, the same key space as the signature cells. */
+function cellKeyOfE5(latE5, lngE5) {
+    return Math.floor((latE5 + LAT_OFFSET) / CELL_SIZE) * LNG_CELL_COUNT +
+        Math.floor((lngE5 + LNG_OFFSET) / CELL_SIZE);
+}
+
+/** Grid cell key of a [lat, lng] point, using the same key space as the signature cells. */
+function cellKeyOf(lat, lng) {
+    return cellKeyOfE5(Math.round(lat * 100_000), Math.round(lng * 100_000));
+}
 
 /**
- * Merge the track segments of all rendered routes into consensus edges, like Strava's
- * heatmap: instead of tracing every recorded activity separately (GPS jitter fans the same
- * road out into a blurry bundle of strokes), each segment falls into a bucket keyed by the
- * grid cell of its midpoint and its quantized bearing, and all segments in a bucket collapse
- * into one edge with averaged endpoints — the consensus line of that stretch of road. Two
- * roads crossing the same cell keep separate bearings and therefore separate edges; the same
- * road in opposite directions forms two buckets whose edges overlap on screen. The edge's
- * heat is the visit count of its cell, so shared roads keep their full traffic color.
- * Returns the edges grouped by heat bucket as [{t, segments: [[a, b], ...]}] with a, b as
- * [lat, lng] pairs, cold first; the groups map straight onto one colored layer per bucket.
+ * Split one route chord at every grid line it crosses, so each cell the chord passes through
+ * receives the piece covering it (midpoint inside that cell). Without this, a chord longer
+ * than one cell would light only its midpoint's cell and the merged road would be dashed.
+ * The cut points are the chord's endpoints plus every grid line strictly between them, so
+ * consecutive pieces share their exact endpoints and the walk cannot drift past the end.
  */
-export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS, sectors = MERGE_SECTORS) {
-    const buckets = new Map(); // merge key -> summed endpoints, sample count, cell
+function rasterChord(aLatE5, aLngE5, bLatE5, bLngE5, emit) {
+    const dLat = bLatE5 - aLatE5, dLng = bLngE5 - aLngE5;
+    const cutParams = (from, to) => {
+        const cuts = [];
+        if(from === to) return cuts;
+        const step = to > from ? CELL_SIZE : -CELL_SIZE;
+        let line = step > 0 ? (Math.floor(from / CELL_SIZE) + 1) * CELL_SIZE
+            : Math.floor(from / CELL_SIZE) * CELL_SIZE;
+        while(step > 0 ? line < to : line > to) {
+            cuts.push((line - from) / (to - from));
+            line += step;
+        }
+        return cuts;
+    };
+    const cuts = [0, ...cutParams(aLatE5, bLatE5), ...cutParams(aLngE5, bLngE5), 1]
+        .sort((a, b) => a - b);
+    // A chord spanning a hostile number of cells degrades to one piece instead of exploding.
+    if(cuts.length > 100_000) {
+        emit(aLatE5, aLngE5, bLatE5, bLngE5);
+        return;
+    }
+    const points = cuts.map(cut => [Math.round(aLatE5 + dLat * cut), Math.round(aLngE5 + dLng * cut)]);
+    for(let i = 1; i < points.length; i++) {
+        emit(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]);
+    }
+}
+
+/**
+ * Merge the track segments of all rendered routes into consensus road edges and chain them,
+ * like Strava's heatmap. Tracing each recorded activity separately fans a repeatedly-ridden
+ * road out into a bundle of jittered strokes, and fixed bearing buckets redraw the same road
+ * whenever a ride's GPS noise crosses a sector line. Instead:
+ * 1. every route chord is rastered into per-cell pieces (rasterChord), so each cell along a
+ *    ridden road holds its own samples;
+ * 2. within a cell, pieces cluster by similarity — bearing within MERGE_ANGLE of the seed and
+ *    midpoint within MERGE_LATERAL of the seed's line — merging both directions of the same
+ *    road while crossing roads stay separate;
+ * 3. each cluster collapses into one consensus edge: the mean direction through the averaged
+ *    endpoints, spanning the union of its samples;
+ * 4. edges whose endpoints meet within CHAIN_GAP with matching direction (CHAIN_ANGLE, and the
+ *    joint may not run backwards along the road) chain into continuous polylines, so the
+ *    merged road is one unbroken line instead of per-cell dashes.
+ * An edge's heat is the visit count of its cell on the shared log-scaled ramp. Chains split
+ * into runs wherever the heat bucket changes. Returns the runs grouped by heat bucket as
+ * [{t, paths: [[[lat, lng], ...], ...]}], cold bucket first; each paths array maps straight
+ * onto one Leaflet multipolyline or one SVG subpath set.
+ */
+export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS) {
+    // 1. Raster every chord into per-cell pieces, kept as scaled-plane vectors: y is lat E5,
+    //    x is lng E5 scaled by cos(lat) so both axes are ~meters. Directions are normalized to
+    //    the upper half-plane, so opposite directions of the same road land in one cluster.
+    const cells = new Map();
+    const emit = (aLatE5, aLngE5, bLatE5, bLngE5) => {
+        if(aLatE5 === bLatE5 && aLngE5 === bLngE5) return;
+        const cell = cellKeyOfE5(Math.round((aLatE5 + bLatE5) / 2), Math.round((aLngE5 + bLngE5) / 2));
+        let entry = cells.get(cell);
+        if(!entry) {
+            const latIndex = Math.floor(cell / LNG_CELL_COUNT);
+            entry = {
+                cos: Math.cos((latIndex * CELL_SIZE + CELL_SIZE / 2 - LAT_OFFSET) / 100_000 * Math.PI / 180),
+                pieces: [],
+            };
+            cells.set(cell, entry);
+        }
+        let ax = aLngE5 * entry.cos, ay = aLatE5, bx = bLngE5 * entry.cos, by = bLatE5;
+        let ux = bx - ax, uy = by - ay;
+        if(uy < 0 || (uy === 0 && ux < 0)) {
+            ux = -ux;
+            uy = -uy;
+            const swapX = ax, swapY = ay;
+            ax = bx; ay = by; bx = swapX; by = swapY;
+        }
+        const length = Math.hypot(ux, uy);
+        entry.pieces.push({ax, ay, bx, by, ux: ux / length, uy: uy / length, angle: Math.atan2(ux, uy)});
+    };
     for(const line of Array.isArray(lines) ? lines : []) {
         if(!Array.isArray(line)) continue;
         for(let i = 1; i < line.length; i++) {
             const [aLat, aLng] = line[i - 1], [bLat, bLng] = line[i];
             if(![aLat, aLng, bLat, bLng].every(Number.isFinite)) continue;
-            const dLat = bLat - aLat, dLng = bLng - aLng;
-            if(dLat === 0 && dLng === 0) continue; // a zero-length segment traces nothing
-            const midLat = (aLat + bLat) / 2, midLng = (aLng + bLng) / 2;
-            const cell = cellKeyOf(midLat, midLng);
-            const sector = Math.floor((Math.atan2(dLng, dLat) + Math.PI) / (2 * Math.PI) * sectors) % sectors;
-            const key = cell * sectors + sector;
-            const bucket = buckets.get(key) ?? {aLat: 0, aLng: 0, bLat: 0, bLng: 0, samples: 0, cell};
-            bucket.aLat += aLat;
-            bucket.aLng += aLng;
-            bucket.bLat += bLat;
-            bucket.bLng += bLng;
-            bucket.samples += 1;
-            buckets.set(key, bucket);
+            const aLatE5 = Math.round(aLat * 100_000), aLngE5 = Math.round(aLng * 100_000);
+            const bLatE5 = Math.round(bLat * 100_000), bLngE5 = Math.round(bLng * 100_000);
+            if(aLatE5 === bLatE5 && aLngE5 === bLngE5) continue;
+            rasterChord(aLatE5, aLngE5, bLatE5, bLngE5, emit);
         }
     }
-    const groups = new Map(); // heat bucket -> consensus edges
-    for(const bucket of buckets.values()) {
-        const count = counts?.get?.(bucket.cell) ?? 0;
-        const heatBucket = Math.max(0, Math.min(steps, Math.round(heatScale(count, max) * steps)));
-        const segments = groups.get(heatBucket) ?? [];
-        segments.push([
-            [bucket.aLat / bucket.samples, bucket.aLng / bucket.samples],
-            [bucket.bLat / bucket.samples, bucket.bLng / bucket.samples],
-        ]);
-        groups.set(heatBucket, segments);
+    // 2. + 3. Per-cell similarity clusters, each collapsing into one consensus edge.
+    const edges = [];
+    for(const [cell, {cos, pieces}] of cells) {
+        pieces.sort((a, b) => a.angle - b.angle);
+        const used = new Array(pieces.length).fill(false);
+        for(let i = 0; i < pieces.length; i++) {
+            if(used[i]) continue;
+            const seed = pieces[i];
+            used[i] = true;
+            const members = [seed];
+            for(let j = i + 1; j < pieces.length && pieces[j].angle - seed.angle <= MERGE_ANGLE; j++) {
+                if(used[j]) continue;
+                const piece = pieces[j];
+                // Lateral distance of the piece's midpoint from the seed's line.
+                const midX = (piece.ax + piece.bx) / 2 - (seed.ax + seed.bx) / 2;
+                const midY = (piece.ay + piece.by) / 2 - (seed.ay + seed.by) / 2;
+                if(Math.abs(midX * seed.uy - midY * seed.ux) > MERGE_LATERAL) continue;
+                used[j] = true;
+                members.push(piece);
+            }
+            // Consensus: mean direction through the averaged endpoints, spanning the samples.
+            let dx = 0, dy = 0, cx = 0, cy = 0;
+            for(const member of members) {
+                dx += member.ux;
+                dy += member.uy;
+                cx += member.ax + member.bx;
+                cy += member.ay + member.by;
+            }
+            const length = Math.hypot(dx, dy) || 1;
+            dx /= length;
+            dy /= length;
+            cx /= members.length * 2;
+            cy /= members.length * 2;
+            let tMin = Infinity, tMax = -Infinity;
+            for(const member of members) {
+                for(const [px, py] of [[member.ax, member.ay], [member.bx, member.by]]) {
+                    const t = (px - cx) * dx + (py - cy) * dy;
+                    if(t < tMin) tMin = t;
+                    if(t > tMax) tMax = t;
+                }
+            }
+            const count = counts?.get?.(cell) ?? 0;
+            edges.push({
+                ax: cx + dx * tMin, ay: cy + dy * tMin,
+                bx: cx + dx * tMax, by: cy + dy * tMax,
+                dx, dy, cos, cell,
+                bucket: Math.max(0, Math.min(steps, Math.round(heatScale(count, max) * steps))),
+            });
+        }
     }
-    return [...groups.entries()]
-        .sort((a, b) => a[0] - b[0])
-        .map(([heatBucket, segments]) => ({t: heatBucket / steps, segments}));
+    if(!edges.length) return [];
+    // 4. Chain edges whose endpoints meet with matching direction: the nearest joint wins,
+    //    each endpoint links at most once, and a joint may not run backwards along the road
+    //    (that is what keeps the two carriageways of a dual carriageway from zig-zagging).
+    const edgesByCell = new Map();
+    edges.forEach((edge, index) => {
+        const list = edgesByCell.get(edge.cell) ?? [];
+        list.push(index);
+        edgesByCell.set(edge.cell, list);
+    });
+    const angleBetween = (a, b) =>
+        Math.acos(Math.max(0, Math.min(1, Math.abs(a.dx * b.dx + a.dy * b.dy))));
+    const links = [];
+    for(let i = 0; i < edges.length; i++) {
+        const edge = edges[i];
+        const latIndex = Math.floor(edge.cell / LNG_CELL_COUNT);
+        const lngIndex = edge.cell % LNG_CELL_COUNT;
+        for(let dLat = -1; dLat <= 1; dLat++) for(let dLng = -1; dLng <= 1; dLng++) {
+            const neighbor = edgesByCell.get((latIndex + dLat) * LNG_CELL_COUNT + lngIndex + dLng);
+            if(!neighbor) continue;
+            for(const j of neighbor) {
+                if(j <= i) continue;
+                if(angleBetween(edge, edges[j]) > CHAIN_ANGLE) continue;
+                for(const ei of [0, 1]) for(const ej of [0, 1]) {
+                    const ex = ei ? edge.bx : edge.ax, ey = ei ? edge.by : edge.ay;
+                    const jx = ej ? edges[j].bx : edges[j].ax, jy = ej ? edges[j].by : edges[j].ay;
+                    const gapX = jx - ex, gapY = jy - ey;
+                    if(Math.hypot(gapX, gapY) > CHAIN_GAP) continue;
+                    // The joint must not run backwards along either edge's direction.
+                    if(gapX * edge.dx + gapY * edge.dy < -MERGE_LATERAL) continue;
+                    if(-gapX * edges[j].dx - gapY * edges[j].dy < -MERGE_LATERAL) continue;
+                    links.push({gap: Math.hypot(gapX, gapY), i, j, ei, ej});
+                }
+            }
+        }
+    }
+    links.sort((a, b) => a.gap - b.gap || a.i - b.i || a.j - b.j || a.ei - b.ei || a.ej - b.ej);
+    const linkOf = edges.map(() => [null, null]); // per edge: the link at its a-end and b-end
+    for(const link of links) {
+        if(linkOf[link.i][link.ei] || linkOf[link.j][link.ej]) continue;
+        linkOf[link.i][link.ei] = {j: link.j, end: link.ej};
+        linkOf[link.j][link.ej] = {j: link.i, end: link.ei};
+    }
+    // Walk the links into ordered chains, splitting runs wherever the heat bucket changes.
+    const visited = new Array(edges.length).fill(false);
+    const groups = new Map();
+    const toDegrees = (x, y, cos) => [y / 100_000, x / (cos * 100_000)];
+    for(let i = 0; i < edges.length; i++) {
+        if(visited[i]) continue;
+        // Follow the chain backwards to its first edge (stop at a free end, a visited edge or
+        // a closed loop).
+        let first = i, firstEntry = 0;
+        for(let guard = 0; guard <= edges.length; guard++) {
+            const link = linkOf[first][firstEntry];
+            if(!link || visited[link.j] || link.j === i) break;
+            first = link.j;
+            firstEntry = 1 - link.end;
+        }
+        let current = first, entry = firstEntry;
+        let run = null;
+        let joint = null; // midpoint shared with the previous edge of the same run
+        while(current != null && !visited[current]) {
+            visited[current] = true;
+            const edge = edges[current];
+            const exit = 1 - entry;
+            const start = toDegrees(entry ? edge.bx : edge.ax, entry ? edge.by : edge.ay, edge.cos);
+            const end = toDegrees(exit ? edge.bx : edge.ax, exit ? edge.by : edge.ay, edge.cos);
+            const start0 = joint == null ? start : joint;
+            if(!run || run.bucket !== edge.bucket) {
+                if(run) {
+                    run.points.push(start0);
+                    addRun(groups, run);
+                }
+                run = {bucket: edge.bucket, points: [start0]};
+            }
+            run.points.push(end);
+            const link = linkOf[current][exit];
+            if(!link || visited[link.j]) break;
+            const next = edges[link.j];
+            const nextStart = toDegrees(link.end ? next.bx : next.ax, link.end ? next.by : next.ay, next.cos);
+            joint = [(end[0] + nextStart[0]) / 2, (end[1] + nextStart[1]) / 2];
+            current = link.j;
+            entry = link.end; // the chain enters the next edge through the linked end
+        }
+        if(run) addRun(groups, run);
+    }
+    return [...groups.entries()].sort((a, b) => a[0] - b[0])
+        .map(([bucket, paths]) => ({t: bucket / steps, paths}));
+}
+
+/** Append one chain run, in degrees, to its heat-bucket group. */
+function addRun(groups, run) {
+    const paths = groups.get(run.bucket) ?? [];
+    paths.push(run.points);
+    groups.set(run.bucket, paths);
 }
 
 /**
- * Project the merged heat edges into an SVG viewBox, the line counterpart of heatmapView: an
- * equirectangular projection scaled to fit, x scaled by cos(meanLat). Every heat group becomes
- * one multi-subpath path ('M..L.. M..L..'), so a group's edges never connect with stray lines.
- * Returns {paths: [{d, t}], max, width, height}.
+ * Project the merged, chained heat edges into an SVG viewBox, the line counterpart of
+ * heatmapView: an equirectangular projection scaled to fit, x scaled by cos(meanLat). Every
+ * heat group becomes one multi-subpath path, one subpath per chained road run. Returns
+ * {paths: [{d, t}], max, width, height}.
  */
 export function heatmapLinesView(lines, counts, max, width = 320, height = 220) {
     const all = (Array.isArray(lines) ? lines : []).flat();
@@ -288,10 +486,10 @@ export function heatmapLinesView(lines, counts, max, width = 320, height = 220) 
     ];
     const paths = [];
     for(const group of mergedHeatEdges(lines, counts, max)) {
-        const d = group.segments.map(([a, b]) => {
-            const [ax, ay] = project(a), [bx, by] = project(b);
-            return `M${ax.toFixed(1)},${ay.toFixed(1)}L${bx.toFixed(1)},${by.toFixed(1)}`;
-        }).join('');
+        const d = group.paths.map(chain => chain.map((point, index) => {
+            const [x, y] = project(point);
+            return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join('')).join('');
         paths.push({d, t: group.t});
     }
     return {paths, max, width, height};

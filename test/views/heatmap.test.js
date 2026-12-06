@@ -201,7 +201,7 @@ test('heatmapSportSelect marks the active sport and heatmapLegend announces the 
     expect(legend.querySelector('[role="img"]').getAttribute('aria-label')).toContain('7 times');
 });
 
-test('mountHeatmapMap draws merged heat-colored consensus edges and only a valid tile layer', async () => {
+test('mountHeatmapMap draws merged heat-colored chained road lines and only a valid tile layer', async () => {
     const container = document.createElement('div');
     document.body.append(container);
     const model = heatmapModel(records, activities);
@@ -210,21 +210,27 @@ test('mountHeatmapMap draws merged heat-colored consensus edges and only a valid
     expect(drawnPolylines.length).toBeGreaterThan(0);
     expect(drawnPolylines.length).toBeLessThanOrEqual(17); // one multipolyline per heat bucket
     expect(drawnRectangles).toHaveLength(0); // every route has a cached line: no cell rectangles
-    let segments = 0;
+    let chains = 0;
+    let vertices = 0;
     for(const line of drawnPolylines) {
-        segments += line.points.length;
-        for(const [a, b] of line.points) {
-            expect(a.length).toBe(2);
-            expect(b.length).toBe(2); // every edge is a consensus [start, end] pair
+        chains += line.points.length;
+        for(const chain of line.points) {
+            expect(chain.length).toBeGreaterThanOrEqual(2); // every run is a drawable line
+            vertices += chain.length;
+            for(const [lat, lng] of chain) {
+                expect(Number.isFinite(lat)).toBe(true);
+                expect(Number.isFinite(lng)).toBe(true);
+            }
         }
         expect(line.options.weight).toBe(3); // thin, Strava/Komoot-style screen pixels
         expect(line.options.opacity).toBeGreaterThanOrEqual(0.4);
         expect(line.options.opacity).toBeLessThanOrEqual(1);
         expect(/^rgb\(/.test(line.options.color)).toBe(true); // ramp color per heat bucket
     }
-    // routeA and routeB share their first segment, so the merged edges collapse 3 traced
-    // segments into 2 consensus edges: repeated roads never fan out into parallel strokes.
-    expect(segments).toBe(2);
+    // routeA and routeB run along one straight road: all their cells chain into exactly one
+    // line per heat level, never parallel per-route strokes.
+    expect(chains).toBe(2);
+    expect(vertices).toBeGreaterThan(chains); // the chains span many cells, unbroken
     expect(drawnPolylines.some(line => line.options.opacity === 1)).toBe(true); // hottest bucket
     expect(new Set(drawnPolylines.map(line => line.options.color)).size).toBe(drawnPolylines.length);
     expect(tileLayers).toHaveLength(1);
