@@ -9,7 +9,7 @@
   "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
   "branch": "fix/ftp-tests",
   "worktree": "../too-many-watts-worktrees/ftp-tests",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T22:14:17.276Z",
   "ownedPaths": [
     "src/analysis/ftp-test.js",
@@ -40,5 +40,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-06T22:28:48.463Z"
 }
