@@ -7,7 +7,8 @@
 
 /** @jest-environment node */
 
-import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import { deflateRawSync, gunzipSync, gzipSync, inflateRawSync } from 'node:zlib';
+import { gunzip as gunzipEntry } from '../../src/models/zip.js';
 import { crc32, openZip } from '../../src/models/zip.js';
 
 const encoder = new TextEncoder();
@@ -114,6 +115,7 @@ function buildZip(files, {zip64 = false} = {}) {
 }
 
 const inflate = async bytes => new Uint8Array(inflateRawSync(Buffer.from(bytes)));
+const gunzip = async bytes => new Uint8Array(gunzipSync(Buffer.from(bytes)));
 
 test('reads stored entries, lists names sorted and skips directories', async () => {
     const zip = await openZip(buildZip({
@@ -181,4 +183,10 @@ test('rejects unsupported compression methods explicitly', async () => {
     put32(eocd, 16, local.length);
     const zip = await openZip(new Uint8Array([...local, ...central, ...eocd]));
     await expect(zip.read('activities.csv')).rejects.toThrow('unsupported archive compression');
+});
+
+test('gunzip decompresses gzip members through the injected decompression', async () => {
+    const text = 'Activity ID\n7000001\n';
+    const bytes = await gunzipEntry(gzipSync(encoder.encode(text)), {decompress: gunzip});
+    expect(new TextDecoder().decode(bytes)).toBe(text);
 });

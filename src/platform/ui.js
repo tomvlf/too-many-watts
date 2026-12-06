@@ -1492,7 +1492,7 @@ export async function launchPlatform(root) {
                     <div><span>Sensor samples stored</span><strong>${result.streamsStored.toLocaleString()}</strong></div>
                 </div>
                 ${result.truncated > 0 ? html`<p class="settings-callout" role="alert">${result.truncated} oldest activities exceeded the coaching history limit and were not kept.</p>` : ''}
-                ${result.skipped?.length ? html`<details class="settings-skipped"><summary>${result.skipped.length} activit${result.skipped.length === 1 ? 'y' : 'ies'} skipped</summary><ul>${result.skipped.map(label => html`<li>${label}</li>`)}</ul></details>` : ''}
+                ${result.skippedTotal ? html`<details class="settings-skipped"><summary>${result.skippedTotal.toLocaleString()} activit${result.skippedTotal === 1 ? 'y' : 'ies'} skipped</summary><ul>${result.skipped.map(label => html`<li>${label}</li>`)}</ul></details>` : ''}
             ` : ''}`;
     }
     /**
@@ -2217,7 +2217,7 @@ export async function launchPlatform(root) {
                     stravaImport = {result};
                     if(result.activitiesFound > 0) {
                         report(`Strava import completed: ${result.imported} activit${result.imported === 1 ? 'y' : 'ies'} imported, ` +
-                            `${result.updated} refreshed${result.skipped.length ? `, ${result.skipped.length} skipped` : ''}.`);
+                            `${result.updated} refreshed${result.skippedTotal ? `, ${result.skippedTotal} skipped` : ''}.`);
                     } else {
                         report('The archive contains no activities to import.', true);
                     }

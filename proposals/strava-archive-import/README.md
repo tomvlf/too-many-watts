@@ -74,9 +74,42 @@ Import that archive in the browser, honestly:
   2026-12-06; the full suite (`npm test`), affected checks and `npm run check:prepush` also
   pass on the implementing branch.
 
+## Follow-up: language-independent import (claim `strava-archive-locale`)
+
+The first implementation assumed the English export. Strava localizes the archive by athlete
+locale — the CSV header names, the date and number formats and the activity-type values are all
+translated — and two export generations ship different column sets (the classic bulk layout and
+the newer ~104-column GDPR layout that repeats localized display columns before raw metric
+columns). The `strava-archive-locale` branch makes the import work for any language:
+
+- Column resolution is structural (`resolveColumns`): known header aliases first (English and
+  Dutch observed so far), then language-independent value probing (the id, file-name and date
+  columns are recognized by their value shapes), then the GDPR layout positionally — trusted
+  only when its elapsed column really dominates its moving column. An unresolved id column
+  fails loudly, asking for the first line of the file, instead of silently importing nothing.
+- Values are read locale-tolerantly: `csvNumber` resolves both decimal conventions and refuses
+  anything unrecognized; `parseArchiveDate` reads the localized month names of every language
+  Strava's interface ships; localized activity types map to the English types the sport mapping
+  understands, and unknown ones fall back to `other` rather than being guessed.
+- `src/models/strava-file.js` (new) reads each per-activity file — FIT, TCX or GPX, each
+  optionally gzip-wrapped (`.fit.gz`, `.tcx.gz`) through the new `zip.gunzip` — into one shared
+  `{start, route, streams, sport}` shape. FIT and TCX are machine formats, so their timestamps
+  and sport classification are identical in every export language and are the authority wherever
+  present; the localized CSV stays a fallback. Per-second samples still land on the elapsed
+  timeline with unrecorded seconds null.
+- The Settings result panel reports `skippedTotal` (the true count) with a capped example list,
+  instead of implying only the reported items were skipped.
+
+Verification: `test/models/zip.test.js` (gunzip), `test/models/strava.test.js` (localized number,
+date, header and type mapping; FIT/TCX/GPX file reading through `.gz`; both export generations
+imported end to end; loud failure on an unrecognized layout), `test/platform/strava-import-ui.test.js`
+(true skipped count). Lint, the full Jest suite with coverage, the coverage ratchet and
+`npm run check:links` pass on the branch; `doc/module-map.md` is refreshed for the new module.
+
 ## Status
 
-Accepted and implemented: `src/models/zip.js`, `src/models/strava.js`, Settings → Strava
+Accepted and implemented: `src/models/zip.js`, `src/models/strava.js`,
+`src/models/strava-file.js`, Settings → Strava
 (`src/platform/ui.js`), activity source label (`src/platform/activities.js`), README and
 code-guide updates. Open follow-up: the In-Flight Work Registry row in
 `doc/repository-ai-audit.md` could not be added by this claim (that file is owned by another
