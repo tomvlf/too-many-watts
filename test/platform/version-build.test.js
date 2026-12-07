@@ -48,6 +48,16 @@ test('build metadata is embedded into the production frontend', () => {
         expect(bundles).toContain(env.TOO_MANY_WATTS_BUILD_VERSION);
         expect(bundles).toContain(env.TOO_MANY_WATTS_BUILD_REVISION);
         expect(bundles).not.toContain('process.env.TOO_MANY_WATTS_BUILD_');
+        /**
+         * Worker entries referenced through a hoisted new URL(..., import.meta.url) must be
+         * bundled: the container image serves dist only, so a worker URL left un-rewritten
+         * (for example by wrapping the new URL inside the Worker constructor) would 404 at
+         * runtime and the ride clock would silently run without its tick worker.
+         */
+        const workerBundle = readdirSync(dist).find(name => /^timer\.[0-9a-f]+\.js$/.test(name));
+        expect(workerBundle).toBeDefined();
+        expect(readFileSync(path.join(dist, workerBundle), 'utf8')).toContain('tick');
+        expect(bundles).not.toContain('./timer.js');
     } finally {
         rmSync(workspace, {recursive: true, force: true});
     }

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "taskId": "timer-worker-bundling",
+  "title": "Fix ride-tick worker never bundled in production builds",
+  "routeIds": [
+    "ride-cockpit",
+    "parcel-build"
+  ],
+  "agent": "app-engineer",
+  "base": "f4b593e4aaf4772ae5e7986dc1766d624a75c1ea",
+  "branch": "fix/timer-worker-bundling",
+  "worktree": "../too-many-watts-worktrees/timer-worker-bundling",
+  "status": "claimed",
+  "claimedAt": "2026-12-07T06:09:58.649Z",
+  "ownedPaths": [
+    "src/timer-worker.js",
+    "test/platform/version-build.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "production build emits a timer worker bundle with a rewritten URL",
+    "no un-rewritten ./timer.js reference remains in any production bundle"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/timer-worker.js test/platform/version-build.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/security-headers.test.js test/platform/version-build.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
