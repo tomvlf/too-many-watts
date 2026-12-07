@@ -46,7 +46,7 @@ test.describe('Too Many Watts headless smoke journeys (no paired devices)', () =
         const detail = page.locator('.workout-detail');
         await expect(detail).toBeVisible();
         await expect(page.locator('#workout-detail-profile-title')).toHaveText('Power profile');
-        await expect(detail.locator('.workout-detail--profile .profile-graph, .workout-detail--profile .course-profile').first())
+        await expect(detail.locator('.workout-detail--profile .metric-chart, .workout-detail--profile .profile-graph, .workout-detail--profile .course-profile').first())
             .toBeVisible();
         await expect(detail.locator('.workout-detail--blocks ol li').first()).toBeVisible();
         await expect(detail.locator('.workout-detail--metrics')).toBeVisible();
