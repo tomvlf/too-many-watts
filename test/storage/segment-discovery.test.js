@@ -6,8 +6,9 @@ import { idb } from '../../src/storage/idb.js';
 import { encodeActivityData, putActivityData } from '../../src/storage/activity-data.js';
 import { getAllSegments, putSegment } from '../../src/storage/segments.js';
 import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
-    dismissClimb, runAutomaticSegmentDiscovery, segmentDiscoveryIsCurrent, segmentDiscoveryState,
-    setAutomaticSegmentDiscovery, withSegmentLock, DISCOVERY_STATE_KEY } from '../../src/storage/segment-discovery.js';
+    discoveryProgressPercent, dismissClimb, runAutomaticSegmentDiscovery, segmentDiscoveryIsCurrent,
+    segmentDiscoveryState, setAutomaticSegmentDiscovery, withSegmentLock,
+    DISCOVERY_STATE_KEY } from '../../src/storage/segment-discovery.js';
 
 window.indexedDB = indexedDB;
 if(!globalThis.structuredClone) {
@@ -48,6 +49,21 @@ async function storeActivities(count) {
         }));
     }
 }
+
+test('discoveryProgressPercent maps phase events onto a monotonic 0-100 scale', () => {
+    expect(discoveryProgressPercent({phase: 'loading'})).toBe(0);
+    expect(discoveryProgressPercent({phase: 'matching', activities: 10})).toBe(17);
+    expect(discoveryProgressPercent({phase: 'matching', activities: 10, processed: 5})).toBe(25);
+    expect(discoveryProgressPercent({phase: 'climb-scan', activities: 8, processed: 4})).toBe(58);
+    expect(discoveryProgressPercent({phase: 'classifying', total: 6, processed: 6})).toBe(83);
+    expect(discoveryProgressPercent({phase: 'deduplicating', total: 4, processed: 2})).toBe(92);
+    expect(discoveryProgressPercent({phase: 'done', result: {}})).toBe(100);
+    // Counts are clamped and unknown phases report null instead of a guessed value.
+    expect(discoveryProgressPercent({phase: 'classifying', total: 2, processed: 9})).toBe(83);
+    expect(discoveryProgressPercent({phase: 'matching', activities: 0, processed: 3})).toBe(17);
+    expect(discoveryProgressPercent({phase: 'something-else'})).toBeNull();
+    expect(discoveryProgressPercent()).toBeNull();
+});
 
 test('manual discovery persists automatic segments idempotently', async () => {
     expect(segmentDiscoveryIsCurrent()).toBe(false);

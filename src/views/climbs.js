@@ -122,6 +122,11 @@ export function renderClimbsPage(rows, {
             </div>
             <div class="button-row"><button type="button" data-action="segment-discover"
                 ${discovery.running ? 'disabled' : ''}>${discovery.running ? 'Discovering climbs…' : 'Discover climbs now'}</button></div>
+            ${discovery.running && discovery.progress != null ? html`
+            <div class="discovery-progress" role="progressbar" aria-label="Discovery progress"
+                aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(discovery.progress)}">
+                <i style="width: ${Math.round(discovery.progress)}%"></i>
+            </div>` : ''}
             ${discovery.message ? html`<p class="muted" role="${discovery.error ? 'alert' : 'status'}">${discovery.message}</p>` : ''}
         </div>
         ${climbs.length ? html`

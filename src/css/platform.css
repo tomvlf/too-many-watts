@@ -1140,6 +1140,9 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 #platform .segments-discovery-head h2 { margin-bottom: 4px; }
 #platform .segments-discovery .button-row { margin: 0; flex-wrap: wrap; }
 #platform .segments-discovery > p { margin: 10px 0 0; }
+#platform .discovery-progress { height: 8px; margin: 12px 0 0; border-radius: 999px; background: var(--platform-surface); overflow: hidden; }
+#platform .discovery-progress i { display: block; height: 100%; border-radius: 999px; background: var(--platform-accent); transition: width .2s ease; }
+#platform .climbs-intro > .discovery-progress { flex-basis: 100%; }
 #platform .segments-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #platform .segment-management { margin-top: 16px; }
 #platform .segment-management > summary { cursor: pointer; font-weight: 600; }

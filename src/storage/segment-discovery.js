@@ -497,6 +497,26 @@ async function runDiscovery(activities, {
     return result;
 }
 
+/**
+ * Ordered pipeline bands for the progress events emitted during discovery: loading, matching,
+ * preparing, the climb scan, classifying, deduplicating, done. Within a band the processed/total
+ * counts scale the fill, so the percentage maps an event onto 0-100. Unknown phases return null.
+ * Callers keep the running maximum, because the climb scan and segment matching run concurrently
+ * and their interleaved events must not move the bar backwards.
+ */
+const DISCOVERY_PHASE_BAND = {loading: 0, matching: 1, preparing: 2,
+    'climb-scan': 3, classifying: 4, deduplicating: 5, done: 6};
+const DISCOVERY_PHASE_MAX_BAND = 6;
+
+export function discoveryProgressPercent(event = {}) {
+    const band = DISCOVERY_PHASE_BAND[event.phase];
+    if(band == null) return null;
+    const total = event.total ?? event.activities ?? 0;
+    const processed = event.processed ?? event.seeds ?? 0;
+    const fraction = total > 0 ? Math.min(1, processed / total) : 0;
+    return Math.round(Math.min(DISCOVERY_PHASE_MAX_BAND, band + fraction) / DISCOVERY_PHASE_MAX_BAND * 100);
+}
+
 export async function runAutomaticSegmentDiscovery(activities, options = {}) {
     if(discoveryInFlight) throw new Error('Automatic segment discovery is already running.');
     const run = () => runDiscovery(activities, options);

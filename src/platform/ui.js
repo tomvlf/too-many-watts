@@ -43,7 +43,7 @@ import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.j
 import { fillProgressAnalysis } from './progress-analysis.js';
 import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
 import { getAllSegments, putSegment, removeSegment, updateSegment } from '../storage/segments.js';
-import { automaticSegmentDiscoveryEnabled, runAutomaticSegmentDiscovery,
+import { automaticSegmentDiscoveryEnabled, discoveryProgressPercent, runAutomaticSegmentDiscovery,
     dismissClimb, segmentDiscoveryIsCurrent, setAutomaticSegmentDiscovery,
     withSegmentLock } from '../storage/segment-discovery.js';
 import { safeDownloadName } from '../file.js';
@@ -329,7 +329,28 @@ export async function launchPlatform(root) {
     let powerCurvePeriod = 'allTime';
     let heatmapSport = 'all';
     let segmentFilters = initialSegmentFilters();
-    let segmentDiscovery = {running: false, controller: null, message: '', error: false};
+    let segmentDiscovery = {running: false, controller: null, message: '', error: false, progress: null};
+    /**
+     * Fold one discovery progress event into the visible discovery state: the phase message plus
+     * a monotonically increasing bar percentage (the climb scan and segment matching run
+     * concurrently, so the bar never moves backwards), then repaint the visible panel.
+     */
+    function trackDiscoveryProgress(current) {
+        const percent = discoveryProgressPercent(current);
+        const progress = percent == null ? segmentDiscovery.progress
+            : Math.max(segmentDiscovery.progress ?? 0, percent);
+        let message = segmentDiscovery.message;
+        if(current.phase === 'matching') message = `Comparing ${current.activities} eligible GPS routes…`;
+        else if(current.phase === 'classifying') message = `Splitting and classifying terrain ${current.processed} of ${current.total}…`;
+        else if(current.phase === 'deduplicating') message = `Consolidating terrain candidates ${current.processed} of ${current.total}…`;
+        segmentDiscovery = {...segmentDiscovery, message, progress};
+        if(ready && route === 'segments') void fillSegments(
+            content.querySelector('#segments-panel'), coachingData(),
+            {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+        if(ready && route === 'climbs') void fillClimbs(
+            content.querySelector('#climbs-panel'), coachingData(),
+            {maps: db.maps, discovery: segmentDiscovery});
+    }
     let rideDom;
     const sensorStatus = {};
     const requestedDevices = new Set();
@@ -1580,8 +1601,9 @@ export async function launchPlatform(root) {
                     (fullDataChanged || !segmentDiscoveryIsCurrent())) {
                     try {
                         segmentDiscovery = {...segmentDiscovery, running: true, error: false,
-                            message: 'Discovering automatic segments…'};
-                        const discovery = await runAutomaticSegmentDiscovery(coachingData()?.activities || []);
+                            message: 'Discovering automatic segments…', progress: 0};
+                        const discovery = await runAutomaticSegmentDiscovery(coachingData()?.activities || [],
+                            {onProgress: trackDiscoveryProgress});
                         segmentDiscovery = {...segmentDiscovery, running: false, controller: null,
                             message: `Automatic segments: ${discoverySummary(discovery)}`};
                     } catch(error) {
@@ -2712,27 +2734,15 @@ export async function launchPlatform(root) {
         if(action === 'segment-discover') {
             if(segmentDiscovery.running) return;
             const controller = new AbortController();
-            segmentDiscovery = {running: true, controller, message: 'Scanning local activity routes…', error: false};
+            segmentDiscovery = {running: true, controller, message: 'Scanning local activity routes…',
+                error: false, progress: 0};
             if(route === 'climbs') void fillClimbs(content.querySelector('#climbs-panel'),
                 coachingData(), {maps: db.maps, discovery: segmentDiscovery});
             else void fillSegments(content.querySelector('#segments-panel'), coachingData(),
                 {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
             void runAutomaticSegmentDiscovery(coachingData()?.activities || [], {
                 signal: controller.signal,
-                onProgress: current => {
-                    if(current.phase === 'matching') segmentDiscovery = {...segmentDiscovery,
-                        message: `Comparing ${current.activities} eligible GPS routes…`};
-                    else if(current.phase === 'classifying') segmentDiscovery = {...segmentDiscovery,
-                        message: `Splitting and classifying terrain ${current.processed} of ${current.total}…`};
-                    else if(current.phase === 'deduplicating') segmentDiscovery = {...segmentDiscovery,
-                        message: `Consolidating terrain candidates ${current.processed} of ${current.total}…`};
-                    if(ready && route === 'segments') void fillSegments(
-                        content.querySelector('#segments-panel'), coachingData(),
-                        {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
-                    if(ready && route === 'climbs') void fillClimbs(
-                        content.querySelector('#climbs-panel'), coachingData(),
-                        {maps: db.maps, discovery: segmentDiscovery});
-                },
+                onProgress: trackDiscoveryProgress,
             }).then(result => {
                 segmentDiscovery = {running: false, controller: null, error: false,
                     message: discoverySummary(result)};

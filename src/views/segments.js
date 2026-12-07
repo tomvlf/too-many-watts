@@ -207,6 +207,11 @@ export function renderSegmentsPage(rows, filters, {discovery = {}} = {}) {
                     ${discovery.running ? html`<button type="button" class="secondary" data-action="segment-discover-cancel">Cancel</button>` : ''}
                 </div>
             </div>
+            ${discovery.running && discovery.progress != null ? html`
+            <div class="discovery-progress" role="progressbar" aria-label="Discovery progress"
+                aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(discovery.progress)}">
+                <i style="width: ${Math.round(discovery.progress)}%"></i>
+            </div>` : ''}
             ${discovery.message ? html`<p class="muted" role="${discovery.error ? 'alert' : 'status'}">${discovery.message}</p>` : ''}
         </div>
         <div class="library-layout">

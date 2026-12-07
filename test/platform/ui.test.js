@@ -67,6 +67,17 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),
     dismissClimb: jest.fn(),
     withSegmentLock: jest.fn(operation => operation()),
+    // Same band mapping as the real discoveryProgressPercent; keeps the double self-contained.
+    discoveryProgressPercent: jest.fn(event => {
+        const bands = {loading: 0, matching: 1, preparing: 2, 'climb-scan': 3,
+            classifying: 4, deduplicating: 5, done: 6};
+        const band = bands[event?.phase];
+        if(band == null) return null;
+        const total = event.total ?? event.activities ?? 0;
+        const processed = event.processed ?? event.seeds ?? 0;
+        const fraction = total > 0 ? Math.min(1, processed / total) : 0;
+        return Math.round(Math.min(6, band + fraction) / 6 * 100);
+    }),
     runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
         activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutRoute: 0,
         createdByClassification: {sprint: 1, climb: 0},
@@ -861,6 +872,12 @@ test('segments route applies and resets filters and supports keyboard-focusable 
     });
     root.querySelector('[data-action="segment-discover"]').click();
     await settle();
+    // The matching phase event repaints the panel with a progress bar and its message.
+    const discoveryBar = root.querySelector('#segments-panel [role="progressbar"]');
+    expect(discoveryBar).not.toBeNull();
+    expect(discoveryBar.getAttribute('aria-valuenow')).toBe('17');
+    expect(root.querySelector('.segments-discovery').textContent)
+        .toContain('Comparing 2 eligible GPS routes…');
     root.querySelector('[data-action="segment-discover-cancel"]').click();
     expect(discoverySignal.aborted).toBe(true);
     cancelDiscovery(new Error('Discovery cancelled.'));

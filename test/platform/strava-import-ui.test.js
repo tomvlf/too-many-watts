@@ -62,6 +62,7 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     }),
     dismissClimb: jest.fn(),
     withSegmentLock: jest.fn(operation => operation()),
+    discoveryProgressPercent: jest.fn(() => null),
 }));
 jest.mock('../../src/storage/erase.js', () => ({eraseLocalData: jest.fn()}));
 jest.mock('../../src/models/models.js', () => ({models: {

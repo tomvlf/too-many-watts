@@ -134,7 +134,7 @@ test('renderSegmentsPage shows automatic discovery progress and keeps the discov
     document.body.innerHTML = '<div id="host"></div>';
     const host = document.querySelector('#host');
     host.innerHTML = renderSegmentsPage(rows, initialSegmentFilters(), {
-        discovery: {running: true, message: 'Comparing 8 routes', suggestions: [{
+        discovery: {running: true, progress: 25, message: 'Comparing 8 routes', suggestions: [{
             fingerprint: '1-a', sport: 'cycling', classification: 'flat',
             distance: 1500, evidenceCount: 2,
         }]},
@@ -142,11 +142,21 @@ test('renderSegmentsPage shows automatic discovery progress and keeps the discov
     expect(host.querySelector('[data-action="segment-discover"]').disabled).toBe(true);
     expect(host.querySelector('[data-action="segment-discover-cancel"]')).not.toBeNull();
     expect(host.textContent).toContain('Comparing 8 routes');
+    const bar = host.querySelector('.segments-discovery [role="progressbar"]');
+    expect(bar).not.toBeNull();
+    expect(bar.getAttribute('aria-valuemin')).toBe('0');
+    expect(bar.getAttribute('aria-valuemax')).toBe('100');
+    expect(bar.getAttribute('aria-valuenow')).toBe('25');
+    expect(bar.querySelector('i').style.width).toBe('25%');
     // The suggestions list is no longer rendered, even when suggestions exist.
     expect(host.querySelector('.segments-suggestions')).toBeNull();
     expect(host.querySelector('[data-segment-fingerprint="1-a"]')).toBeNull();
     expect(host.querySelector('.segments-discovery-head [data-action="segment-discover"]')).not.toBeNull();
     expect(host.textContent).toContain('A sprint is a flat, straight route class');
+    // An idle discovery renders no progress bar.
+    host.innerHTML = renderSegmentsPage(rows, initialSegmentFilters(),
+        {discovery: {running: false, message: 'Automatic segments: 2 created'}});
+    expect(host.querySelector('[role="progressbar"]')).toBeNull();
 });
 
 test('renderSegmentsPage shows distinct empty states for no segments and no matches', () => {

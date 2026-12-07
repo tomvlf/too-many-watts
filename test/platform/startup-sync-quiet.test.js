@@ -37,6 +37,7 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),
     setAutomaticSegmentDiscovery: jest.fn(),
     runAutomaticSegmentDiscovery: jest.fn(),
+    discoveryProgressPercent: jest.fn(() => null),
 }));
 
 /** Drain a bounded number of queued promise callbacks so assertions observe settled state. */
