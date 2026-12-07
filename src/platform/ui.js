@@ -1482,8 +1482,14 @@ export async function launchPlatform(root) {
         if(stravaImport?.running) {
             const total = stravaImport.total || 0;
             const processed = stravaImport.processed || 0;
+            const percent = total > 0 ? Math.min(100, Math.round(processed / total * 100)) : 0;
             return html`
             <p class="settings-lede" role="status">Importing ${stravaImport.file}…</p>
+            <div class="settings-progress" role="progressbar" aria-label="Import progress"
+                aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"
+                aria-valuetext="${processed.toLocaleString()} of ${total.toLocaleString()} activities processed">
+                <i style="width: ${percent}%"></i>
+            </div>
             <div class="settings-facts">
                 <div><span>Activities processed</span><strong>${processed.toLocaleString()} of ${total.toLocaleString()}</strong></div>
             </div>

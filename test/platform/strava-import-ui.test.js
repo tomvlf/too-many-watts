@@ -159,3 +159,45 @@ test('settings offers the Strava archive import and guards it with size, ride an
     // The input clears so choosing the same archive again still fires a change event.
     expect(root.querySelector('#strava-archive').value).toBe('');
 });
+
+test('a running import shows a progress bar with the processed count and ARIA values', async () => {
+    // The index.js mock fired app:ready once for the first test in this file; fire it again.
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    await go('settings');
+    db.watchStatus = 'stopped';
+    strava.importArchive.mockClear();
+
+    // Hold the import open after reporting progress so the running state stays observable.
+    let finishImport;
+    strava.importArchive.mockImplementationOnce((service, file, onProgress) => {
+        onProgress({processed: 1, total: 4});
+        onProgress({processed: 3, total: 4});
+        return new Promise(resolve => {
+            finishImport = () => resolve({activitiesFound: 4, imported: 3, updated: 0,
+                routesStored: 0, streamsStored: 0, skipped: [], skippedTotal: 0, truncated: 0});
+        });
+    });
+    chooseArchive(root, {name: 'export_98765.zip', size: 5 * 1024 * 1024});
+    await settle();
+
+    const section = root.querySelector('#settings-strava');
+    const bar = section.querySelector('[role="progressbar"]');
+    expect(bar).not.toBeNull();
+    expect(bar.getAttribute('aria-valuemin')).toBe('0');
+    expect(bar.getAttribute('aria-valuemax')).toBe('100');
+    expect(bar.getAttribute('aria-valuenow')).toBe('75');
+    expect(bar.getAttribute('aria-valuetext')).toBe('3 of 4 activities processed');
+    expect(bar.querySelector('i').style.width).toBe('75%');
+    expect(section.textContent).toContain('3 of 4');
+    expect(section.textContent).toContain('Importing export_98765.zip');
+
+    // Finishing the import replaces the bar with the results.
+    finishImport();
+    await settle();
+    expect(root.querySelector('#settings-strava [role="progressbar"]')).toBeNull();
+    expect(root.querySelector('#settings-strava').textContent).toContain('Imported');
+});

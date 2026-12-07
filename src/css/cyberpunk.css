@@ -2610,6 +2610,22 @@ body[data-route="settings"] #platform .settings-facts strong {
     overflow-wrap: anywhere;
 }
 
+body[data-route="settings"] #platform .settings-progress {
+    height: 8px;
+    margin: 2px clamp(18px, 2.4vw, 26px) 14px;
+    border-radius: 999px;
+    background: var(--platform-surface);
+    overflow: hidden;
+}
+
+body[data-route="settings"] #platform .settings-progress i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--platform-accent);
+    transition: width .2s ease;
+}
+
 body[data-route="settings"] #platform .settings-callout {
     margin: 0;
     padding: 12px clamp(18px, 2.4vw, 26px);
