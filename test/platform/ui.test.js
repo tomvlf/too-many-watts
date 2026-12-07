@@ -936,6 +936,53 @@ test('segments route applies and resets filters and supports keyboard-focusable 
     expect(document.activeElement.dataset.segmentSort).toBe('distance');
 });
 
+test('discovery progress events move the segments progress bar in place without reloading the panel', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
+        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    getAllSegments.mockResolvedValue([
+        {id: 'alpha', name: 'Alpha climb', latlngs: [[52, 4], [52.002, 4]]},
+    ]);
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    await go('segments');
+    await settle();
+
+    let emit;
+    runAutomaticSegmentDiscovery.mockImplementationOnce((_, options) => {
+        emit = options.onProgress;
+        return new Promise(() => {});
+    });
+    root.querySelector('[data-action="segment-discover"]').click();
+    await settle();
+    const panel = root.querySelector('#segments-panel');
+    const bar = panel.querySelector('[role="progressbar"]');
+    expect(bar).not.toBeNull();
+    expect(bar.getAttribute('aria-valuenow')).toBe('0');
+
+    // Later phase events must update the same bar element in place: no full panel reload
+    // (which re-read the whole activity store per event and flashed the loading placeholder).
+    emit({phase: 'matching', activities: 4, seeds: 2});
+    emit({phase: 'classifying', total: 10, processed: 5});
+    expect(panel.querySelector('[role="progressbar"]')).toBe(bar);
+    expect(bar.getAttribute('aria-valuenow')).toBe('75');
+    expect(bar.querySelector('i').style.width).toBe('75%');
+    expect(panel.textContent).not.toContain('Loading segments');
+    expect(panel.querySelector('[data-discovery-message]').textContent)
+        .toBe('Splitting and classifying terrain 5 of 10…');
+});
+
 test('delete-all warns instead of reloading when a database is blocked by another tab', async () => {
     const { eraseLocalData } = await import('../../src/storage/erase.js');
     eraseLocalData.mockResolvedValue({failed: ['too-many-watts-coaching']});

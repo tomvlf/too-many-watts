@@ -330,10 +330,15 @@ export async function launchPlatform(root) {
     let heatmapSport = 'all';
     let segmentFilters = initialSegmentFilters();
     let segmentDiscovery = {running: false, controller: null, message: '', error: false, progress: null};
+    let discoveryRepaintPending = false;
     /**
      * Fold one discovery progress event into the visible discovery state: the phase message plus
      * a monotonically increasing bar percentage (the climb scan and segment matching run
-     * concurrently, so the bar never moves backwards), then repaint the visible panel.
+     * concurrently, so the bar never moves backwards). The visible panel is updated in place:
+     * re-running the full panel fill per event re-read the whole activity store for every event
+     * and flashed the "Loading…" placeholder over the bar, which spiked memory until the OS
+     * killed the browser. A full repaint happens only while the bar is not on screen yet
+     * (discovery started without a repaint), with at most one repaint in flight.
      */
     function trackDiscoveryProgress(current) {
         const percent = discoveryProgressPercent(current);
@@ -344,12 +349,29 @@ export async function launchPlatform(root) {
         else if(current.phase === 'classifying') message = `Splitting and classifying terrain ${current.processed} of ${current.total}…`;
         else if(current.phase === 'deduplicating') message = `Consolidating terrain candidates ${current.processed} of ${current.total}…`;
         segmentDiscovery = {...segmentDiscovery, message, progress};
-        if(ready && route === 'segments') void fillSegments(
-            content.querySelector('#segments-panel'), coachingData(),
-            {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
-        if(ready && route === 'climbs') void fillClimbs(
-            content.querySelector('#climbs-panel'), coachingData(),
-            {maps: db.maps, discovery: segmentDiscovery});
+        if(!ready) return;
+        const panel = route === 'climbs' ? content.querySelector('#climbs-panel')
+            : route === 'segments' ? content.querySelector('#segments-panel') : null;
+        if(!panel) return;
+        const bar = panel.querySelector('.discovery-progress');
+        if(!bar) {
+            if(discoveryRepaintPending) return;
+            discoveryRepaintPending = true;
+            const repaint = route === 'climbs'
+                ? fillClimbs(panel, coachingData(), {maps: db.maps, discovery: segmentDiscovery})
+                : fillSegments(panel, coachingData(),
+                    {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
+            void Promise.resolve(repaint).finally(() => { discoveryRepaintPending = false; });
+            return;
+        }
+        if(segmentDiscovery.running && progress != null) {
+            const rounded = Math.round(progress);
+            bar.setAttribute('aria-valuenow', String(rounded));
+            const fill = bar.querySelector('i');
+            if(fill) fill.style.width = `${rounded}%`;
+        }
+        const messageElement = panel.querySelector('[data-discovery-message]');
+        if(messageElement && segmentDiscovery.message) messageElement.textContent = segmentDiscovery.message;
     }
     let rideDom;
     const sensorStatus = {};

@@ -127,7 +127,7 @@ export function renderClimbsPage(rows, {
                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(discovery.progress)}">
                 <i style="width: ${Math.round(discovery.progress)}%"></i>
             </div>` : ''}
-            ${discovery.message ? html`<p class="muted" role="${discovery.error ? 'alert' : 'status'}">${discovery.message}</p>` : ''}
+            ${discovery.message ? html`<p class="muted" role="${discovery.error ? 'alert' : 'status'}" data-discovery-message>${discovery.message}</p>` : ''}
         </div>
         ${climbs.length ? html`
             <div class="panel climbs-map-panel">
