@@ -6,4 +6,10 @@
 
 import { trustedScriptURL } from './html.js';
 
-export const timer = new Worker(trustedScriptURL(new URL('./timer.js', import.meta.url)), {type: 'module'});
+// The URL is hoisted out of the Worker call so Parcel rewrites the import.meta.url
+// reference to the emitted worker bundle; trustedScriptURL then wraps the resolved URL
+// for the enforcing Trusted Types policy. Wrapping the new URL inline inside the Worker
+// call hides it from Parcel's asset rewriting, which leaves a literal ./timer.js URL in
+// the production bundle that no server ever provides (dist-only container image).
+const timerUrl = new URL('./timer.js', import.meta.url);
+export const timer = new Worker(trustedScriptURL(timerUrl), {type: 'module'});
