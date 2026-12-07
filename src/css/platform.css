@@ -183,6 +183,26 @@ body[data-route="dashboard"] #platform-content { position: relative; }
 .workout-detail--blocks li > div span { color: var(--platform-muted); font-size: 11px; }
 .workout-detail--block-time { color: var(--tmw-strong); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .workout-detail--block-cadence { color: var(--platform-muted); font-size: 11px; text-align: right; }
+/* Garmin-style stacked metric charts on the workout detail page: each chart shows a labelled
+   header with coloured dot, a filled SVG area over the session timeline, an average readout and
+   a time axis — mirroring the multi-chart layout of Garmin Connect activity pages. */
+.workout-detail--charts { display: grid; gap: 4px; }
+.metric-chart { position: relative; padding: 10px 0 22px; border-bottom: 1px solid var(--platform-border); }
+.metric-chart:last-child { border-bottom: 0; padding-bottom: 6px; }
+.metric-chart--head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.metric-chart--dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.metric-chart--label { color: var(--tmw-strong); font-size: 13px; font-weight: 650; }
+.metric-chart--avg { margin-left: auto; color: var(--platform-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.metric-chart--avg strong { color: var(--tmw-strong); font-weight: 700; }
+.metric-chart--plot { display: block; width: 100%; height: 120px; }
+.metric-chart--area { transition: fill-opacity .15s; }
+.metric-chart--line { vector-effect: non-scaling-stroke; }
+.metric-chart--hover:hover { fill: rgba(255, 255, 255, .06); }
+.metric-chart--axis { position: relative; height: 16px; margin-top: 2px; }
+.metric-chart--axis span { position: absolute; transform: translateX(-50%); color: var(--platform-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.metric-chart--axis span:first-child { transform: none; }
+.metric-chart--axis span:last-child { transform: translateX(-100%); }
+.metric-chart--unit { position: absolute; top: 10px; right: 0; color: var(--platform-muted); font-size: 10px; }
 @media (max-width: 1200px) {
     .workout-detail--hero { grid-template-columns: minmax(240px, 1fr) minmax(360px, 1.3fr); }
     .workout-detail--actions { grid-column: 1 / -1; grid-template-columns: minmax(160px, 240px) minmax(160px, 200px); }
@@ -735,8 +755,8 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #platform .app-versions { margin-bottom: 14px; }
 .mobile-app .platform-header .eyebrow { display: none; }
 .mobile-app .panel { padding: 22px; }
-.mobile-app .dashboard-grid { display: block; }
-.mobile-app .dashboard-grid > .panel { margin-bottom: 20px; }
+.mobile-app .dashboard-grid, .mobile-app .progress-grid { display: block; }
+.mobile-app .dashboard-grid > .panel, .mobile-app .progress-grid > .panel { margin-bottom: 20px; }
 .mobile-app .ride-panel { padding: 0; }
 .mobile-app .ride-heading { margin-bottom: 12px; }
 .mobile-app .ride-sensors .device-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1030,7 +1050,9 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
     body:not(.mobile-app) #platform .sidebar nav a:focus-visible { outline-offset: -3px; }
 }
 @media (max-width: 1100px) {
-    .dashboard-grid { grid-template-columns: 1fr; }
+    .dashboard-grid, .progress-grid { grid-template-columns: 1fr; }
+    .power-curve-body { grid-template-columns: 1fr; }
+    #platform .progress-grid .panel--wide .milestone-list { grid-template-columns: 1fr; }
     .activity-period-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #main-content { padding: 28px; }
 }
@@ -1113,10 +1135,27 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
     #platform .similar-efforts--name { flex-basis: 100%; order: -1; }
 }
 
-/* Progress-page analysis sections (best-efforts curve, PMC, heatmap, zones, segments, milestones). */
+/* Analysis-section styles: progress-page charts (power curve, PMC, zones, milestones) plus the
+   dedicated heatmap and segments pages that share the chart and list primitives. */
 #platform .analysis-chart { margin: 8px 0; border: 1px solid var(--platform-border); border-radius: 10px; background: #101820; overflow: hidden; }
 #platform .analysis-chart svg { display: block; width: 100%; height: auto; }
 #platform .analysis-period { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--platform-muted); font-size: 12px; font-weight: 600; }
+/* Progress page: a content-sized bento grid. align-items:start keeps short cards (like the FTP
+   estimate) from stretching to the height of a taller neighbour and filling with whitespace. */
+#platform .progress-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+#platform .progress-grid > .panel { margin-bottom: 0; }
+#platform .progress-grid .panel--wide { grid-column: 1 / -1; }
+#platform .power-curve-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+#platform .power-curve-body .analysis-chart { margin-top: 0; }
+#platform .ftp-hero { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 36px; margin: 2px 0 14px; }
+#platform .ftp-hero .stat { flex: 1; min-width: 110px; }
+#platform .ftp-hero .ftp-hero-main strong { color: var(--platform-accent); font-size: clamp(40px, 4.6vw, 56px); line-height: 1; }
+#platform .progress-grid .panel--wide .milestone-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+@media (max-width: 700px) {
+    #platform .power-curve-body { grid-template-columns: 1fr; }
+    #platform .progress-grid .panel--wide .milestone-list { grid-template-columns: 1fr; }
+    #platform .ftp-hero .ftp-hero-main strong { font-size: 40px; }
+}
 #platform .zone-bar { display: flex; height: 14px; margin: 8px 0 4px; border-radius: 7px; overflow: hidden; background: var(--platform-surface); }
 #platform .zone-segment { display: block; height: 100%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .3); }
 #platform .zone-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; }

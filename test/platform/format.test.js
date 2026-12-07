@@ -4,7 +4,7 @@
  * data, not live sensor or map requests.
  */
 
-import { escape, time, number, today, trainingSummary, profileGraph, activityStreaks, weeklyLoadChart } from '../../src/platform/format.js';
+import { escape, time, number, today, trainingSummary, profileGraph, workoutMetricCharts, activityStreaks, weeklyLoadChart } from '../../src/platform/format.js';
 import { addDays } from '../../src/coaching/domain.js';
 
 test('today resolves the local day per profile timezone and falls back to the system timezone at a date boundary', () => {
@@ -112,6 +112,63 @@ test('workout profile uses real interval durations and finite power targets', ()
     expect(html).toContain('flex-grow:120');
     expect(html).not.toContain('undefined');
     expect(html).not.toContain('NaN');
+});
+
+test('workout metric charts render power area with avg, axis and hover tooltips', () => {
+    const workout = {intervals: [{steps: [
+        {duration: 600, power: .5},
+        {duration: 300, power: 1.1},
+        {duration: 600, power: .6},
+    ]}]};
+    const charts = workoutMetricCharts(workout, 250);
+    expect(charts).toHaveLength(1);
+    const html = String(charts[0]);
+    expect(html).toContain('data-metric="power"');
+    expect(html).toContain('Power');
+    expect(html).toContain('metric-chart--area');
+    expect(html).toContain('metric-chart--line');
+    expect(html).toContain('Avg:');
+    // Average of 125W, 275W, 150W = 183.33 -> rounded 183 W
+    expect(html).toContain('183 W');
+    // Time axis markers: 0:00, 6:15, 12:30, 18:45, 25:00 (total 1500s)
+    expect(html).toContain('0:00');
+    expect(html).toContain('25:00');
+    // Hover tooltips per segment
+    expect(html).toContain('<title>');
+    expect(html).toContain('125 W');
+    expect(html).toContain('275 W');
+    expect(html).not.toContain('NaN');
+    expect(html).not.toContain('undefined');
+});
+
+test('workout metric charts include cadence and slope charts only when prescribed', () => {
+    const withCadence = {intervals: [{steps: [
+        {duration: 60, power: .5, cadence: 90},
+        {duration: 60, power: .5},
+    ]}]};
+    const charts = workoutMetricCharts(withCadence, 200);
+    expect(charts).toHaveLength(2);
+    expect(String(charts[1])).toContain('data-metric="cadence"');
+    expect(String(charts[1])).toContain('90 rpm');
+
+    const withSlope = {intervals: [{steps: [
+        {duration: 60, power: .5, slope: 4},
+        {duration: 60, power: .5, slope: 0},
+    ]}]};
+    const slopeCharts = workoutMetricCharts(withSlope, 200);
+    expect(slopeCharts).toHaveLength(2);
+    expect(String(slopeCharts[1])).toContain('data-metric="slope"');
+    expect(String(slopeCharts[1])).toContain('4.0%');
+
+    const plain = {intervals: [{steps: [{duration: 60, power: .5}]}]};
+    expect(workoutMetricCharts(plain, 200)).toHaveLength(1);
+});
+
+test('workout metric charts return empty for free rides and missing FTP', () => {
+    expect(workoutMetricCharts({}, 200)).toEqual([]);
+    expect(workoutMetricCharts({intervals: []}, 200)).toEqual([]);
+    // Without FTP the power chart has no finite watts, so no charts render.
+    expect(workoutMetricCharts({intervals: [{steps: [{duration: 60, power: .5}]}]}, 0)).toEqual([]);
 });
 
 test('course profiles use actual elevation, handle flat tracks and cap the number of plotted points', () => {

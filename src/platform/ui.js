@@ -28,7 +28,7 @@ import { DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
 import { describeRunPaces, formatPace, isRunWorkout, paceForIntensity, runEffortZone } from '../coaching/running.js';
 import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-summary.js';
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
-import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, mobileDetails,
+import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, workoutMetricCharts, mobileDetails,
     activityStreaks, weeklyLoadChart } from './format.js';
 import { pmcSeries } from '../analysis/load-chart.js';
 import { pmcSvg } from '../views/analysis.js';
@@ -393,11 +393,15 @@ export async function launchPlatform(root) {
         const sprintSuggestions = result?.suggestionsByClassification?.sprint ?? 0;
         const climbSuggestions = result?.suggestionsByClassification?.climb ?? 0;
         const climbConfidence = result?.climbConfidenceCounts ?? {};
-        return `${result?.created ?? createdSprints + createdClimbs} segments created ` +
+        return `Scanned ${result?.activitiesScanned ?? 0} activities: ` +
+            `${result?.created ?? createdSprints + createdClimbs} segments created ` +
             `(${createdSprints} sprint, ${createdClimbs} climb), ${result?.updated ?? updatedSprints + updatedClimbs} updated ` +
             `(${updatedSprints} sprint, ${updatedClimbs} climb), and ${result?.suggestions ?? sprintSuggestions + climbSuggestions} suggestions ` +
             `(${sprintSuggestions} sprint, ${climbSuggestions} climb). ` +
-            `${result?.skippedWithoutRoute ?? 0} records lacked GPS, ${result?.routesWithoutAltitude ?? 0} lacked altitude for climbs, ` +
+            `Your lists now hold ${result?.segmentsTotal ?? 0} segments, ` +
+            `${result?.climbsTotal ?? 0} of them climbs. ` +
+            `${result?.skippedWithoutRoute ?? 0} records lacked GPS, ${result?.routesWithoutAltitude ?? 0} lacked an altitude stream, ` +
+            `${result?.skippedAltitudeCoverage ?? 0} had incomplete altitude coverage for climbs, ` +
             `${result?.skippedUnsupported ?? 0} were unsupported, ${result?.terrainAtomsSkipped ?? 0} terrain candidates hit the work limit, ` +
             `and ${result?.supersededLegacy ?? 0} legacy automatic flat segments were disabled; ` +
             `climbs are ${climbConfidence.provisional ?? 0} provisional, ` +
@@ -908,7 +912,12 @@ export async function launchPlatform(root) {
                 <div class="workout-detail--section-head"><div><p class="eyebrow">Session shape</p>
                     <h3 id="workout-detail-profile-title">${run ? 'Pace profile' : 'Power profile'}</h3></div>
                     <span>${run ? 'Pace / effort prescription' : 'FTP-relative targets'}</span></div>
-                ${profileGraph(workout)}
+                ${(() => {
+                    const charts = run ? [] : workoutMetricCharts(workout, db.ftp);
+                    return charts.length
+                        ? html`<div class="workout-detail--charts">${charts}</div>`
+                        : profileGraph(workout);
+                })()}
                 ${run ? html`<p class="workout-detail--pace">${paces ? `Pace guide: ${paces}.` : 'Set a threshold pace in Coach to see pace targets; run by effort (RPE) until then.'}</p>` : ''}
             </section>
             <div class="workout-detail--grid">
@@ -2703,9 +2712,6 @@ export async function launchPlatform(root) {
                     await removeSegment(id);
                 });
                 report('Segment deleted.');
-                if(ready && route === 'progress') {
-                    void fillProgressAnalysis(content.querySelector('#progress-analysis'), coachingData(), state, powerCurvePeriod);
-                }
                 if(ready && route === 'segments') {
                     void fillSegments(content.querySelector('#segments-panel'), coachingData(),
                         {selectedId, maps: db.maps, filters: segmentFilters});
