@@ -42,6 +42,71 @@ test('one activity yields a provisional climb at 200 metres but not below it', (
     expect(tooShort).toEqual([]);
 });
 
+test('sustained 3% ascents are climbs, but gentler 2.5% rollers are not', () => {
+    // 3.5% over 400 m sits above the shared climb floor and must be detected.
+    const atFloor = detectClimbs(sampled(400, Array.from({length: 41}, (_, index) =>
+        100 + index * 0.35)), 'cycling');
+    expect(atFloor).toHaveLength(1);
+    expect(atFloor[0].elevation.netGrade).toBeGreaterThanOrEqual(0.03);
+
+    // 2.5% over 400 m starts a climb run but fails the net-grade floor: rolling, not a climb.
+    const belowFloor = detectClimbs(sampled(400, Array.from({length: 41}, (_, index) =>
+        100 + index * 0.25)), 'cycling');
+    expect(belowFloor).toEqual([]);
+});
+
+test('switchback mountain roads are climbs despite low directness, low-grade zigzags are not', () => {
+    // Legs alternating east/west while steadily gaining: directness and progression land
+    // around 0.38, far below the straight-road gates (0.75/0.9) that used to reject pass roads.
+    const mPerDegLat = 111320;
+    const mPerDegLon = 111320 * Math.cos(52 * Math.PI / 180);
+    const zigzag = grade => {
+        let lat = 52, lon = 4, altitude = 100, distance = 0;
+        const points = [];
+        for(let leg = 0; leg < 40; leg++) {
+            const dir = leg % 2 === 0 ? 1 : -1;
+            for(let step = 0; step < 10; step++) {
+                const stepMeters = Math.hypot(2.5, 6);
+                lat += 2.5 / mPerDegLat;
+                lon += dir * 6 / mPerDegLon;
+                distance += stepMeters;
+                altitude += grade * stepMeters;
+                points.push({point: [lat, lon], altitude, distance});
+            }
+        }
+        return points;
+    };
+    const climbs = detectClimbs(zigzag(0.05), 'cycling');
+    expect(climbs.length).toBeGreaterThanOrEqual(1);
+    expect(climbs[0].elevation.netGrade).toBeGreaterThanOrEqual(0.03);
+    expect(climbs[0].geometry.directness).toBeLessThan(0.75);
+    // Same zigzag at 1% net grade never starts a climb run.
+    expect(detectClimbs(zigzag(0.01), 'cycling')).toEqual([]);
+});
+
+test('a mid-climb flat shelf and shallow dip do not fragment a mountain climb', () => {
+    const mPerDegLat = 111320;
+    let lat = 52, lon = 4, altitude = 100, distance = 0;
+    const route = [];
+    const add = (meters, grade) => {
+        for(let step = 0; step < 10; step++) {
+            const m = meters / 10;
+            lat += m / mPerDegLat;
+            distance += m;
+            altitude += grade * m;
+            route.push({point: [lat, lon], altitude, distance});
+        }
+    };
+    add(800, 0.05);
+    add(200, 0.0);    // flat shelf: below 1% for ~200 m, tolerated (old rule split here)
+    add(200, 0.05);   // re-climb resets the low-grade stretch
+    add(100, -0.015); // shallow dip, above the -2% descent cut
+    add(850, 0.05);
+    const climbs = detectClimbs(route, 'cycling');
+    expect(climbs).toHaveLength(1);
+    expect(climbs[0].geometry.distance).toBeGreaterThanOrEqual(1900);
+});
+
 test('missing altitude, direction reversal and short downhill breaks do not create a climb', () => {
     const missing = sampled(1000, Array.from({length: 51}, (_, index) => 100 + index));
     missing[20].altitude = null;

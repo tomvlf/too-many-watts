@@ -176,6 +176,11 @@ test('one qualifying outdoor ride persists a provisional climb', async () => {
     expect(result.climbConfidenceCounts).toMatchObject({
         provisional: 1, suggested: 0, automatic: 0,
     });
+    // The result reports what is actually on the list, so "0 created" is not read as "no climbs".
+    expect(result.activitiesScanned).toBe(1);
+    expect(result.segmentsTotal).toBe(1);
+    expect(result.climbsTotal).toBe(1);
+    expect(result.skippedAltitudeCoverage).toBe(0);
 
     const [segment] = await getAllSegments();
     expect(segment).toMatchObject({
@@ -183,6 +188,28 @@ test('one qualifying outdoor ride persists a provisional climb', async () => {
         climbConfidence: 'provisional', evidenceCount: 1, discoveryVersion: 3,
     });
     expect(segment.climbCategory).not.toBeNull();
+});
+
+test('routes with incomplete altitude coverage are reported as skipped, not silently dropped', async () => {
+    // 10% missing altitude is below the discovery coverage floor: the climb scan must skip it,
+    // and the result must say so instead of letting "0 climbs" look unexplained.
+    const altitude = Array.from({length: 100}, (_, index) =>
+        index < 90 ? 100 + index * 1.2 : null);
+    const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const activity = activities(1)[0];
+    await putActivityData(encodeActivityData({
+        id: activity.id,
+        start: activity.start,
+        streams: {time: altitude.map((_, index) => index), altitude},
+        altitudeSource: 'gps-altitude',
+        advertisedStreamTypes: ['time', 'altitude', 'latlng'],
+        route: {latlngs: climbRoute},
+    }));
+    const result = await runAutomaticSegmentDiscovery([activity]);
+    expect(result.activitiesScanned).toBe(1);
+    expect(result.skippedAltitudeCoverage).toBe(1);
+    expect(result.climbsTotal).toBe(0);
+    expect(await getAllSegments()).toEqual([]);
 });
 
 test('route-relative DEM altitude is not remapped through provider stream indexes', async () => {

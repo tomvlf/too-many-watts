@@ -19,12 +19,15 @@ export const DISCOVERY_LIMITS = Object.freeze({
 
 const CLASS_RULES = Object.freeze({
     cycling: {
-        sprint: {minimumMeters: 1000, minimumDirectness: 0.9},
-        climb: {minimumMeters: 200, minimumGain: 30, minimumDirectness: 0.75},
+        // A sprint is a straight flat road, so it keeps the geometry gates. A climb is
+        // elevation over distance: loops fail its net-grade gate on their own, so no
+        // directness/progression requirement (switchback pass roads would fail those).
+        sprint: {minimumMeters: 1000, minimumDirectness: 0.9, minimumProgression: 0.9},
+        climb: {minimumMeters: 200, minimumGain: 30},
     },
     running: {
-        sprint: {minimumMeters: 400, minimumDirectness: 0.9},
-        climb: {minimumMeters: 300, minimumGain: 20, minimumDirectness: 0.75},
+        sprint: {minimumMeters: 400, minimumDirectness: 0.9, minimumProgression: 0.9},
+        climb: {minimumMeters: 300, minimumGain: 20},
     },
 });
 
@@ -211,8 +214,8 @@ export function classifyCandidate(points, sport) {
     if(!rules || points.length < 2 || points.some(point => !Number.isFinite(point.altitude))) return null;
     const geometry = routeGeometry(points);
     const elevation = elevationMetrics(points);
-    if(geometry.progression < 0.9) return null;
     if(geometry.distance >= rules.sprint.minimumMeters &&
+        geometry.progression >= rules.sprint.minimumProgression &&
         geometry.directness >= rules.sprint.minimumDirectness &&
         Math.abs(elevation.netGrade) <= 0.01 &&
         elevation.positiveGrade <= 0.015 &&
@@ -221,7 +224,6 @@ export function classifyCandidate(points, sport) {
         return {classification: 'sprint', geometry, elevation};
     }
     if(geometry.distance >= rules.climb.minimumMeters &&
-        geometry.directness >= rules.climb.minimumDirectness &&
         elevation.gain >= rules.climb.minimumGain &&
         elevation.netGrade >= 0.03 &&
         elevation.nonNegativeShare >= 0.8 &&

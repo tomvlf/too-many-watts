@@ -276,7 +276,7 @@ export function renderSegmentDetail(row, {maps} = {}) {
         <p>${link('segments', '← All segments', 'overview-text-link')}</p>
         <div class="panel">
             <h2>${segment.name}</h2>
-            ${segment.source === 'auto' ? html`<p class="eyebrow">Automatic ${segment.sport} ${segment.classification} · ${number(segment.evidenceCount)} activities</p>` : ''}
+            ${segment.source === 'auto' ? html`<p class="eyebrow">Automatic ${segment.sport} ${segment.classification} · discovered from ${number(segment.evidenceCount)} activities</p>` : ''}
             <div class="stats">
                 ${stat('Distance', number(metrics.distanceMeters / 1000, 1), 'km')}
                 ${stat('Avg gradient', metrics.averageGradientPct == null ? '--' : number(metrics.averageGradientPct, 1), '%')}
@@ -347,12 +347,19 @@ export async function fillSegments(container, data, {
         ]);
         if(token !== fillToken || !container.isConnected) return;
         const activities = data?.activities || [];
-        const routesById = new Map(records.map(record => [record.id, record]));
-        const withRoutes = activities
-            .map(activity => ({...activity, latlngs: routesById.get(String(activity.id))?.map?.latlngs,
-                streamIndexes: routesById.get(String(activity.id))?.map?.indexes,
-                streams: routesById.get(String(activity.id))?.streams ?? activity.streams}))
-            .filter(activity => Array.isArray(activity.latlngs) && activity.latlngs.length >= 2);
+        // Match efforts over every stored route record, not only the Coach activity list:
+        // automatic discovery builds its evidence from the full activity-data store (plus
+        // saved local rides), so an evidence activity missing from data.activities would
+        // otherwise appear in the header's evidence count but never in the efforts list.
+        const summaries = new Map(activities.map(activity => [String(activity.id), activity]));
+        const withRoutes = records.flatMap(record => {
+            if(!Array.isArray(record.map?.latlngs) || record.map.latlngs.length < 2) return [];
+            // Record fields (day, sport, start) fill any gap the Coach summary leaves behind.
+            const summary = summaries.get(String(record.id));
+            return [{...(summary ? {...record, ...summary} : record), id: String(record.id),
+                latlngs: record.map.latlngs,
+                streamIndexes: record.map.indexes, streams: record.streams ?? summary?.streams}];
+        });
         if(selectedId) {
             // Detail: match efforts for this one segment only instead of every segment.
             const segment = (segments ?? []).find(entry => entry.id === selectedId);

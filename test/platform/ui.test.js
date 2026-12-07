@@ -80,6 +80,7 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     }),
     runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
         activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutRoute: 0,
+        segmentsTotal: 5, climbsTotal: 2,
         createdByClassification: {sprint: 1, climb: 0},
         updatedByClassification: {sprint: 0, climb: 0},
         suggestionsByClassification: {sprint: 0, climb: 0},
@@ -855,7 +856,9 @@ test('segments route applies and resets filters and supports keyboard-focusable 
         onProgress: expect.any(Function),
     }));
     expect(root.querySelector('#platform-message').textContent)
-        .toContain('1 segments created (1 sprint, 0 climb)');
+        .toContain('Scanned 3 activities: 1 segments created (1 sprint, 0 climb)');
+    expect(root.querySelector('#platform-message').textContent)
+        .toContain('Your lists now hold 5 segments, 2 of them climbs');
 
     runAutomaticSegmentDiscovery.mockRejectedValueOnce(new Error('Automatic segment scan failed.'));
     root.querySelector('[data-action="segment-discover"]').click();

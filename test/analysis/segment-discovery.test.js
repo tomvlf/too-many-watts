@@ -67,6 +67,31 @@ test('cycling climbs can be as short as 200 metres when the other gates pass', (
     expect(classifyCandidate(tooShort, 'cycling')).toBeNull();
 });
 
+test('classifyCandidate accepts switchback climbs (low directness) but not flat routes', () => {
+    // Zigzag legs alternating east/west at 5% net grade: directness/progression ~0.38, which the
+    // old straight-road gates (0.75/0.9) rejected even though every leg climbs.
+    const mPerDegLat = 111320;
+    const mPerDegLon = 111320 * Math.cos(52 * Math.PI / 180);
+    let lat = 52, lon = 4, altitude = 100, distance = 0;
+    const zigzag = [];
+    for(let leg = 0; leg < 40; leg++) {
+        const dir = leg % 2 === 0 ? 1 : -1;
+        for(let step = 0; step < 10; step++) {
+            const stepMeters = Math.hypot(2.5, 6);
+            lat += 2.5 / mPerDegLat;
+            lon += dir * 6 / mPerDegLon;
+            distance += stepMeters;
+            altitude += 0.05 * stepMeters;
+            zigzag.push({point: [lat, lon], altitude, distance});
+        }
+    }
+    const classified = classifyCandidate(zigzag, 'cycling');
+    expect(classified?.classification).toBe('climb');
+    expect(classified.geometry.directness).toBeLessThan(0.75);
+    const flat = zigzag.map(point => ({...point, altitude: 100}));
+    expect(classifyCandidate(flat, 'cycling')).toBeNull();
+});
+
 test('discovery creates a suggestion at two activities and an automatic candidate at three', () => {
     const values = Array.from({length: 180}, (_, index) => 20 + index * 0.01);
     const activities = (count, sport = 'cycling') => Array.from({length: count}, (_, index) => ({

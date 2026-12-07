@@ -1,4 +1,5 @@
-import { discoverSegmentsAsync, SEGMENT_DISCOVERY_VERSION } from '../analysis/segment-discovery.js';
+import { discoverSegmentsAsync, DISCOVERY_LIMITS, SEGMENT_DISCOVERY_VERSION }
+    from '../analysis/segment-discovery.js';
 import { scanClimbsBatch } from '../analysis/climb-scan.js';
 import { CLIMB_CATEGORY_VERSION, classifyClimb, climbFingerprint,
     mergeSimilarClimbs, sameClimb } from '../analysis/climbs.js';
@@ -482,13 +483,28 @@ async function runDiscovery(activities, {
     state.discoveryVersion = SEGMENT_DISCOVERY_VERSION;
     state.lastCompletedAt = new Date().toISOString();
     window.localStorage.setItem(DISCOVERY_STATE_KEY, JSON.stringify(state));
+    // Totals of what is actually persisted after the run: "0 created" is not "no climbs" —
+    // climbs reconciled with an existing segment count as updated, and chunk-persisted climbs
+    // from a resumed scan survive even when the rest of the history yields nothing new.
+    const storedSegments = await getAllSegments();
     const result = {
         activitiesScanned: eligible.length,
+        segmentsTotal: storedSegments.length,
+        climbsTotal: storedSegments.filter(segment => segment.classification === 'climb').length,
         created, updated, suggestions: suggestions.length,
         supersededLegacy: finalCounts.supersededLegacy,
         createdByClassification, updatedByClassification, suggestionsByClassification,
         climbConfidenceCounts,
         routesWithoutAltitude: eligible.filter(activity => !activity.altitudeSource).length,
+        // Eligible routes whose altitude stream is missing or below the discovery coverage floor
+        // are silently dropped by the climb scan, so report them instead of letting "0 climbs"
+        // look unexplained.
+        skippedAltitudeCoverage: eligible.filter(activity => {
+            const altitude = activity.streams?.altitude;
+            return !Array.isArray(altitude) || altitude.length < 2 ||
+                altitude.filter(Number.isFinite).length / altitude.length <
+                    DISCOVERY_LIMITS.minAltitudeCoverage;
+        }).length,
         skippedWithoutRoute: records.length - withRoutes.length,
         skippedUnsupported: withRoutes.length - eligible.length,
         terrainAtomsSkipped: candidates.terrainAtomsSkipped ?? 0,

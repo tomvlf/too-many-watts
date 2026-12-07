@@ -2,6 +2,19 @@ import {haversineDistance, sanitize} from '../activity/route-signature.js';
 
 export const CLIMB_CATEGORY_VERSION = 1;
 
+/**
+ * Minimum net grade for a sustained ascent to count as a climb, shared by the direct per-activity
+ * scan below and aligned with the repeated-route classifier (classifyCandidate in
+ * segment-discovery.js). 3% over the 200 m minimum is the floor where a smoothed altitude profile
+ * is still a real ascent rather than GPS/DEM noise; gentler rolling terrain stays unclassified.
+ */
+export const MIN_CLIMB_NET_GRADE = 0.03;
+
+// A climb is elevation over distance, nothing else: no directness or progression gate. A loop
+// or out-and-back cannot fake one because it ends where it started, so its net grade is ~0 and
+// the net-grade / non-negative-share gates below reject it. Switchback pass roads (directness
+// ~0.3-0.5) are climbs like any other.
+
 const RANGES = Object.freeze([
     {key: 'hc', name: 'HC', cycling: true,
         matches: ({distanceMeters, gradePct, elevationGainMeters}) =>
@@ -107,17 +120,24 @@ function splitClimbRuns(points, altitude) {
     const runs = [];
     let start = null;
     let climbConfirmed = false;
+    let lowGradeMeters = 0;
     for(let index = 0; index < points.length; index++) {
         const grade = grades[index];
         if(!Number.isFinite(grade)) continue;
+        const step = index > 0 ? distance[index] - distance[index - 1] : 0;
         if(start == null && grade >= 0.02) start = index - 5;
         if(start == null) continue;
         const climbedDistance = Math.max(0, distance[index] - distance[Math.max(0, start)]);
         if(climbedDistance >= 60 && grade >= 0.01) climbConfirmed = true;
-        if(grade <= -0.02 || (climbedDistance > 200 && grade < 0.01)) {
+        // A steep 100 m-window descent ends the run immediately. A flat shelf or shallow dip
+        // (grade below 1%) is tolerated for up to 300 m so a mid-climb flat on a mountain road
+        // does not fragment the climb; only a long low-grade stretch ends the run.
+        if(grade >= 0.01) lowGradeMeters = 0; else lowGradeMeters += step;
+        if(grade <= -0.02 || lowGradeMeters > 300) {
             if(climbConfirmed) runs.push([Math.max(0, start), index - 1]);
             start = null;
             climbConfirmed = false;
+            lowGradeMeters = 0;
         }
     }
     if(start != null && climbConfirmed) runs.push([Math.max(0, start), points.length - 1]);
@@ -189,8 +209,7 @@ export function detectClimbs(sampledRoute, sport = 'cycling') {
         routeAltitude[routeAltitude.length - 1] = altitude[to];
         const geometry = geometryFor(latlngs);
         const elevation = climbMetrics(latlngs, routeAltitude);
-        if(geometry.distance < 200 || geometry.directness < 0.75 ||
-            geometry.progression < 0.9 || elevation.netGrade < 0.04 ||
+        if(geometry.distance < 200 || elevation.netGrade < MIN_CLIMB_NET_GRADE ||
             elevation.nonNegativeShare < 0.8 || elevation.minHundredMeterGrade < -0.02) return [];
         const category = classifyClimb({
             distanceMeters: geometry.distance,
@@ -219,7 +238,7 @@ export function detectClimbs(sampledRoute, sport = 'cycling') {
             const distance = run.distance[run.to] - run.distance[from];
             if(distance < 200) break;
             const grade = (altitude[run.to] - altitude[from]) / distance;
-            if(grade < 0.04) continue;
+            if(grade < MIN_CLIMB_NET_GRADE) continue;
             const candidate = materialize({from, to: run.to}, run.smoothed);
             return candidate;
         }

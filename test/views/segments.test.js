@@ -207,6 +207,24 @@ test('fillSegments loads storage and renders the overview, detail or an explicit
     expect(host.querySelector('[role="alert"]').textContent).toContain('Segments could not be loaded');
 });
 
+test('fillSegments matches efforts over all stored route records, not only the Coach activity list', async () => {
+    document.body.innerHTML = '<div id="host"></div>';
+    const host = document.querySelector('#host');
+    const mkRecord = id => ({id, day: '2026-12-01', sport: 'cycling', map: {latlngs: segmentLatlngs},
+        streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(250)}});
+    // a3 exists only as a stored route record (e.g. a saved local ride rebuilt during
+    // discovery); it is not part of data.activities but still backs the segment's evidence.
+    getAllActivityData.mockResolvedValue([mkRecord('a1'), mkRecord('a2'), mkRecord('a3')]);
+    getAllSegments.mockResolvedValue([{...mkSegment('s1', 'River loop'), source: 'auto',
+        sport: 'cycling', classification: 'sprint', evidenceCount: 3}]);
+    const data = {activities: [{id: 'a1', day: '2026-11-01'}, {id: 'a2', day: '2026-11-20'}]};
+
+    await fillSegments(host, data, {selectedId: 's1', filters: initialSegmentFilters()});
+    expect(host.textContent).toContain('discovered from 3 activities');
+    expect(host.textContent).toContain('Efforts (3)');
+    expect(host.querySelectorAll('.segments-table tbody tr')).toHaveLength(3);
+});
+
 test('overview paints immediately with placeholder effort cells, then fills them in place', async () => {
     jest.useFakeTimers();
     document.body.innerHTML = '<div id="host"></div>';
