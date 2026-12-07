@@ -1,18 +1,16 @@
 /*
  * The Progress-page analysis model: assembly of curve, Eddington, PMC, rolling totals, FTP,
- * rewind, heatmap, segments and milestones from Coach history plus stored records.
- * Fixture dates are relative to today so the test stays date-independent.
+ * rewind and milestones from Coach history plus stored records. Fixture dates are relative to
+ * today so the test stays date-independent.
  */
 
-import { progressAnalysisModel, distancePerDay, fillProgressAnalysis } from '../../src/platform/progress-analysis.js';
+import { progressAnalysisModel, distancePerDay, fillProgressAnalysis, withPowerStreams } from '../../src/platform/progress-analysis.js';
 import { getAllActivityData } from '../../src/storage/activity-data.js';
-import { getAllSegments } from '../../src/storage/segments.js';
 
 jest.mock('../../src/storage/activity-data.js', () => ({
     getAllActivityData: jest.fn(),
     decodeActivityData: jest.fn(record => record),
 }));
-jest.mock('../../src/storage/segments.js', () => ({getAllSegments: jest.fn()}));
 
 const daysAgo = n => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 
@@ -36,13 +34,11 @@ const state = {
     intensityDistribution: {power: {threeZoneSeconds: [100, 50, 10]}},
 };
 
+// Decoded records carry the one-second power stream under `watts`, not `power`.
 const records = [
-    {id: 'a', streams: {power: new Array(10).fill(300), time: Array.from({length: 10}, (_, i) => i)},
-        map: {latlngs: [[52.0, 4.0], [52.01, 4.0]]}, signature: {cells: [11, 12, 13], cellCount: 3, checksum: 'x', waypoints: []}},
-    {id: 'b', streams: {}, map: {latlngs: [[52.0, 4.0], [52.01, 4.0]]}, signature: {cells: [11, 12], cellCount: 2, checksum: 'y', waypoints: []}},
+    {id: 'a', streams: {watts: new Array(1201).fill(300), time: Array.from({length: 1201}, (_, i) => i)}},
+    {id: 'b', streams: {watts: new Array(1201).fill(280), time: Array.from({length: 1201}, (_, i) => i)}},
 ];
-
-const segments = [{id: 'seg-1', name: 'Loop', latlngs: [[52.0, 4.0], [52.01, 4.0]], createdAt: '2026-11-30T00:00:00Z'}];
 
 test('distancePerDay sums metres per day and skips missing distances', () => {
     const rows = distancePerDay([...activities, {id: 'x', day: day2, distance: null}]);
@@ -50,7 +46,7 @@ test('distancePerDay sums metres per day and skips missing distances', () => {
 });
 
 test('progressAnalysisModel assembles every section', () => {
-    const model = progressAnalysisModel({activities, profile}, state, {periodKey: 'allTime', records, segments});
+    const model = progressAnalysisModel({activities, profile}, state, {periodKey: 'allTime', records});
     expect(model.day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     // power curve: 20-min best is 300 W from ride a
     expect(model.curve.find(e => e.seconds === 1200).watts).toBeCloseTo(300);
@@ -70,18 +66,32 @@ test('progressAnalysisModel assembles every section', () => {
     expect(model.review.year).toBe(String(new Date().getUTCFullYear()));
     expect(model.review.months).toHaveLength(12);
     expect(model.review.count).toBe(2);
-    // heatmap aggregated the two signatures
-    expect(model.cellCount).toBe(3);
-    expect(model.heat.rects.length).toBe(3);
-    // segments got efforts from both routed activities
-    expect(model.segmentRows).toHaveLength(1);
-    expect(model.segmentRows[0].best).not.toBeNull();
-    expect(model.segmentRows[0].efforts.length).toBe(2);
     // milestones include E2 and the session count, but not 100 km (75 km total)
     expect(model.milestoneList.some(m => m.id === 'eddington')).toBe(true);
     expect(model.milestoneList.some(m => m.id === 'count-1')).toBe(true);
     expect(model.milestoneList.some(m => m.id === 'distance-100')).toBe(false);
     expect(model.polarisation).toEqual([100, 50, 10]);
+});
+
+test('power curve and FTP estimate fall back to decoded record streams (watts key)', () => {
+    // Coach history without stored streams or best-effort summaries: the curve and the FTP
+    // estimate must still come from the decoded one-second watts in the activity-data store.
+    const bare = activities.map(({streams, ...rest}) => ({...rest, bestEfforts: []}));
+    expect(bare.every(a => a.streams == null)).toBe(true);
+    const model = progressAnalysisModel({activities: bare, profile}, state, {periodKey: 'allTime', records});
+    expect(model.curve.find(e => e.seconds === 1200).watts).toBeCloseTo(300);
+    expect(model.curve.find(e => e.seconds === 60).watts).toBeCloseTo(300);
+    expect(model.ftpEstimate.watts).toBeCloseTo(285);
+    expect(model.history.length).toBeGreaterThan(0);
+});
+
+test('withPowerStreams keeps an activity-owned power stream and joins by string id', () => {
+    const own = [{id: 7, streams: {power: [1, 2, 3]}}];
+    const merged = withPowerStreams(own, [{id: '7', streams: {watts: [9, 9, 9]}}]);
+    expect(merged[0].streams.power).toEqual([1, 2, 3]);
+    const joined = withPowerStreams([{id: '8'}], [{id: 8, streams: {watts: [5, 5]}}]);
+    expect(joined[0].streams.power).toEqual([5, 5]);
+    expect(withPowerStreams(null, null)).toEqual([]);
 });
 
 test('progressAnalysisModel tolerates empty input', () => {
@@ -91,23 +101,47 @@ test('progressAnalysisModel tolerates empty input', () => {
     expect(model.series).toEqual([]);
     expect(model.rolling.map(r => r.count)).toEqual([0, 0]);
     expect(model.ftpEstimate).toBeNull();
-    expect(model.heat.rects).toEqual([]);
-    expect(model.segmentRows).toEqual([]);
     expect(model.milestoneList).toEqual([]);
 });
 
 test('period filtering restricts the power curve window', () => {
     const model = progressAnalysisModel({activities, profile}, null,
-        {periodKey: 'fourWeeks', records: [], segments: []});
+        {periodKey: 'fourWeeks', records});
     expect(model.period[0]).toBe('fourWeeks');
     expect(model.curve).toHaveLength(11);
     // both rides are within 28 days, so the all-time best is still visible
     expect(model.curve.find(e => e.seconds === 1200).watts).toBeCloseTo(300);
 });
 
+test('fillProgressAnalysis renders the redesigned grid without segments or heatmap cards', async () => {
+    getAllActivityData.mockResolvedValue(records);
+    const container = document.createElement('div');
+    document.body.append(container);
+    await fillProgressAnalysis(container, {activities, profile}, state, 'allTime');
+    expect(container.querySelector('.progress-grid')).not.toBeNull();
+    // The power curve is the wide feature card and draws its chart.
+    expect(container.querySelector('.analysis-power.panel--wide')).not.toBeNull();
+    expect(container.querySelector('.analysis-power svg')).not.toBeNull();
+    expect(container.textContent).toContain('Power curve');
+    expect(container.textContent).toContain('FTP estimate');
+    expect(container.textContent).not.toContain('Route heatmap');
+    expect(container.textContent).not.toContain('Segments');
+    expect(container.querySelector('[data-action="segment-delete"]')).toBeNull();
+    container.remove();
+});
+
+test('fillProgressAnalysis shows an empty-curve note instead of a blank chart without power data', async () => {
+    getAllActivityData.mockResolvedValue([]);
+    const container = document.createElement('div');
+    document.body.append(container);
+    await fillProgressAnalysis(container, {activities: [], profile: {}}, null, 'allTime');
+    expect(container.querySelector('.analysis-power svg')).toBeNull();
+    expect(container.textContent).toContain('No recorded power yet');
+    container.remove();
+});
+
 test('fillProgressAnalysis renders an explicit error state when record storage fails', async () => {
     getAllActivityData.mockRejectedValue(new Error('store blocked'));
-    getAllSegments.mockResolvedValue([]);
     const container = document.createElement('div');
     document.body.append(container);
     await fillProgressAnalysis(container, {activities: [], profile: {}}, null, 'allTime');
@@ -116,25 +150,11 @@ test('fillProgressAnalysis renders an explicit error state when record storage f
     container.remove();
 });
 
-test('fillProgressAnalysis flags only the segments card when the segment read fails', async () => {
-    getAllActivityData.mockResolvedValue([]);
-    getAllSegments.mockRejectedValue(new Error('segments store missing'));
-    const container = document.createElement('div');
-    document.body.append(container);
-    await fillProgressAnalysis(container, {activities: [], profile: {}}, null, 'allTime');
-    expect(container.textContent).toContain('Segments could not be loaded');
-    expect(container.querySelector('[role="alert"]')).not.toBeNull();
-    // The rest of the analysis still renders.
-    expect(container.textContent).toContain('Power curve');
-    container.remove();
-});
-
 test('fillProgressAnalysis shows a loading state and drops stale fills', async () => {
     let resolveFirst;
     getAllActivityData
         .mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve; }))
         .mockResolvedValueOnce([]);
-    getAllSegments.mockResolvedValue([]);
     const container = document.createElement('div');
     document.body.append(container);
     const first = fillProgressAnalysis(container, {activities: [], profile: {}}, null, 'allTime');
@@ -146,19 +166,5 @@ test('fillProgressAnalysis shows a loading state and drops stale fills', async (
     // The stale first fill must not paint over the newer one: the period select shows the second.
     expect(container.textContent).not.toContain('Loading analysis');
     expect(container.querySelector('[data-action="power-curve-period"]').value).toBe('fourWeeks');
-    container.remove();
-});
-
-test('fillProgressAnalysis paints before segment matching and fills segment rows cooperatively', async () => {
-    getAllActivityData.mockResolvedValue(records);
-    getAllSegments.mockResolvedValue(segments);
-    const container = document.createElement('div');
-    document.body.append(container);
-    await fillProgressAnalysis(container, {activities, profile}, state, 'allTime');
-    expect(container.textContent).toContain('Calculating efforts');
-    expect(container.querySelector('[data-progress-segment-id="seg-1"]')).not.toBeNull();
-    await new Promise(resolve => setTimeout(resolve, 20));
-    expect(container.querySelector('[data-progress-segment-effort]').textContent)
-        .toContain('Best:');
     container.remove();
 });

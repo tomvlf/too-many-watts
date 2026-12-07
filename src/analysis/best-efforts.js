@@ -58,7 +58,9 @@ export function bestEffortForDuration(activities, seconds, weight = null) {
                     source: 'summary', maximal: e.maximal === true};
             }
         }
-        const streamBest = slidingBest(activity.streams?.power, seconds);
+        // Decoded activity-data records carry the one-second stream as `watts`; normalized Coach
+        // activities use `power`. Accept both so stored streams feed the curve either way.
+        const streamBest = slidingBest(activity.streams?.power ?? activity.streams?.watts, seconds);
         if(streamBest != null && (!best || streamBest > best.watts)) {
             best = {watts: streamBest, date: activity.day ?? null, activityId: String(activity.id ?? ''),
                 source: 'stream', maximal: false};

@@ -680,7 +680,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(db.workout.coachingWorkoutId).toBe('coach-today');
 });
 
-test('progress route shows an explicit error state when analysis storage fails', async () => {
+test('progress route renders analysis cards without a segments card', async () => {
     window.innerWidth = 1024;
     window.history.replaceState({}, '', '/mobile');
     coachingData.mockReturnValue({activities: [], plan: null, profile: null});
@@ -700,11 +700,12 @@ test('progress route shows an explicit error state when analysis storage fails',
     await settle();
     await go('progress');
     await settle();
-    // The idb double in this file has no getAllChecked, so the segment read rejects; the page must
-    // flag the segments card with a role=alert note instead of silently showing "No segments yet".
+    // The progress page no longer reads segment storage (the idb double has no getAllChecked and
+    // getAllSegments rejects here): it must still render its analysis cards without a segments card.
     const container = root.querySelector('#progress-analysis');
-    expect(container.querySelector('[role="alert"]')).not.toBeNull();
-    expect(container.textContent).toContain('Segments could not be loaded');
+    expect(container.textContent).toContain('Power curve');
+    expect(container.textContent).not.toContain('Segments');
+    expect(container.querySelector('[data-action="segment-delete"]')).toBeNull();
 });
 
 test('segments route renders the page shell and surfaces a storage failure as an alert', async () => {
@@ -759,9 +760,9 @@ test('segment delete asks for confirmation and never reports a failed delete as 
     await launched;
     await settle();
     getAllSegments.mockResolvedValue([{id: 'seg-1', name: 'Loop', latlngs: [[52, 4], [52.01, 4]], createdAt: null}]);
-    await go('progress');
+    await go('segments');
     await settle();
-    const button = root.querySelector('[data-action="segment-delete"]');
+    const button = root.querySelector('#segments-panel [data-action="segment-delete"]');
     expect(button).not.toBeNull();
     // Cancelled confirmation: no storage call at all.
     window.confirm = jest.fn(() => false);
