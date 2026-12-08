@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "taskId": "local-test-hosting-docs",
+  "title": "Document local test hosting procedure in AGENTS.md",
+  "routeIds": [
+    "documentation"
+  ],
+  "agent": "architect",
+  "base": "7d6971f00f4c931a2c1937cd56a5ebe028423370",
+  "branch": "docs/local-test-hosting-docs",
+  "worktree": "../too-many-watts-worktrees/local-test-hosting-docs",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T22:02:11.584Z",
+  "ownedPaths": [
+    "AGENTS.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "AGENTS.md documents the ~/tmw-host hosting procedure for the code-server proxy workspace"
+  ],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
