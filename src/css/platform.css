@@ -305,6 +305,16 @@ body[data-route="heatmap"] #heatmap-panel { flex: 1; display: flex; min-height: 
 body[data-route="heatmap"] .heatmap-page { flex: 1; display: flex; flex-direction: column; margin-bottom: 0; }
 body.mobile-app[data-route="heatmap"] #platform .heatmap-map { min-height: 300px; }
 #platform .settings-text { width: min(100%, 320px); padding: 6px 8px; border: 1px solid var(--platform-border); border-radius: 6px; background: var(--platform-surface); color: var(--platform-text); font-size: 13px; }
+/* Automatic snapshot list in Settings > Local backup. Rows stack under the row text and keep
+   their actions reachable on narrow screens. */
+#platform .auto-backups { flex: 1 1 22rem; min-width: 0; }
+.auto-backups--list { list-style: none; margin: 0; padding: 0; }
+.auto-backups--item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 0; border-top: 1px solid var(--platform-border); }
+.auto-backups--item:first-child { border-top: 0; }
+.auto-backups--text { flex: 1 1 14rem; min-width: 0; }
+.auto-backups--label { color: var(--tmw-strong); font-weight: 650; }
+.auto-backups--actions { display: flex; gap: 8px; margin-left: auto; }
+.auto-backups--item--corrupt .auto-backups--label { color: var(--platform-muted); }
 .device-buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
 #platform .device-buttons button { flex: 1; min-width: 125px; flex-direction: column; font-size: 13px; }
 .device-buttons span { font-size: 11px; font-weight: 400; }

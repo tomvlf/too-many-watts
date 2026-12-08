@@ -29,6 +29,16 @@ export const mainDatabaseMigrations = Object.freeze([
             createStore('segments');
         },
     },
+    {
+        version: 6,
+        name: 'add-auto-backups-store',
+        apply({createStore}) {
+            // Automatic verified snapshots of the data in this database. Kept in the same
+            // database they protect: they guard against corruption and bugs, not against
+            // clearing site data, which only a downloaded backup survives.
+            createStore('auto-backups');
+        },
+    },
 ]);
 
 /**

@@ -1456,6 +1456,9 @@ export async function launchPlatform(root) {
                 ${settingsRow('Restore backup', 'Merges workout and recording files, then replaces local coaching, settings and calendar. Integration API keys are not included.',
                     html`<input id="restore-backup" class="settings-file" type="file" accept=".json,application/json">`,
                     {for: 'restore-backup'})}
+                ${settingsRow('Automatic snapshots', 'Verified compressed copies kept in this browser after your saves and once a day, pruned to the newest copies plus the first of each day, week and month. They guard against corruption and mistakes in this browser, not against clearing site data; keep downloading backup files too.',
+                    html`<div id="auto-backups" class="auto-backups" role="status">Checking automatic snapshots...</div>`,
+                    {className: 'settings-row--stack'})}
                 ${settingsRow('Export training history', 'Coaching history, plans and recordings as JSON, without credentials.',
                     html`<button type="button" class="secondary" data-action="export">Export history</button>`)}
             `)}
@@ -1690,6 +1693,40 @@ export async function launchPlatform(root) {
             ? 'The browser has agreed to keep this data unless you clear it.'
             : 'The browser may remove this data when space is low; keep a downloaded backup.'}`;
     }
+    /**
+     * Render one automatic snapshot row. A corrupt copy shows its state and no actions, because
+     * its bytes failed the checksum test and must not be restored or downloaded as a backup.
+     */
+    const autoBackupDescription = snapshot => snapshot.corrupt
+        ? 'Unreadable copy. It failed its checksum test and cannot be restored.'
+        : `${number(snapshot.counts?.workouts ?? 0)} workouts, ${number(snapshot.counts?.activities ?? 0)} recordings, ${number(snapshot.counts?.calendar ?? 0)} calendar entries · checksum verified`;
+    const autoBackupsList = snapshots => snapshots.length ? html`
+        <ul class="auto-backups--list">
+            ${snapshots.map(snapshot => html`<li class="auto-backups--item${snapshot.corrupt ? ' auto-backups--item--corrupt' : ''}" data-backup-id="${snapshot.id}">
+                <div class="auto-backups--text">
+                    <span class="auto-backups--label">${new Date(snapshot.at).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})}</span>
+                    <p class="settings-row--help">${autoBackupDescription(snapshot)}</p>
+                </div>
+                ${snapshot.corrupt ? '' : html`<div class="auto-backups--actions">
+                    <button type="button" class="secondary" data-action="auto-backup-restore">Restore</button>
+                    <button type="button" class="secondary" data-action="auto-backup-download">Download</button>
+                </div>`}
+            </li>`)}
+        </ul>` : html`<p class="settings-row--help settings-row--status">No automatic snapshots yet. One is kept after your next save.</p>`;
+    /**
+     * Fill the automatic snapshot list in Settings. A failed listing states the problem instead
+     * of presenting an empty history, and never blocks the manual backup controls.
+     */
+    async function fillAutoBackups() {
+        const element = root.querySelector('#auto-backups');
+        if(!element) return;
+        try {
+            const {listAutoBackups} = await import('../storage/auto-backup.js');
+            setHTML(element, autoBackupsList(await listAutoBackups()));
+        } catch(error) {
+            setHTML(element, html`<p class="settings-row--help settings-row--status">Automatic snapshots are unavailable: ${escape(error.message)}</p>`);
+        }
+    }
 
     let libraryFilters = initialLibraryFilters();
     let libraryPage = 0;
@@ -1851,7 +1888,10 @@ export async function launchPlatform(root) {
         if(route === 'dashboard' && content.querySelector('.overview-page')) startOverviewStorm();
         updateRideBanner();
         updateMobileSections();
-        if(route === 'settings') void refreshStorageStatus();
+        if(route === 'settings') {
+            void refreshStorageStatus();
+            void fillAutoBackups();
+        }
         if(route === 'player') updateRide();
         if(route === 'progress') {
             void fillProgressAnalysis(content.querySelector('#progress-analysis'), data, state, powerCurvePeriod);
@@ -2313,6 +2353,14 @@ export async function launchPlatform(root) {
                             `${Math.floor(MAX_BACKUP_FILE_BYTES / (1024 * 1024))} MB.`);
                     }
                     if(!confirm('Merge backup files and replace local coaching, settings and calendar?')) return;
+                    // A safety snapshot of the current data is written first; when it fails, the
+                    // restore aborts before any live data is changed.
+                    const {writeBeforeRestoreSnapshot} = await import('../storage/auto-backup.js');
+                    try {
+                        await writeBeforeRestoreSnapshot(db.workouts);
+                    } catch(snapshotError) {
+                        throw new Error(`No restore was started because the safety snapshot failed: ${snapshotError.message}`);
+                    }
                     await restoreBackup(JSON.parse(await file.text()));
                     window.location.reload();
                 } finally {
@@ -3112,6 +3160,28 @@ export async function launchPlatform(root) {
                 fileHandler.download()(JSON.stringify(await createBackup(db.workouts), null, 2),
                     'too-many-watts-backup.json', 'application/json');
                 report('Local backup downloaded. Keep this file private.');
+            } else if(action === 'auto-backup-restore') {
+                if(db.watchStatus !== 'stopped') throw new Error('Finish your current ride before restoring data.');
+                const id = event.target.closest('[data-backup-id]')?.dataset.backupId;
+                const {readAutoBackup, writeBeforeRestoreSnapshot} = await import('../storage/auto-backup.js');
+                const {prepareBackupRestore, commitBackupRestore} = await import('../storage/backup.js');
+                const {backup, info} = await readAutoBackup(id);
+                // The two-step restore shows the verified counts before anything is changed.
+                const prepared = prepareBackupRestore(backup);
+                const when = new Date(info.at).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
+                if(!confirm(`Restore the snapshot from ${when}? It merges ${prepared.workouts.length} workout entries and ` +
+                    `${prepared.activities.length} recordings, then replaces local coaching, settings and calendar. ` +
+                    'A snapshot of the current data is saved first.')) return;
+                await writeBeforeRestoreSnapshot(db.workouts);
+                await commitBackupRestore(prepared);
+                window.location.reload();
+            } else if(action === 'auto-backup-download') {
+                const id = event.target.closest('[data-backup-id]')?.dataset.backupId;
+                const {readAutoBackup} = await import('../storage/auto-backup.js');
+                const {backup, info} = await readAutoBackup(id);
+                const {fileHandler} = await import('../file.js');
+                fileHandler.download()(JSON.stringify(backup, null, 2), info.name, 'application/json');
+                report('Snapshot downloaded. Keep this file private.');
             } else if(action === 'export') {
                 const {fileHandler} = await import('../file.js');
                 fileHandler.download()(JSON.stringify(coachingData(), null, 2), 'too-many-watts-training-history.json', 'application/json');
@@ -3314,6 +3384,15 @@ export async function launchPlatform(root) {
     }
     updateProfileLock();
     ready = true;
+    // Automatic snapshots run after saves and once a day at open. They are extra protection: a
+    // failure is reported but never blocks the app.
+    try {
+        const {startAutoBackups} = await import('../storage/auto-backup.js');
+        startAutoBackups({getLibrary: () => db?.workouts ?? [],
+            notify: message => report(message, true)});
+    } catch(error) {
+        console.error('Automatic snapshots could not start:', error);
+    }
     legacy.querySelectorAll('connection-switch, protocol-switch, tab-btn, source-switch').forEach(element => {
         element.setAttribute('role', 'button');
         element.tabIndex = 0;
