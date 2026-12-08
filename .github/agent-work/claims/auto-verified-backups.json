@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "taskId": "auto-verified-backups",
+  "title": "Automatic verified backups with retention and restore preview",
+  "routeIds": [
+    "settings-backup"
+  ],
+  "agent": "app-engineer",
+  "base": "4dd01cbc2ffc1940a500f6e503b935cdb8dc5fff",
+  "branch": "fix/auto-verified-backups",
+  "worktree": "../too-many-watts-worktrees/auto-verified-backups",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T22:40:43.692Z",
+  "ownedPaths": [
+    "src/storage",
+    "test/storage",
+    "test/server/backup.test.js",
+    "src/state/events.js",
+    "src/platform/ui.js",
+    "test/platform/ui.test.js",
+    "doc/backend.md",
+    "src/css/base.css",
+    "src/css/platform.css"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
