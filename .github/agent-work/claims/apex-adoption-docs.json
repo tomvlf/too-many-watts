@@ -9,7 +9,7 @@
   "base": "f7e03e9f6d7db7528351f1f428b05e06c8faf11a",
   "branch": "docs/apex-adoption-docs",
   "worktree": "../too-many-watts-worktrees/apex-adoption-docs",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-08T23:45:15.842Z",
   "ownedPaths": [
     "doc/coaching.md",
@@ -32,5 +32,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T23:47:09.447Z"
 }
