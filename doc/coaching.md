@@ -156,6 +156,18 @@ of 60 minutes and their first week's longest planned ride as the pre-plan
 reference. Until overdue sessions are marked missed, they and any unmatched
 activities of the week count against its remaining budget, so later sessions
 can be briefly shorter until the next sync or app start resolves them.
+
+Weekly targets grow by a percentage of the previous week and are additionally
+bounded by an absolute ceiling: the planned weekly load is capped so the
+projected chronic load (a 42-day average over the planned weeks) never rises
+faster than eight points per day per week. The percentage ramp stays the base
+rule; the chronic-load ceiling only blocks the large absolute jumps a
+percentage of a big week would allow, and applies only when training history
+provides a chronic load to project. Computed form balance also gates planning:
+deeply negative form (below -15) suppresses the weekly ramp like weak evidence
+does, and when a review finds form below -25, the next scheduled hard session
+is eased to endurance with an explanatory note, restoring once form recovers.
+
 After at least 14 days without a recorded activity in the coached sport, the
 following weeks are staged as a return to training. A break of up to 28 days
 limits each week to 50% and then 75% of its planned dose; longer breaks use

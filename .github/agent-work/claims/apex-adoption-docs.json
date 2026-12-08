@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "taskId": "apex-adoption-docs",
+  "title": "Document Apex adoption changes: module map and coach guide",
+  "routeIds": [
+    "documentation"
+  ],
+  "agent": "architect",
+  "base": "f7e03e9f6d7db7528351f1f428b05e06c8faf11a",
+  "branch": "docs/apex-adoption-docs",
+  "worktree": "../too-many-watts-worktrees/apex-adoption-docs",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T23:45:15.842Z",
+  "ownedPaths": [
+    "doc/coaching.md",
+    "doc/module-map.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 2 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
