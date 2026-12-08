@@ -128,11 +128,15 @@ function FakeCharacteristic(args = {}) {
 
     // A real trainer answers each control-point command with a response notification;
     // the fake answers success so a command queue waiting for the reply can proceed.
+    // replyResults scripts other result codes (e.g. 0x05 control not permitted), one
+    // per command reply in order; when the script runs dry it answers success again.
     const replyToCommands = args.replyToCommands === true;
+    const replyResults = [...(args.replyResults ?? [])];
     function replyToCommand(request) {
         if(!replyToCommands || !notifying) return;
         const opCode = new Uint8Array(request.buffer, request.byteOffset, request.byteLength)[0];
-        value = dataView([0x80, opCode, 0x01]);
+        const result = replyResults.length > 0 ? replyResults.shift() : 0x01;
+        value = dataView([0x80, opCode, result]);
         registry.dispatchEvent('characteristicvaluechanged');
     }
 

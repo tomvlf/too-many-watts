@@ -2,8 +2,9 @@
  * Uses the standard Bluetooth Fitness Machine Service (FTMS) to read a trainer
  * and control its load. Measurement updates become app data; control-point writes
  * go through the command queue (command-queue.js), which serializes them,
- * coalesces target bursts, checks result codes and re-requests control when the
- * trainer reports it was lost. Setup first asks permission to control the trainer.
+ * coalesces target bursts, checks result codes and keeps re-requesting control
+ * in the background while the trainer reports it is not permitted. Setup first
+ * asks permission to control the trainer.
  */
 
 //
@@ -108,6 +109,13 @@ function FTMS(args = {}) {
         return false;
     }
 
+    // Drop everything still queued, including a pending background control re-request,
+    // before the service's updates stop, so a stopped service leaves no timers behind.
+    async function stop() {
+        queue.clear(new Error('FTMS: service stopped'));
+        return service.stop();
+    }
+
     const spec = {
         measurement: {
             uuid: uuids.indoorBikeData,
@@ -192,6 +200,7 @@ function FTMS(args = {}) {
         ...service, // FTMS will have all the public methods and properties of Service
         protocol,
         reset,
+        stop,
         setSimulation,
         setPowerTarget,
         setResistanceTarget,

@@ -99,6 +99,47 @@ function ibdFrame({speed = 0, power = 0, heartRate = 0} = {}) {
     ];
 }
 
+// An FTMS trainer whose control point answers from a scripted result-code list, so a
+// test can make it refuse control. Pushes the connection into the shared cleanup.
+function trainerWithReplyResults(replyResults) {
+    const ibd = FakeCharacteristic({uuid: uuids.indoorBikeData});
+    const control = FakeCharacteristic({
+        uuid: uuids.fitnessMachineControlPoint,
+        replyToCommands: true,
+        replyResults,
+    });
+    const battery = FakeCharacteristic({uuid: uuids.batteryLevel});
+
+    const device = FakeBluetoothDevice({
+        id: 'trainer',
+        name: 'Fake Trainer',
+        services: [
+            FakeGattService({uuid: uuids.fitnessMachine, characteristics: [ibd, control]}),
+            FakeGattService({uuid: uuids.battery, characteristics: [battery]}),
+        ],
+    });
+    installBluetooth(FakeBluetooth({devices: [device]}));
+
+    const reactive = ReactiveConnectable({
+        deviceType: Device.controllable,
+        filter: {filters: []},
+    });
+    instances.push(reactive);
+    announceSources();
+
+    return {reactive, control, device};
+}
+
+// Connect while Jest fake timers are active: the chain of awaits settles while the
+// fake clock advances, no real waits needed.
+async function connectAdvancing(reactive, ms = 1000) {
+    xf.dispatch(`ui:${reactive.getIdentifier()}:switch`);
+    await jest.advanceTimersByTimeAsync(ms);
+}
+
+// Every ReactiveConnectable made by a helper, stopped after each test.
+let instances = [];
+
 describe('ReactiveConnectable', () => {
 
     afterEach(() => {
@@ -106,8 +147,6 @@ describe('ReactiveConnectable', () => {
         instances = [];
         announceSources();
     });
-
-    let instances = [];
 
     // Every test builds its own connection and stops its subscriptions after.
     function trainer() {
@@ -260,5 +299,127 @@ describe('ReactiveConnectable', () => {
         expect(disconnected).toHaveLength(2);
         // No zero this time: another connection owns the power source.
         expect(power).toEqual([200, 0]);
+    });
+
+    test('a reconnect re-applies the current mode and targets', async () => {
+        const {reactive, control} = trainer();
+        await connectViaSwitch(reactive);
+
+        xf.dispatch(DB_EVENTS.field('mode'), {mode: ControlMode.erg});
+        xf.dispatch(DB_EVENTS.field('powerTarget'), {powerTarget: 240});
+        await settle();
+        expect(control.writes.filter(w => w.value[0] === 0x05)).toHaveLength(1);
+
+        // Deliberate disconnect (the trainer reset settles for a second), then reconnect.
+        jest.useFakeTimers();
+        try {
+            const pending = reactive.disconnect();
+            await jest.advanceTimersByTimeAsync(1000);
+            await pending;
+            // Nothing re-dispatches the target while the link is down.
+            expect(control.writes.filter(w => w.value[0] === 0x05)).toHaveLength(1);
+
+            await connectAdvancing(reactive);
+        } finally {
+            jest.useRealTimers();
+        }
+
+        // The reconnect handshake is followed by the current target re-applied from the
+        // mirrored db values, without waiting for the next workout step.
+        const targets = control.writes.filter(w => w.value[0] === 0x05);
+        expect(targets).toHaveLength(2);
+        expect(targets[1].value).toEqual([0x05, 240, 0]);
+    });
+
+    test('the ERG keep-alive re-sends an unchanged power target and stops outside ERG', async () => {
+        const {reactive, control} = trainer();
+        const targetWrites = () => control.writes.filter(w => w.value[0] === 0x05);
+
+        jest.useFakeTimers();
+        try {
+            await connectAdvancing(reactive);
+
+            xf.dispatch(DB_EVENTS.field('mode'), {mode: ControlMode.erg});
+            xf.dispatch(DB_EVENTS.field('powerTarget'), {powerTarget: 200});
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(targetWrites()).toHaveLength(1);
+
+            // The unchanged target is re-sent on every keep-alive period.
+            await jest.advanceTimersByTimeAsync(4000);
+            expect(targetWrites()).toHaveLength(2);
+            expect(targetWrites()[1].value).toEqual([0x05, 200, 0]);
+            await jest.advanceTimersByTimeAsync(4000);
+            expect(targetWrites()).toHaveLength(3);
+
+            // Leaving ERG mode stops the keep-alive.
+            xf.dispatch(DB_EVENTS.field('mode'), {mode: ControlMode.sim});
+            await jest.advanceTimersByTimeAsync(8000);
+            expect(targetWrites()).toHaveLength(3);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('a refused keep-alive write is held and re-sent once control is regained', async () => {
+        // The trainer grants the handshake and the first target, then another app takes
+        // control: it refuses the keep-alive target, the inline re-request and the first
+        // background re-request, then grants control again and accepts the re-sent target.
+        const {reactive, control} = trainerWithReplyResults([0x01, 0x01, 0x05, 0x05, 0x05, 0x01, 0x01]);
+        const targetWrites = () => control.writes.filter(w => w.value[0] === 0x05);
+
+        jest.useFakeTimers();
+        try {
+            await connectAdvancing(reactive);
+
+            xf.dispatch(DB_EVENTS.field('mode'), {mode: ControlMode.erg});
+            xf.dispatch(DB_EVENTS.field('powerTarget'), {powerTarget: 200});
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(targetWrites()).toHaveLength(1);
+
+            // The first keep-alive is refused: the queue holds the target and asks for
+            // control again in the background.
+            await jest.advanceTimersByTimeAsync(4000);
+            expect(targetWrites()).toHaveLength(2);
+
+            // The retry window and two throttled background rounds follow; the second
+            // wins control and the held target is re-sent.
+            await jest.advanceTimersByTimeAsync(7000);
+            expect(targetWrites()).toHaveLength(3);
+            expect(targetWrites()[2].value).toEqual([0x05, 200, 0]);
+            // Handshake, inline re-request and two background re-requests.
+            expect(control.writes.filter(w => w.value[0] === 0x00)).toHaveLength(4);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('a dropped link stops the background control re-request', async () => {
+        // The trainer refuses the keep-alive and the inline re-request, then the link
+        // drops while the background loop is waiting to ask again.
+        const {reactive, control, device} = trainerWithReplyResults([0x01, 0x01, 0x05, 0x05]);
+        const targetWrites = () => control.writes.filter(w => w.value[0] === 0x05);
+
+        jest.useFakeTimers();
+        try {
+            await connectAdvancing(reactive);
+
+            xf.dispatch(DB_EVENTS.field('mode'), {mode: ControlMode.erg});
+            xf.dispatch(DB_EVENTS.field('powerTarget'), {powerTarget: 200});
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(targetWrites()).toHaveLength(1);
+
+            await jest.advanceTimersByTimeAsync(4000);
+            expect(targetWrites()).toHaveLength(2);
+            expect(control.writes.filter(w => w.value[0] === 0x00)).toHaveLength(2);
+
+            // The link drops mid-recovery: the queue is cleared, so no further control
+            // requests or target re-sends reach the dead device.
+            device.dropConnection();
+            const writtenOnDrop = control.writes.length;
+            await jest.advanceTimersByTimeAsync(10000);
+            expect(control.writes.length).toBe(writtenOnDrop);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });
