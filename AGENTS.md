@@ -168,6 +168,25 @@ panel (plan dashboard and setup wizard) is hosted on the Today page.
 - Production build: `npm run build`
 - Container build: `podman build -t too-many-watts:local .` or `docker build -t too-many-watts:local .`
 
+## Local Test Hosting (workspace `coding.vanliefde.eu` only)
+
+When the user asks to host the app for testing in this code-server workspace, use the
+prepared procedure instead of debugging hosting from scratch:
+
+- `bash ~/tmw-host/host.sh --rebuild` builds the production bundle with relative asset
+  URLs (`parcel build --public-url ./` plus the repo's post-build scripts) and serves
+  `dist/` on `0.0.0.0:1234`; drop `--rebuild` to reuse the existing `dist/`.
+- `node ~/tmw-host/verify.mjs` boots the app headless through a prefix-stripping proxy
+  simulation and fails on any broken request.
+- The app is then at `https://coding.vanliefde.eu/proxy/1234/`; tell the user to
+  hard-refresh (Ctrl+Shift+R).
+
+Settled constraints (full background in `~/tmw-host/README.md`): code-server's
+`/proxy/<port>/` strips the prefix, so absolute asset URLs never work; Parcel's dev
+server cannot serve behind that proxy (`npm start` is for direct local access only);
+the static production build above is the only supported path. If `~/tmw-host/` is
+missing (fresh workspace), re-create it from that README before hosting.
+
 ## Execution Rules
 
 - Preserve browser-only and local-data behavior. Do not introduce an account server or server-side Coach.
