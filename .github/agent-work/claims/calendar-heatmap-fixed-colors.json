@@ -9,7 +9,7 @@
   "base": "aac3fb7a4d8d0ab4f0c4060e657593651c25b312",
   "branch": "feat/calendar-heatmap-fixed-colors",
   "worktree": "../too-many-watts-worktrees/calendar-heatmap-fixed-colors",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-08T21:37:05.708Z",
   "ownedPaths": [
     "src/css/base.css",
@@ -43,5 +43,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T22:32:25.955Z"
 }
