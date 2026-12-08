@@ -91,6 +91,26 @@ const supported = {
     resistanceRange: ResistanceRange(),
 };
 
+/**
+ * Clamp a watt target into the trainer's advertised power range so a control
+ * command is never rejected for falling outside it. A missing or implausible
+ * range leaves the target unchanged; the trainer stays the final authority.
+ *
+ * @param {number} power the requested target in watts
+ * @param {{min?: number, max?: number}|null} range decoded supported power range
+ * @returns {number} the target to send
+ */
+function clampPower(power, range) {
+    if(!Number.isFinite(power)) return power;
+    const min = range?.min;
+    const max = range?.max;
+    if(Number.isFinite(min) && Number.isFinite(max) && min >= 0 && max >= min) {
+        return Math.min(max, Math.max(min, power));
+    }
+    return power;
+}
+
 export {
-    supported
+    supported,
+    clampPower,
 };

@@ -108,6 +108,7 @@ import { zwo } from '../workouts/zwo.js';
 import { fileHandler } from '../file.js';
 import { Model as Cycling } from '../physics.js';
 import { fit } from '../fit/fit.js';
+import { zipBytes } from './zip-write.js';
 
 import { ControlMode, } from '../ble/enums.js';
 import { TimerStatus, } from '../activity/enums.js';
@@ -1023,6 +1024,25 @@ class Activity extends Model {
             record.blob,
             self.fileName(record.summary.timestamp),
             fileHandler.Type.OctetStream
+        );
+    }
+    /**
+     * Read a saved FIT recording and offer it inside a ZIP, the only container the COROS
+     * Training Hub accepts for manual imports. The FIT recording stays untouched, exactly
+     * like the plain download; a missing recording fails loudly instead of exporting an
+     * empty archive.
+     */
+    async downloadZip(id) {
+        const self = this;
+        const record = await idb.getChecked('activity', id);
+        if(!record || !record.blob) throw new Error('Activity not found.');
+        const fitBytes = new Uint8Array(await record.blob.arrayBuffer());
+        const name = self.fileName(record.summary.timestamp);
+        const archive = zipBytes([{name, bytes: fitBytes}]);
+        fileHandler.download()(
+            new Blob([archive], {type: 'application/zip'}),
+            name.replace(/\.fit$/, '.zip'),
+            'application/zip',
         );
     }
     fileName(timestamp) {
