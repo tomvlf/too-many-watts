@@ -10,6 +10,8 @@
 
 /** @jest-environment jsdom */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { localDate, TrainingCalendar } from '../../src/views/training-calendar.js';
 import { db } from '../../src/db.js';
 import { setAccountScope } from '../../src/storage/account.js';
@@ -838,6 +840,32 @@ describe('training calendar', () => {
         } finally {
             calendar.remove();
         }
+    });
+
+    // Settled product decision: the year heatmap always uses the fixed Less → More
+    // scale — neutral gray empty days plus a yellow-to-red ramp — in every theme.
+    // Guard it so no redesign or scheme can swap it for theme variables again.
+    test('year heatmap colors are hardcoded and theme-independent', () => {
+        const base = readFileSync(resolve('src', 'css', 'base.css'), 'utf8');
+        const palette = {
+            1: '#ffe08a',
+            2: '#ffb45c',
+            3: '#f97a4b',
+            4: '#e5342b',
+        };
+        for(const [level, color] of Object.entries(palette)) {
+            const rule = base.match(new RegExp(
+                `#platform \\.training-calendar \\.year-cell\\[data-level="${level}"\\], \\.year-key\\[data-level="${level}"\\] {([^}]*)}`,
+            ));
+            expect(rule && rule[1]).toBe(`\n    background: ${color};\n`);
+        }
+        // The empty cell and legend key stay neutral gray, never a theme color.
+        const cellRule = base.match(/#platform \.training-calendar \.year-cell {([^}]*)}/);
+        expect(cellRule).not.toBeNull();
+        expect(cellRule[1]).toContain('background: #9ca3af;');
+        const keyRule = base.match(/\.year-key {([^}]*)}/);
+        expect(keyRule).not.toBeNull();
+        expect(keyRule[1]).toContain('background: #9ca3af;');
     });
 
 });

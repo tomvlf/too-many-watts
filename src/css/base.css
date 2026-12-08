@@ -3599,18 +3599,24 @@ coaching-panel textarea {
     transform: scale(1.15);
 }
 
-/* Blue intensity scale on top of the fixed neutral empty-cell color. */
+/*
+ * Year-heatmap intensity scale, Less → More. These colors are a settled product
+ * decision: they are hardcoded on purpose so the heatmap looks identical in every
+ * theme. Empty days stay neutral gray; the fixed yellow-to-red ramp covers the
+ * Low → Very high bands. Do not retheme this scale — no var(), no color-mix,
+ * no scheme overrides.
+ */
 #platform .training-calendar .year-cell[data-level="1"], .year-key[data-level="1"] {
-    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 30%, #9ca3af);
+    background: #ffe08a;
 }
 #platform .training-calendar .year-cell[data-level="2"], .year-key[data-level="2"] {
-    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 55%, #9ca3af);
+    background: #ffb45c;
 }
 #platform .training-calendar .year-cell[data-level="3"], .year-key[data-level="3"] {
-    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 78%, #9ca3af);
+    background: #f97a4b;
 }
 #platform .training-calendar .year-cell[data-level="4"], .year-key[data-level="4"] {
-    background: var(--tmw-blue, #1265ff);
+    background: #e5342b;
 }
 #platform .training-calendar .year-cell[data-level="unknown"], .year-key[data-level="unknown"] {
     background: repeating-linear-gradient(135deg, #d1d5db 0 3px, #64748b 3px 5px);
