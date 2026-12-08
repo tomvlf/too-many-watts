@@ -15,7 +15,7 @@ import { confirmStopDialog } from './activity/stop-dialog.js';
 import { evaluatePedalState, movementReading } from './activity/pedal.js';
 import { isRunWorkout } from './coaching/running.js';
 import { stepTargets } from './workouts/target.js';
-import { ftpTestKind, RampFailureDetector, analyzeFtpTest } from './analysis/ftp-test.js';
+import { ftpTestKind, RampFailureDetector, analyzeFtpTest, nextRampStep } from './analysis/ftp-test.js';
 import { countdownBeep } from './countdown.js';
 import { timer } from './timer-worker.js';
 import { COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from './state/events.js';
@@ -474,7 +474,9 @@ class Watch {
             self.nextInterval(intervals, i, s);
             self.nextStep(intervals, i, s);
         } else {
-            xf.dispatch(MODEL_EVENTS.done);
+            // The payload marks the natural end of the scripted steps; a ramp test extends from
+            // here instead of finishing (see the done reg below).
+            xf.dispatch(MODEL_EVENTS.done, {stepsExhausted: true});
         }
     }
     /**
@@ -648,10 +650,37 @@ xf.reg(WATCH_EVENTS.elapsed, (_, db) => {
 });
 
 /**
+ * Append the next escalated step to a ramp test whose scripted steps have run out, so the ride
+ * continues until failure detection, the trainer power cap or the rider's stop. The live workout
+ * is replaced with a copy so the scripted library entry stays untouched, and playback resumes
+ * through the player's own interval and step paths. Returns false when the ramp cannot escalate
+ * further and the test should finish instead.
+ */
+function extendRampTest(db) {
+    const step = nextRampStep(db.workout?.intervals, {ftp: db.ftp, bias: db.workoutBias});
+    if(step == null) return false;
+
+    db.workout = {
+        ...db.workout,
+        intervals: [...db.workout.intervals, {duration: step.duration, steps: [step]}],
+    };
+
+    const intervalIndex = db.workout.intervals.length - 1;
+    watch.nextInterval(db.workout.intervals, intervalIndex, 0);
+    watch.nextStep(db.workout.intervals, intervalIndex, 0);
+    return true;
+}
+
+/**
  * A finished workout announces the guided test's result on the ride's message line and as an
  * event for later UI; setting the profile FTP stays the rider's own decision.
  */
 xf.reg(MODEL_EVENTS.done, (x, db) => {
+    // A ramp test runs until failure: when its last scripted step ends without one, append the
+    // next escalated step instead of finishing. Rider-driven completions (a lap skip, failure
+    // detection) and a ramp at the trainer cap fall through and finalize below.
+    if(x?.stepsExhausted && ftpTest?.kind === 'ramp' && extendRampTest(db)) return;
+
     db.workoutStatus = 'done';
 
     const test = ftpTest;
