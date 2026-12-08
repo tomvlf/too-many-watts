@@ -9,7 +9,7 @@
   "base": "4dd01cbc2ffc1940a500f6e503b935cdb8dc5fff",
   "branch": "fix/erg-control-recovery",
   "worktree": "../too-many-watts-worktrees/erg-control-recovery",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-08T22:40:46.408Z",
   "ownedPaths": [
     "src/ble",
@@ -26,5 +26,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T23:43:24.595Z"
 }
