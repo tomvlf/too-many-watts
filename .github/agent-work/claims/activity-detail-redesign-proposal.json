@@ -9,7 +9,7 @@
   "base": "aac3fb7a4d8d0ab4f0c4060e657593651c25b312",
   "branch": "docs/activity-detail-redesign-proposal",
   "worktree": "../too-many-watts-worktrees/activity-detail-redesign-proposal",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-08T21:36:40.745Z",
   "ownedPaths": [
     "proposals/activity-detail-redesign"
@@ -27,5 +27,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T21:39:10.586Z"
 }
