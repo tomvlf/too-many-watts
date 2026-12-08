@@ -9,7 +9,7 @@
   "base": "0b5496249ad7f2e3bbf898f7be00385c22744575",
   "branch": "feat/european-climbs-dataset",
   "worktree": "../too-many-watts-worktrees/european-climbs-dataset",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-08T22:14:10.685Z",
   "ownedPaths": [
     "src/analysis/european-climbs-data.json",
@@ -47,5 +47,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T22:26:31.578Z"
 }
