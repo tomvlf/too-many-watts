@@ -18,6 +18,39 @@ const confidenceName = confidence => ({
     provisional: 'Seen once', suggested: 'Suggested', automatic: 'Automatic',
 })[confidence] ?? 'Evidence unavailable';
 
+/**
+ * Replace auto names with the real climb name where the vendored European climbs dataset
+ * (CycleTrip, CC BY 4.0) recognizes the route, and attach the full dataset record as
+ * `europeanClimb` for the detail view. The dataset chunk loads lazily once per page and is
+ * a display enhancement only: when it cannot load, climbs keep their auto names.
+ */
+let europeanIndex = null;
+const loadEuropeanIndex = () => europeanIndex ??= import('../analysis/european-climbs.js')
+    .then(({buildEuropeanClimbIndex}) => buildEuropeanClimbIndex())
+    .catch(error => {
+        europeanIndex = null;
+        throw error;
+    });
+
+async function withEuropeanClimbs(segments) {
+    if(!segments.length) return segments;
+    try {
+        const {matchEuropeanClimb} = await import('../analysis/european-climbs.js');
+        const index = await loadEuropeanIndex();
+        return segments.map(segment => {
+            const match = matchEuropeanClimb(index, segment);
+            return match ? {...segment, name: match.name, europeanClimb: match} : segment;
+        });
+    } catch {
+        return segments;
+    }
+}
+
+const europeanAttribution = () => html`<p class="muted">Climb names and reference data:
+    <a href="https://cycletrip.pro" target="_blank" rel="noopener noreferrer">CycleTrip</a>,
+    CC BY 4.0 · road geometry
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.</p>`;
+
 function positiveGain(segment) {
     if(!Array.isArray(segment?.altitude) || segment.altitude.length !== segment.latlngs?.length) {
         return null;
@@ -90,7 +123,10 @@ const climbMapSvg = climbs => {
 
 const climbTableRow = row => html`<tr data-climb-id="${row.segment.id}">
     <td><a href="#/climbs/${encodeURIComponent(row.segment.id)}">${row.segment.name}</a>
-        <span class="muted"> · ${row.segment.enabled === false ? 'Disabled' : confidenceName(row.segment.climbConfidence)}</span></td>
+        <span class="muted"> · ${[
+            row.segment.europeanClimb?.side,
+            row.segment.enabled === false ? 'Disabled' : confidenceName(row.segment.climbConfidence),
+        ].filter(Boolean).join(' · ')}</span></td>
     <td><span class="climb-category-badge">${categoryName(row.segment)}</span></td>
     <td>${number(row.metrics.distanceMeters / 1000, 2)} km</td>
     <td>${row.gainMeters == null ? '--' : `${number(row.gainMeters)} m`}</td>
@@ -143,7 +179,8 @@ export function renderClimbsPage(rows, {
                     <thead><tr><th>Climb</th><th>Category</th><th>Distance</th><th>Gain</th><th>Grade</th><th>Times climbed</th><th>Best time</th></tr></thead>
                     <tbody>${climbs.map(climbTableRow)}</tbody>
                 </table>
-            </div>`
+            </div>
+            ${climbs.some(row => row.segment.europeanClimb) ? europeanAttribution() : ''}`
             : html`<div class="panel climbs-empty"><h3>No climbs found yet</h3>
                 <p class="muted">Record or import an outdoor activity with GPS and altitude. A reliable 200 m ascent at 4% or more becomes a provisional climb after the first ride.</p>
                 <p>${link('settings', 'Open Integrations')}</p></div>`}
@@ -169,6 +206,25 @@ function routeSketch(segment, maps) {
         </svg>`;
 }
 
+const europeanDetailPanel = euro => html`<div class="panel">
+    <h3>European climbs dataset</h3>
+    <p class="muted">This route matches <strong>${euro.name}</strong> (${euro.side}) in the
+        vendored CycleTrip European climbs dataset.</p>
+    <div class="stats">
+        ${stat('Dataset category', euro.category ?? '--')}
+        ${stat('Reference length', euro.lengthKm == null ? '--' : number(euro.lengthKm, 1), 'km')}
+        ${stat('Reference gain', euro.gainM == null ? '--' : number(euro.gainM), 'm')}
+        ${stat('Reference average grade', euro.avgGradePct == null ? '--' : number(euro.avgGradePct, 1), '%')}
+        ${stat('Reference maximum grade', euro.maxGradePct == null ? '--' : number(euro.maxGradePct, 1), '%')}
+        ${stat('Summit elevation', euro.summitElevationM == null ? '--' : number(euro.summitElevationM), 'm')}
+    </div>
+    <p class="muted">Country: ${euro.country} · Region: ${euro.region} · Side: ${euro.side}.</p>
+    <p>${euro.url ? html`<a href="${euro.url}" target="_blank" rel="noopener noreferrer">Climb page on CycleTrip</a>` : ''}
+        ${euro.wikidataId ? html` · <a href="https://www.wikidata.org/wiki/${euro.wikidataId}"
+            target="_blank" rel="noopener noreferrer">Wikidata item</a>` : ''}</p>
+    ${europeanAttribution()}
+</div>`;
+
 export function renderClimbDetail(row, {maps = null} = {}) {
     const {segment, metrics, efforts, best, count, gainMeters} = row;
     return html`<section class="climbs-page climb-detail">
@@ -185,6 +241,7 @@ export function renderClimbDetail(row, {maps = null} = {}) {
             </div>
             ${routeSketch(segment, maps)}
         </div>
+        ${segment.europeanClimb ? europeanDetailPanel(segment.europeanClimb) : ''}
         <div class="panel">
             <h3>Efforts (${number(count)})</h3>
             ${efforts.length ? html`<div class="table-scroll"><table class="segments-table">
@@ -244,7 +301,9 @@ export async function fillClimbs(container, data, {
                     streamIndexes: record.map.indexes, streams: record.streams}]
                 : [];
         });
-        const climbs = (segments ?? []).filter(segment => segment.classification === 'climb');
+        const climbs = await withEuropeanClimbs(
+            (segments ?? []).filter(segment => segment.classification === 'climb'));
+        if(token !== fillToken || !container.isConnected) return;
         if(selectedId) {
             const row = climbRows(climbs.filter(climb => climb.id === selectedId), withRoutes)[0];
             setHTML(container, row ? renderClimbDetail(row, {maps})

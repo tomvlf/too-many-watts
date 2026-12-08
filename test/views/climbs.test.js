@@ -15,6 +15,14 @@ const activities = [{
     streams: {time: Array.from({length: route.length}, (_, index) => index * 3)},
 }];
 
+const ventoux = {
+    slug: 'mont-ventoux', name: 'Mont Ventoux', country: 'FR', region: 'Provence',
+    side: 'from Bédoin', category: 'HC', lengthKm: 21.5, gainM: 1635, avgGradePct: 7.6,
+    maxGradePct: 10.5, summitElevationM: 1909, summit: [44.17, 5.28], start: [44.12, 5.33],
+    wikidataId: 'Q182574', url: 'https://cycletrip.pro/climbs/mont-ventoux',
+    matchCoverage: 0.95, matchAnchor: 'summit',
+};
+
 test('climb rows show one effort and real elapsed time without power', () => {
     const [row] = climbRows(segments, activities);
     expect(row.count).toBe(1);
@@ -74,4 +82,35 @@ test('empty climbs state explains the required route data', () => {
     expect(host.querySelector('[data-climb-map]')).toBeNull();
     host.innerHTML = renderClimbsPage(climbRows(segments, activities), {maps: {interactive: false}});
     expect(host.querySelector('.climbs-map-static')).not.toBeNull();
+});
+
+test('a climb matched to the European climbs dataset shows its side and the attribution', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderClimbsPage(climbRows([
+        {...segments[0], name: ventoux.name, europeanClimb: ventoux},
+    ], activities));
+    expect(host.textContent).toContain('Mont Ventoux');
+    expect(host.textContent).toContain('from Bédoin');
+    expect(host.textContent).toContain('CC BY 4.0');
+    expect(host.querySelector('a[href="https://cycletrip.pro"]')).not.toBeNull();
+    // Unmatched climbs never display the dataset attribution.
+    host.innerHTML = renderClimbsPage(climbRows(segments, activities));
+    expect(host.textContent).not.toContain('CC BY 4.0');
+});
+
+test('climb detail with a dataset match shows every available reference field', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderClimbDetail(climbRows([
+        {...segments[0], name: ventoux.name, europeanClimb: ventoux},
+    ], activities)[0], {maps: null});
+    expect(host.textContent).toContain('Mont Ventoux');
+    expect(host.textContent).toContain('European climbs dataset');
+    expect(host.textContent).toContain('from Bédoin');
+    expect(host.textContent).toContain('Country: FR');
+    expect(host.textContent).toContain('Region: Provence');
+    expect(host.textContent).toContain('Summit elevation');
+    expect(host.textContent).toContain('Reference maximum grade');
+    expect(host.querySelector('a[href="https://cycletrip.pro/climbs/mont-ventoux"]')).not.toBeNull();
+    expect(host.querySelector('a[href="https://www.wikidata.org/wiki/Q182574"]')).not.toBeNull();
+    expect(host.textContent).toContain('CC BY 4.0');
 });

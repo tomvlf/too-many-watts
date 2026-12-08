@@ -1,0 +1,81 @@
+import {buildEuropeanClimbIndex, matchEuropeanClimb, EUROPEAN_CLIMBS_ATTRIBUTION}
+    from '../../src/analysis/european-climbs.js';
+
+const index = buildEuropeanClimbIndex();
+const teide = index.sides.find(side => side.slug === 'el-teide');
+const ventouxBedoin = index.sides.find(side =>
+    side.slug === 'mont-ventoux' && side.side === 'from Bédoin');
+
+test('the vendored dataset decodes into named sides with reconstructed links', () => {
+    expect(index.sides).toHaveLength(1291);
+    expect(new Set(index.sides.map(side => side.slug)).size).toBe(783);
+    expect(teide).toMatchObject({name: 'El Teide', country: 'ES', region: 'Canary Islands',
+        side: 'from Los Cristianos', category: 'HC', lengthKm: 41.8, gainM: 2301,
+        avgGradePct: 5.5, maxGradePct: 17.1, summitElevationM: 2311, wikidataId: null,
+        url: 'https://cycletrip.pro/climbs/el-teide'});
+    expect(teide.track.length).toBeGreaterThan(50);
+    expect(teide.track[0][0]).toBeCloseTo(teide.start[0], 3);
+    expect(teide.track.at(-1)[0]).toBeCloseTo(teide.summit[0], 3);
+    expect(EUROPEAN_CLIMBS_ATTRIBUTION).toContain('CycleTrip');
+    expect(EUROPEAN_CLIMBS_ATTRIBUTION).toContain('CC BY 4.0');
+});
+
+test('a climb that follows a dataset side matches it by name and anchor', () => {
+    const match = matchEuropeanClimb(index, {latlngs: teide.track});
+    expect(match).toMatchObject({name: 'El Teide', slug: 'el-teide',
+        side: 'from Los Cristianos', matchAnchor: 'summit'});
+    expect(match.matchCoverage).toBeGreaterThanOrEqual(0.9);
+    expect(match.url).toBe('https://cycletrip.pro/climbs/el-teide');
+});
+
+test('a partial ascent that still finishes at the summit matches', () => {
+    const partial = teide.track.slice(-25);
+    const match = matchEuropeanClimb(index, {latlngs: partial});
+    expect(match?.name).toBe('El Teide');
+    expect(match?.matchAnchor).toBe('summit');
+});
+
+test('a climb that stops short matches through the side start anchor', () => {
+    const shortened = teide.track.slice(0, Math.ceil(teide.track.length * 0.8));
+    const match = matchEuropeanClimb(index, {latlngs: shortened});
+    expect(match?.name).toBe('El Teide');
+    expect(match?.matchAnchor).toBe('start');
+});
+
+test('among sides sharing a summit the followed road wins', () => {
+    const match = matchEuropeanClimb(index, {latlngs: ventouxBedoin.track});
+    expect(match).toMatchObject({name: 'Mont Ventoux', side: 'from Bédoin'});
+});
+
+test('a mid-section without anchors is not attributed to the climb', () => {
+    const middle = teide.track.slice(30, 60);
+    expect(matchEuropeanClimb(index, {latlngs: middle})).toBeNull();
+});
+
+test('a climb far from every dataset side does not match', () => {
+    const route = Array.from({length: 40}, (_, i) => [52 + i * 0.0002, 4]);
+    expect(matchEuropeanClimb(index, {latlngs: route})).toBeNull();
+});
+
+test('a route that anchors but does not follow the side road does not match', () => {
+    // Same start and summit as the side, but the points in between sit 10 km away.
+    const detour = [teide.track[0],
+        ...Array.from({length: 20}, (_, i) => [teide.track[0][0] + 0.05, teide.track[0][1] + i * 0.002]),
+        teide.track.at(-1)];
+    expect(matchEuropeanClimb(index, {latlngs: detour})).toBeNull();
+});
+
+test('a climb far longer than the side is rejected by the length guard', () => {
+    const lengthened = [...teide.track];
+    // Insert an out-and-back detour around the midpoint, keeping both anchors intact.
+    const mid = teide.track[Math.floor(teide.track.length / 2)];
+    const spikes = Array.from({length: 30}, (_, i) => [mid[0] + 0.01, mid[1] + i * 0.01]);
+    lengthened.splice(Math.floor(teide.track.length / 2), 0, ...spikes, ...[...spikes].reverse());
+    expect(matchEuropeanClimb(index, {latlngs: lengthened})).toBeNull();
+});
+
+test('matching needs a usable route and index', () => {
+    expect(matchEuropeanClimb(index, {latlngs: [[52, 4]]})).toBeNull();
+    expect(matchEuropeanClimb(index, {})).toBeNull();
+    expect(matchEuropeanClimb(null, {latlngs: teide.track})).toBeNull();
+});

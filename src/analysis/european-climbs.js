@@ -1,0 +1,171 @@
+/**
+ * Matching of detected climbs against the vendored European climbs dataset (CycleTrip,
+ * CC BY 4.0 — see european-climbs-data.md and the attribution fields below, which the
+ * climb UI must display alongside any matched names). Pure analysis: no DOM, no storage.
+ *
+ * A detected climb matches a dataset side when the ride anchors to that side — its end
+ * point reaches the side's hand-verified summit, or its start point begins at the side's
+ * start — and the climb's route actually follows the side's road (corridor coverage over
+ * the side track). Anchoring alone is not enough because several sides share one summit
+ * and GPS noise alone is not proof of a road.
+ */
+
+import {haversineDistance} from '../activity/route-signature.js';
+import europeanClimbsData from './european-climbs-data.json';
+
+/** Attribution notice that must accompany every displayed match (CC BY 4.0). */
+export const EUROPEAN_CLIMBS_ATTRIBUTION = europeanClimbsData.attribution;
+export const EUROPEAN_CLIMBS_VERSION = europeanClimbsData.version;
+
+const QUANTUM = europeanClimbsData.quantum;
+/** Summit anchor: a matching climb ends within this distance of the side's summit. */
+const SUMMIT_ANCHOR_METERS = 250;
+/** Start anchor: a climb that stops short may instead anchor at the side's start. */
+const START_ANCHOR_METERS = 250;
+/** Corridor tolerance: decimated track points are up to ~150 m apart, plus GPS error. */
+const CORRIDOR_TOLERANCE_METERS = 200;
+const MIN_SUMMIT_MATCH_COVERAGE = 0.4;
+const MIN_START_MATCH_COVERAGE = 0.75;
+/** A climb following the side's road cannot be much longer than the side itself. */
+const MAX_LENGTH_RATIO = 1.35;
+/** Summit grid cell (~2.2 km) for candidate lookup; the 3x3 neighborhood is scanned. */
+const CELL_DEGREES = 0.02;
+/** Corridor coverage is measured on at most this many climb points. */
+const MAX_COVERAGE_POINTS = 200;
+
+/** Decode one delta-encoded track into [lat, lon] points. */
+function decodeTrack(packed) {
+    const points = [[packed[0] / QUANTUM, packed[1] / QUANTUM]];
+    let lat = packed[0];
+    let lon = packed[1];
+    for(let index = 2; index < packed.length; index += 2) {
+        lat += packed[index];
+        lon += packed[index + 1];
+        points.push([lat / QUANTUM, lon / QUANTUM]);
+    }
+    return points;
+}
+
+const cellKey = point =>
+    `${Math.floor(point[0] / CELL_DEGREES)}:${Math.floor(point[1] / CELL_DEGREES)}`;
+
+function addToIndex(byCell, point, side) {
+    const key = cellKey(point);
+    const sides = byCell.get(key) ?? [];
+    if(!sides.includes(side)) sides.push(side);
+    byCell.set(key, sides);
+}
+
+/**
+ * Decode the vendored asset into matchable sides plus a summit/start grid index. Built
+ * once per page by the caller; matching many climbs against the returned index is cheap.
+ */
+export function buildEuropeanClimbIndex(data = europeanClimbsData) {
+    const sides = data.sides.map((side, id) => {
+        const climb = data.climbs[side[0]];
+        return {
+            id,
+            slug: climb[0],
+            name: climb[1],
+            country: climb[2],
+            region: climb[3],
+            wikidataId: climb[4] ?? null,
+            side: side[1],
+            category: side[2],
+            lengthKm: side[3],
+            gainM: side[4],
+            avgGradePct: side[5],
+            maxGradePct: side[6],
+            summitElevationM: side[7],
+            summit: [side[8], side[9]],
+            start: [side[10], side[11]],
+            track: decodeTrack(side[12]),
+            url: `https://cycletrip.pro/climbs/${climb[0]}`,
+        };
+    });
+    const bySummitCell = new Map();
+    const byStartCell = new Map();
+    for(const side of sides) {
+        addToIndex(bySummitCell, side.summit, side);
+        addToIndex(byStartCell, side.start, side);
+    }
+    return {sides, bySummitCell, byStartCell};
+}
+
+function nearbySides(byCell, point) {
+    const found = [];
+    const latCell = Math.floor(point[0] / CELL_DEGREES);
+    const lonCell = Math.floor(point[1] / CELL_DEGREES);
+    for(let latOffset = -1; latOffset <= 1; latOffset++) {
+        for(let lonOffset = -1; lonOffset <= 1; lonOffset++) {
+            found.push(...(byCell.get(`${latCell + latOffset}:${lonCell + lonOffset}`) ?? []));
+        }
+    }
+    return found;
+}
+
+function routeDistanceMeters(points) {
+    let total = 0;
+    for(let index = 1; index < points.length; index++) {
+        total += haversineDistance(points[index - 1][0], points[index - 1][1],
+            points[index][0], points[index][1]);
+    }
+    return total;
+}
+
+/** Share of climb points that run within the corridor tolerance of the side track. */
+function corridorCoverage(points, track) {
+    let covered = 0;
+    for(const [lat, lon] of points) {
+        if(track.some(([trackLat, trackLon]) =>
+            haversineDistance(lat, lon, trackLat, trackLon) <= CORRIDOR_TOLERANCE_METERS)) {
+            covered++;
+        }
+    }
+    return points.length ? covered / points.length : 0;
+}
+
+/** Evenly sample at most MAX_COVERAGE_POINTS route points for corridor measurement. */
+function sampleForCoverage(points) {
+    if(points.length <= MAX_COVERAGE_POINTS) return points;
+    const step = (points.length - 1) / (MAX_COVERAGE_POINTS - 1);
+    return Array.from({length: MAX_COVERAGE_POINTS}, (_, index) =>
+        points[Math.round(index * step)]);
+}
+
+/**
+ * Match one detected climb (an object with `latlngs` or `points`, such as a stored climb
+ * segment or a scan candidate) against the dataset. Returns the matched side's full
+ * record with `matchCoverage`, or null. When several sides qualify (sides sharing a
+ * summit), the one whose road the climb follows longest wins.
+ */
+export function matchEuropeanClimb(index, climb) {
+    if(!index?.sides?.length) return null;
+    const latlngs = Array.isArray(climb?.latlngs) ? climb.latlngs
+        : Array.isArray(climb?.points) ? climb.points : null;
+    if(!latlngs || latlngs.length < 2) return null;
+    const start = latlngs[0];
+    const finish = latlngs[latlngs.length - 1];
+    const possible = new Set([...nearbySides(index.bySummitCell, finish),
+        ...nearbySides(index.byStartCell, start)]);
+    if(!possible.size) return null;
+    const sampled = sampleForCoverage(latlngs);
+    let best = null;
+    for(const side of possible) {
+        const summitAnchor = haversineDistance(finish[0], finish[1],
+            side.summit[0], side.summit[1]) <= SUMMIT_ANCHOR_METERS;
+        const startAnchor = haversineDistance(start[0], start[1],
+            side.start[0], side.start[1]) <= START_ANCHOR_METERS;
+        if(!summitAnchor && !startAnchor) continue;
+        const distanceMeters = routeDistanceMeters(latlngs);
+        if(side.lengthKm && distanceMeters > side.lengthKm * 1000 * MAX_LENGTH_RATIO) continue;
+        const coverage = corridorCoverage(sampled, side.track);
+        const matched = summitAnchor && coverage >= MIN_SUMMIT_MATCH_COVERAGE
+            ? 'summit' : startAnchor && coverage >= MIN_START_MATCH_COVERAGE
+                ? 'start' : null;
+        if(matched && (!best || coverage > best.matchCoverage)) {
+            best = {...side, matchCoverage: coverage, matchAnchor: matched};
+        }
+    }
+    return best;
+}
