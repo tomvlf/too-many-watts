@@ -263,19 +263,20 @@ function Row(args = {}) {
         }
     }
 
-    // Approximate a ramp with whole ten-second steps, carrying optional slope/cadence
-    // into each step and rounding relative power to avoid floating-point display noise.
+    // Approximate a ramp with the shared ramp step durations, carrying optional
+    // slope/cadence into each step and rounding power as the ZWO importer does,
+    // so the played steps always cover the interval duration the countdown announces.
     function toRamp(row) {
         const timeStep = 10;
-        const duration = row.duration;
-        const stepsCount = parseInt(duration / timeStep);
-        const powerStep  = (row.ramp - row.power) / (stepsCount - 1);
+        const durations = zwo.rampStepDurations(row.duration, timeStep);
+        const stepsCount = durations.length;
+        const powerStep  = (row.ramp - row.power) / Math.max(1, stepsCount - 1);
 
         let steps = [];
         let power = row.power;
 
         for(let i = 0; i < stepsCount; i++) {
-            const step = {duration: timeStep, power};
+            const step = {duration: durations[i], power: toFixed(power, 2)};
             if(exists(row.slope)) step.slope = row.slope;
             if(exists(row.cadence)) step.cadence = row.cadence;
             steps.push(step);
