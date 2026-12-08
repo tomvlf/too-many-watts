@@ -939,6 +939,9 @@ class Activity extends Model {
                             altitude = elevation;
                             altitudeSource = 'dem-altitude';
                             record.ride.routeStreams.altitude = elevation;
+                            // Terrain elevation is per route point; it replaces the sparse
+                            // GPS altitude on the route as well, keeping climb data aligned.
+                            record.ride.route.altitudes = elevation;
                             record.ride.altitudeSource = altitudeSource;
                         }
                     } catch(error) {

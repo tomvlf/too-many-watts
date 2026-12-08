@@ -241,9 +241,11 @@ export function fromRecordedRide(db, id, timestamp) {
         routeDistances.push(routeDistance);
     }
     const outdoor = positioned.length >= 2 && routeDistance >= 200;
-    const route = outdoor ? {latlngs: positioned.map(sample => sample.point)} : null;
     const altitude = outdoor ? positioned.map(sample =>
         Number.isFinite(sample.record.gps_altitude) ? sample.record.gps_altitude : null) : null;
+    // One altitude per route point (null when that point has none): the form climb detection
+    // consumes, so a saved ride always stores altitude aligned to its own route.
+    const route = outdoor ? {latlngs: positioned.map(sample => sample.point), altitudes: altitude} : null;
     const routeStreams = outdoor ? {
         time: positioned.map(sample => sample.time),
         distance: routeDistances,

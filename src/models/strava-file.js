@@ -57,8 +57,14 @@ function buildSampleData(points) {
             }
         }
     }
-    const latlngs = points.map(point => point.latlng).filter(point => point !== null);
-    return {start, route: latlngs.length >= 2 ? latlngs : null, streams};
+    const positioned = points.flatMap(point => point.latlng
+        ? [{point: point.latlng, altitude: point.altitude}] : []);
+    const latlngs = positioned.map(entry => entry.point);
+    // One altitude per route point (null where the file records none): the only altitude
+    // form climb detection consumes, so GPS dropouts and pauses never desynchronize it.
+    const routeAltitudes = positioned.map(entry => entry.altitude);
+    return {start, route: latlngs.length >= 2 ? latlngs : null,
+        routeAltitudes: latlngs.length >= 2 ? routeAltitudes : null, streams};
 }
 
 /** FIT session sport enum to a Strava type name; null for anything unclassifiable. */

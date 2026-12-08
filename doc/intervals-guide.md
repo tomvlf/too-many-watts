@@ -84,7 +84,10 @@ GPS route from `/activity/{id}/map`. Fetches run a few at a time and treat
 provider 400/404 as "not available"; rate limits pause the batch so it can
 resume. Altitude uses the Intervals.icu altitude stream when valid. If that
 stream is unavailable, the generated GPX is downloaded and its `<ele>` values
-are aligned to the route as a fallback. Each activity's full data is packed and stored in
+are aligned to the route as a fallback. Whatever the source, altitude is also
+resampled to one value per route point and stored with the route
+(`route.altitudes` in `src/storage/activity-data-codec.js`), which is the only
+form automatic climb detection consumes. Each activity's full data is packed and stored in
 the `activity-data` object store of the main IndexedDB (schema version 4), keyed
 by the normalized activity id, together with a route signature used by the
 "Similar efforts" feature (`src/activity/route-signature.js`, ported from

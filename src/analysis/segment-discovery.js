@@ -1,6 +1,6 @@
 import { haversineDistance, sanitize } from '../activity/route-signature.js';
 
-export const SEGMENT_DISCOVERY_VERSION = 3;
+export const SEGMENT_DISCOVERY_VERSION = 4;
 export const DISCOVERY_LIMITS = Object.freeze({
     maxActivities: 500,
     sampleMeters: 20,
@@ -63,32 +63,29 @@ function interpolateByDistance(values, sourceDistance, target) {
     return Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * weight : null;
 }
 
-export function sampleRouteForDiscovery(latlngs, altitude, spacingMeters = DISCOVERY_LIMITS.sampleMeters,
-    altitudeDistance = null) {
+export function sampleRouteForDiscovery(latlngs, altitudes, spacingMeters = DISCOVERY_LIMITS.sampleMeters) {
     const points = sanitize(latlngs ?? []);
     if(points.length < 2) return null;
-    // Routes without an altitude stream still qualify; they are sampled as flat (0 m) so
-    // geometry-only sprint segments can be detected from them. Climbs require real altitude.
-    const sourceWasSanitized = points.length !== (latlngs?.length ?? 0);
+    // Routes without per-point altitude still qualify; they are sampled as flat (0 m) so
+    // geometry-only sprint segments can be detected from them. Climbs require real altitude,
+    // which arrives as exactly one value per route point (null where the point has none).
+    const aligned = Array.isArray(altitudes) && altitudes.length === (latlngs?.length ?? 0);
     const sourceDistance = cumulativeRoute(points);
     const total = sourceDistance.at(-1);
     if(!(total > 0)) return null;
-    let alignedDistance = null;
-    if(Array.isArray(altitudeDistance) && altitudeDistance.length === altitude?.length &&
-        altitudeDistance.every((value, index, values) => Number.isFinite(value) &&
-            (index === 0 || value >= values[index - 1]))) {
-        alignedDistance = [...altitudeDistance];
-    } else if(!sourceWasSanitized && Array.isArray(altitude) &&
-        altitude.length === latlngs.length) {
-        alignedDistance = sourceDistance;
+    // sanitize() drops invalid locations without reordering, so the surviving altitude
+    // values stay matched to their own route points one to one.
+    const pointAltitudes = [];
+    if(aligned) {
+        latlngs.forEach((point, index) => {
+            if(Number.isFinite(point[0]) && Number.isFinite(point[1]) && Math.abs(point[0]) <= 90) {
+                pointAltitudes.push(altitudes[index]);
+            }
+        });
     }
-    const hasAltitude = Array.isArray(altitude) && altitude.length >= 2 &&
-        alignedDistance?.length === altitude.length;
-    if(hasAltitude && altitude.filter(Number.isFinite).length / altitude.length <
+    const hasAltitude = aligned && pointAltitudes.length === points.length;
+    if(hasAltitude && pointAltitudes.filter(Number.isFinite).length / pointAltitudes.length <
         DISCOVERY_LIMITS.minAltitudeCoverage) return null;
-    const scaledAltitudeDistance = hasAltitude
-        ? alignedDistance.map(value => value / (alignedDistance.at(-1) || 1) * total)
-        : null;
     const stations = Math.max(1, Math.ceil(total / spacingMeters));
     const sampled = [];
     const sourceIndex = ratio => {
@@ -113,7 +110,7 @@ export function sampleRouteForDiscovery(latlngs, altitude, spacingMeters = DISCO
         const ratio = index / stations;
         sampled.push({point: sourceIndex(ratio),
             altitude: hasAltitude ? interpolateByDistance(
-                altitude, scaledAltitudeDistance,
+                pointAltitudes, sourceDistance,
                 ratio * total) : 0,
             ratio, distance: ratio * total});
     }
@@ -239,8 +236,8 @@ const cellFor = point => `${Math.floor(point[0] * 100000 / DISCOVERY_LIMITS.cell
 
 function prepareActivity(activity) {
     if(activity?.indoor || !CLASS_RULES[activity?.sport]) return null;
-    const sampled = sampleRouteForDiscovery(activity.latlngs, activity.streams?.altitude,
-        DISCOVERY_LIMITS.sampleMeters, activity.streams?.distance);
+    const sampled = sampleRouteForDiscovery(activity.latlngs, activity.routeAltitudes,
+        DISCOVERY_LIMITS.sampleMeters);
     if(!sampled) return null;
     const cells = sampled.points.reduce((result, sample, index) => {
         const key = cellFor(sample.point);
