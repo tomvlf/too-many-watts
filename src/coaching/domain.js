@@ -11,6 +11,13 @@ export const DAY = 86400000;
 export const DEFAULTS = Object.freeze({
     shortDays: 7, mediumDays: 28, longDays: 84,
     chronicDays: 42, acuteDays: 7, maxRamp: 0.05, lowDataRamp: 0.025,
+    // Absolute ramp ceiling: planned weekly loads may not raise the projected chronic-load EWMA
+    // (the same 42-day daily average the snapshot reports as chronicLoad) by more than this many
+    // load points per day per week, so a percentage of a big week cannot become a big absolute jump.
+    maxChronicRampPerWeek: 8,
+    // Form (formBalance = chronic - acute, TSB-like) gates: deep negative form suppresses the
+    // weekly ramp and eases the next hard session instead of stacking more fatigue on top of it.
+    formBalanceRampThreshold: -15, formBalanceEaseThreshold: -25,
     recoveryFactor: 0.7, taperFactor: 0.55, initialMinutes: 90,
     readinessVolumeFactor: 0.7, basePhaseEndFraction: 0.4,
     buildPhaseEndFraction: 0.7, specificPhaseMinimumDays: 14,
@@ -302,6 +309,9 @@ export function validateCoachingConfig(overrides = {}) {
        config.returnToTrainingShortGapDays < config.returnToTrainingDays ||
        config.returnToTrainingMaximumDays < config.returnToTrainingShortGapDays ||
        !bounded(config.readinessExtremeSoreness, 1, 5) || !bounded(config.readinessExtremeLegFreshness, 1, 5) ||
+       !positive(config.maxChronicRampPerWeek) ||
+       !bounded(config.formBalanceRampThreshold, -200, 0) || !bounded(config.formBalanceEaseThreshold, -200, 0) ||
+       config.formBalanceEaseThreshold >= config.formBalanceRampThreshold ||
        config.readinessExtremeSoreness < config.readinessHighSoreness ||
        config.readinessExtremeLegFreshness > config.readinessLowLegFreshness ||
        !bounded(config.readinessExtremeScore, 0, 10) ||

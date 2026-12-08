@@ -311,6 +311,15 @@ export function adaptPlan({plan, profile, state, trigger, date, timestamp, worko
     };
     const comeback = returnToTraining(state, plan, config);
     const walkCeiling = running && profile.experience === 'beginner' ? runWalkCeiling(next, date) : Infinity;
+    // Deep negative form (TSB-like) eases the next scheduled hard session into easy aerobic work
+    // instead of stacking more fatigue on it (the same -25 form threshold the post-ride review
+    // uses for a key session). The gate is re-evaluated on every review: a session eased earlier
+    // stays easy while form is still deep (formEased), and everything returns to its planned dose
+    // through the normal restore path once form recovers.
+    const deepForm = Number.isFinite(state.formBalance) && state.formBalance < config.formBalanceEaseThreshold;
+    const nextHardId = deepForm ? next.workouts
+        .filter(w => w.date >= date && w.status === 'scheduled' && FAMILIES[w.family]?.hard)
+        .sort((a, b) => a.date.localeCompare(b.date))[0]?.id ?? null : null;
     // Held sessions keep their reduced dose as a ceiling; they may still shrink to respect actual load.
     /**
      * Choose the original or held prescription, reduction factor and family before rebuilding a
@@ -325,8 +334,11 @@ export function adaptPlan({plan, profile, state, trigger, date, timestamp, worko
         const walkLimited = !!plannedFormat &&
             Math.min(walkStage(plannedFormat), walkCeiling) < RUN_WALK_STAGES.length;
         const noHard = walkLimited || (!!comeback && comeback.share(workout.date) < config.returnToTrainingHardMinimumShare);
-        const family = forceEasy ? 'recovery' : FAMILIES[baseline.family]?.hard && noHard ? 'endurance' : baseline.family;
-        return {baseline, factor, forceEasy, held: isHeld, family, plannedFormat};
+        const easeForm = deepForm && FAMILIES[baseline.family]?.hard &&
+            (workout.id === nextHardId || workout.formEased === true);
+        const family = forceEasy ? 'recovery'
+            : FAMILIES[baseline.family]?.hard && (noHard || easeForm) ? 'endurance' : baseline.family;
+        return {baseline, factor, forceEasy, held: isHeld, family, plannedFormat, easeForm};
     };
     /**
      * Limit running format to an earned run/walk stage and remove strides when easy work or walking
@@ -414,7 +426,7 @@ export function adaptPlan({plan, profile, state, trigger, date, timestamp, worko
         usedLoad = frozenLoad;
         for(const [futureIndex, workout] of future.entries()) {
             const previous = JSON.parse(JSON.stringify(workout));
-            const {baseline, factor, forceEasy, held: isHeld, family, plannedFormat} = dose(workout);
+            const {baseline, factor, forceEasy, held: isHeld, family, plannedFormat, easeForm} = dose(workout);
             const sessionMinutes = Math.min(baseline.duration / 60, sessionLimit(workout));
             const minutes = Math.floor(Math.min(sessionMinutes * factor * scale, minuteCap - usedMinutes) + 0.000001);
             const loadPerMinute = forceEasy ? recoveryLoadPerMinute
@@ -515,12 +527,16 @@ export function adaptPlan({plan, profile, state, trigger, date, timestamp, worko
             const walkNote = runFormat?.runWalk && walkStage(runFormat) < walkStage(plannedFormat)
                 ? 'Run-walk stage held back until the previous stage has been completed within the last 14 days.'
                 : null;
+            const formNote = easeForm
+                ? `Form balance is deeply negative (${Math.round(state.formBalance)} points): this hard session is ` +
+                  'eased to easy aerobic work until form recovers.'
+                : null;
             if(changed) {
                 modified.adaptationNotes.push(progressed
                     ? `Progressed after ${successes} successful ${baseline.family} sessions, within the remaining weekly load budget.`
                     : restored && workout.original ? 'Restored to the planned session after the short-term adjustment ended.'
                         : forceEasy ? explainAdaptation(trigger, reduction)
-                            : returnNote ?? walkNote ?? explainAdaptation(trigger, reduction));
+                            : returnNote ?? walkNote ?? formNote ?? explainAdaptation(trigger, reduction));
                 Object.assign(workout, modified);
                 if(restored) delete workout.original;
                 changes.push({id: workout.id, action: 'modified', previous, current: {...workout}});
@@ -530,6 +546,7 @@ export function adaptPlan({plan, profile, state, trigger, date, timestamp, worko
                 // Same dose, but the reduction window/strictness metadata must still be current.
                 workout.original = modified.original;
             }
+            workout.formEased = easeForm;
             usedMinutes += workout.duration / 60;
             usedLoad += workout.targetLoad;
         }
@@ -562,6 +579,7 @@ export function adaptPlan({plan, profile, state, trigger, date, timestamp, worko
     next.adaptations.push({
         trigger, previousRevision: plan.revision, newRevision: next.revision,
         observations: {snapshotId: state.id, readiness: state.readiness, activityId: activity?.id ?? null,
+            formBalance: state.formBalance ?? null,
             match, date, returnToTraining: comeback ? {days: comeback.days, resumedOn: comeback.resumedOn} : null},
         changes, loadChange: round(sum(next.workouts.map(w => w.targetLoad)) - sum(plan.workouts.map(w => w.targetLoad))),
         reasoning: explainAdaptation(trigger, reduction), validationWarnings: next.validationWarnings,

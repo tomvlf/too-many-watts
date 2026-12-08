@@ -28,10 +28,18 @@ export function explainPhase(type, focus, sport = 'cycling') {
  */
 export function explainWeek(week, state) {
     const points = state.sport === 'running' ? 'pace-load (rTSS-like)' : 'power-load';
+    const form = week.formGatedRamp
+        ? `Form balance is deeply negative (${Math.round(state.formBalance)} points): growth is held to the ` +
+          `conservative ${Math.round(week.rampLimit * 100)}% ramp until a fresh plan is generated from a recovered state. `
+        : '';
+    const chronic = Number.isFinite(week.chronicLoadCap)
+        ? `Weekly load is also capped at ${week.chronicLoadCap} points so the projected chronic load ` +
+          '(42-day daily average) never rises faster than the configured weekly chronic ceiling. '
+        : '';
     return `${week.phaseType}: ${week.targetMinutes} minutes, at most ${week.targetLoad} modelled ${points} points. ` +
         `Based on ${Math.round(state.baselineWeeklyMinutes)} historical weekly minutes, availability and a ` +
         `${Math.round(week.rampLimit * 100)}% maximum increase over the prior four-week scheduled envelope ` +
-        '(planned recovery weeks may return to that envelope). ' +
+        '(planned recovery weeks may return to that envelope). ' + form + chronic +
         `Confidence: ${state.confidence}. ` +
         'These are conservative planning heuristics, not physiological guarantees.';
 }

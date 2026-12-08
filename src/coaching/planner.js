@@ -245,7 +245,11 @@ export function weeklyTargets(startDate, goal, state, profile, phases) {
     const taperLength = taperDays(goal, daysBetween(startDate, goal.date), config);
     const capacity = Math.min(profile.maxWeeklyHours * 60, profile.typicalWeeklyHours * 60,
         sum(profile.availableDays.map(d => profile.maxSessionMinutes[d])));
-    const ramp = state.confidence === 'medium' && state.readiness.status !== 'caution'
+    // Deep negative form (TSB-like formBalance) suppresses the ramp through the same conservative
+    // lowDataRamp path as weak evidence: growth resumes when a fresh plan is generated from a
+    // recovered state, mirroring the suppression of a fatigued first ramp week at TSB below -15.
+    const deepForm = Number.isFinite(state.formBalance) && state.formBalance < config.formBalanceRampThreshold;
+    const ramp = state.confidence === 'medium' && state.readiness.status !== 'caution' && !deepForm
         ? config.maxRamp : config.lowDataRamp;
     const sufficient = state.confidence === 'medium';
     const historical = state.baselineWeeklyMinutes > 0
@@ -259,6 +263,15 @@ export function weeklyTargets(startDate, goal, state, profile, phases) {
         const baseline = sum(state.dailyLoad.slice(-state.config.mediumDays).map(d => d.load)) / (state.config.mediumDays / 7);
         previousLoad = Math.min(previousLoad, baseline, state.weeklyLoad);
     }
+    // Absolute ramp ceiling: project the chronic-load EWMA (the snapshot's chronicLoad, a 42-day
+    // daily average) forward over the planned weekly loads, spread evenly across each week, and
+    // keep every week's planned load low enough that the projection never rises faster than
+    // maxChronicRampPerWeek points per day per week. The percentage ramp above stays the base
+    // bound; this ceiling additionally blocks the large absolute jumps a percentage of a big week
+    // would allow. Without a chronic load (no history) there is nothing to project, so only the
+    // percentage ramp applies.
+    const chronicWeekDecay = Math.exp(-7 / config.chronicDays);
+    let projectedChronic = Number.isFinite(state.chronicLoad) ? state.chronicLoad : null;
     const weeks = [];
     // Taper weeks shrink progressively (Bosquet 2007): the exponential factor deepens each successive
     // taper week from the base factor toward the full reduction on the final week.
@@ -289,11 +302,18 @@ export function weeklyTargets(startDate, goal, state, profile, phases) {
         const referenceMinutes = Math.max(previous, ...weeks.slice(-4).map(w => w.targetMinutes));
         const referenceLoad = Math.max(previousLoad, ...weeks.slice(-4).map(w => w.targetLoad));
         const targetMinutes = Math.floor(Math.min(minutesCap, referenceMinutes * factor));
+        // The weekly load that raises the projected chronic load by at most maxChronicRampPerWeek
+        // points per day: seven daily loads of (chronic + ramp / (1 - weekly decay)).
+        const chronicLoadCap = projectedChronic == null ? null
+            : round(7 * (projectedChronic + config.maxChronicRampPerWeek / (1 - chronicWeekDecay)));
         const targetLoad = round(Math.min(targetMinutes / 60 * planningPower ** 2 * 100,
-            referenceLoad * factor));
+            referenceLoad * factor, chronicLoadCap ?? Infinity));
+        projectedChronic = projectedChronic == null ? null
+            : projectedChronic * chronicWeekDecay + (targetLoad / 7) * (1 - chronicWeekDecay);
         const week = {id: `week-${weeks.length + 1}`, startDate: start, endDate: end,
             phaseId: phase.id, phaseType: taper ? 'taper' : phase.type,
-            targetMinutes, targetLoad, taperFactor: factor, rampLimit: ramp, focus: phase.primaryCapabilities,
+            targetMinutes, targetLoad, taperFactor: factor, rampLimit: ramp,
+            chronicLoadCap, formGatedRamp: deepForm, focus: phase.primaryCapabilities,
             targetIntensityDistribution: targetDistribution(offset / daysBetween(startDate, goal.date),
                 taper ? 'taper' : phase.type, config),
             scheduledMinutes: 0, scheduledLoad: 0, rationale: ''};
