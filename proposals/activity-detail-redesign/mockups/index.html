@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Activity detail redesign — gallery · Activity detail mockup</title>
+<link rel="stylesheet" href="../../../src/css/base.css"/>
+<link rel="stylesheet" href="../../../src/css/platform.css"/>
+<link rel="stylesheet" href="../../../src/css/cyberpunk.css"/>
+<link rel="stylesheet" href="../../../src/css/schemes.css"/>
+<link rel="stylesheet" href="mockups.css"/>
+</head>
+<body class="platform-app" data-color-scheme="sage" data-route="activity">
+<div class="mockup-bar">
+  <strong>Mockups</strong><span>Activity detail redesign — gallery</span>
+  <span style="margin-left:auto">Scheme:</span><button type="button" data-scheme="sage" aria-pressed="true">Sage</button><button type="button" data-scheme="brand">Brand</button><button type="button" data-scheme="paper">Paper</button><button type="button" data-scheme="slate">Slate</button><button type="button" data-scheme="dusk">Dusk</button>
+  <span>Layout:</span>
+  <button type="button" data-layout="desktop" aria-pressed="true">Desktop</button>
+  <button type="button" data-layout="mobile">Mobile</button>
+  <a href="index.html">All mockups</a>
+</div>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<aside class="sidebar">
+  <a class="brand" href="index.html" aria-label="Too Many Watts home"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Too Many Watts</span><span class="brand-tagline">Indoor training</span></a>
+  <nav aria-label="Main navigation"><a href="index.html">Overview</a><a href="index.html">Calendar</a><a href="index.html">Workout library</a><a href="index.html">Running pace guide</a><a href="index.html">Progress</a><a href="index.html">Route heatmap</a><a href="index.html">Segments</a><a href="index.html">Climbs</a><a href="index.html">Settings</a></nav>
+  <div class="sidebar-bottom"><span>Train with intention.</span></div>
+</aside>
+<main id="main-content" tabindex="-1">
+<header class="platform-header">
+  <div class="platform-heading"><div><p class="eyebrow" id="route-subtitle">Activity · one session, every detail</p><h1 id="route-title" tabindex="-1">Morning Threshold Ride</h1></div></div>
+</header>
+<div id="platform-message" role="status" aria-live="polite"></div>
+<div id="platform-content">
+  <div class="mockup-note"><strong>Review gallery.</strong> Open one page per proposal; the recommended composition combines the first wave.</div>
+  <section class="mock-index">
+    <p class="muted">High-fidelity mockups for the activity detail redesign. Every page links the real app stylesheets,
+        so the look is the actual product in any color scheme; use the toolbar to switch schemes or the mobile layout.
+        Charts and streams are synthesized sample data. The proposal itself is in the
+        <a href="../README.md">folder README</a>.</p>
+    <div class="mock-index-grid">
+        <a href="recommended.html" class="recommended"><strong>Recommended composition</strong><small>First wave: hero/map + verdict + zones + splits + impact + rider report</small></a><a href="option-01-hero-map.html"><strong>1 · Hero and map-first layout</strong><small>Strava-style hero with the route as the visual anchor</small></a><a href="option-02-splits.html"><strong>2 · Splits and laps</strong><small>Strava-style per-kilometre rows from the recorded stream</small></a><a href="option-03-segments.html"><strong>3 · Local segment matches</strong><small>Matched segments with honest local best-effort badges</small></a><a href="option-04-analysis-chart.html"><strong>4 · Multi-series analysis chart</strong><small>Power, HR and cadence on one aligned time axis</small></a><a href="option-05-ride-report.html"><strong>5 · Rider report</strong><small>SYSTM-style best-effort bars against the FTP mark</small></a><a href="option-06-ride-report-tabs.html"><strong>6 · Ride Report tabs</strong><small>Zwift-style Summary / Analysis / Route / Files lenses</small></a><a href="option-07-achievements.html"><strong>7 · Local achievements</strong><small>At most three facts, each naming its comparison basis</small></a><a href="option-08-training-impact.html"><strong>8 · Training impact</strong><small>Intervals.icu-style load, fitness, fatigue and form change</small></a><a href="option-09-zone-histograms.html"><strong>9 · Zone histograms</strong><small>Time-in-zone bars for power and heart rate</small></a><a href="option-10-verdict.html"><strong>10 · Ride verdict</strong><small>One plain-language sentence naming its inputs</small></a>
+    </div>
+</section>
+</div>
+</main>
+<script>
+(function(){
+  var bar = document.querySelector('.mockup-bar');
+  function refresh(){
+    var scheme = document.body.dataset.colorScheme;
+    var mobile = document.body.classList.contains('mobile-app');
+    bar.querySelectorAll('[data-scheme]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.scheme === scheme)); });
+    bar.querySelectorAll('[data-layout]').forEach(function(b){ b.setAttribute('aria-pressed', String((b.dataset.layout === 'mobile') === mobile)); });
+  }
+  bar.addEventListener('click', function(event){
+    var button = event.target.closest('button');
+    if(!button) return;
+    if(button.dataset.scheme) document.body.dataset.colorScheme = button.dataset.scheme;
+    if(button.dataset.layout) document.body.classList.toggle('mobile-app', button.dataset.layout === 'mobile');
+    refresh();
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

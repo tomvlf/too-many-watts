@@ -1,0 +1,131 @@
+/*
+ * Mockup-only styles for proposals/activity-detail-redesign/mockups/.
+ * The generator (generate.mjs) links the real app stylesheets first
+ * (base.css, platform.css, cyberpunk.css, schemes.css), so everything here
+ * only adds the proposed regions and stays on the --platform-*/--tmw-* tokens
+ * so all color schemes keep working.
+ */
+
+/* Review toolbar (not part of the product) */
+.mockup-bar { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 16px; border-bottom: 1px solid var(--platform-border); background: var(--tmw-navy, #071827); color: #fff; font-size: 13px; }
+.mockup-bar strong { letter-spacing: .02em; }
+.mockup-bar a { color: var(--platform-accent); }
+.mockup-bar button { min-height: 30px; padding: 3px 12px; border: 1px solid #ffffff33; border-radius: 999px; background: transparent; color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.mockup-bar button[aria-pressed="true"] { background: var(--platform-accent); border-color: transparent; color: #09111b; }
+.mockup-note { display: grid; gap: 6px; margin: 0 0 24px; padding: 14px 18px; border: 1px dashed var(--platform-accent); border-radius: 12px; background: color-mix(in srgb, var(--platform-accent) 7%, transparent); font-size: 13px; }
+.mockup-note p { margin: 0; }
+
+/* Option 1: hero + map-first layout */
+.activity-page--grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 18px; }
+@media (max-width: 900px) { .activity-page--grid { grid-template-columns: 1fr; } }
+.mock-map { margin: 0; }
+.mock-map svg { display: block; width: 100%; height: auto; border-radius: 10px; background: #101820; }
+.mock-map .mock-grid { stroke: #ffffff0d; stroke-width: 1; }
+.mock-map .mock-tile { fill: #ffffff05; }
+.mock-map path.route { fill: none; stroke: var(--platform-accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.mock-map .start { fill: #8bd4a8; stroke: #101820; stroke-width: 1.5; }
+.mock-map .finish { fill: #f27b75; stroke: #101820; stroke-width: 1.5; }
+.mock-map figcaption { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: var(--platform-text); font-size: 12px; font-weight: 600; }
+.mock-map figcaption span { color: var(--platform-muted); font-size: 11px; font-weight: 400; }
+.hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.hero-stats > div { padding: 14px; border: 1px solid var(--platform-border); border-radius: 10px; background: var(--tmw-card-soft, transparent); }
+.hero-stats dt { color: var(--platform-muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.hero-stats dd { margin: 4px 0 0; color: var(--tmw-strong, var(--platform-text)); font-size: 22px; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.hero-stats dd small { margin-left: 4px; font-weight: 400; color: var(--platform-muted); }
+.hero-stats .hero-primary dd { font-size: 30px; }
+
+/* Option 2: splits table */
+.mock-splits { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mock-splits th { padding: 8px 10px; border-bottom: 1px solid var(--platform-border); color: var(--platform-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; text-align: left; }
+.mock-splits td { padding: 8px 10px; border-bottom: 1px solid var(--platform-border); font-size: 14px; }
+.mock-splits tr.best td { color: var(--tmw-strong, var(--platform-text)); background: color-mix(in srgb, var(--platform-accent) 8%, transparent); }
+.mock-splits tr.best td:first-child { box-shadow: inset 3px 0 0 var(--platform-accent); }
+.mock-splits .pos { color: var(--platform-muted); }
+.mock-splits td.watts { font-weight: 650; }
+
+/* Option 3: segment matches */
+.mock-segment-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 12px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--platform-border); font-variant-numeric: tabular-nums; }
+.mock-segment-row:last-child { border-bottom: 0; }
+.mock-segment-row strong { display: block; }
+.mock-segment-row .muted, .mock-segment-row small { font-size: 12px; }
+.mock-badge { display: inline-block; padding: 3px 9px; border: 1px solid var(--platform-border); border-radius: 999px; background: var(--tmw-card-soft, transparent); font-size: 11px; font-weight: 650; color: var(--tmw-strong, var(--platform-text)); }
+.mock-badge--pr { border-color: color-mix(in srgb, var(--platform-accent) 55%, transparent); background: color-mix(in srgb, var(--platform-accent) 14%, transparent); color: var(--tmw-strong, var(--platform-text)); }
+
+/* Option 4: multi-series analysis chart */
+.mock-analysis svg { display: block; width: 100%; height: auto; border-radius: 8px; background: #101820; }
+.mock-analysis .lane-label { fill: var(--platform-muted); font-size: 11px; font-weight: 600; }
+.mock-analysis .lane-grid { stroke: #ffffff14; stroke-width: 1; }
+.mock-analysis .axis-label { fill: #7f93a6; font-size: 10px; }
+.mock-analysis .ftp-line { stroke: #f8c73a; stroke-width: 1; stroke-dasharray: 4 4; }
+.mock-analysis .crosshair { stroke: #ffffff88; stroke-width: 1; }
+.mock-analysis .cursor-dot { fill: #fff; }
+.mock-analysis .readout { fill: #fff; font-size: 11px; font-weight: 650; }
+.mock-analysis-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: 12px; color: var(--platform-muted); }
+.mock-analysis-legend i { display: inline-block; width: 10px; height: 3px; margin-right: 6px; border-radius: 2px; background: var(--platform-accent); vertical-align: middle; }
+.mock-analysis-legend .hr i { background: #f27b75; }
+.mock-analysis-legend .cd i { background: #d3a9ff; }
+.mock-analysis-legend .ftp i { background: #f8c73a; }
+
+/* Option 5: rider report bars */
+.mock-report { display: grid; gap: 10px; margin: 0; }
+.mock-report > div { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; }
+.mock-report dt { color: var(--platform-muted); font-size: 12px; }
+.mock-report .bar { position: relative; height: 14px; border-radius: 7px; background: var(--tmw-card-soft, #223141); overflow: hidden; }
+.mock-report .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: linear-gradient(90deg, color-mix(in srgb, var(--platform-accent) 55%, transparent), var(--platform-accent)); }
+.mock-report .bar .ftp-mark { position: absolute; top: -3px; bottom: -3px; left: 0; width: 2px; background: #f8c73a; }
+.mock-report dd { margin: 0; font-weight: 700; color: var(--tmw-strong, var(--platform-text)); }
+.mock-report-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.mock-report-chips .mock-badge { font-size: 12px; padding: 5px 11px; }
+
+/* Option 6: ride report tabs */
+.mock-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.mock-tabs button { min-height: 38px; padding: 7px 16px; border: 1px solid var(--platform-border); border-radius: 999px; background: transparent; color: var(--platform-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.mock-tabs button[aria-selected="true"] { border-color: transparent; background: var(--platform-accent); color: #09111b; }
+
+/* Option 7: achievements */
+.mock-achievements { display: grid; gap: 8px; margin: 0; }
+.mock-achievements > div { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--platform-border); border-radius: 10px; background: var(--tmw-card-soft, transparent); font-size: 13px; }
+.mock-achievements svg { width: 22px; height: 22px; color: var(--platform-accent); }
+.mock-achievements strong { font-weight: 700; }
+.mock-achievements .muted { font-size: 12px; }
+
+/* Option 8: training impact */
+.mock-impact { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+@media (max-width: 700px) { .mock-impact { grid-template-columns: 1fr; } }
+.mock-impact > div { padding: 12px 14px; border: 1px solid var(--platform-border); border-radius: 10px; background: var(--tmw-card-soft, transparent); }
+.mock-impact dt { color: var(--platform-muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.mock-impact dd { margin: 4px 0 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--tmw-strong, var(--platform-text)); }
+.mock-impact dd small { font-weight: 400; color: var(--platform-muted); }
+.mock-impact svg { display: block; width: 100%; height: 44px; margin-top: 8px; }
+.mock-impact svg path { fill: none; stroke: var(--platform-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mock-impact .form-low { stroke: #f27b75; }
+.mock-impact .form-high { stroke: #8bd4a8; }
+
+/* Option 9: zone histograms */
+.mock-zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+.mock-zones h3 { margin: 0 0 10px; font-size: 14px; }
+.mock-zone-bars { display: grid; gap: 6px; margin: 0; }
+.mock-zone-bars > div { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mock-zone-bars dt { color: var(--platform-muted); font-weight: 650; }
+.mock-zone-bars .bar { height: 12px; border-radius: 6px; background: var(--tmw-card-soft, #223141); overflow: hidden; }
+.mock-zone-bars .bar i { display: block; height: 100%; border-radius: 6px; }
+.mock-zone-bars .z1 i { background: #636468; } .mock-zone-bars .z2 i { background: #328aff; }
+.mock-zone-bars .z3 i { background: #44a5ab; } .mock-zone-bars .z4 i { background: #57c057; }
+.mock-zone-bars .z5 i { background: #f8c73a; } .mock-zone-bars .z6 i { background: #ff663a; }
+.mock-zone-bars .z7 i { background: #fe340b; }
+.mock-zone-bars dd { margin: 0; color: var(--platform-muted); white-space: nowrap; }
+
+/* Option 10: verdict */
+.mock-verdict { display: grid; grid-template-columns: 4px minmax(0, 1fr); gap: 14px; margin: 14px 0 4px; }
+.mock-verdict::before { content: ""; border-radius: 2px; background: var(--platform-accent); }
+.mock-verdict strong { color: var(--tmw-strong, var(--platform-text)); }
+.mock-verdict .muted { font-size: 13px; }
+
+/* Gallery index */
+.mock-index { max-width: 880px; }
+.mock-index .mock-index-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-top: 18px; }
+.mock-index .mock-index-grid a { display: block; padding: 16px; border: 1px solid var(--platform-border); border-radius: 12px; background: var(--tmw-card-soft, transparent); color: var(--platform-text); text-decoration: none; }
+.mock-index .mock-index-grid a:hover { border-color: var(--platform-accent); }
+.mock-index .mock-index-grid strong { display: block; margin-bottom: 4px; color: var(--tmw-strong, var(--platform-text)); }
+.mock-index .mock-index-grid small { color: var(--platform-muted); }
+.mock-index .mock-index-grid .recommended { border-color: var(--platform-accent); }
