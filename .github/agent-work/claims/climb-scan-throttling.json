@@ -9,7 +9,7 @@
   "base": "5b99ccc35cdc9d257faea8348263b129d932da59",
   "branch": "feat/climb-scan-throttling",
   "worktree": "../too-many-watts-worktrees/climb-scan-throttling",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T22:14:57.169Z",
   "ownedPaths": [
     "proposals/climb-scan-throttling",
@@ -48,5 +48,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T21:18:00.000Z"
 }

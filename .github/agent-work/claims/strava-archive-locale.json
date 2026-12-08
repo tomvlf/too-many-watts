@@ -10,7 +10,7 @@
   "base": "5bf9a0fe5e2d899016b32b0a550d95ed3b473026",
   "branch": "fix/strava-archive-locale",
   "worktree": "../too-many-watts-worktrees/strava-archive-locale",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T19:57:06.540Z",
   "ownedPaths": [
     "doc/module-map.md",
@@ -55,5 +55,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T21:18:00.000Z"
 }

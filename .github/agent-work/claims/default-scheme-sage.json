@@ -9,7 +9,7 @@
   "base": "5e1c323c27f0ca6c7ae1478c0a50d35002fbee04",
   "branch": "feat/default-scheme-sage",
   "worktree": "../too-many-watts-worktrees/default-scheme-sage",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-05T10:58:06.733Z",
   "ownedPaths": [
     "brand-guidelines.md",
@@ -48,5 +48,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T21:18:00.000Z"
 }
