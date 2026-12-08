@@ -171,15 +171,21 @@ panel (plan dashboard and setup wizard) as its own menu item.
 ## Local Test Hosting (workspace `coding.vanliefde.eu` only)
 
 When the user asks to host the app for testing in this code-server workspace, use the
-prepared procedure instead of debugging hosting from scratch:
+prepared procedure instead of debugging hosting from scratch. Agents share this
+workspace, so each hosting session picks its own random free port instead of a fixed
+one; sessions are keyed per repo/worktree path, and concurrent agents never collide:
 
 - `bash ~/tmw-host/host.sh --rebuild` builds the production bundle with relative asset
   URLs (`parcel build --public-url ./` plus the repo's post-build scripts) and serves
-  `dist/` on `0.0.0.0:1234`; drop `--rebuild` to reuse the existing `dist/`.
-- `node ~/tmw-host/verify.mjs` boots the app headless through a prefix-stripping proxy
-  simulation and fails on any broken request.
-- The app is then at `https://coding.vanliefde.eu/proxy/1234/`; tell the user to
-  hard-refresh (Ctrl+Shift+R).
+  the current worktree's `dist/` on `0.0.0.0:<random-port>`; drop `--rebuild` to reuse
+  the existing `dist/`. A live session is reused on re-run; `host.sh --status` shows
+  the session's port and URL, `host.sh --stop` stops it, and `--port <n>` forces a
+  port when a specific one is genuinely needed.
+- `node ~/tmw-host/verify.mjs` boots the app headless on its own random port through a
+  prefix-stripping proxy simulation and fails on any broken request (absolute asset
+  URLs fail here, which is exactly what would break behind the real proxy).
+- The app is then at `https://coding.vanliefde.eu/proxy/<port>/` (the URL that
+  `host.sh` prints); tell the user to hard-refresh (Ctrl+Shift+R).
 
 Settled constraints (full background in `~/tmw-host/README.md`): code-server's
 `/proxy/<port>/` strips the prefix, so absolute asset URLs never work; Parcel's dev

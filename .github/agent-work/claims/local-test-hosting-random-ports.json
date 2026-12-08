@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "taskId": "local-test-hosting-random-ports",
+  "title": "Random per-agent ports for local test hosting",
+  "routeIds": [
+    "documentation"
+  ],
+  "agent": "architect",
+  "base": "4dd01cbc2ffc1940a500f6e503b935cdb8dc5fff",
+  "branch": "docs/local-test-hosting-random-ports",
+  "worktree": "../too-many-watts-worktrees/local-test-hosting-random-ports",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T23:13:26.396Z",
+  "ownedPaths": [
+    "AGENTS.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "AGENTS.md documents random per-agent ports, session reuse and --status/--stop/--port for the workspace hosting kit"
+  ],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
