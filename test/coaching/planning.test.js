@@ -5,7 +5,7 @@
  * test name means it passes the configured software limits, not that injury is impossible.
  */
 
-import { GOALS, addDays, sum, daysBetween } from '../../src/coaching/domain.js';
+import { GOALS, addDays, sum, daysBetween, round } from '../../src/coaching/domain.js';
 import { generatePlan, validatePlan, periodise, weeklyTargets, targetDistribution } from '../../src/coaching/planner.js';
 import { modelGoalDemand, analyzeGaps } from '../../src/coaching/demands.js';
 import { progressWorkout, exportZwo, toAppWorkout, FAMILIES, stepLoad } from '../../src/coaching/workouts.js';
@@ -450,5 +450,135 @@ describe('matching and future-only adaptation', () => {
             date: p.workouts[0].date, workoutId: p.workouts[0].id, timestamp})).toThrow();
         expect(() => adaptPlan({plan: p, profile, state: state(), trigger: 'missed',
             date: start, workoutId: p.workouts.at(-1).id, timestamp})).toThrow();
+    });
+});
+
+describe('chronic-load ramp ceiling and form-gated planning', () => {
+    /**
+     * An athlete whose last four weeks were far heavier than everything before them: the recent
+     * spike sets the percentage-ramp reference, but the chronic load (42-day daily average) has
+     * not caught up with the fatigue it created, so the absolute ceiling must cap the plan.
+     */
+    const spikedState = () => {
+        const athlete = {...profile, availableDays: [0, 1, 2, 3, 4, 5, 6],
+            maxSessionMinutes: {0: 300, 1: 300, 2: 300, 3: 300, 4: 300, 5: 300, 6: 300},
+            typicalWeeklyHours: 25, maxWeeklyHours: 30};
+        const easy = Array.from({length: 28}, (_, i) => normalizeActivity({
+            id: `easy-${i}`, start: `${addDays(start, -(56 - i))}T09:00:00Z`, duration: 1800,
+            normalizedPower: 115, averagePower: 110, averageHeartRate: 110, rpe: 3}, athlete));
+        const heavy = Array.from({length: 28}, (_, i) => normalizeActivity({
+            id: `heavy-${i}`, start: `${addDays(start, -(28 - i))}T09:00:00Z`, duration: 14400,
+            normalizedPower: 162, averagePower: 160, averageHeartRate: 140, rpe: 5}, athlete));
+        return {athlete, snapshot: state(athlete, [...easy, ...heavy])};
+    };
+
+    test('a large absolute weekly jump is blocked by the projected chronic-load ceiling', () => {
+        const {athlete, snapshot} = spikedState();
+        const phases = periodise(start, goal, snapshot, analyzeGaps(snapshot, modelGoalDemand(goal), goal));
+        const weeks = weeklyTargets(start, goal, snapshot, athlete, phases);
+        const uncapped = weeklyTargets(start, goal,
+            {...snapshot, config: {...snapshot.config, maxChronicRampPerWeek: 10000}}, athlete, phases);
+        // The percentage ramp alone would keep planning at the spiked week's load; the projected
+        // chronic ceiling cuts the first weeks down to what fitness can absorb.
+        expect(weeks[0].targetLoad).toBeLessThan(uncapped[0].targetLoad);
+        expect(weeks[0].targetLoad).toBe(weeks[0].chronicLoadCap);
+        // The ceiling is the weekly load that raises the projected chronic load by at most
+        // 8 points per day: seven daily loads of chronic + 8 / (1 - weekly decay).
+        const decay = Math.exp(-7 / snapshot.config.chronicDays);
+        expect(weeks[0].targetLoad).toBeCloseTo(
+            round(7 * (snapshot.chronicLoad + snapshot.config.maxChronicRampPerWeek / (1 - decay))), 6);
+        // Projecting forward from the snapshot, no planned week may raise the chronic load faster.
+        let chronic = snapshot.chronicLoad;
+        for(const week of weeks) {
+            expect(week.targetLoad).toBeLessThanOrEqual(
+                7 * (chronic + snapshot.config.maxChronicRampPerWeek / (1 - decay)) + 0.01);
+            chronic = chronic * decay + (week.targetLoad / 7) * (1 - decay);
+        }
+        expect(weeks[0].rationale).toMatch(/projected chronic load/);
+    });
+
+    test('the chronic-load ceiling keeps the whole generated plan valid', () => {
+        const {athlete, snapshot} = spikedState();
+        const p = generatePlan({profile: athlete, goal: {...goal, date: addDays(start, 91)},
+            state: snapshot, startDate: start, generatedAt: timestamp});
+        expect(() => validatePlan(p, athlete)).not.toThrow();
+        expect(p.weeks.every(w => Number.isFinite(w.chronicLoadCap))).toBe(true);
+    });
+
+    test('without history there is no chronic load to project, so only the percentage ramp applies', () => {
+        const empty = state(profile, []);
+        expect(empty.chronicLoad).toBeNull();
+        const phases = periodise(start, goal, empty, analyzeGaps(empty, modelGoalDemand(goal), goal));
+        const weeks = weeklyTargets(start, goal, empty, profile, phases);
+        expect(weeks.every(w => w.chronicLoadCap == null)).toBe(true);
+        expect(weeks.every(w => !w.rationale.includes('projected chronic load'))).toBe(true);
+    });
+
+    test('deep negative form suppresses the weekly ramp through the conservative low-data path', () => {
+        const fixture = state();
+        // The fixture's own form balance is slightly negative, which must not gate anything.
+        expect(fixture.formBalance).toBeGreaterThan(-15);
+        const phases = periodise(start, goal, fixture, analyzeGaps(fixture, modelGoalDemand(goal), goal));
+        // The snapshot's form balance is the planner input under test.
+        const weeksFor = formBalance => weeklyTargets(start, goal, {...fixture, formBalance}, profile, phases);
+        const slightlyNegative = weeksFor(fixture.formBalance);
+        expect(slightlyNegative.every(w => w.rampLimit === 0.05 && w.formGatedRamp === false)).toBe(true);
+        // Exactly at the threshold the gate stays open, matching the strict below -15 semantics.
+        const atThreshold = weeksFor(-15);
+        expect(atThreshold.every(w => w.rampLimit === 0.05 && w.formGatedRamp === false)).toBe(true);
+        const justBelow = weeksFor(-15.01);
+        expect(justBelow.every(w => w.rampLimit === 0.025 && w.formGatedRamp === true)).toBe(true);
+        expect(justBelow[0].rationale).toMatch(/Form balance is deeply negative/);
+        expect(justBelow[0].rationale).toMatch(/held to the conservative 3% ramp/);
+    });
+});
+
+describe('form-gated adaptation', () => {
+    const hardSessions = p => p.workouts.filter(w => FAMILIES[w.family].hard)
+        .sort((a, b) => a.date.localeCompare(b.date));
+    test('deeply negative form eases the next hard session to easy aerobic work only', () => {
+        const p = plan();
+        const hard = hardSessions(p);
+        expect(hard.length).toBeGreaterThan(1);
+        const adapted = adaptPlan({plan: p, profile, state: {...state(), formBalance: -25.01},
+            trigger: 'feedback', date: start, timestamp});
+        const eased = adapted.workouts.find(w => w.id === hard[0].id);
+        expect(eased.family).toBe('endurance');
+        expect(eased.adaptationNotes.join(' ')).toMatch(/Form balance is deeply negative/);
+        expect(adapted.adaptations[0].observations.formBalance).toBe(-25.01);
+        // Only the next hard session is eased; later hard sessions keep their planned family.
+        expect(adapted.workouts.find(w => w.id === hard[1].id).family).toBe(hard[1].family);
+        expect(() => validatePlan(adapted, profile)).not.toThrow();
+    });
+    test('mildly negative and exactly-threshold form leave hard sessions intact', () => {
+        const p = plan();
+        const hard = hardSessions(p);
+        for(const formBalance of [-10, -25]) {
+            const adapted = adaptPlan({plan: p, profile, state: {...state(), formBalance},
+                trigger: 'feedback', date: start, timestamp});
+            expect(adapted.workouts.find(w => w.id === hard[0].id).family).toBe(hard[0].family);
+            expect(adapted.workouts.some(w => w.formEased)).toBe(false);
+        }
+    });
+    test('an eased session stays easy while form stays deep and returns once form recovers', () => {
+        const p = plan();
+        const hard = hardSessions(p);
+        const deep = {...state(), formBalance: -30};
+        const first = adaptPlan({plan: p, profile, state: deep, trigger: 'feedback',
+            date: start, timestamp});
+        expect(first.workouts.find(w => w.id === hard[0].id).family).toBe('endurance');
+        // A second review while form is still deep keeps the earlier ease and eases the next one.
+        const second = adaptPlan({plan: first, profile, state: {...deep, formBalance: -30},
+            trigger: 'feedback', date: start, timestamp});
+        expect(second.workouts.find(w => w.id === hard[0].id).family).toBe('endurance');
+        expect(second.workouts.find(w => w.id === hard[1].id).family).toBe('endurance');
+        expect(() => validatePlan(second, profile)).not.toThrow();
+        // Recovered form restores both sessions to their planned families.
+        const recovered = adaptPlan({plan: second, profile, state: {...deep, formBalance: -10},
+            trigger: 'feedback', date: start, timestamp});
+        expect(recovered.workouts.find(w => w.id === hard[0].id).family).toBe(hard[0].family);
+        expect(recovered.workouts.find(w => w.id === hard[1].id).family).toBe(hard[1].family);
+        expect(recovered.workouts.some(w => w.formEased)).toBe(false);
+        expect(() => validatePlan(recovered, profile)).not.toThrow();
     });
 });
