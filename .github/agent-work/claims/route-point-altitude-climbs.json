@@ -11,7 +11,7 @@
   "base": "aac3fb7a4d8d0ab4f0c4060e657593651c25b312",
   "branch": "feat/route-point-altitude-climbs",
   "worktree": "../too-many-watts-worktrees/route-point-altitude-climbs",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-08T21:18:31.873Z",
   "ownedPaths": [
     "doc/intervals-guide.md",
@@ -58,5 +58,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T22:00:16.947Z"
 }
