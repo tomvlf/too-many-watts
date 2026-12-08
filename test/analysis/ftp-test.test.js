@@ -9,6 +9,7 @@ import {
     analyzeFtpTest,
     RAMP_WINDOW,
     TWENTY_MIN_WINDOW,
+    EIGHT_MIN_WINDOW,
 } from '../../src/analysis/ftp-test.js';
 
 global.console = {
@@ -20,9 +21,14 @@ global.console = {
 describe('ftpTestKind', () => {
     test.each([
         ['Ramp Test', 'ramp'],
+        ['Ramp Test Lite', 'ramp-lite'],
+        ['Ramp Lite', 'ramp-lite'],
         ['20 Minute FTP Test', 'twenty'],
         ['20-Minute FTP Test', 'twenty'],
         ['20 minute ftp test', 'twenty'],
+        ['8 Minute FTP Test', 'eight'],
+        ['8-Minute FTP Test', 'eight'],
+        ['8 minute ftp test', 'eight'],
     ])('%s is a guided %s test', (name, kind) => {
         expect(ftpTestKind({name})).toBe(kind);
     });
@@ -104,6 +110,26 @@ describe('analyzeFtpTest', () => {
 
         expect(result.ftp).toBe(Math.round(250 * 0.95));
         expect(result.window).toBe(TWENTY_MIN_WINDOW);
+    });
+
+    test('a ramp-lite result matches the ramp rule: 75% of the best rolling minute', () => {
+        const powers = Array(RAMP_WINDOW + 40).fill(0).map((_, i) => i < 40 ? 60 : 240);
+        const result = analyzeFtpTest('ramp-lite', records(powers));
+
+        expect(result).toEqual({ftp: Math.round(240 * 0.75), share: 0.75, window: RAMP_WINDOW});
+    });
+
+    test('an eight-minute result is 90% of the best rolling 8 minutes', () => {
+        // Two all-out efforts at 300 W and 280 W: the better effort sets the result.
+        const powers = Array(3 * EIGHT_MIN_WINDOW).fill(0).map((_, i) =>
+            i < EIGHT_MIN_WINDOW ? 300 : i < 2 * EIGHT_MIN_WINDOW ? 150 : 280);
+        const result = analyzeFtpTest('eight', records(powers));
+
+        expect(result).toEqual({ftp: Math.round(300 * 0.90), share: 0.90, window: EIGHT_MIN_WINDOW});
+    });
+
+    test('an unknown test kind produces no result rather than a wrong share', () => {
+        expect(analyzeFtpTest('sprint', records(Array(600).fill(300)))).toBeNull();
     });
 
     test('samples without power are skipped rather than counted as zero watts', () => {

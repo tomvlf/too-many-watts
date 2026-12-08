@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "taskId": "zwotrainer-gap-features",
+  "title": "Close the zwoTrainer gap: FTP test protocols and apply flow, cadence on-target feedback, ERG range clamping, COROS ZIP export, rider profiles, localization",
+  "routeIds": [
+    "ride-cockpit",
+    "analysis-reports",
+    "workout-library",
+    "ble-devices",
+    "settings-backup"
+  ],
+  "agent": "app-engineer",
+  "base": "4dd01cbc2ffc1940a500f6e503b935cdb8dc5fff",
+  "branch": "fix/zwotrainer-gap-features",
+  "worktree": "../too-many-watts-worktrees/zwotrainer-gap-features",
+  "status": "completed",
+  "claimedAt": "2026-12-08T22:30:55.540Z",
+  "ownedPaths": [
+    ".github/agent-work/claims/backup-activity-data.json",
+    ".github/agent-work/claims/calendar-heatmap-fixed-colors.json",
+    ".github/agent-work/claims/readme-competitor-positioning.json",
+    ".github/agent-work/claims/timer-worker-bundling.json",
+    "doc/module-map.md",
+    "src/analysis/ftp-test.js",
+    "src/ble/ftms",
+    "src/css/platform.css",
+    "src/css/schemes.css",
+    "src/models/models.js",
+    "src/models/zip-write.js",
+    "src/platform/activities.js",
+    "src/platform/ride.js",
+    "src/platform/ui.js",
+    "src/state/events.js",
+    "src/storage",
+    "src/views/data-views.js",
+    "src/watch.js",
+    "src/workouts/workouts.js",
+    "test/analysis",
+    "test/ble",
+    "test/models",
+    "test/platform",
+    "test/storage",
+    "test/views",
+    "test/workouts"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "FTP test results can be applied to the profile with a plausibility warning",
+    "Cadence target shows on-target color feedback in the cockpit",
+    "ERG power targets stay within trainer-supported power range",
+    "Ramp Lite and 8-minute guided tests exist and compute results",
+    "Recorded rides export as a ZIP for COROS Training Hub import"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 8 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/ftp-test.js src/models/models.js src/platform/ride.js src/platform/ui.js src/state/events.js src/views/data-views.js src/watch.js src/workouts/workouts.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/analysis/ test/ble/ test/fit/ test/models/activity.test.js test/models/api.test.js test/models/intervals.test.js test/platform/activities.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/library.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/progress-analysis.test.js test/platform/ride-cockpit.test.js test/platform/ride.test.js test/platform/router.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/server/ride-sync.test.js test/state/events.test.js test/storage/ test/storage/segments.test.js test/views/analysis.test.js test/views/imported-workout-xss.test.js test/watch/ test/watch/discard.test.js test/watch/pedal.test.js test/watch/stop.test.js test/workouts/ test/workouts/workouts.test.js test/workouts/zwo.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-08T23:29:10.133Z"
+}
