@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "taskId": "calendar-heatmap-fixed-colors",
+  "title": "Calendar year heatmap fixed colors",
+  "routeIds": [
+    "calendar-activities"
+  ],
+  "agent": "app-engineer",
+  "base": "aac3fb7a4d8d0ab4f0c4060e657593651c25b312",
+  "branch": "feat/calendar-heatmap-fixed-colors",
+  "worktree": "../too-many-watts-worktrees/calendar-heatmap-fixed-colors",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T21:37:05.708Z",
+  "ownedPaths": [
+    "src/css/base.css",
+    "test/e2e/app.spec.js",
+    "test/views/training-calendar.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint test/e2e/app.spec.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/e2e/ test/platform/activities.test.js test/platform/branding.test.js test/platform/mobile.test.js test/platform/similar-activities.test.js test/storage/activity-data.test.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: test/e2e/app.spec.js, test/e2e/visual-matrix.spec.js",
+      "command": "npm run test:e2e -- test/e2e/app.spec.js test/e2e/visual-matrix.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
