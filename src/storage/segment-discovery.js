@@ -6,7 +6,7 @@ import { CLIMB_CATEGORY_VERSION, classifyClimb, climbFingerprint,
 import { yieldToBrowser } from '../scheduler.js';
 import { haversineDistance, signatureFor } from '../activity/route-signature.js';
 import { localDay } from '../coaching/domain.js';
-import { decodeActivityData, encodeActivityData, putActivityData,
+import { decodeActivityData, encodeActivityData, putActivityData, packTypedArray,
     ACTIVITY_DATA_STORE } from './activity-data.js';
 import { getAllSegments, putSegment } from './segments.js';
 import { idb } from './idb.js';
@@ -126,24 +126,55 @@ function activitiesWithRoutes(activities, records, savedActivities = []) {
     }
     return records.flatMap(record => {
         const activity = byId.get(String(record.id));
-        const decoded = decodeActivityData(record, {streams: ['altitude', 'distance']});
+        const decoded = decodeActivityData(record, {streams: []});
         if(!activity || !decoded?.map?.latlngs) return [];
-        const indexes = decoded.map.indexes;
-        const alignedProviderStream = values => decoded.altitudeSource === 'intervals-altitude' &&
-            Array.isArray(values) && Array.isArray(indexes)
-            ? indexes.map(index => values[index] ?? null)
-            : values;
         return [{
             ...activity,
             latlngs: decoded.map.latlngs,
-            streams: {
-                ...decoded.streams,
-                altitude: alignedProviderStream(decoded.streams.altitude),
-                distance: alignedProviderStream(decoded.streams.distance),
-            },
+            // Climb detection consumes altitude only in its per-route-point form.
+            routeAltitudes: decoded.map.altitudes,
             altitudeSource: decoded.altitudeSource,
         }];
     });
+}
+
+/**
+ * Upgrade stored records written before per-route-point altitude existed: altitude is
+ * derived once from the record's own data — through the stored route indexes for
+ * provider-sample altitude, or directly when the altitude stream is already aligned to the
+ * route — and written back, so detection never depends on stream alignment again. Records
+ * whose altitude cannot be aligned honestly stay untouched; a later provider sync or
+ * archive re-import rewrites them with per-point altitude.
+ */
+async function backfillRouteAltitudes(records) {
+    for(const record of records) {
+        if(!record?.route?.latlngs || record.route.altitudes) continue;
+        let decoded;
+        try {
+            decoded = decodeActivityData(record, {streams: ['altitude']});
+        } catch {
+            continue;
+        }
+        const latlngs = decoded?.map?.latlngs;
+        const altitude = decoded?.streams?.altitude;
+        const indexes = decoded?.map?.indexes;
+        if(!Array.isArray(latlngs) || !Array.isArray(altitude)) continue;
+        const perPoint = decoded.altitudeSource === 'intervals-altitude' && Array.isArray(indexes) &&
+                indexes.length === latlngs.length
+            ? indexes.map(index => altitude[index] ?? null)
+            : altitude.length === latlngs.length ? [...altitude] : null;
+        if(!perPoint) continue;
+        const packed = new Float32Array(perPoint.map(value => value == null ? Number.NaN : value));
+        const addedBytes = packed.byteLength;
+        record.route = {...record.route, altitudes: packTypedArray(packed)};
+        record.bytes = (record.bytes || 0) + addedBytes;
+        try {
+            await putActivityData(record, {evict: false});
+        } catch {
+            // Budget or write failures leave the stored record as it was; this scan still
+            // reads the in-memory upgrade, and the next discovery run retries it.
+        }
+    }
 }
 
 /** Activities per climb-scan chunk: persistence and idle yielding happen between chunks. */
@@ -230,6 +261,12 @@ async function rebuildLocalRouteData(records, savedActivities) {
         const ride = record?.ride;
         if(storedIds.has(String(record.id)) || !Array.isArray(ride?.route?.latlngs) ||
             ride.route.latlngs.length < 2) continue;
+        // Rides saved before per-route-point altitude carry it in their route streams,
+        // already aligned one to one with the route points.
+        const altitudes = Array.isArray(ride.route.altitudes) ? ride.route.altitudes
+            : Array.isArray(ride.routeStreams?.altitude) &&
+                ride.routeStreams.altitude.length === ride.route.latlngs.length
+                ? ride.routeStreams.altitude : undefined;
         const packed = encodeActivityData({
             id: String(record.id),
             start: ride.start,
@@ -241,7 +278,7 @@ async function rebuildLocalRouteData(records, savedActivities) {
             retained: true,
             streams: ride.routeStreams,
             altitudeSource: ride.altitudeSource,
-            route: ride.route,
+            route: {...ride.route, altitudes},
             signature: signatureFor(ride.route.latlngs),
         });
         await putActivityData(packed, {evict: false});
@@ -428,6 +465,7 @@ async function runDiscovery(activities, {
         getAllSegments(),
         idb.getAllChecked('activity'),
     ]);
+    await backfillRouteAltitudes(storedRecords);
     const records = await rebuildLocalRouteData(storedRecords, savedActivities);
     const withRoutes = activitiesWithRoutes(activities, records, savedActivities);
     const eligible = withRoutes.filter(activity =>
@@ -496,11 +534,11 @@ async function runDiscovery(activities, {
         createdByClassification, updatedByClassification, suggestionsByClassification,
         climbConfidenceCounts,
         routesWithoutAltitude: eligible.filter(activity => !activity.altitudeSource).length,
-        // Eligible routes whose altitude stream is missing or below the discovery coverage floor
-        // are silently dropped by the climb scan, so report them instead of letting "0 climbs"
-        // look unexplained.
+        // Eligible routes whose per-point route altitude is missing or below the discovery
+        // coverage floor are silently dropped by the climb scan, so report them instead of
+        // letting "0 climbs" look unexplained.
         skippedAltitudeCoverage: eligible.filter(activity => {
-            const altitude = activity.streams?.altitude;
+            const altitude = activity.routeAltitudes;
             return !Array.isArray(altitude) || altitude.length < 2 ||
                 altitude.filter(Number.isFinite).length / altitude.length <
                     DISCOVERY_LIMITS.minAltitudeCoverage;

@@ -21,6 +21,7 @@ import { getActivityData, decodeActivityData } from '../../src/storage/activity-
 import strava, { parseCsv, parseArchiveDate, csvNumber, resolveColumns, stravaActivity }
     from '../../src/models/strava.js';
 import { parseStravaGpx, parseStravaTcx, parseStravaFit } from '../../src/models/strava-file.js';
+import { scanClimbsBatch } from '../../src/analysis/climb-scan.js';
 import { fit } from '../../src/fit/fit.js';
 import { crc32 } from '../../src/models/zip.js';
 
@@ -274,6 +275,7 @@ test('parseStravaGpx returns the route, the UTC start and per-second samples wit
     const gpx = parseStravaGpx(rideGpx);
     expect(gpx.start).toBe('2024-02-18T14:32:11.000Z');
     expect(gpx.route).toEqual([[52.0901, 5.1211], [52.0902, 5.1212], [52.0903, 5.1213], [52.0904, 5.1214]]);
+    expect(gpx.routeAltitudes).toEqual([11, 12, 13, 14]);
     expect(gpx.streams.watts).toEqual([210, 220, 230, 240]);
     expect(gpx.streams.heartrate).toEqual([150, 155, 160, 165]);
     expect(gpx.streams.cadence).toEqual([88, 90, 92, 91]);
@@ -288,6 +290,7 @@ test('parseStravaFit reads samples, route and sport from the machine format', ()
     // Semicircle round-trips carry float error; locations agree to GPS precision.
     expect(parsed.route.map(([lat, lon]) => [+lat.toFixed(6), +lon.toFixed(6)]))
         .toEqual([[52.0901, 5.121], [52.0902, 5.1211], [52.0903, 5.1212], [52.0904, 5.1213]]);
+    expect(parsed.routeAltitudes).toEqual([10, 11, 12, 13]);
     expect(parsed.streams.watts).toEqual([210, 220, 230, 240]);
     expect(parsed.streams.heartrate).toEqual([150, 151, 152, 153]);
     expect(parsed.streams.cadence).toEqual([88, 89, 90, 91]);
@@ -319,6 +322,7 @@ test('importArchive imports the English bulk generation: summaries, routes and s
         start: '2024-02-18T14:32:11.000Z', hasPower: true, hasHeartRate: true}));
     const stored = decodeActivityData(await getActivityData('strava:7000001'));
     expect(stored.map.latlngs).toHaveLength(4);
+    expect(stored.map.altitudes).toEqual([11, 12, 13, 14]);
     expect(stored.streams.watts).toEqual([210, 220, 230, 240]);
 });
 
@@ -343,6 +347,38 @@ test('importArchive imports the localized GDPR generation with .fit.gz files', a
     const stored = decodeActivityData(await getActivityData('strava:21082733336'));
     expect(stored.streams.watts).toEqual([210, 220, 230, 240]);
     expect(stored.map.latlngs).toHaveLength(4);
+    expect(stored.map.altitudes).toEqual([10, 11, 12, 13]);
+});
+
+test('a ride with paused recording still stores climb-ready altitude per route point', async () => {
+    // A real Strava GPX thins paused seconds: 77 trackpoints spread across 80 elapsed
+    // seconds, so the per-second altitude stream has 80 samples while the route has 77
+    // points — no stream alignment can reconcile that. The stored per-point route altitude
+    // must still be exactly what the climb scan consumes.
+    const start = Date.UTC(2024, 1, 18, 14, 32, 11);
+    const points = Array.from({length: 80}, (_, index) => {
+        if([9, 31, 57].includes(index)) return '';
+        return `<trkpt lat="52.09" lon="${(5.121 + index * 0.0004).toFixed(4)}">` +
+            `<ele>${(100 + index * 1.5).toFixed(1)}</ele>` +
+            `<time>${new Date(start + index * 1000).toISOString()}</time></trkpt>`;
+    }).filter(Boolean).join('\n');
+    const thinnedGpx = `<?xml version="1.0" encoding="UTF-8"?>\n` +
+        `<gpx xmlns="http://www.topografix.com/GPX/1/1" creator="StravaGPX" version="1.1">` +
+        `<trk><name>Hill Repeats</name><trkseg>\n${points}\n</trkseg></trk></gpx>`;
+    const coaching = service();
+    const result = await strava.importArchive(coaching, archiveFile({
+        'activities.csv': `${EN_HEADERS}\n${enRideRow(1)}\n`,
+        'activities/7000001_Morning_Ride.gpx': thinnedGpx,
+    }));
+    expect(result.routesStored).toBe(1);
+    const stored = decodeActivityData(await getActivityData('strava:7000001'));
+    expect(stored.map.latlngs).toHaveLength(77);
+    expect(stored.map.altitudes).toHaveLength(77);
+    expect(stored.streams.altitude).toHaveLength(80);
+    const candidates = scanClimbsBatch([{id: 'strava:7000001', day: '2024-02-18',
+        sport: 'cycling', latlngs: stored.map.latlngs, routeAltitudes: stored.map.altitudes}]);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]).toMatchObject({classification: 'climb', activityId: 'strava:7000001'});
 });
 
 test('importArchive reads .tcx.gz files for the pre-FIT era and takes the sport from the file', async () => {

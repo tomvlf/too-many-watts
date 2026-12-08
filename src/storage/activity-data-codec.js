@@ -88,9 +88,11 @@ const streamName = name => typeof name === 'string' && /^[a-z][a-z0-9_-]{0,63}$/
 /**
  * Validate and pack one activity's full data. raw shape:
  * {id, externalId, analyzed, start, streams: {time?, watts?, heartrate?, cadence?, ...},
- *  route: {latlngs: [[lat, lon], ...]}, signature?: {checksum, cellCount, cells, waypoints}}.
+ *  route: {latlngs: [[lat, lon], ...], altitudes?: [number|null, ...]}, signature?: {checksum, cellCount, cells, waypoints}}.
  * Route points are dropped when null, bounded, and strided down to MAX_ROUTE_POINTS; lat/lon are
- * quantized to E7 (fits Int32: 180e7 < 2^31). Returns the storable record with a byte size.
+ * quantized to E7 (fits Int32: 180e7 < 2^31). route.altitudes carries one altitude per route
+ * point (null when that point has none) and is the altitude form climb detection consumes.
+ * Returns the storable record with a byte size.
  */
 
 export function encodeActivityData(raw) {
@@ -124,15 +126,20 @@ export function encodeActivityData(raw) {
     let route;
     const rawLatlngs = raw.route?.latlngs ?? [];
     const suppliedIndexes = Array.isArray(raw.route?.indexes) ? raw.route.indexes : null;
+    const suppliedAltitudes = Array.isArray(raw.route?.altitudes) ? raw.route.altitudes : null;
+    if(suppliedAltitudes && suppliedAltitudes.length !== rawLatlngs.length) {
+        throw new Error('Invalid activity route data.');
+    }
     const entries = rawLatlngs.flatMap((point, sourceIndex) => point === null ? [] : [{
         point,
         streamIndex: suppliedIndexes?.[sourceIndex] ?? sourceIndex,
+        altitude: suppliedAltitudes?.[sourceIndex] ?? null,
     }]);
     if(entries.length) {
-        if(entries.length > MAX_STREAM_SAMPLES || entries.some(({point, streamIndex}) =>
+        if(entries.length > MAX_STREAM_SAMPLES || entries.some(({point, streamIndex, altitude}) =>
             !Array.isArray(point) || !Number.isInteger(streamIndex) || streamIndex < 0 ||
             point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1]) ||
-            Math.abs(point[0]) > 90 || Math.abs(point[1]) > 180)) {
+            Math.abs(point[0]) > 90 || Math.abs(point[1]) > 180 || !validSample(altitude))) {
             throw new Error('Invalid activity route data.');
         }
         const stride = Math.max(1, Math.ceil(entries.length / MAX_ROUTE_POINTS));
@@ -151,6 +158,16 @@ export function encodeActivityData(raw) {
             count: kept.length,
         };
         bytes += packed.byteLength + indexes.byteLength;
+        if(suppliedAltitudes) {
+            // Altitude per route point, NaN for null; written only when the caller has one,
+            // so records without it stay visibly absent rather than all-null.
+            const altitudes = new Float32Array(kept.length);
+            kept.forEach(({altitude}, index) => {
+                altitudes[index] = altitude == null ? Number.NaN : altitude;
+            });
+            route.altitudes = packTypedArray(altitudes);
+            bytes += altitudes.byteLength;
+        }
     }
 
     let signature;
@@ -228,7 +245,12 @@ export function decodeActivityData(record, {streams: streamFilter = null, includ
             ? packedIndexes : Array.isArray(streams.time) &&
                 streams.time.length === latlngs.length
                 ? latlngs.map((_, index) => index) : null;
-        map = {latlngs, indexes};
+        // Altitude per route point (NaN unpacks to null): the only altitude form climb
+        // detection consumes. Legacy records without it decode to null and are backfilled.
+        const routeAltitudes = record.route.altitudes
+            ? unpackFloatStream(record.route.altitudes) : null;
+        map = {latlngs, indexes,
+            altitudes: routeAltitudes?.length === latlngs.length ? routeAltitudes : null};
     }
     let signature = null;
     if(record.signature?.cells) {

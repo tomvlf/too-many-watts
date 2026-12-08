@@ -4,11 +4,8 @@ import { classifyCandidate, discoverSegments, sampleRouteForDiscovery,
 const route = (altitude, startLon = 4, reverse = false) => {
     const points = altitude.map((_, index) => [52, startLon + index * 0.0004]);
     const latlngs = reverse ? [...points].reverse() : points;
-    return {
-        latlngs,
-        streams: {altitude: reverse ? [...altitude].reverse() : altitude,
-            time: altitude.map((_, index) => index)},
-    };
+    // Altitude is one value per route point: the only altitude form discovery consumes.
+    return {latlngs, routeAltitudes: reverse ? [...altitude].reverse() : altitude};
 };
 
 test('sample and classification distinguish flat routes from climbs and rolling profiles', () => {
@@ -24,10 +21,10 @@ test('sample and classification distinguish flat routes from climbs and rolling 
     expect(missing).toBeNull();
 });
 
-test('altitude resampling follows cumulative distance instead of sample index', () => {
+test('altitude resampling follows cumulative distance instead of point index', () => {
     const sampled = sampleRouteForDiscovery(
         [[0, 0], [0, 0.001], [0, 0.011]],
-        [0, 0, 100], 50, [0, 111, 1223]);
+        [0, 0, 100], 50);
     const point = sampled.points.reduce((nearest, item) =>
         Math.abs(item.distance - 600) < Math.abs(nearest.distance - 600) ? item : nearest);
     expect(point.altitude).toBeGreaterThan(35);
@@ -121,13 +118,13 @@ test('discovery ignores no day limit and scans rides older than 180 days', () =>
     expect(found[0].evidenceCount).toBe(3);
 });
 
-test('routes without an altitude stream are sampled flat and can form flat segments', () => {
+test('routes without per-point altitude are sampled flat and can form flat segments', () => {
     const values = Array.from({length: 180}, (_, index) => 20 + index * 0.01);
     const noAltitude = index => {
-        const {latlngs, streams} = route(values, 4 + index * 0.0000001);
+        const {latlngs} = route(values, 4 + index * 0.0000001);
         return {id: `n${index}`, day: `2026-11-0${index + 1}`,
             start: `2026-11-0${index + 1}T08:00:00Z`, sport: 'cycling', indoor: false,
-            latlngs, streams: {time: streams.time}};
+            latlngs};
     };
     const sampled = sampleRouteForDiscovery(noAltitude(0).latlngs, undefined, 20);
     expect(sampled).not.toBeNull();
@@ -163,7 +160,7 @@ test('gps jitter of a few metres still pairs rides on the same route (coarse 3-c
         return {
             id: `j${index}`, day: `2026-11-0${index + 1}`,
             start: `2026-11-0${index + 1}T08:00:00Z`, sport: 'cycling', indoor: false,
-            latlngs: points, streams: {altitude: values},
+            latlngs: points, routeAltitudes: values,
         };
     };
     const found = discoverSegments([jittered(1), jittered(2), jittered(3)],
@@ -193,7 +190,7 @@ const roadRide = ({id, day, lat, altitude, drop, jitter}) => ({
     id, day, start: `${day}T08:00:00Z`, sport: 'cycling', indoor: false,
     latlngs: altitude.slice(drop).map((_, index) =>
         [lat + ((index % 5) - 2) * 0.00002 + jitter, 4 + (index + drop) * 0.0004]),
-    streams: {altitude: altitude.slice(drop)},
+    routeAltitudes: altitude.slice(drop),
 });
 
 test('discovery keeps detecting older roads when a newer road saturates the pairing budget', () => {
@@ -249,7 +246,7 @@ test('terrain splitting extracts a climb from an otherwise repeated straight rou
         sport: 'cycling',
         indoor: false,
         latlngs: route.map(([lat, lon]) => [lat + index * 0.0000001, lon]),
-        streams: {altitude, time: altitude.map((_, sample) => sample)},
+        routeAltitudes: altitude,
         altitudeSource: 'intervals-altitude',
     }));
     const found = discoverSegments(activities);

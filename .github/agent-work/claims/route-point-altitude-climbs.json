@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "taskId": "route-point-altitude-climbs",
+  "title": "Altitude per route point for climb detection",
+  "routeIds": [
+    "analysis-reports",
+    "fit-files",
+    "intervals-icu"
+  ],
+  "agent": "app-engineer",
+  "base": "aac3fb7a4d8d0ab4f0c4060e657593651c25b312",
+  "branch": "feat/route-point-altitude-climbs",
+  "worktree": "../too-many-watts-worktrees/route-point-altitude-climbs",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T21:18:31.873Z",
+  "ownedPaths": [
+    "doc/intervals-guide.md",
+    "src/analysis/climb-scan.js",
+    "src/analysis/segment-discovery.js",
+    "src/coaching/normalizer.js",
+    "src/models/intervals.js",
+    "src/models/models.js",
+    "src/models/strava-file.js",
+    "src/models/strava.js",
+    "src/storage/activity-data-codec.js",
+    "src/storage/segment-discovery.js",
+    "test/analysis/climb-scan.test.js",
+    "test/analysis/segment-discovery.test.js",
+    "test/models/intervals.test.js",
+    "test/models/strava.test.js",
+    "test/storage/activity-data.test.js",
+    "test/storage/segment-discovery.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 13 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/climb-scan.js src/analysis/segment-discovery.js src/coaching/normalizer.js src/models/intervals.js src/models/models.js src/models/strava-file.js src/models/strava.js src/storage/activity-data-codec.js src/storage/segment-discovery.js test/analysis/segment-discovery.test.js test/models/strava.test.js test/storage/activity-data.test.js test/storage/segment-discovery.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/segment-discovery.test.js test/coaching/ test/coaching/microcycle.test.js test/coaching/planning.test.js test/fit/ test/models/activity.test.js test/models/api.test.js test/models/intervals.test.js test/models/strava.test.js test/platform/activities.test.js test/platform/profile-sync.test.js test/platform/progress-analysis.test.js test/platform/similar-activities.test.js test/server/backup.test.js test/storage/ test/storage/activity-data.test.js test/storage/segment-discovery.test.js test/storage/segments.test.js test/views/analysis.test.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: test/e2e/app.spec.js",
+      "command": "npm run test:e2e -- test/e2e/app.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

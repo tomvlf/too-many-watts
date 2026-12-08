@@ -3,7 +3,7 @@
 import indexedDB from 'fake-indexeddb';
 import { serialize, deserialize } from 'node:v8';
 import { idb } from '../../src/storage/idb.js';
-import { encodeActivityData, putActivityData } from '../../src/storage/activity-data.js';
+import { encodeActivityData, putActivityData, decodeActivityData } from '../../src/storage/activity-data.js';
 import { getAllSegments, putSegment } from '../../src/storage/segments.js';
 import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
     discoveryProgressPercent, dismissClimb, runAutomaticSegmentDiscovery, segmentDiscoveryIsCurrent,
@@ -74,7 +74,7 @@ test('manual discovery persists automatic segments idempotently', async () => {
     expect(segments).toHaveLength(1);
     expect(segments[0]).toMatchObject({source: 'auto', sport: 'cycling',
         classification: 'sprint', evidenceCount: 3, directional: true,
-        discoveryVersion: 3});
+        discoveryVersion: 4});
     expect(segmentDiscoveryIsCurrent()).toBe(true);
     const {updateSegment} = await import('../../src/storage/segments.js');
     await updateSegment(segments[0].id, {enabled: false});
@@ -185,7 +185,7 @@ test('one qualifying outdoor ride persists a provisional climb', async () => {
     const [segment] = await getAllSegments();
     expect(segment).toMatchObject({
         source: 'auto', sport: 'cycling', classification: 'climb',
-        climbConfidence: 'provisional', evidenceCount: 1, discoveryVersion: 3,
+        climbConfidence: 'provisional', evidenceCount: 1, discoveryVersion: 4,
     });
     expect(segment.climbCategory).not.toBeNull();
 });
@@ -225,6 +225,44 @@ test('route-relative DEM altitude is not remapped through provider stream indexe
     await runAutomaticSegmentDiscovery([activity]);
     expect((await getAllSegments()).find(segment => segment.classification === 'climb'))
         .toMatchObject({climbConfidence: 'provisional', altitudeSource: 'dem-altitude'});
+});
+
+test('per-route-point altitude detects climbs when the stream cannot align', async () => {
+    // Strava-archive shape: a 100-second altitude stream, but only 80 GPS points survived
+    // dropouts and pauses, so no stream alignment is possible — the stored per-point route
+    // altitude is the only honest climb input, and it must be enough.
+    const streamAltitude = Array.from({length: 100}, (_, index) => 100 + index * 1.2);
+    const routeAltitudes = Array.from({length: 80}, (_, index) => streamAltitude[index + 5]);
+    const climbRoute = routeAltitudes.map((_, index) => [52, 4 + index * 0.0004]);
+    const activity = activities(1)[0];
+    await putActivityData(encodeActivityData({
+        id: activity.id, start: activity.start,
+        streams: {time: streamAltitude.map((_, index) => index), altitude: streamAltitude},
+        altitudeSource: 'gpx-altitude',
+        route: {latlngs: climbRoute, altitudes: routeAltitudes},
+    }));
+    const result = await runAutomaticSegmentDiscovery([activity]);
+    expect(result.skippedAltitudeCoverage).toBe(0);
+    expect(result.climbsTotal).toBe(1);
+    const [segment] = await getAllSegments();
+    expect(segment).toMatchObject({classification: 'climb', evidenceCount: 1});
+});
+
+test('legacy records gain per-route-point altitude through the discovery backfill', async () => {
+    const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
+    const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const activity = activities(1)[0];
+    await putActivityData(encodeActivityData({
+        id: activity.id, start: activity.start,
+        streams: {time: altitude.map((_, index) => index), altitude},
+        altitudeSource: 'intervals-altitude',
+        route: {latlngs: climbRoute},
+    }));
+    await runAutomaticSegmentDiscovery([activity]);
+    const stored = (await idb.getAllChecked('activity-data'))
+        .find(record => record.id === activity.id);
+    expect(stored.route.altitudes).toBeDefined();
+    expect(decodeActivityData(stored).map.altitudes).toEqual(altitude);
 });
 
 test('paired climb suggestions persist as suggested confidence', async () => {
@@ -318,7 +356,7 @@ test('deleted climb tombstones prevent geometry-equivalent rediscovery', async (
         .toBeGreaterThanOrEqual(2);
 });
 
-test('v3 discovery reconciles a v2 climb by geometry and preserves user state', async () => {
+test('v4 discovery reconciles a v3 climb by geometry and preserves user state', async () => {
     const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
     const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
     const rides = activities(3);
@@ -340,7 +378,7 @@ test('v3 discovery reconciles a v2 climb by geometry and preserves user state', 
     const [segment] = await getAllSegments();
     expect(segment).toMatchObject({
         id: 'legacy-climb-v2', name: 'My hill', enabled: false,
-        discoveryVersion: 3, climbConfidence: 'automatic',
+        discoveryVersion: 4, climbConfidence: 'automatic',
     });
 });
 

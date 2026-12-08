@@ -423,7 +423,8 @@ export async function importArchive(service, file, onProgress = () => {}, {decom
                         altitudeSource: fileData.streams?.altitude?.some(value => value != null)
                             ? 'gpx-altitude' : null,
                         unavailableResources: [],
-                        route: fileData.route ? {latlngs: fileData.route} : undefined,
+                        route: fileData.route
+                            ? {latlngs: fileData.route, altitudes: fileData.routeAltitudes} : undefined,
                         signature: fileData.route ? signatureFor(fileData.route) : undefined,
                     }), {evict: false});
                     storedActivityData = true;

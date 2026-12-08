@@ -244,7 +244,8 @@ test('route and measurement requests use the provider and omit malformed optiona
     fetch.mockResolvedValueOnce(response([{type: 'watts', data: [100, 200]}]))
         .mockResolvedValueOnce(response({latlngs: [[50, 4], null]}));
     expect(await intervals.activityData('ride-1')).toEqual({
-        streams: {watts: [100, 200]}, map: {latlngs: [[50, 4]], indexes: [0]},
+        streams: {watts: [100, 200]},
+        map: {latlngs: [[50, 4]], indexes: [0], altitudes: null},
     });
     fetch.mockResolvedValueOnce(response([{type: 'watts', data: ['invalid']}]))
         .mockResolvedValueOnce(response(null));
@@ -261,6 +262,7 @@ test('activity data prefers the altitude stream and otherwise falls back to alig
     ])).mockResolvedValueOnce(response(route));
     const direct = await intervals.activityData('stream-altitude');
     expect(direct.streams.altitude).toEqual([100, 110, 120]);
+    expect(direct.map.altitudes).toEqual([100, 110, 120]);
     expect(direct.streams.left_right_2).toEqual([52, 51, 50]);
     expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).not.toContain(
         '/api/v1/activity/stream-altitude/gpx-file');
@@ -276,6 +278,8 @@ test('activity data prefers the altitude stream and otherwise falls back to alig
         .mockResolvedValueOnce(textResponse(gpx));
     const fallback = await intervals.activityData('gpx-altitude');
     expect(fallback.streams.altitude.map(Math.round)).toEqual([20, 30, 40]);
+    // GPX altitude is already aligned to the route points, so it is stored per point unchanged.
+    expect(fallback.map.altitudes.map(Math.round)).toEqual([20, 30, 40]);
 });
 
 test('invalid connections and offline responses do not erase a working local connection', async () => {
