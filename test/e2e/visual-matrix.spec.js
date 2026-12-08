@@ -58,11 +58,24 @@ async function gotoRoute(page, url, scheme) {
     await expect(page.locator('#platform')).toBeVisible();
 }
 
+async function expectMobileDashboardChips(page) {
+    const chips = page.locator('.overview-chips .overview-chip');
+    await expect(chips).toHaveText(['Today--', 'Load--', 'Streak--', 'Goal--']);
+    for (const chip of await chips.all()) await expect(chip).toBeVisible();
+    expect(await chips.evaluateAll(elements => elements.every(element => {
+        const chip = element.getBoundingClientRect();
+        const container = element.parentElement.getBoundingClientRect();
+        return chip.left >= container.left && chip.right <= container.right
+            && chip.top >= container.top && chip.bottom <= container.bottom;
+    }))).toBe(true);
+}
+
 for (const [name, url] of routes) {
     for (const [viewportName, viewport] of Object.entries(viewports)) {
         test(`route ${name} at ${viewportName}`, async ({page}) => {
             await page.setViewportSize(viewport);
             await gotoRoute(page, url);
+            if (name === 'dashboard' && viewportName === 'mobile') await expectMobileDashboardChips(page);
             await shoot(page, `${name}-${viewportName}`);
         });
     }
@@ -109,6 +122,7 @@ test('resize across the 700px breakpoint in both directions', async ({page}) => 
     await shoot(page, 'resize-start-desktop');
     await page.setViewportSize(viewports.mobile);
     await expect(page.locator('body')).toHaveClass(/mobile-app/);
+    await expectMobileDashboardChips(page);
     await shoot(page, 'resize-to-mobile');
     await page.setViewportSize(viewports.desktop);
     await expect(page.locator('body')).not.toHaveClass(/mobile-app/);
