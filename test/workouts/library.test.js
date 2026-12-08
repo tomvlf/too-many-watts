@@ -64,3 +64,19 @@ test('long endurance rides have the advertised multi-hour durations', () => {
     expect(durations.get('Endurance 3h30 Progressive')).toBe(3.5 * 60 * 60);
     expect(durations.get('Endurance 4h')).toBe(4 * 60 * 60);
 });
+
+test('guided FTP tests include the gentler ramp and the two-effort 8-minute protocol', () => {
+    const find = name => parsed.find(w => w.meta.name === name);
+
+    // Ramp Test Lite: one five-minute opening step, then per-minute steps rising 3% of FTP.
+    const steps = find('Ramp Test Lite').intervals.flatMap(i => i.steps);
+    expect(steps.length).toBe(40);
+    expect(steps[0]).toMatchObject({duration: 300, power: 0.46});
+    expect(steps[1]).toMatchObject({duration: 60, power: 0.49});
+    expect(steps[steps.length - 1]).toMatchObject({duration: 60, power: 1.63});
+
+    // 8 Minute FTP Test: two 8-minute all-out free-ride efforts, each on a flat road off ERG.
+    const efforts = find('8 Minute FTP Test').intervals.filter(i => i.duration === 480);
+    expect(efforts.length).toBe(2);
+    expect(efforts.every(i => i.steps[0].slope === 0)).toBe(true);
+});

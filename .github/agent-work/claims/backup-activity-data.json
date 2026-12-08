@@ -9,7 +9,7 @@
   "base": "f59490ce5c6de4b66618cdd59eae101549ceef92",
   "branch": "fix/backup-activity-data",
   "worktree": "../too-many-watts-worktrees/backup-activity-data",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T14:04:51.454Z",
   "ownedPaths": [
     "src/storage/backup.js",
@@ -40,5 +40,6 @@
     ],
     "finalGate": "integration-only"
   },
-  "notes": "src/platform/ui.js released to the strava-archive-locale coordinator per standing user decision (worktree still has no ui.js changes)."
+  "notes": "src/platform/ui.js released to the strava-archive-locale coordinator per standing user decision (worktree still has no ui.js changes).",
+  "completedAt": "2026-12-08T22:32:25.953Z"
 }

@@ -609,9 +609,14 @@ xf.reg(WATCH_EVENTS.started,   (x, db) => {
     if(db.lapStartTime === false) {
         db.lapStartTime = Date.now(); // if first lap
     }
-    // A guided test ride gets its failure detector; every other ride rides without one.
+    // A guided test ride gets its failure detector: the ramp tests end themselves
+    // when the rider can no longer hold the target. The all-out tests ride free-ride
+    // efforts without ERG targets, so a detector could only misfire on their easy
+    // segments; they end by workout completion instead.
     const kind = ftpTestKind(db.workout?.meta);
-    ftpTest = kind ? {kind, detector: RampFailureDetector()} : null;
+    ftpTest = kind
+        ? {kind, detector: (kind === 'ramp' || kind === 'ramp-lite') ? RampFailureDetector() : null}
+        : null;
 });
 xf.reg(WATCH_EVENTS.paused,  (x, db) => db.watchStatus = 'paused');
 xf.reg(WATCH_EVENTS.stopped, (x, db) => {
@@ -625,11 +630,12 @@ xf.reg(WATCH_EVENTS.lap, models.session.lap);
 xf.reg(WATCH_EVENTS.event, models.session.event);
 
 /**
- * Feed a guided test's failure detector once per second. When the rider can no longer hold
- * the target the workout ends itself, exactly like a rider-driven completion.
+ * Feed a guided ramp test's failure detector once per second. When the rider can no
+ * longer hold the target the workout ends itself, exactly like a rider-driven
+ * completion. Tests without a detector (the all-out kinds) skip this path.
  */
 xf.reg(WATCH_EVENTS.elapsed, (_, db) => {
-    if(ftpTest == null) return;
+    if(ftpTest == null || ftpTest.detector == null) return;
 
     const failed = ftpTest.detector.sample({
         power:       db.power1s,

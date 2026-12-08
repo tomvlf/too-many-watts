@@ -13,8 +13,10 @@
 import { equals, exists, expect, wait, print, } from '../../functions.js';
 import { uuids, } from '../web-ble.js';
 import { Service } from '../service.js';
+import { Characteristic } from '../characteristic.js';
 import { indoorBikeData as indoorBikeDataParser } from './indoor-bike-data.js';
 import { control as controlParser } from './control-point.js';
+import { supported, clampPower } from './supported-ranges.js';
 import { FtmsCommandQueue, RESULT_SUCCESS, } from './command-queue.js';
 
 // Wrap an existing trainer service and extend Service's setup/start/stop with load-control methods.
@@ -25,6 +27,10 @@ function FTMS(args = {}) {
     const gattService = expect(
         args.service, 'FTMS needs BluetoothRemoteGATTService!'
     );
+
+    // The watt limits the trainer advertised, once its supported-power-range
+    // characteristic has been read; null until then.
+    let powerLimits = null;
 
     // Write command bytes and resolve with the trainer's reply notification.
     function send(bytes) {
@@ -61,10 +67,34 @@ function FTMS(args = {}) {
                 bytes:  controlParser.requestControl.encode(),
                 requestCode: controlParser.requestControl.opCode,
             });
-            return equals(res?.resultCode, RESULT_SUCCESS);
+            if(!equals(res?.resultCode, RESULT_SUCCESS)) return false;
         }
 
-        return false;
+        await readPowerRange();
+        return true;
+    }
+
+    // Read the trainer's advertised watt limits once; a trainer without the
+    // characteristic, or a failed read, leaves every target unclamped. The read
+    // bypasses the spec: not every trainer exposes the characteristic, and a
+    // missing optional entry must not fail the whole setup.
+    async function readPowerRange() {
+        try {
+            const gattCharacteristic = await gattService.getCharacteristic(uuids.supportedPowerRange);
+            if(!exists(gattCharacteristic)) return false;
+
+            const view = await Characteristic({characteristic: gattCharacteristic}).read();
+            if(!exists(view)) return false;
+
+            powerLimits = supported.powerRange.decode(view);
+            print.log(`:ftms :supported-power-range ${powerLimits.min}-${powerLimits.max} W inc ${powerLimits.inc}`);
+            return true;
+        } catch(e) {
+            // A missing optional characteristic is reported as an error by some
+            // browsers; an unavailable range never blocks trainer control.
+            print.log(`:ftms :supported-power-range unavailable (${e.message})`);
+            return false;
+        }
     }
 
     // Send a reset and wait one second for the trainer to settle before returning write success.
@@ -135,13 +165,20 @@ function FTMS(args = {}) {
     }
 
     // Send a watt target; the boolean reports the trainer's acceptance, not just the write.
+    // Targets outside the advertised power range are clamped inside it, so the
+    // trainer is never asked for a wattage it rejects.
     async function setPowerTarget(args = {}) {
         const control = service.characteristics.control;
 
         if(!exists(control)) return false;
 
+        const power = clampPower(args.power, powerLimits);
+        if(!equals(power, args.power)) {
+            print.log(`:ftms :power-target ${args.power} W outside supported range; sending ${power} W`);
+        }
+
         return enqueueControl(
-            'power target', controlParser.powerTarget.encode, args,
+            'power target', controlParser.powerTarget.encode, {power},
             controlParser.powerTarget.opCode,
         );
     }
