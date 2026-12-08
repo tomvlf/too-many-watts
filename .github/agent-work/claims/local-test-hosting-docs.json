@@ -9,7 +9,7 @@
   "base": "7d6971f00f4c931a2c1937cd56a5ebe028423370",
   "branch": "docs/local-test-hosting-docs",
   "worktree": "../too-many-watts-worktrees/local-test-hosting-docs",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-08T22:02:11.584Z",
   "ownedPaths": [
     "AGENTS.md"
@@ -33,5 +33,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T22:07:30.251Z"
 }
