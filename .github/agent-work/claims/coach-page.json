@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "taskId": "coach-page",
+  "title": "Coach returns to its own page and menu item",
+  "routeIds": [
+    "app-startup-routes",
+    "coach-panel"
+  ],
+  "agent": "app-engineer",
+  "base": "aac3fb7a4d8d0ab4f0c4060e657593651c25b312",
+  "branch": "feat/coach-page",
+  "worktree": "../too-many-watts-worktrees/coach-page",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T21:26:57.795Z",
+  "ownedPaths": [
+    "AGENTS.md",
+    "doc/repository-ai-audit.md",
+    "proposals/page-consolidation/README.md",
+    "src/css/platform.css",
+    "src/platform/router.js",
+    "src/platform/ui.js",
+    "test/e2e/journeys.spec.js",
+    "test/e2e/visual-matrix.spec.js",
+    "test/e2e/visual-matrix.spec.js-snapshots",
+    "test/platform/guest.test.js",
+    "test/platform/mobile.test.js",
+    "test/platform/router.test.js",
+    "test/platform/ui.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 6 changed JavaScript module(s).",
+      "command": "npx eslint src/platform/router.js src/platform/ui.js test/e2e/journeys.spec.js test/platform/guest.test.js test/platform/router.test.js test/platform/ui.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/e2e/ test/models/api.test.js test/models/intervals.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/router.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/router.js, src/platform/ui.js, test/e2e/",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

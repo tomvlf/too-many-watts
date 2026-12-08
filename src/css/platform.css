@@ -437,9 +437,9 @@ body.mobile-app[data-route="heatmap"] #platform .heatmap-map { min-height: 300px
 #legacy-slot .library--switch--group, #legacy-slot .page--header, #legacy-slot compatibility-check { display: none; }
 body[data-route="calendar"] #workouts-page,
 body[data-route="editor"] #workouts-page, body[data-route="calendar"] #view--workouts-calendar, body[data-route="editor"] #view--workouts-editor{ display: block; }
-/* The coaching panel lives on the Today page; parked in its legacy home it stays hidden here. */
+/* The coaching panel lives on the Coach page; parked in its legacy home it stays hidden here. */
 body[data-route="calendar"] coaching-panel { display: none; }
-/* Coach panel styling follows the element: it renders on Today or parks in the hidden legacy slot. */
+/* Coach panel styling follows the element: it renders on the Coach page or parks in the hidden legacy slot. */
 coaching-panel { display: block; max-width: 1000px; margin: 0; font-size: 15px; line-height: 1.6; }
 coaching-panel input, coaching-panel textarea, coaching-panel select { color: #eef4fa; }
 coaching-panel form, coaching-panel label { display: block; gap: 0; }
@@ -447,8 +447,8 @@ coaching-panel h3 { display: flex; align-items: center; gap: 12px; margin: 0 0 1
 coaching-panel h4 { margin: 18px 0 6px; font-size: 14px; color: var(--platform-muted); }
 coaching-panel ul, coaching-panel ol { padding-left: 20px; }
 coaching-panel label small { display: block; margin-top: 4px; font-weight: 400; }
-.overview-plan { min-width: 0; }
-.overview-plan coaching-panel { max-width: none; }
+.coach-page { min-width: 0; }
+.coach-page coaching-panel { max-width: none; }
 /* Sport-specific fields are toggled with the hidden attribute; layout rules above must not reveal them. */
 coaching-panel [hidden] { display: none; }
 .coach-intro, .coach-step, .coach-card, .coach-hero { padding: 24px 28px; margin-bottom: 20px; border: 1px solid var(--platform-border); border-radius: 16px; background: var(--platform-panel); min-width: 0; }

@@ -228,16 +228,16 @@ export async function launchPlatform(root) {
     const bannerSlot = root.querySelector('#ride-banner-slot');
     const message = root.querySelector('#platform-message');
     /**
-     * There is one <coaching-panel> instance. The plan dashboard lives on Today (proposal
-     * page-consolidation), so it is moved into the page's plan section there and parked back in
-     * its hidden legacy home on every other route, before the content it sits in is replaced.
+     * There is one <coaching-panel> instance. The plan dashboard and setup wizard live on the
+     * Coach page, so it is moved into the page's host there and parked back in its hidden legacy
+     * home on every other route, before the content it sits in is replaced.
      */
     const coachPanel = legacy.querySelector('coaching-panel');
     const coachPanelHome = legacy.querySelector('#view--workouts-calendar');
     const hostCoachPanel = () => {
         if(!coachPanel) return;
-        const host = content.querySelector('[data-overview-plan-host]');
-        if(route === 'dashboard' && host) {
+        const host = content.querySelector('[data-coach-host]');
+        if(route === 'coach' && host) {
             if(coachPanel.parentElement !== host) {
                 host.textContent = '';
                 host.append(coachPanel);
@@ -549,7 +549,7 @@ export async function launchPlatform(root) {
                 <input type="hidden" name="dailyGoal" value="${selectedType}">
                 <input type="hidden" name="dailyTimeline" value="${selectedDate ? 'date' : horizon}">
                 ${missing.length ? html`<p class="coach-alert" role="alert"><strong>Before a plan can be created:</strong> ${missing.map(value => escape(value)).join(', ')}.
-                    ${planLink('Open Coach settings')}</p>` : ''}
+                    ${link('coach', 'Open Coach settings')}</p>` : ''}
                 <p class="muted" data-daily-date-preview></p>
                 <p class="coach-alert" role="alert" data-daily-goal-error hidden></p>
                 <div class="button-row">
@@ -617,12 +617,6 @@ export async function launchPlatform(root) {
         </div>
         <div class="button-row overview-today-actions">${actions}</div>
     </section>`;
-    /**
-     * Jump to the training-plan section on the same page: the Coach dashboard lives on Today now,
-     * so a hash link would reload the page instead of scrolling to the plan below the cards.
-     */
-    const planLink = (text, className = 'button secondary') =>
-        html`<button type="button" class="${className}" data-action="show-plan">${text}</button>`;
     const dailyPrimaryView = (data, daily, chips = '', form = null) => {
         const unconfiguredActions = html`<button type="button" data-action="train-now">Train now</button>
             ${link('library', 'Browse workouts', 'button secondary')}`;
@@ -644,8 +638,8 @@ export async function launchPlatform(root) {
             return todayCard('Recovery today', escape(title), escape(reason),
                 daily.canTrainNow
                     ? html`<button type="button" data-action="train-now" data-rest-day="true">Feeling like riding today?</button>
-                        ${planLink('Open full Coach')}`
-                    : html`${link('library', 'Choose an easy session', 'button')}${planLink('Open full Coach')}`, snapshot, chips, form);
+                        ${link('coach', 'Open full Coach', 'button secondary')}`
+                    : html`${link('library', 'Choose an easy session', 'button')}${link('coach', 'Open full Coach', 'button secondary')}`, snapshot, chips, form);
         }
         if(!data?.goal && !data?.plan) return todayCard('Ready when you are', 'Make today count.',
             'Start a focused ride in one click, or give Coach a goal and let it build the path ahead.', unconfiguredActions, '', chips, form);
@@ -653,7 +647,7 @@ export async function launchPlatform(root) {
             ? link('library', 'Choose a workout', 'button')
             : html`<button type="button" data-action="train-now">Just ride</button>`;
         return todayCard('Your training', escape(title), escape(reason),
-            html`${rideAction}${planLink('Open Coach')}`, snapshot, chips, form);
+            html`${rideAction}${link('coach', 'Open Coach', 'button secondary')}`, snapshot, chips, form);
     };
     function dashboard(data) {
         if(!data) return card('Training data unavailable', html`<p>${coachingError || 'Your local training data has not loaded.'}</p>
@@ -774,7 +768,7 @@ export async function launchPlatform(root) {
                     </div>
                 <p class="muted">${state.loadExplanation}</p>`,
             'overview-load');
-        const coachCard = card('Coach guidance', html`<p class="coach-note">${recommendation(data)}</p><p class="muted">Conservative training guidance. Not medical advice.</p>${planLink('Open Coach', 'overview-text-link')}`, 'overview-coach', true);
+        const coachCard = card('Coach guidance', html`<p class="coach-note">${recommendation(data)}</p><p class="muted">Conservative training guidance. Not medical advice.</p>${link('coach', 'Open Coach', 'overview-text-link')}`, 'overview-coach', true);
         const loadSource = Object.hasOwn(loadLabels, state?.loadSource) ? state.loadSource : 'power';
         const recent = (activities || []).filter(activity => activity.sport === 'cycling' && typeof activity.day === 'string')
             .sort((a, b) => String(b.start ?? '').localeCompare(String(a.start ?? ''))).slice(0, 5);
@@ -814,10 +808,16 @@ export async function launchPlatform(root) {
             ${weekCard}
             ${loadCard}
             ${coachCard}
-            <section class="overview-plan" id="overview-plan" aria-label="Training plan">
-                <div data-overview-plan-host><p role="status" class="muted">Loading your plan...</p></div>
-            </section>
             ${activitiesCard}
+        </div>`;
+    }
+    /**
+     * The Coach page hosts the single <coaching-panel> instance (plan dashboard and setup
+     * wizard) from the legacy shell; hostCoachPanel moves it in after this markup lands.
+     */
+    function coachPage() {
+        return html`<div class="coach-page" aria-label="Coach dashboard">
+            <div data-coach-host><p role="status" class="muted">Loading your plan...</p></div>
         </div>`;
     }
     /**
@@ -1349,7 +1349,7 @@ export async function launchPlatform(root) {
         if(!profile) return html`<div class="settings-row settings-row--stack">
             <div class="settings-row--text">
                 <span class="settings-row--label">Heart-rate zones</span>
-                <p class="settings-row--help">Set up your athlete profile in ${link('dashboard', 'Coach')} to see and edit heart-rate zones.</p>
+                <p class="settings-row--help">Set up your athlete profile in ${link('coach', 'Coach')} to see and edit heart-rate zones.</p>
             </div>
         </div>`;
         const perSport = SPORTS.map(sport => ({sport, zones: heartRateZonesFor(profile, sport, DEFAULTS),
@@ -1824,6 +1824,7 @@ export async function launchPlatform(root) {
         const routeRenderers = {
             player: () => player(),
             dashboard: () => dashboard(data),
+            coach: () => coachPage(),
             library: () => renderLibrary(db.workouts, libraryFilters,
                 {page: libraryPage, pageSize: mobile ? 6 : Infinity}),
             'pace-guide': () => renderRunningPaceGuide(data),
@@ -2684,15 +2685,6 @@ export async function launchPlatform(root) {
         }
         const action = event.target.closest('[data-action]')?.dataset.action;
         if(!action) return;
-        if(action === 'show-plan') {
-            const section = root.querySelector('#overview-plan');
-            if(section) {
-                section.scrollIntoView({behavior: 'smooth', block: 'start'});
-                section.setAttribute('tabindex', '-1');
-                section.focus({preventScroll: true});
-            }
-            return;
-        }
         if(action === 'ftp-use-estimate') {
             const watts = Number(event.target.closest('[data-watts]')?.dataset.watts);
             if(Number.isFinite(watts) && watts > 0) {

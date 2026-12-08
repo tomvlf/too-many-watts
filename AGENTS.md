@@ -50,8 +50,8 @@ domain rule. Use these route and behavior boundaries before searching broadly.
 Retired route aliases in `src/platform/router.js`: `#/activities` lands on `#/calendar` (the
 calendar's List view is just the recording list; each recording opens `#/activity/<id>`, which
 carries the activity details and ride file actions), `#/devices`
-lands on `#/settings`, and `#/plan` and `#/coach` land on `#/dashboard`, where the coaching
-panel (plan dashboard and setup wizard) is hosted on the Today page.
+lands on `#/settings`, and `#/plan` lands on `#/coach`, the Coach page that hosts the coaching
+panel (plan dashboard and setup wizard) as its own menu item.
 
 ## Event and Storage Tracing
 

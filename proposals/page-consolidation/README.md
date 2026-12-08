@@ -1,7 +1,15 @@
 # Page consolidation: Today, Coach and Progress
 
-Status: accepted (implemented on branch `feat/page-consolidation`)
+Status: accepted, Coach part reversed (see Reversal below)
 Date: 2026-11-30
+
+## Reversal
+
+On 2026-12-08 the Coach piece was reversed by user request: the `<coaching-panel>` plan
+dashboard and setup wizard moved back to a dedicated `#/coach` page with its own menu item
+(desktop sidebar and the mobile More menu). The `#/coach` route is live again, `#/plan` still
+aliases to it, and Today keeps a "Coach guidance" card linking to the page. The other parts of
+this proposal (Progress and Today consolidation) remain in effect.
 Scope: route structure (`src/platform/router.js`), page renderers (`src/platform/ui.js`,
 `src/views/coaching-panel.js`, `src/platform/progress-analysis.js`), shared format/analysis
 helpers. No storage, coaching-engine or provider changes.

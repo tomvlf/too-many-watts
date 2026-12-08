@@ -164,7 +164,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(activate).toHaveBeenCalledTimes(1);
 
     await go('plan');
-    expect(document.body.dataset.route).toBe('dashboard');
+    expect(document.body.dataset.route).toBe('coach');
     await go('activities');
     expect(document.body.dataset.route).toBe('calendar');
     expect(root.textContent).toContain('No recordings match these filters.');
@@ -175,8 +175,8 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(document.querySelector('.wrapper').hidden).toBe(false);
     expect(calendar.loadPlannedMonth).toHaveBeenCalled();
     await go('coach');
-    expect(document.body.dataset.route).toBe('dashboard');
-    expect(root.querySelector('.overview-page')).not.toBeNull();
+    expect(document.body.dataset.route).toBe('coach');
+    expect(root.querySelector('[data-coach-host]')).not.toBeNull();
     await go('devices');
     expect(document.body.dataset.route).toBe('settings');
     expect(root.textContent).toContain('Pair the trainer and sensors that power your ride');
@@ -1115,11 +1115,11 @@ test('settings export, reload and pwa error reporting run their action branches'
 });
 
 /**
- * The retired Coach route lives on Today now (proposal page-consolidation): the single
- * <coaching-panel> instance is hosted inside the Today page's plan section, parks back in its
- * hidden legacy home on other routes, and survives page re-renders as the same element.
+ * Coach lives on its own page again: the single <coaching-panel> instance is hosted inside the
+ * Coach page's host element, parks back in its hidden legacy home on other routes, and survives
+ * page re-renders as the same element.
  */
-test('the coaching panel hosts on the Today page and parks in its legacy home elsewhere', async () => {
+test('the coaching panel hosts on the coach page and parks in its legacy home elsewhere', async () => {
     window.innerWidth = 1024;
     window.history.replaceState({}, '', '/mobile');
     document.body.innerHTML = `<div id="platform"></div><div class="wrapper" hidden>
@@ -1138,15 +1138,23 @@ test('the coaching panel hosts on the Today page and parks in its legacy home el
     await settle();
     const panel = document.querySelector('coaching-panel');
     expect(panel).not.toBeNull();
-    const host = root.querySelector('[data-overview-plan-host]');
+    // Coach opens on its own page, hosting the panel instance.
+    await go('coach');
+    expect(document.body.dataset.route).toBe('coach');
+    const host = root.querySelector('[data-coach-host]');
     expect(host).not.toBeNull();
-    expect(panel.closest('[data-overview-plan-host]')).toBe(host);
+    expect(panel.closest('[data-coach-host]')).toBe(host);
     // Leaving the page parks the same element instance in its hidden legacy home.
     await go('calendar');
     expect(document.querySelector('#view--workouts-calendar').contains(panel)).toBe(true);
-    expect(root.querySelector('[data-overview-plan-host]')).toBeNull();
-    // Returning to Today re-hosts the same instance, not a rebuilt copy.
+    expect(root.querySelector('[data-coach-host]')).toBeNull();
+    // The dashboard keeps a Coach guidance card but no longer hosts the panel itself.
     await go('dashboard');
-    expect(panel.closest('[data-overview-plan-host]')).toBe(root.querySelector('[data-overview-plan-host]'));
-    expect(root.querySelector('[data-action="show-plan"]')).not.toBeNull();
+    expect(root.querySelector('[data-coach-host]')).toBeNull();
+    expect(root.querySelector('.overview-coach')).not.toBeNull();
+    expect(document.querySelector('#view--workouts-calendar').contains(panel)).toBe(true);
+    // Returning to the Coach page re-hosts the same instance, not a rebuilt copy.
+    await go('coach');
+    expect(panel.closest('[data-coach-host]')).toBe(root.querySelector('[data-coach-host]'));
+    expect(root.querySelector('a[href="#/coach"]')).not.toBeNull();
 });

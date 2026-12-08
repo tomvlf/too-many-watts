@@ -75,16 +75,20 @@ test.describe('Too Many Watts headless smoke journeys (no paired devices)', () =
         await expect(page.locator('body')).toHaveAttribute('data-color-scheme', next);
     });
 
-    test('retired coach route lands on Today with the coach panel hosted', async ({page}) => {
+    test('the coach route renders its own page with the panel hosted', async ({page}) => {
         await page.goto('/#/coach');
-        await expect(page.locator('#route-title')).toContainText('Overview');
-        // The plan dashboard is hosted inside the Today page's plan section now, and without
+        await expect(page.locator('#route-title')).toContainText('Coach');
+        // The plan dashboard is hosted on the Coach page now, and without
         // a goal or plan the panel shows the setup form (goal card) instead of crashing.
-        const panel = page.locator('#overview-plan [data-overview-plan-host] coaching-panel');
+        const panel = page.locator('.coach-page [data-coach-host] coaching-panel');
         await expect(panel).toBeVisible();
         await expect(panel.locator('[data-coach-form="setup"]')).toBeVisible();
         await expect(panel.locator('.coach-intro h2')).toContainText('plan');
         await expect(panel.locator('.coach-disclaimer')).toBeVisible();
+        // The retired plan deep link lands on the same page.
+        await page.goto('/#/plan');
+        await expect(page.locator('#route-title')).toContainText('Coach');
+        await expect(page.locator('.coach-page [data-coach-host] coaching-panel')).toBeVisible();
     });
 
     test('editor route renders the workout editor', async ({page}) => {
