@@ -12,11 +12,16 @@ import { toFixed } from '../functions.js';
 
 /** Ramp-test result: share of the best rolling minute, per the workout's own description. */
 export const RAMP_SHARE = 0.75;
+/** Ramp Lite result: the same share of the best rolling minute. */
+export const RAMP_LITE_SHARE = 0.75;
 /** Classic 20-minute test result: share of the best rolling 20 minutes. */
 export const TWENTY_MIN_SHARE = 0.95;
+/** 8-minute test result (CTS): share of the better 8-minute all-out effort. */
+export const EIGHT_MIN_SHARE = 0.90;
 /** Rolling windows in one-hertz samples, matching the recorded ride stream. */
 export const RAMP_WINDOW = 60;
 export const TWENTY_MIN_WINDOW = 1200;
+export const EIGHT_MIN_WINDOW = 480;
 
 /** Fallback ramp escalation when the scripted steps carry no readable rising progression: +7% FTP. */
 export const RAMP_FALLBACK_POWER = 0.07;
@@ -27,13 +32,16 @@ export const RAMP_MAX_POWER = 2000;
 
 /**
  * Which guided test a workout is, by its library name; null for any other workout.
+ * Ramp Lite is matched before Ramp so "Ramp Test Lite" is not read as a full ramp.
  * @param {object} meta workout metadata with a name
- * @returns {'ramp'|'twenty'|null}
+ * @returns {'ramp'|'ramp-lite'|'twenty'|'eight'|null}
  */
 export function ftpTestKind(meta) {
     const name = String(meta?.name ?? '');
+    if(/ramp[ -]?test[ -]?lite|ramp[ -]?lite/i.test(name)) return 'ramp-lite';
     if(/ramp test/i.test(name)) return 'ramp';
     if(/20[ -]?minute ftp test/i.test(name)) return 'twenty';
+    if(/8[ -]?minute ftp test/i.test(name)) return 'eight';
     return null;
 }
 
@@ -79,14 +87,21 @@ export function RampFailureDetector(args = {}) {
  * scaled by the test's share. Samples without a power reading are skipped
  * rather than counted as zero watts.
  *
- * @param {'ramp'|'twenty'} kind which guided test
+ * @param {'ramp'|'ramp-lite'|'twenty'|'eight'} kind which guided test
  * @param {Array<{power?: number}>} records the ride's one-hertz recording stream
  * @returns {{ftp: number, share: number, window: number}|null} null when too few
  *   powered samples exist for the window
  */
 export function analyzeFtpTest(kind, records) {
-    const share  = kind === 'ramp'  ? RAMP_SHARE  : TWENTY_MIN_SHARE;
-    const window = kind === 'ramp'  ? RAMP_WINDOW : TWENTY_MIN_WINDOW;
+    const share  = kind === 'ramp' || kind === 'ramp-lite' ? RAMP_SHARE
+        : kind === 'twenty' ? TWENTY_MIN_SHARE
+        : kind === 'eight' ? EIGHT_MIN_SHARE
+        : null;
+    const window = kind === 'ramp' || kind === 'ramp-lite' ? RAMP_WINDOW
+        : kind === 'twenty' ? TWENTY_MIN_WINDOW
+        : kind === 'eight' ? EIGHT_MIN_WINDOW
+        : null;
+    if(share == null || window == null) return null;
     const powers = (Array.isArray(records) ? records : [])
         .map(record => record?.power)
         .filter(Number.isFinite);
