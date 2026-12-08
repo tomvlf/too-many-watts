@@ -30,7 +30,7 @@ storage. For the code behind this flow, see the [code guide](code-guide.md).
 | Place | What it means | What Too Many Watts keeps there |
 |---|---|---|
 | Live page memory | Temporary working data while the page is open | Current readings, unsaved work and detailed charts fetched on demand. It is lost when the page closes. |
-| IndexedDB `store` | A browser database for larger records | Saved workouts, recent FIT recordings and ride-recovery checkpoints. |
+| IndexedDB `store` | A browser database for larger records | Saved workouts, recent FIT recordings, ride-recovery checkpoints and automatic verified snapshots. |
 | IndexedDB `too-many-watts-coaching` | A separate browser database for the Coach | Full activity history, profile, goal, plans, dated estimates and revisions. |
 | Local storage | A browser cupboard for small named settings | Profile/device preferences, calendar entries and (by default) the optional Intervals.icu connection/key. A session-only connection is kept in per-tab session storage instead. |
 | Offline cache | Browser-held copies of website files | Eligible app files for later loading; not a backup of training data. |
@@ -48,9 +48,10 @@ clear it yourself. A downloaded backup remains the only copy that survives that.
 
 **Settings > This device** shows an estimate of space used and whether the
 browser agreed to keep the data. **Settings > Delete local data** erases
-workouts, rides, coaching history, settings, calendar, offline files and any
-saved Intervals.icu key after you type `DELETE` to confirm. Finish and save the
-current ride first. Deletion is local and immediate; it cannot be undone.
+workouts, rides, coaching history, settings, calendar, offline files, any
+saved Intervals.icu key and the automatic snapshots after you type
+`DELETE` to confirm. Finish and save the current ride first. Deletion is
+local and immediate; it cannot be undone.
 
 ### Why a different address can look empty
 
@@ -77,6 +78,32 @@ checked the restored copy.
 
 The current backup is a **version-2 JSON file**. JSON is structured text, not a
 program to run. Do not edit it unless you understand the format.
+
+### Automatic snapshots
+
+**Settings > Local backup** also keeps automatic snapshots inside this
+browser. A short wait after activity, workout, calendar or coaching saves,
+and once a day when the app opens, the same version-2 backup payload is
+compressed and stored in the app's IndexedDB database with a SHA-256
+checksum of its exact bytes. Reading a snapshot decompresses it and checks
+that checksum first; a copy that fails is listed as unreadable and cannot be
+restored or downloaded.
+
+The list shows each snapshot's date, its workout, recording and calendar
+counts, and its verification state, with restore and download actions.
+Restoring shows the counts for confirmation, then saves a snapshot of the
+current data before changing anything; when that safety snapshot fails, the
+restore does not start. The same safety snapshot is saved before restoring a
+downloaded backup file.
+
+Older snapshots are removed automatically. The newest copies are kept, plus
+the first snapshot of each day (up to 30), week (12) and month (12), and the
+last five snapshots taken before a restore.
+
+Snapshots live in the same browser storage as your data, so they protect
+against corruption and mistakes in this browser, not against clearing site
+data or moving to another device. Keep downloading backup files; the manual
+download and restore are unchanged.
 
 | Included | Restore behavior |
 |---|---|

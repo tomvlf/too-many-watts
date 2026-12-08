@@ -18,6 +18,8 @@ import { coachingData, coachingService } from '../../src/coaching/service.js';
 import { normalizeActivity } from '../../src/coaching/normalizer.js';
 import { models } from '../../src/models/models.js';
 import { idb } from '../../src/storage/idb.js';
+import { listAutoBackups, readAutoBackup, writeBeforeRestoreSnapshot } from '../../src/storage/auto-backup.js';
+import { prepareBackupRestore, commitBackupRestore } from '../../src/storage/backup.js';
 import { getAllSegments, removeSegment, updateSegment } from '../../src/storage/segments.js';
 import { runAutomaticSegmentDiscovery,
     setAutomaticSegmentDiscovery } from '../../src/storage/segment-discovery.js';
@@ -87,6 +89,22 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     }),
 }));
 jest.mock('../../src/storage/erase.js', () => ({eraseLocalData: jest.fn()}));
+/** The automatic snapshot flow is covered by test/storage/auto-backup.test.js; here it is a double. */
+jest.mock('../../src/storage/auto-backup.js', () => ({
+    startAutoBackups: jest.fn().mockReturnValue(jest.fn()),
+    listAutoBackups: jest.fn().mockResolvedValue([]),
+    readAutoBackup: jest.fn(),
+    writeBeforeRestoreSnapshot: jest.fn().mockResolvedValue({id: 'safety'}),
+}));
+/** The two-step restore only needs its prepared/committed shape here; payload rules are covered by test/server/backup.test.js. */
+jest.mock('../../src/storage/backup.js', () => ({
+    MAX_BACKUP_FILE_BYTES: 1024 * 1024,
+    createBackup: jest.fn().mockResolvedValue({version: 2, workouts: [], activities: [], calendar: []}),
+    restoreBackup: jest.fn().mockResolvedValue({}),
+    prepareBackupRestore: jest.fn(backup => ({version: backup.version, workouts: backup.workouts,
+        activities: backup.activities})),
+    commitBackupRestore: jest.fn().mockResolvedValue({workoutCount: 1}),
+}));
 jest.mock('../../src/models/models.js', () => ({models: {
     ftp: {toAbsolute: (value, ftp) => value < 9 ? Math.round(value * ftp) : value},
     activity: {},
@@ -1112,6 +1130,78 @@ test('settings export, reload and pwa error reporting run their action branches'
     window.dispatchEvent(new CustomEvent('pwa:error', {detail: 'cache failed'}));
     await settle();
     expect(root.querySelector('#platform-message').textContent).toContain('cache failed');
+});
+
+/**
+ * Settings > Local backup lists the automatic snapshots with their verification state. Restore
+ * previews the verified counts before any data changes, then writes the safety snapshot and
+ * commits; a corrupt copy offers no actions. Downloading hands the stored payload to the same
+ * download path as the manual backup.
+ */
+test('settings lists automatic snapshots with verified counts, restore preview and download', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    coachingService.mockReturnValue({data: {activities: [], plan: null, profile: null}, revision: 1});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    const snapshots = [
+        {id: 'snap-2', name: 'too-many-watts-snapshot-2026-12-08T10-00-00-000Z.json',
+            at: '2026-12-08T10:00:00.000Z', reason: 'automatic',
+            counts: {workouts: 3, activities: 2, calendar: 1, segments: 0}, verified: true, corrupt: false},
+        {id: 'snap-1', name: 'too-many-watts-snapshot-old.json', at: '2026-12-01T09:00:00.000Z',
+            reason: 'before-restore', counts: {}, verified: false, corrupt: true},
+    ];
+    listAutoBackups.mockResolvedValue(snapshots);
+    const payload = {version: 2, workouts: [{id: 'w'}], activities: []};
+    readAutoBackup.mockResolvedValue({backup: payload, info: snapshots[0]});
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    await go('settings');
+    await settle();
+    const card = root.querySelector('#auto-backups');
+    expect(card).not.toBeNull();
+    expect(card.textContent).toContain('3 workouts, 2 recordings, 1 calendar entries');
+    expect(card.textContent).toContain('checksum verified');
+    expect(card.textContent).toContain('Unreadable copy');
+    const items = card.querySelectorAll('.auto-backups--item');
+    expect(items).toHaveLength(2);
+    expect(items[0].querySelectorAll('button')).toHaveLength(2);
+    // A corrupt copy cannot be restored or downloaded, so it offers no actions.
+    expect(items[1].querySelector('button')).toBeNull();
+    // Download hands the stored payload to the same download path as the manual backup.
+    items[0].querySelector('[data-action="auto-backup-download"]').click();
+    await settle();
+    expect(readAutoBackup).toHaveBeenCalledWith('snap-2');
+    // Restore previews the verified counts before any data is changed. Earlier tests replace
+    // window.confirm outright, so the same direct assignment keeps the mock isolated here.
+    const realConfirm = window.confirm;
+    const confirm = jest.fn(() => true);
+    window.confirm = confirm;
+    items[0].querySelector('[data-action="auto-backup-restore"]').click();
+    await settle();
+    expect(readAutoBackup).toHaveBeenCalledWith('snap-2');
+    expect(prepareBackupRestore).toHaveBeenCalledWith(payload);
+    expect(confirm.mock.calls[0][0]).toContain('1 workout entries');
+    expect(confirm.mock.calls[0][0]).toContain('A snapshot of the current data is saved first');
+    expect(writeBeforeRestoreSnapshot).toHaveBeenCalled();
+    expect(commitBackupRestore).toHaveBeenCalledWith(prepareBackupRestore(payload));
+    // Cancelling the preview changes nothing.
+    confirm.mockImplementation(() => false);
+    writeBeforeRestoreSnapshot.mockClear();
+    commitBackupRestore.mockClear();
+    items[0].querySelector('[data-action="auto-backup-restore"]').click();
+    await settle();
+    expect(writeBeforeRestoreSnapshot).not.toHaveBeenCalled();
+    expect(commitBackupRestore).not.toHaveBeenCalled();
+    window.confirm = realConfirm;
 });
 
 /**
