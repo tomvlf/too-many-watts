@@ -6,10 +6,12 @@ import { test, expect } from '@playwright/test';
  * refactor must keep all of them visually stable at the end state. Run
  * `npm run test:e2e -- --update-snapshots` only to (re)capture baselines.
  *
- * Baselines are captured on one Linux distribution but CI renders on another,
- * so font fallback and antialiasing differ by a few hundred pixels per page.
- * maxDiffPixelRatio absorbs that noise (observed worst case: 0.6% of pixels)
- * while layout shifts or color changes still exceed it by an order of
+ * Baselines are captured against Liberation Sans, the sans-serif fallback of
+ * the capture workstation. The browser-e2e CI job pins Chromium to that same
+ * font (fonts-liberation plus a fontconfig override), because the runner's
+ * own fallback font re-rasters the text-dense mobile dashboard past the
+ * tolerance. Only antialiasing noise remains, and maxDiffPixelRatio absorbs
+ * it while layout shifts or color changes still exceed it by an order of
  * magnitude and fail the suite.
  */
 
