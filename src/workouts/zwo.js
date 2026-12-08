@@ -1245,6 +1245,7 @@ const zwo = {
     read,
     fromInterval,
     write,
+    rampStepDurations,
 
 };
 
