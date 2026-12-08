@@ -23,21 +23,55 @@ export function periodSince(periodDays, asOf) {
     return periodDays == null ? null : addDays(asOf, -periodDays + 1);
 }
 
+/** Longest run of missing samples bridged by holding the last finite reading (smart-recording gap). */
+const GAP_BRIDGE_SECONDS = 10;
+
 /**
  * Max mean power over any sliding window of `seconds` one-second samples. Returns null when the
  * stream is too short to contain one full window.
+ *
+ * Recording gaps (null/NaN samples: smart-recording dropouts, which the Strava import null-fills
+ * on the elapsed timeline) no longer discard the whole ride. A run of up to GAP_BRIDGE_SECONDS
+ * missing samples between two finite samples is bridged by holding the last finite reading; a
+ * longer run is a pause boundary, so windows are evaluated only within contiguous bridged
+ * segments and the best across segments wins — no window ever spans a pause. Runs at the very
+ * start or end of the stream have no surrounding recorded effort to interpolate and are simply
+ * dropped, so a bridge is never an extrapolation past the last sample. Negative samples still
+ * mean corrupt data: any one of them returns null for the whole stream, exactly as before.
  */
 export function slidingBest(stream, seconds) {
     if(!Array.isArray(stream) || stream.length < seconds || !positive(seconds)) return null;
-    let total = 0;
-    for(let i = 0; i < seconds; i++) {
-        if(!Number.isFinite(stream[i]) || stream[i] < 0) return null;
-        total += stream[i];
+    let best = null;
+    let segment = [];
+    let missing = 0;
+    const finishSegment = () => {
+        const candidate = windowBest(segment, seconds);
+        if(candidate != null && (best == null || candidate > best)) best = candidate;
+        segment = [];
+    };
+    for(const sample of stream) {
+        if(!Number.isFinite(sample)) { missing++; continue; }
+        if(sample < 0) return null;
+        if(missing > GAP_BRIDGE_SECONDS) finishSegment();
+        else if(missing > 0 && segment.length > 0) {
+            const held = segment[segment.length - 1];
+            for(let i = 0; i < missing; i++) segment.push(held);
+        }
+        missing = 0;
+        segment.push(sample);
     }
+    finishSegment();
+    return best;
+}
+
+/** Max mean over any full window inside one contiguous segment; null when the segment is too short. */
+function windowBest(values, seconds) {
+    if(values.length < seconds) return null;
+    let total = 0;
+    for(let i = 0; i < seconds; i++) total += values[i];
     let best = total;
-    for(let i = seconds; i < stream.length; i++) {
-        if(!Number.isFinite(stream[i]) || stream[i] < 0 || !Number.isFinite(stream[i - seconds]) || stream[i - seconds] < 0) return null;
-        total += stream[i] - stream[i - seconds];
+    for(let i = seconds; i < values.length; i++) {
+        total += values[i] - values[i - seconds];
         if(total > best) best = total;
     }
     return best / seconds;
