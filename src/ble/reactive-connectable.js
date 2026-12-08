@@ -1,8 +1,11 @@
 /*
  * Bridges Bluetooth connections and Too Many Watts's app events. Connection callbacks
  * update device panels, decoded measurements feed the selected data sources,
- * and training-target changes become trainer commands. Most connection details
- * stay in Connectable; this file decides how they affect the running app.
+ * and training-target changes become trainer commands. While a trainer is connected
+ * in ERG mode, a keep-alive re-sends the current power target so the load survives a
+ * trainer-side glitch, and a reconnect re-applies the current mode and targets, so
+ * resuming does not depend on the trainer firmware remembering them. Most connection
+ * details stay in Connectable; this file decides how they affect the running app.
  */
 
 import { equals, exists, isArray, xf, print, } from '../functions.js';
@@ -21,6 +24,8 @@ function ReactiveConnectable(args = {}) {
     // config
     const deviceType = args.deviceType ?? Device.generic;
     const filter = args.filter ?? webBle.filters.generic();
+    const keepAliveMs = args.keepAliveMs ?? 4000;
+    const keepAliveRetryMs = args.keepAliveRetryMs ?? 1000;
     const identifier = `ble:${deviceType}`;
 
     const connectable = Connectable({
@@ -35,6 +40,19 @@ function ReactiveConnectable(args = {}) {
 
     // state
     let mode = ControlMode.erg;
+
+    // Mirrors of the current db targets, updated by the subscriptions below whether
+    // or not a device is connected, so a reconnect can re-apply them. Null means no
+    // target has been dispatched yet and there is nothing to re-apply.
+    let powerTarget = null;
+    let resistanceTarget = null;
+    let slopeTarget = null;
+
+    // ERG keep-alive timer chain; see startKeepAlive. The epoch is bumped on stop, so
+    // a tick whose write is still in flight when the chain stops cannot reschedule it.
+    let keepAliveTimer = null;
+    let keepAliveEpoch = 0;
+    let keepAliveSent = null;
 
     let abortController;
     let signal;
@@ -52,12 +70,17 @@ function ReactiveConnectable(args = {}) {
     function onConnected() {
         xf.dispatch(`${getIdentifier()}:connected`);
         xf.dispatch(`${getIdentifier()}:name`, connectable.getName());
+        // The trainer firmware may not retain a target across a dropout: re-apply the
+        // current mode and targets so the ride resumes at the right load.
+        applyCurrentTargets();
+        startKeepAlive();
     }
 
     // Clear readings only where this connection is the selected source, not another live sensor.
     function onDisconnect() {
         xf.dispatch(`${getIdentifier()}:disconnected`);
         xf.dispatch(`${getIdentifier()}:name`, '--');
+        stopKeepAlive();
 
         if(models.sources.isSource('power', getIdentifier())) {
             xf.dispatch(MODEL_EVENTS.power, 0);
@@ -147,6 +170,11 @@ function ReactiveConnectable(args = {}) {
 
     function onMode(x) {
         mode = x;
+        if(equals(mode, ControlMode.erg)) {
+            startKeepAlive();
+        } else {
+            stopKeepAlive();
+        }
     }
 
     // Reserved subscription: weight updates currently do not send a Bluetooth command.
@@ -155,14 +183,17 @@ function ReactiveConnectable(args = {}) {
     }
 
     // Send watts only in ERG mode, where the trainer holds a requested power.
-    function onPowerTarget(powerTarget) {
+    function onPowerTarget(x) {
+        powerTarget = x;
         if(!connectable.isConnected() ||
            !equals(mode, ControlMode.erg)) return;
         connectable.services.trainer.setPowerTarget({power: powerTarget});
+        startKeepAlive();
     }
 
     // Send a resistance target only when resistance mode, rather than power/slope mode, is active.
-    function onResistanceTarget(resistanceTarget) {
+    function onResistanceTarget(x) {
+        resistanceTarget = x;
         if(!connectable.isConnected() ||
            !equals(mode, ControlMode.resistance)) return;
         connectable.services.trainer.setResistanceTarget({
@@ -171,7 +202,8 @@ function ReactiveConnectable(args = {}) {
     }
 
     // Send percent road grade only in simulated-road mode.
-    function onSlopeTarget(slopeTarget) {
+    function onSlopeTarget(x) {
+        slopeTarget = x;
         if(!connectable.isConnected() ||
            !equals(mode, ControlMode.sim)) return;
         connectable.services.trainer.setSimulation({grade: slopeTarget});
@@ -182,6 +214,63 @@ function ReactiveConnectable(args = {}) {
         if(!connectable.isConnected() ||
            !exists(connectable.services?.trainer?.reset)) return;
         connectable.services.trainer.reset();
+    }
+
+    // Re-apply the mirrored mode and targets after a connect or reconnect.
+    function applyCurrentTargets() {
+        const trainer = connectable.services?.trainer;
+        if(!equals(deviceType, Device.controllable) || !exists(trainer)) return;
+
+        if(equals(mode, ControlMode.erg) && powerTarget != null) {
+            trainer.setPowerTarget({power: powerTarget});
+        } else if(equals(mode, ControlMode.resistance) && resistanceTarget != null) {
+            trainer.setResistanceTarget({resistance: resistanceTarget});
+        } else if(equals(mode, ControlMode.sim) && slopeTarget != null) {
+            trainer.setSimulation({grade: slopeTarget});
+        }
+    }
+
+    // ERG keep-alive: between writes the trainer firmware alone holds the requested
+    // load, so periodically re-send the current (unchanged) power target. A refused or
+    // failed write resets the chain to the short retry window instead of waiting a
+    // full period: the command queue holds a refused target and re-sends it once it
+    // wins control back, and a transport failure is retried promptly.
+    function startKeepAlive() {
+        if(keepAliveTimer != null) return;
+        if(!equals(deviceType, Device.controllable) || !keepAliveActive()) return;
+        keepAliveTimer = setTimeout(keepAliveTick, keepAliveMs);
+    }
+
+    function stopKeepAlive() {
+        // Bumped first so a tick still awaiting its write cannot reschedule the chain.
+        keepAliveEpoch += 1;
+        if(keepAliveTimer == null) return;
+        clearTimeout(keepAliveTimer);
+        keepAliveTimer = null;
+    }
+
+    async function keepAliveTick() {
+        const epoch = keepAliveEpoch;
+        keepAliveTimer = null;
+        if(!keepAliveActive()) return;
+
+        const trainer = connectable.services?.trainer;
+        if(exists(trainer)) {
+            const accepted = await trainer.setPowerTarget({power: powerTarget});
+            keepAliveSent = accepted ? powerTarget : null;
+        }
+        // The mode, link or the subscription itself may have changed while the write
+        // was in flight; onMode, onDisconnect and stop must be able to end the chain.
+        if(epoch !== keepAliveEpoch || !keepAliveActive() || keepAliveTimer != null) return;
+        keepAliveTimer = setTimeout(keepAliveTick,
+            equals(keepAliveSent, powerTarget) ? keepAliveMs : keepAliveRetryMs);
+    }
+
+    function keepAliveActive() {
+        return !abortController?.signal.aborted &&
+               connectable.isConnected() &&
+               equals(mode, ControlMode.erg) &&
+               powerTarget != null;
     }
 
     function start() {
@@ -201,6 +290,7 @@ function ReactiveConnectable(args = {}) {
     }
 
     function stop() {
+        stopKeepAlive();
         abortController.abort();
     }
 

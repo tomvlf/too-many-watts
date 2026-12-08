@@ -483,6 +483,9 @@ function Connectable(args = {}) {
     function _onDisconnect() {
         _status = Status.disconnected;
         onDisconnect();
+        // A dropped link abandons every queued trainer command, including a pending
+        // background control re-request, so nothing keeps writing to a dead device.
+        for(const key in services) services[key]?.clearCommandQueue?.(new Error('disconnected'));
         if(_autoReconnect) reconnector.lost();
     }
 
