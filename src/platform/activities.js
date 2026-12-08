@@ -458,6 +458,7 @@ export function renderActivityDetailPage(activity, local, {connected = false, pr
             ${renderActivityDetails(activity, profile)}
             <div class="button-row activity-file-actions">
                 ${local ? html`<button class="secondary" data-download="${activity.id}">Download FIT</button>` : ''}
+                ${local ? html`<button class="secondary" data-download-zip="${activity.id}" title="The COROS Training Hub accepts manual imports only as ZIP files">Download ZIP (COROS)</button>` : ''}
                 ${local && connected ? html`<button class="secondary" data-upload-ride="${activity.id}">Send to Intervals.icu</button>` : ''}
                 ${activity.source === 'too-many-watts' ? html`<button class="secondary" data-delete-ride="${activity.id}">Delete</button>` : ''}
             </div>

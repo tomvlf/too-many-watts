@@ -283,6 +283,7 @@ test('renders the standalone activity page with metrics and file actions', () =>
     expect(container.querySelector('.activity-page h2').textContent).toBe('Morning ride');
     expect(container.querySelector('.activity-page--hero').textContent).toContain('2026');
     expect(container.querySelector('[data-download="ride-42"]')).not.toBeNull();
+    expect(container.querySelector('[data-download-zip="ride-42"]')).not.toBeNull();
     expect(container.querySelector('[data-upload-ride="ride-42"]')).not.toBeNull();
     expect(container.querySelector('[data-delete-ride="ride-42"]')).not.toBeNull();
     // Route/data and similar efforts are visible directly, not behind toggle buttons.
@@ -301,6 +302,7 @@ test('renders the standalone activity page with metrics and file actions', () =>
     expect(other.querySelector('[data-stream-panel="ext-1"]')).not.toBeNull();
     expect(other.querySelector('[data-similar-panel="ext-1"]')).not.toBeNull();
     expect(other.querySelector('[data-delete-ride]')).toBeNull();
+    expect(other.querySelector('[data-download-zip]')).toBeNull();
     expect(other.querySelector('a[href="#/calendar"]')).not.toBeNull();
     expect(renderActivityDetailPage(null, null, {})).toBe('');
 });

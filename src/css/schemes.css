@@ -37,6 +37,7 @@ body.platform-app[data-color-scheme="plum"] {
     --ride-ok-bg: rgba(87, 192, 87, .16);
     --ride-ok-text: #7ee2a0;
     --ride-ok-border: rgba(87, 192, 87, .55);
+    --ride-near-text: #e7c287;
     --ride-info-bg: rgba(50, 138, 255, .16);
     --ride-info-text: #9cc8ff;
     --ride-info-border: rgba(50, 138, 255, .5);
