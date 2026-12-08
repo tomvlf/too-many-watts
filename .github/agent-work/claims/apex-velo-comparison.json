@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "taskId": "apex-velo-comparison",
+  "title": "Record Apex Velo Lab comparison reports and adoption list",
+  "routeIds": [
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "4dd01cbc2ffc1940a500f6e503b935cdb8dc5fff",
+  "branch": "docs/apex-velo-comparison",
+  "worktree": "../too-many-watts-worktrees/apex-velo-comparison",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T22:40:34.173Z",
+  "ownedPaths": [
+    "proposals/apex-velo-lab-comparison",
+    "doc/repository-ai-audit.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
