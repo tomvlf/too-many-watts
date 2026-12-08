@@ -136,6 +136,46 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      # The visual baselines are captured against Liberation Sans (the sans-serif
+      # fallback of the capture workstation). The runner's own fallback font
+      # re-rasters text on the dense mobile dashboard past the 2% snapshot
+      # tolerance, so pin Chromium to the same font before screenshots run.
+      - name: Pin browser text font to the snapshot baseline font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-liberation
+          mkdir -p "$HOME/.config/fontconfig"
+          cat > "$HOME/.config/fontconfig/fonts.conf" << 'FONTCONFIG'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <match target="pattern">
+              <test name="family"><string>Roboto</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>Liberation Sans</string></edit>
+            </match>
+            <match target="pattern">
+              <test name="family"><string>Inter</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>Liberation Sans</string></edit>
+            </match>
+            <match target="pattern">
+              <test name="family"><string>ui-sans-serif</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>Liberation Sans</string></edit>
+            </match>
+            <match target="pattern">
+              <test name="family"><string>-apple-system</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>Liberation Sans</string></edit>
+            </match>
+            <match target="pattern">
+              <test name="family"><string>BlinkMacSystemFont</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>Liberation Sans</string></edit>
+            </match>
+            <match target="pattern">
+              <test name="family"><string>Segoe UI</string></test>
+              <edit name="family" mode="assign" binding="strong"><string>Liberation Sans</string></edit>
+            </match>
+          </fontconfig>
+          FONTCONFIG
+          fc-cache -f
       - name: Run Playwright journeys
         run: npm run test:e2e
       - name: Upload Playwright report
