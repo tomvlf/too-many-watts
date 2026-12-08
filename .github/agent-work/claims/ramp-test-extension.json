@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "taskId": "ramp-test-extension",
+  "title": "Extend ramp tests until failure instead of ending at the last scripted step",
+  "routeIds": [
+    "ride-cockpit"
+  ],
+  "agent": "app-engineer",
+  "base": "4dd01cbc2ffc1940a500f6e503b935cdb8dc5fff",
+  "branch": "fix/ramp-test-extension",
+  "worktree": "../too-many-watts-worktrees/ramp-test-extension",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T22:40:49.234Z",
+  "ownedPaths": [
+    "src/watch.js",
+    "src/analysis/ftp-test.js",
+    "test/watch",
+    "test/analysis/ftp-test.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 1 changed JavaScript module(s).",
+      "command": "npx eslint src/watch.js,src/analysis/ftp-test.js,test/watch,test/analysis/ftp-test.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
