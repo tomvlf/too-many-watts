@@ -9,7 +9,7 @@
   "base": "a88a149453798609bdf22b1ff8b9267d882dfacd",
   "branch": "feat/calendar-page-redesign",
   "worktree": "../too-many-watts-worktrees/calendar-page-redesign",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-08T08:27:56.449Z",
   "ownedPaths": [
     "proposals/calendar-page-redesign",
@@ -53,5 +53,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T08:39:47.718Z"
 }
