@@ -1,14 +1,19 @@
 /*
  * Guided FTP-test rules: which workouts count as guided tests, when a ramp test
- * ends itself, and the result each test kind produces from a recorded ride.
+ * ends itself, the result each test kind produces from a recorded ride, and the
+ * escalation a ramp follows once its scripted steps have run out.
  */
 
 import {
     ftpTestKind,
     RampFailureDetector,
     analyzeFtpTest,
+    nextRampStep,
     RAMP_WINDOW,
     TWENTY_MIN_WINDOW,
+    RAMP_FALLBACK_POWER,
+    RAMP_FALLBACK_STEP_SECONDS,
+    RAMP_MAX_POWER,
 } from '../../src/analysis/ftp-test.js';
 
 global.console = {
@@ -120,5 +125,65 @@ describe('analyzeFtpTest', () => {
         expect(analyzeFtpTest('ramp', records(Array(RAMP_WINDOW - 1).fill(300)))).toBeNull();
         expect(analyzeFtpTest('twenty', records(Array(60).fill(300)))).toBeNull();
         expect(analyzeFtpTest('ramp', null)).toBeNull();
+    });
+});
+
+describe('nextRampStep', () => {
+    // One interval per scripted step, matching the built-in ramp test's ZWO shape.
+    const ramp = (powers, duration = 60) =>
+        powers.map(power => ({duration, steps: [{duration, power}]}));
+
+    test('escalates by the scripted progression and keeps the scripted step length', () => {
+        // The built-in ramp test climbs +0.06 FTP per 60 s step; its tail is 1.90, 1.96, 2.02.
+        expect(nextRampStep(ramp([0.46, 1.9, 1.96, 2.02]), {ftp: 250}))
+            .toEqual({duration: 60, power: 2.08});
+    });
+
+    test('reads the progression across steps inside the final interval', () => {
+        const intervals = [{duration: 120, steps: [{duration: 60, power: 1.0}, {duration: 60, power: 1.06}]}];
+        expect(nextRampStep(intervals, {ftp: 250})).toEqual({duration: 60, power: 1.12});
+    });
+
+    test('falls back to +7% FTP when the plan has no rising progression', () => {
+        // A single powered step carries no delta to follow: 1.2 + RAMP_FALLBACK_POWER.
+        expect(nextRampStep(ramp([1.2]), {ftp: 250}))
+            .toEqual({duration: 60, power: 1.27});
+        // A falling tail does not escalate downwards: 1.1 + RAMP_FALLBACK_POWER.
+        expect(nextRampStep(ramp([1.2, 1.1]), {ftp: 250}))
+            .toEqual({duration: 60, power: 1.17});
+    });
+
+    test('falls back to a 60 s step when the final step carries no duration', () => {
+        const intervals = [{duration: 60, steps: [{duration: 60, power: 1.0}, {power: 1.06}]}];
+        expect(nextRampStep(intervals, {ftp: 250}))
+            .toEqual({duration: RAMP_FALLBACK_STEP_SECONDS, power: 1.12});
+    });
+
+    test('rounds the escalated target to the plan two-decimal precision', () => {
+        expect(nextRampStep(ramp([1.111, 1.222]), {ftp: 250})).toEqual({duration: 60, power: 1.33});
+    });
+
+    test('the trainer power cap ends the ramp instead of clamping it', () => {
+        const ftp = 250;
+        // At the cap exactly, the step still plays: 250 W * 8.0 = RAMP_MAX_POWER.
+        expect(ftp * 8.0).toBe(RAMP_MAX_POWER);
+        expect(nextRampStep(ramp([7.88, 7.94]), {ftp})).toEqual({duration: 60, power: 8.0});
+        // One progression further crosses the cap, so the ramp is over.
+        expect(nextRampStep(ramp([7.94, 8.0]), {ftp})).toBeNull();
+    });
+
+    test('the cap follows the biased ERG target the trainer would actually hold', () => {
+        // 250 W * 6.0 = 1500 W is below the cap, but a +50% session bias commands 2250 W.
+        expect(nextRampStep(ramp([5.88, 5.94]), {ftp: 250})).toEqual({duration: 60, power: 6.0});
+        expect(nextRampStep(ramp([5.88, 5.94]), {ftp: 250, bias: 50})).toBeNull();
+    });
+
+    test('a ramp without an FTP or a final power target cannot escalate', () => {
+        expect(nextRampStep(ramp([1.2]), {ftp: null})).toBeNull();
+        expect(nextRampStep(ramp([1.2]), {})).toBeNull();
+        // The final step must be the power target the ramp escalates from.
+        expect(nextRampStep([{duration: 60, steps: [{duration: 60, power: 1.2}, {duration: 60}]}], {ftp: 250})).toBeNull();
+        expect(nextRampStep([], {ftp: 250})).toBeNull();
+        expect(nextRampStep(null, {ftp: 250})).toBeNull();
     });
 });
