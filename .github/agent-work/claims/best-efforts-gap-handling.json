@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "taskId": "best-efforts-gap-handling",
+  "title": "Hold power across short gaps in best-efforts windows",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "4dd01cbc2ffc1940a500f6e503b935cdb8dc5fff",
+  "branch": "feat/best-efforts-gap-handling",
+  "worktree": "../too-many-watts-worktrees/best-efforts-gap-handling",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T22:40:41.120Z",
+  "ownedPaths": [
+    "src/analysis/best-efforts.js",
+    "test/analysis/best-efforts.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 1 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/best-efforts.js,test/analysis/best-efforts.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/platform/progress-analysis.test.js test/storage/segments.test.js test/views/analysis.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
