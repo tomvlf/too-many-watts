@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "taskId": "fit-compressed-timestamp",
+  "title": "Decode compressed-timestamp FIT records",
+  "routeIds": [
+    "fit-files"
+  ],
+  "agent": "app-engineer",
+  "base": "4dd01cbc2ffc1940a500f6e503b935cdb8dc5fff",
+  "branch": "fix/fit-compressed-timestamp",
+  "worktree": "../too-many-watts-worktrees/fit-compressed-timestamp",
+  "status": "completed",
+  "claimedAt": "2026-12-08T22:40:38.694Z",
+  "ownedPaths": [
+    "src/fit",
+    "test/fit"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-08T23:33:35.208Z"
+}

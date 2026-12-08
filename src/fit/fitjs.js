@@ -12,7 +12,7 @@
 import { print,  equals, first, } from '../functions.js';
 
 import { CRC } from './crc.js';
-import { RecordType } from './common.js';
+import { RecordType, type } from './common.js';
 import { fileHeader } from './file-header.js';
 import { recordHeader } from './record-header.js';
 import { definitionRecord } from './definition-record.js';
@@ -62,8 +62,10 @@ function FitRecord() {
     }
 
     // Read one record and its byte length, updating definitions when necessary.
-    // The unfinished-file flag is currently only a placeholder, not recovery logic.
-    function decode(view, i = 0, definitions = new Map(), unfinished = false) {
+    // The timestamp reference tracks the last decoded timestamp in FIT seconds; it
+    // anchors the compressed-header time offsets. The unfinished-file flag is
+    // currently only a placeholder, not recovery logic.
+    function decode(view, i = 0, definitions = new Map(), unfinished = false, timestampReference = {fitSeconds: 0}) {
         const header = recordHeader.decode(view.getUint8(i, true));
 
         if(i > view.byteLength) {
@@ -90,6 +92,25 @@ function FitRecord() {
             return fileHeaderJS;
         }
 
+        if(recordHeader.isCompressedTimestamp(header)) {
+            const definition = definitions.get(header.localMessageType);
+            if(!definition) {
+                return {};
+            }
+            // The five-bit time offset counts from the low five bits of the last
+            // timestamp. When it is smaller than those bits, it names a second in
+            // the next 32-second block, so the reference rolls one block forward
+            // (FIT spec compressed timestamp header; matches the Apex importer).
+            const reference = timestampReference.fitSeconds;
+            let fitSeconds = (reference & ~0b11111) + header.timeOffset;
+            if(header.timeOffset < (reference & 0b11111)) fitSeconds += 0b100000;
+            timestampReference.fitSeconds = fitSeconds;
+            const record = dataRecord.decode(definition, view, i);
+            // The header-resolved time replaces whatever the content bytes hold.
+            record.fields.timestamp = type.timestamp.remove(fitSeconds);
+            return record;
+        }
+
         if(recordHeader.isDefinition(header)) {
             const definition = definitionRecord.decode(view, i);
             definitions.set(header.localMessageType, definition);
@@ -98,7 +119,11 @@ function FitRecord() {
 
         if(recordHeader.isData(header)) {
             const definition = definitions.get(header.localMessageType);
-            return dataRecord.decode(definition, view, i);
+            const record = dataRecord.decode(definition, view, i);
+            if(record?.fields?.timestamp !== undefined) {
+                timestampReference.fitSeconds = type.timestamp.apply(record.fields.timestamp);
+            }
+            return record;
         }
 
         return {};
@@ -153,12 +178,13 @@ function FITjsParser() {
         let records = [];
         let record;
         let definitions = new Map();
+        let timestampReference = {fitSeconds: 0};
 
         // A crafted file must not create an unbounded record list or stall on a zero-length record.
         const maxRecords = 1000000;
         while(i < byteLength && records.length < maxRecords) {
             try {
-                record = fitRecord.decode(dataview, i, definitions);
+                record = fitRecord.decode(dataview, i, definitions, false, timestampReference);
                 records.push(record);
                 const length = record?.length ?? 0;
                 if(!(length > 0)) break;

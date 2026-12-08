@@ -1,8 +1,8 @@
 /*
  * The one-byte label before each FIT record. Its bits (individual yes/no slots)
  * identify definition versus data records, extra developer fields and the local
- * message number used to find a layout. Compressed timestamps are recognized
- * by a flag, but their different header layout is not fully supported here.
+ * message number used to find a layout. A compressed timestamp header replaces
+ * the flags with a two-bit local message number and a five-bit time offset.
  */
 
 import {
@@ -16,8 +16,8 @@ import {
 
 // Encode/decode ordinary record headers; classification helpers accept either a byte or a decoded object.
 function RecordHeader() {
-    // NOTE: Supports only Normal Header Type
-    // does not support Compressed Timestamp Header
+    // NOTE: Encode writes only Normal Header Type.
+    // Decode also reads Compressed Timestamp Headers (bit 7 set).
     const size = 1;
 
     const headerType = ValueParser({
@@ -54,15 +54,33 @@ function RecordHeader() {
 
     // Int,
     // ->
-    // {headerType: String, messageType: String, messageTypeSpecific: String, localMessageType: Int}
-    // Split one byte into named flags and its four-bit local number.
+    // {headerType: String, messageType: String, messageTypeSpecific: String, localMessageType: Int, timeOffset: Int}
+    // Split one byte into named flags and its local number. A compressed timestamp
+    // header carries a two-bit local message type and a five-bit time offset
+    // instead of the normal flags; it is always a data record.
     function decode(byte) {
+        if(isCompressedTimestamp(byte)) {
+            return {
+                headerType:          HeaderType.timestamp,
+                messageType:         RecordType.data,
+                messageTypeSpecific: 'reserved',
+                localMessageType:    (byte >> 5) & 0b00000011,
+                timeOffset:          byte & 0b00011111,
+            };
+        }
         return {
             headerType:          headerType.decode(nthBit(byte, 7)),
             messageType:         messageType.decode(nthBit(byte, 6)),
             messageTypeSpecific: messageTypeSpecific.decode(byte),
             localMessageType:    byte & 0b00001111,
         };
+    }
+
+    // A compressed timestamp header is marked by its highest bit; a decoded header keeps that classification.
+    function isCompressedTimestamp(header) {
+        if(isNumber(header)) return equals(nthBit(header, 7), 1) ? true : false;
+        if(isObject(header)) return equals(header.headerType, HeaderType.timestamp) ? true : false;
+        return false;
     }
 
     // A definition announces the layout of later values; a data record contains those values.
@@ -97,6 +115,7 @@ function RecordHeader() {
         isDefinition,
         isData,
         isDeveloper,
+        isCompressedTimestamp,
         encode,
         decode,
     });
