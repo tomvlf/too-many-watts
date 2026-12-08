@@ -15,8 +15,43 @@ const activity = (over = {}) => ({
 test('slidingBest finds the max mean over any full window', () => {
     expect(slidingBest([100, 100, 300, 300, 100], 2)).toBe(300);
     expect(slidingBest([100, 100], 3)).toBeNull();
-    expect(slidingBest([100, NaN, 100], 2)).toBeNull();
+    // Negative samples stay corrupt data and reject the whole stream, as before.
+    expect(slidingBest([100, -5, 100], 2)).toBeNull();
     expect(slidingBest([], 5)).toBeNull();
+});
+
+test('slidingBest bridges short recording gaps by holding the last finite sample', () => {
+    expect(slidingBest([100, 200, null, 200, 100], 3)).toBeCloseTo(200);
+    expect(slidingBest([100, 200, null, null, null, 200, 100], 3)).toBeCloseTo(200);
+    // Null-poisoning regression: one missing sample must not zero out the curve.
+    expect(slidingBest([100, NaN, 100], 2)).toBe(100);
+});
+
+test('slidingBest treats long gaps as pause boundaries and never spans them', () => {
+    const head = [100, 100, 250, 250, 250, 250];
+    const tail = [100, 100, 100, 100];
+    // Ten missing samples are still bridged; eleven are a pause.
+    expect(slidingBest([...head, ...new Array(10).fill(null), ...tail], 8)).toBe(250);
+    expect(slidingBest([...head, ...new Array(11).fill(null), ...tail], 8)).toBeNull();
+    // Windows evaluate within contiguous segments only; the best across segments wins.
+    const gap = new Array(12).fill(null);
+    expect(slidingBest([...new Array(5).fill(100), ...gap, ...new Array(5).fill(300)], 5)).toBe(300);
+    // Enough finite samples exist in total, but no window may cross the pause.
+    const even = new Array(5).fill(200);
+    expect(slidingBest([...even, ...gap, ...even], 10)).toBeNull();
+});
+
+test('slidingBest drops gaps at the very start or end of the stream', () => {
+    expect(slidingBest([null, null, 200, 300, 100], 2)).toBe(250);
+    expect(slidingBest([100, 200, 300, null, null], 2)).toBe(250);
+    expect(slidingBest([null, null, 100, 200, null, null], 3)).toBeNull();
+});
+
+test('a stream with one recording gap still feeds the power curve', () => {
+    const gapped = activity({streams: {power: [200, 200, 200, null, 200, 200]}});
+    const effort = bestEffortForDuration([gapped], 5);
+    expect(effort.watts).toBeCloseTo(200);
+    expect(effort.source).toBe('stream');
 });
 
 test('bestEffortForDuration prefers the better of stream window and summary', () => {
