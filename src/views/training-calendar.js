@@ -388,17 +388,22 @@ class TrainingCalendar extends HTMLElement {
                 : entry.source === 'planned' ? 'Intervals.icu' : 'Planned';
     }
 
-    // Readable sport labels replace miniature icons.
+    // Readable sport labels replace miniature icons. Cells show at most three event
+    // chips and a "+N more" overflow so a busy day cannot stretch its cell.
     renderEventMarkers(entries) {
         if(!entries.length) return '';
-        return `<span class="calendar-markers" aria-hidden="true">${entries.map(entry => {
+        const visible = entries.slice(0, 3);
+        const overflow = entries.length - visible.length;
+        const chip = entry => {
             const state = this.entryState(entry);
             const sport = this.entrySport(entry);
             const title = `${entry.name || 'Workout'} — ${sport === 'running' ? 'Run' : 'Ride'}, ${this.entrySourceLabel(entry)}`;
             return `<span class="calendar-marker ${state}${entry.source === 'planned' ? ' intervals' : ''}"
                     data-kind="${state === 'record' ? 'record' : 'plan'}" data-sport="${sport}"
-                    title="${escapeHTML(title)}"><span class="calendar-marker--sport">${sport === 'running' ? 'Run' : 'Ride'}</span><span class="calendar-marker--name">${escapeHTML(entry.name || 'Workout')}</span></span>`;
-        }).join('')}</span>`;
+                    title="${escapeHTML(title)}"><i class="calendar-marker--dot" aria-hidden="true"></i><span class="calendar-marker--sport">${sport === 'running' ? 'Run' : 'Ride'}</span><span class="calendar-marker--name">${escapeHTML(entry.name || 'Workout')}</span></span>`;
+        };
+        return `<span class="calendar-markers" aria-hidden="true">${visible.map(chip).join('')}${overflow > 0
+            ? `<span class="calendar-marker calendar-more">+${overflow} more</span>` : ''}</span>`;
     }
 
     // Compact ledger/list entry: status glyph, name, and duration with sport and source.

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "taskId": "calendar-page-redesign",
+  "title": "Redesign calendar page views",
+  "routeIds": [
+    "calendar-activities"
+  ],
+  "agent": "app-engineer",
+  "base": "a88a149453798609bdf22b1ff8b9267d882dfacd",
+  "branch": "feat/calendar-page-redesign",
+  "worktree": "../too-many-watts-worktrees/calendar-page-redesign",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T08:27:56.449Z",
+  "ownedPaths": [
+    "proposals/calendar-page-redesign",
+    "src/css/base.css",
+    "src/css/platform.css",
+    "src/views/training-calendar.js",
+    ".github/agent-work/claims/calendar-desktop-density.json",
+    "test/e2e/visual-matrix.spec.js-snapshots/calendar-1440px-chromium-linux.png",
+    "test/e2e/visual-matrix.spec.js-snapshots/calendar-320px-chromium-linux.png",
+    "test/e2e/visual-matrix.spec.js-snapshots/calendar-700px-chromium-linux.png",
+    "test/e2e/visual-matrix.spec.js-snapshots/calendar-701px-chromium-linux.png",
+    "test/e2e/visual-matrix.spec.js-snapshots/calendar-desktop-chromium-linux.png",
+    "test/e2e/visual-matrix.spec.js-snapshots/calendar-mobile-chromium-linux.png"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Calendar e2e and unit tests pass; redesign verified visually"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 1 changed JavaScript module(s).",
+      "command": "npx eslint src/views/training-calendar.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/activities.test.js test/platform/branding.test.js test/platform/mobile.test.js test/platform/similar-activities.test.js test/storage/activity-data.test.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: test/e2e/app.spec.js, test/e2e/visual-matrix.spec.js",
+      "command": "npm run test:e2e -- test/e2e/app.spec.js test/e2e/visual-matrix.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

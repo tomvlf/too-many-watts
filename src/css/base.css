@@ -2623,8 +2623,11 @@ coaching-panel textarea {
 
 /* ── Training calendar workspace ─────────────────────────────────────────
    Token-driven (--tmw-* with legacy fallbacks) so every color scheme in
-   schemes.css re-skins the calendar. Layout: a command header plus toolbar,
-   then a full-width overview and a separate, full-width day workspace. */
+   schemes.css re-skins the calendar. Design language: quiet white cards on
+   the paper workspace, hairline borders, navy reserved for the active view
+   thumb and primary actions, electric blue for selection and hover, tabular
+   numerals for every metric. Layout: one command bar (period navigation +
+   view switcher + session summary), then the full-width view panel. */
 
 .training-calendar--entry-actions {
     display: flex;
@@ -2637,7 +2640,7 @@ coaching-panel textarea {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 24px;
+    gap: 8px 24px;
     flex: 1 1 100%;
     padding-bottom: 0;
 }
@@ -2657,20 +2660,21 @@ coaching-panel textarea {
     color: var(--tmw-strong, var(--foreground-color));
 }
 
+/* Period summary: inline stat text under the command bar. */
 .training-calendar--period-summary {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 20px;
+    gap: 6px 20px;
     margin-top: 0;
 }
 
 .training-calendar--period-summary span {
     display: inline-flex;
     align-items: baseline;
-    gap: 5px;
+    gap: 6px;
     padding: 0;
     color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 14px;
+    font-size: 13px;
 }
 
 .training-calendar--period-summary strong {
@@ -2680,18 +2684,23 @@ coaching-panel textarea {
     font-variant-numeric: tabular-nums;
 }
 
+/* Legend: labelled swatch chips; shape carries the state, color backs it up. */
 .training-calendar--legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 14px;
+    gap: 6px 10px;
     color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 13px;
+    font-size: 12.5px;
 }
 
 .training-calendar--legend span {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
+    padding: 4px 10px 4px 6px;
+    border: 1px solid var(--tmw-line, var(--white-opacity-01));
+    border-radius: 999px;
+    background: var(--tmw-card, var(--background-color-2));
 }
 
 .training-calendar--legend .activity-icon {
@@ -2703,53 +2712,61 @@ coaching-panel textarea {
     display: inline-block;
     width: 18px;
     height: 11px;
+    flex: none;
     border-radius: 3.5px;
-    background: var(--tmw-blue, #7397ff);
+    background: var(--tmw-blue, #1265ff);
 }
 
 .legend-swatch.plan {
     background: transparent;
-    border: 1.5px dashed var(--tmw-blue, #7397ff);
+    border: 1.5px dashed var(--tmw-blue, #1265ff);
 }
 
 .legend-swatch.record {
-    background: var(--tmw-blue, #7397ff);
+    background: var(--tmw-blue, #1265ff);
 }
 
 .legend-swatch.missed {
-    border: 2px dotted var(--tmw-error-text, #b43a12);
+    border: 2px dotted var(--tmw-error-text, #7a271a);
     background: transparent;
 }
 
 .legend-swatch.year-plan,
 .legend-swatch.year-missed {
     background: transparent;
-    border: 1px solid var(--tmw-error-text, #b43a12);
+    border: 1px solid var(--tmw-error-text, #7a271a);
 }
 
 .legend-swatch.year-plan {
-    border: 1.5px dashed color-mix(in srgb, var(--tmw-blue, #7397ff) 75%, transparent);
+    border: 1.5px dashed color-mix(in srgb, var(--tmw-blue, #1265ff) 75%, transparent);
 }
+
+/* ── Command bar: period navigation + view switcher + summary in one row ── */
 
 .training-calendar--toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 16px;
-    padding: 0 0 12px;
+    gap: 10px 16px;
+    padding: 0 0 16px;
     border-bottom: 1px solid var(--tmw-line, var(--white-opacity-01));
-    margin-bottom: 12px;
+    margin-bottom: 20px;
 }
 
-/* Fixed tracks with a fixed flex basis: the nav keeps identical control positions in every
-   view and viewport, whether it shares the command row with the switcher or wraps alone. */
+/* Fixed tracks: the nav keeps identical control positions in every view and
+   viewport, whether it shares the command row with the switcher or wraps alone. */
 .training-calendar--week-nav {
     display: grid;
-    grid-template-columns: 38px minmax(0, 1fr) 38px 64px;
+    /* The last track is fixed (not auto) so the range heading keeps the same
+       width in the Activities view, where no Today button occupies the track. */
+    grid-template-columns: 40px minmax(0, 1fr) 40px 68px;
     align-items: center;
-    gap: 7px;
-    flex: 1 1 260px;
+    gap: 8px;
+    flex: 1 1 280px;
     min-width: 0;
+    /* Fixed line height in every view, including Activities where the nav has
+       no buttons: the range heading and the switcher keep identical positions. */
+    min-height: 40px;
 }
 
 .training-calendar--range {
@@ -2758,10 +2775,10 @@ coaching-panel textarea {
     min-width: 0;
     margin: 0;
     text-align: left;
-    font-size: clamp(20px, 1.9vw, 26px);
+    font-size: clamp(21px, 2vw, 28px);
     font-weight: 800;
-    line-height: 1.2;
-    letter-spacing: -0.01em;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
     font-variant-numeric: tabular-nums;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2778,8 +2795,8 @@ coaching-panel textarea {
 }
 
 #platform .training-calendar--week-nav button {
-    min-height: 38px;
-    padding: 4px 12px;
+    min-height: 40px;
+    padding: 6px 14px;
     border: 1px solid var(--tmw-line, var(--white-opacity-01));
     border-radius: 10px;
     background: var(--tmw-card, var(--background-color-2));
@@ -2787,7 +2804,7 @@ coaching-panel textarea {
     font-size: 13px;
     font-weight: 600;
     transition: border-color 160ms ease, background-color 160ms ease,
-        color 160ms ease, transform 160ms ease;
+        color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 
 #platform .training-calendar--week-nav button svg {
@@ -2798,23 +2815,25 @@ coaching-panel textarea {
 }
 
 #platform .training-calendar--week-nav button[aria-label] {
-    width: 38px;
-    padding: 4px 0;
+    width: 40px;
+    padding: 6px 0;
+    border-radius: 999px;
 }
 
 #platform .training-calendar--week-nav button:hover {
-    border-color: var(--tmw-blue, #7397ff);
+    border-color: var(--tmw-blue, #1265ff);
     background: var(--tmw-tint, transparent);
-    color: var(--tmw-blue, #7397ff);
-    transform: none;
+    color: var(--tmw-blue, #1265ff);
+    transform: translateY(-1px);
+    box-shadow: var(--tmw-shadow);
 }
 
 #platform .training-calendar--week-nav button[data-action="today"],
 #platform .training-calendar--week-nav button[data-action="week-today"],
 #platform .training-calendar--week-nav button[data-action="year-today"] {
     border-color: transparent;
-    background: color-mix(in srgb, var(--tmw-blue, #7397ff) 10%, var(--tmw-card, transparent));
-    color: var(--tmw-blue, #7397ff);
+    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 10%, var(--tmw-card, transparent));
+    color: var(--tmw-blue, #1265ff);
 }
 
 /* Segmented Activities / Week / Month / Year switcher: a pill track with a
@@ -2823,15 +2842,15 @@ coaching-panel textarea {
     display: flex;
     gap: 3px;
     margin-left: auto;
-    padding: 3px;
+    padding: 4px;
     border: 1px solid var(--tmw-line, var(--white-opacity-01));
     border-radius: 12px;
     background: var(--tmw-card-soft, var(--background-color-2));
 }
 
 #platform .training-calendar--view-switcher button {
-    min-height: 40px;
-    padding: 5px 14px;
+    min-height: 38px;
+    padding: 6px 16px;
     border: 0;
     border-radius: 9px;
     background: transparent;
@@ -2895,9 +2914,9 @@ coaching-panel textarea {
 }
 
 #platform .training-calendar--navigation button:hover {
-    border-color: var(--tmw-blue, #7397ff);
+    border-color: var(--tmw-blue, #1265ff);
     background: var(--tmw-tint, transparent);
-    color: var(--tmw-blue, #7397ff);
+    color: var(--tmw-blue, #1265ff);
     transform: translateY(-1px);
 }
 
@@ -2918,7 +2937,7 @@ coaching-panel textarea {
 
 /* ── Month grid ── */
 
-/* The month grid is a gap grid of rounded cell buttons, not a lined table:
+/* The month grid is a gap grid of rounded day cards, not a lined table:
    the td carries only padding and the data-load state; shading, borders and
    selection all live on the cell button. */
 .training-calendar--grid-wrap {
@@ -2940,7 +2959,7 @@ coaching-panel textarea {
 
 #platform .training-calendar--grid th,
 #platform .training-calendar--grid td {
-    padding: 3px;
+    padding: 4px;
     border: 0;
     text-align: left;
     vertical-align: top;
@@ -2948,14 +2967,14 @@ coaching-panel textarea {
 }
 
 #platform .training-calendar--grid thead th {
-    padding: 6px 3px;
+    padding: 8px 4px;
     text-align: center;
     background: transparent;
     color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.09em;
+    letter-spacing: 0.1em;
 }
 
 #platform .training-calendar--grid .calendar-week {
@@ -2968,24 +2987,27 @@ coaching-panel textarea {
     background: transparent;
 }
 
+/* Recorded-load density shades the day card; "unknown" stays a quiet surface
+   so a missing load never reads as zero. */
 #platform .training-calendar--grid .calendar-day[data-load="1"] .calendar-day--select {
-    background: color-mix(in srgb, var(--tmw-blue, #7397ff) 10%, var(--tmw-card, #171922));
+    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 8%, var(--tmw-card, #ffffff));
 }
 
 #platform .training-calendar--grid .calendar-day[data-load="2"] .calendar-day--select {
-    background: color-mix(in srgb, var(--tmw-blue, #7397ff) 20%, var(--tmw-card, #171922));
+    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 16%, var(--tmw-card, #ffffff));
 }
 
 #platform .training-calendar--grid .calendar-day[data-load="3"] .calendar-day--select {
-    background: color-mix(in srgb, var(--tmw-blue, #7397ff) 34%, var(--tmw-card, #171922));
+    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 28%, var(--tmw-card, #ffffff));
 }
 
 #platform .training-calendar--grid .calendar-day[data-load="unknown"] .calendar-day--select {
-    background: var(--tmw-card-soft, #1a1d27);
+    background: var(--tmw-card-soft, #f7fafc);
 }
 
 #platform .training-calendar--grid .calendar-day.outside-month .calendar-day--select {
-    background: var(--tmw-card-soft, #14161e);
+    background: var(--tmw-card-soft, #f7fafc);
+    border-color: transparent;
 }
 
 #platform .training-calendar--grid .calendar-day.outside-month .calendar-day--number {
@@ -2994,12 +3016,12 @@ coaching-panel textarea {
 }
 
 #platform .training-calendar--grid .calendar-day.selected .calendar-day--select {
-    background: var(--tmw-tint-soft, #1b2030);
-    box-shadow: inset 0 0 0 2px var(--tmw-blue, #7397ff);
+    background: var(--tmw-tint-soft, #e8f1ff);
+    box-shadow: inset 0 0 0 2px var(--tmw-blue, #1265ff);
 }
 
-/* Compact day cell: accent day-number pill, today tag, one marker per entry,
-   recorded-load total at the bottom. Full cards live in the day detail. */
+/* Day card: accent day-number pill, today tag, event chips, load pill at the
+   bottom. Full cards live in the day detail. */
 #platform .training-calendar .calendar-day--select {
     display: flex;
     flex-wrap: wrap;
@@ -3007,39 +3029,42 @@ coaching-panel textarea {
     align-items: flex-start;
     gap: 4px;
     width: 100%;
-    min-height: 96px;
-    padding: 8px;
+    min-height: 112px;
+    padding: 10px;
     border: 1px solid var(--tmw-line, var(--white-opacity-01));
-    border-radius: 10px;
-    background: var(--tmw-card, #171922);
+    border-radius: 14px;
+    background: var(--tmw-card, #ffffff);
     color: var(--tmw-strong, var(--foreground-color));
     text-align: left;
     font-size: 12px;
     font-weight: 400;
     cursor: pointer;
-    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    transition: background-color 160ms ease, border-color 160ms ease,
+        box-shadow 160ms ease, transform 160ms ease;
 }
 
 #platform .training-calendar .calendar-day--select:hover {
-    border-color: var(--tmw-blue, #7397ff);
-    background: var(--tmw-tint, color-mix(in srgb, var(--tmw-blue, #7397ff) 8%, var(--tmw-card, transparent)));
+    border-color: var(--tmw-blue, #1265ff);
+    background: var(--tmw-tint, color-mix(in srgb, var(--tmw-blue, #1265ff) 8%, var(--tmw-card, transparent)));
+    transform: translateY(-2px);
+    box-shadow: var(--tmw-shadow);
 }
 
 .calendar-day--number {
     display: grid;
     place-items: center;
-    min-width: 26px;
-    height: 26px;
-    padding: 0 4px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 5px;
     border-radius: 999px;
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--tmw-strong, var(--foreground-color));
 }
 
 .calendar-day.today .calendar-day--number {
-    background: var(--tmw-blue, #7397ff);
+    background: var(--tmw-blue, #1265ff);
     color: #fff;
 }
 
@@ -3060,35 +3085,47 @@ coaching-panel textarea {
 
 .calendar-day--today {
     margin-left: auto;
-    padding: 2px 3px;
+    padding: 3px 8px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--tmw-blue, #7397ff) 12%, transparent);
-    color: var(--tmw-strong, var(--foreground-color));
-    font-size: 11px;
+    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 12%, transparent);
+    color: var(--tmw-blue, #1265ff);
+    font-size: 10.5px;
     font-weight: 800;
-    text-transform: none;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
 }
 
+/* Event chips: sport dot + sport + truncated name; at most three per cell,
+   with a "+N more" chip for the rest. */
 .calendar-markers {
     display: grid;
     gap: 4px;
     width: 100%;
-    margin-top: 2px;
+    margin-top: 4px;
 }
 
 .calendar-marker {
     display: flex;
-    align-items: baseline;
-    gap: 4px;
+    align-items: center;
+    gap: 6px;
     min-width: 0;
-    padding: 3px 5px;
-    border: 1.5px dashed var(--tmw-blue, #7397ff);
-    border-radius: 4px;
+    padding: 4px 8px;
+    border: 1.5px dashed var(--tmw-blue, #1265ff);
+    border-radius: 8px;
     background: transparent;
     color: var(--tmw-strong, var(--foreground-color));
     font-size: 12px;
     font-style: normal;
     line-height: 1.4;
+}
+
+.calendar-marker--dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: transparent;
+    border: 1.5px solid var(--tmw-blue, #1265ff);
 }
 
 .calendar-marker--sport {
@@ -3104,9 +3141,44 @@ coaching-panel textarea {
 
 .calendar-marker.record {
     border-style: solid;
-    border-color: var(--tmw-blue, #7397ff);
-    background: var(--tmw-tint, #edf3ff);
+    border-color: color-mix(in srgb, var(--tmw-blue, #1265ff) 55%, transparent);
+    background: var(--tmw-tint, #edf5ff);
     color: var(--tmw-strong, var(--foreground-color));
+}
+
+.calendar-marker.record .calendar-marker--dot {
+    border: 0;
+    background: var(--tmw-blue, #1265ff);
+}
+
+.calendar-marker.intervals {
+    border-color: var(--tmw-cyan-ink, #00677f);
+    border-style: dashed;
+}
+
+.calendar-marker.intervals .calendar-marker--dot {
+    border-color: var(--tmw-cyan-ink, #00677f);
+}
+
+.calendar-marker.missed {
+    border-color: var(--tmw-error-text, #7a271a);
+    color: var(--tmw-error-text, #7a271a);
+    border-style: dotted;
+    text-decoration: line-through;
+    background: transparent;
+}
+
+.calendar-marker.missed .calendar-marker--dot {
+    border-color: var(--tmw-error-text, #7a271a);
+}
+
+.calendar-marker.calendar-more {
+    justify-content: center;
+    border-style: solid;
+    border-color: var(--tmw-line, var(--white-opacity-01));
+    color: var(--tmw-slate, var(--foreground-color-inactive));
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
 }
 
 /* A recording marker opens the activity page instead of only selecting the day. */
@@ -3115,18 +3187,11 @@ coaching-panel textarea {
 }
 
 .calendar-marker.is-link:hover {
-    outline: 2px solid var(--tmw-blue, #7397ff);
+    outline: 2px solid var(--tmw-blue, #1265ff);
     outline-offset: 1px;
 }
 
-.calendar-marker.missed {
-    border-color: var(--tmw-error-text, #b43a12);
-    color: var(--tmw-error-text, #b43a12);
-    border-style: dotted;
-    text-decoration: line-through;
-    background: transparent;
-}
-
+/* Recorded-load pill at the bottom corner of a day card. */
 .calendar-load {
     width: 100%;
     text-align: right;
@@ -3136,45 +3201,227 @@ coaching-panel textarea {
     font-variant-numeric: tabular-nums;
 }
 
-/* Week stat rail beside each month row. */
-.training-calendar--week-summary {
-    display: flex;
-    flex-wrap: wrap;
+/* ── Week view: intention vs. what happened, plus a stat-tile summary ── */
+
+.training-calendar--ledger {
+    border: 1px solid var(--tmw-line, var(--white-opacity-01));
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--tmw-card, var(--background-color-2));
+    box-shadow: var(--tmw-shadow);
+}
+
+.training-calendar--ledger-head,
+.training-calendar--ledger-row {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+}
+
+.training-calendar--ledger-head {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--tmw-line, var(--white-opacity-01));
+    background: var(--tmw-card-soft, var(--background-color-2));
+    color: var(--tmw-slate, var(--foreground-color-inactive));
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+}
+
+#platform .training-calendar .training-calendar--ledger-row {
+    display: grid;
+    width: 100%;
+    min-height: 76px;
+    padding: 14px 20px;
+    border: 0;
+    border-bottom: 1px solid var(--tmw-line, var(--white-opacity-01));
+    border-radius: 0;
+    background: transparent;
+    color: var(--tmw-strong, var(--foreground-color));
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+
+#platform .training-calendar--ledger-row:last-child {
+    border-bottom: 0;
+}
+
+#platform .training-calendar--ledger-row:hover {
+    background: var(--tmw-card-soft, var(--tmw-tint));
+}
+
+#platform .training-calendar--ledger-row[aria-pressed="true"] {
+    background: var(--tmw-tint, var(--tmw-tint-soft));
+    box-shadow: inset 0 0 0 2px var(--tmw-blue, #1265ff);
+}
+
+.entry-list {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* Each ledger entry is a small card with a status accent on its left edge. */
+.entry-compact {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--tmw-line, var(--white-opacity-01));
+    border-left: 3px solid var(--tmw-blue, #1265ff);
+    border-radius: 10px;
+    background: var(--tmw-card-soft, var(--background-color-2));
+}
+
+.entry-compact[data-kind="record"] {
+    border-left-color: var(--tmw-blue, #1265ff);
+    background: var(--tmw-tint, #edf5ff);
+}
+
+.entry-status {
+    display: inline-flex;
     align-items: center;
-    gap: 16px 24px;
+    gap: 5px;
+    color: var(--tmw-slate, var(--foreground-color-inactive));
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.entry-status svg {
+    width: 12px;
+    height: 12px;
+}
+
+.entry-status.plan,
+.entry-status.record {
+    color: var(--tmw-blue, #1265ff);
+}
+
+.entry-status.missed {
+    color: var(--tmw-error-text, #7a271a);
+}
+
+.event-name {
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--tmw-strong, var(--foreground-color));
+}
+
+/* Recorded activities are click-through to their own activity page. */
+.event-name.event-link {
+    cursor: pointer;
+    color: var(--tmw-blue, #1265ff);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.event-name.event-link:hover {
+    color: var(--tmw-strong, var(--foreground-color));
+}
+
+.event-meta {
+    color: var(--tmw-slate, var(--foreground-color-inactive));
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.empty {
+    color: var(--tmw-slate, var(--foreground-color-inactive));
+    font-size: 13px;
+    font-style: normal;
+}
+
+.day-label {
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--tmw-strong, var(--foreground-color));
+}
+
+.day-label small {
+    display: block;
+    margin-top: 2px;
+    color: var(--tmw-slate, var(--foreground-color-inactive));
+    font-size: 11.5px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.today-tag {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 12%, transparent);
+    color: var(--tmw-blue, #1265ff);
+    font-size: 9.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+/* Week summary as a strip of stat tiles below the ledger. */
+.training-calendar--ledger-summary {
+    margin-top: 20px;
+}
+
+.training-calendar--week-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
     text-align: left;
     font-weight: 400;
 }
 
 .training-calendar--week-summary h3 {
-    display: inline-block;
+    grid-column: 1 / -1;
+    align-self: start;
+    justify-self: start;
     margin: 0;
-    padding: 3px 8px;
-    border-radius: 6px;
-    background: var(--tmw-tint, rgba(115, 151, 255, 0.1));
-    color: var(--tmw-blue, var(--foreground-color));
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--tmw-tint, var(--tmw-tint));
+    color: var(--tmw-blue, var(--tmw-strong));
     font-size: 12px;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.08em;
 }
 
 .training-calendar--week-summary > div {
     display: grid;
     gap: 4px;
-    padding: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--tmw-line, var(--white-opacity-01));
+    border-radius: 12px;
+    background: var(--tmw-card, var(--background-color-2));
     color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 13px;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-weight: 700;
 }
 
 .training-calendar--week-summary strong {
     color: var(--tmw-strong, var(--foreground-color));
-    font-size: 16px;
-    font-weight: 700;
+    font-size: 19px;
+    font-weight: 750;
     font-variant-numeric: tabular-nums;
+    text-transform: none;
+    letter-spacing: -0.01em;
 }
 
 .training-calendar--week-summary p {
+    grid-column: 1 / -1;
     margin: 0;
     color: var(--tmw-slate, var(--foreground-color-inactive));
     font-size: 12px;
@@ -3193,6 +3440,8 @@ coaching-panel textarea {
     justify-content: space-between;
     gap: 6px;
     padding: 3px 0;
+    border: 0;
+    background: transparent;
     font-size: 12px;
 }
 
@@ -3201,8 +3450,9 @@ coaching-panel textarea {
 }
 
 .training-calendar--week-empty {
+    grid-column: 1 / -1;
     color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.35;
 }
 
@@ -3214,33 +3464,48 @@ coaching-panel textarea {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin: 12px 0;
+    margin: 4px 0 12px;
 }
 
 .training-calendar--year-heading h3 {
     margin: 0;
-    font-size: 19px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--tmw-strong, var(--foreground-color));
 }
 
+/* Metric switcher as pills, matching the view switcher's language. */
 .training-calendar--year-metrics {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--tmw-line, var(--white-opacity-01));
+    border-radius: 12px;
+    background: var(--tmw-card-soft, var(--background-color-2));
 }
 
 #platform .training-calendar--year-metrics button {
-    min-height: 44px;
-    padding: 8px 12px;
-    border: 1px solid var(--tmw-line, var(--platform-border));
-    background: var(--tmw-card, var(--platform-panel));
-    color: var(--tmw-strong, var(--platform-text));
+    min-height: 36px;
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--tmw-slate, var(--platform-muted));
     font-size: 13px;
+    font-weight: 600;
+    transition: background-color 160ms ease, color 160ms ease;
+}
+
+#platform .training-calendar--year-metrics button:hover {
+    background: var(--tmw-tint, transparent);
+    color: var(--tmw-strong, var(--platform-text));
 }
 
 #platform .training-calendar--year-metrics button[aria-pressed="true"] {
-    border-color: var(--tmw-blue, #1265ff);
-    background: var(--tmw-tint, #edf3ff);
-    color: var(--tmw-strong, var(--platform-text));
+    background: var(--tmw-navy, #071827);
+    color: var(--tmw-on-navy, #fff);
 }
 
 .training-calendar--year-period {
@@ -3268,7 +3533,7 @@ coaching-panel textarea {
 
 .training-calendar--year-layout {
     display: grid;
-    grid-template-columns: 38px minmax(0, 1fr);
+    grid-template-columns: 26px minmax(0, 1fr);
     gap: 6px 8px;
     min-width: 900px;
 }
@@ -3321,22 +3586,32 @@ coaching-panel textarea {
     padding: 0;
     overflow: hidden;
     border: 1px solid transparent;
-    border-radius: 3px;
+    border-radius: 4px;
     background: #9ca3af;
     color: var(--tmw-strong, var(--foreground-color));
     font-size: 0;
     cursor: pointer;
-    transition: box-shadow 120ms ease, border-color 120ms ease;
+    transition: box-shadow 120ms ease, border-color 120ms ease, transform 120ms ease;
 }
 
 #platform .training-calendar .year-cell:hover {
-    border-color: var(--tmw-blue, #7397ff);
+    border-color: var(--tmw-blue, #1265ff);
+    transform: scale(1.15);
 }
 
-#platform .training-calendar .year-cell[data-level="1"], .year-key[data-level="1"] { background: #67b54a; }
-#platform .training-calendar .year-cell[data-level="2"], .year-key[data-level="2"] { background: #fbb12e; }
-#platform .training-calendar .year-cell[data-level="3"], .year-key[data-level="3"] { background: #ff8a08; }
-#platform .training-calendar .year-cell[data-level="4"], .year-key[data-level="4"] { background: #e52424; }
+/* Blue intensity scale on top of the fixed neutral empty-cell color. */
+#platform .training-calendar .year-cell[data-level="1"], .year-key[data-level="1"] {
+    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 30%, #9ca3af);
+}
+#platform .training-calendar .year-cell[data-level="2"], .year-key[data-level="2"] {
+    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 55%, #9ca3af);
+}
+#platform .training-calendar .year-cell[data-level="3"], .year-key[data-level="3"] {
+    background: color-mix(in srgb, var(--tmw-blue, #1265ff) 78%, #9ca3af);
+}
+#platform .training-calendar .year-cell[data-level="4"], .year-key[data-level="4"] {
+    background: var(--tmw-blue, #1265ff);
+}
 #platform .training-calendar .year-cell[data-level="unknown"], .year-key[data-level="unknown"] {
     background: repeating-linear-gradient(135deg, #d1d5db 0 3px, #64748b 3px 5px);
 }
@@ -3359,20 +3634,20 @@ coaching-panel textarea {
 }
 
 #platform .training-calendar .year-cell.today {
-    border-color: var(--tmw-blue, #7397ff);
+    border-color: var(--tmw-blue, #1265ff);
 }
 
 #platform .training-calendar .year-cell.selected {
-    border-color: var(--tmw-blue, #7397ff);
-    box-shadow: inset 0 0 0 2px var(--tmw-blue, #7397ff);
+    border-color: var(--tmw-blue, #1265ff);
+    box-shadow: inset 0 0 0 2px var(--tmw-blue, #1265ff);
 }
 
 #platform .training-calendar .year-cell.has-plan {
-    border: 1.5px dashed color-mix(in srgb, var(--tmw-blue, #7397ff) 75%, transparent);
+    border: 1.5px dashed color-mix(in srgb, var(--tmw-blue, #1265ff) 75%, transparent);
 }
 
 #platform .training-calendar .year-cell.has-missed {
-    border-color: var(--tmw-error-text, #b43a12);
+    border-color: var(--tmw-error-text, #7a271a);
 }
 
 .year-unknown {
@@ -3383,14 +3658,15 @@ coaching-panel textarea {
     line-height: 1;
 }
 
+/* Legend as a low-to-high scale with band labels. */
 .training-calendar--year-legend {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px 16px;
     margin: 20px 0;
-    color: var(--tmw-strong, var(--platform-text));
-    font-size: 13px;
+    color: var(--tmw-slate, var(--platform-text));
+    font-size: 12.5px;
 }
 
 .training-calendar--year-legend span {
@@ -3403,252 +3679,35 @@ coaching-panel textarea {
     width: 18px;
     height: 14px;
     flex: none;
-    border-radius: 3px;
+    border-radius: 4px;
     background: #9ca3af;
-}
-
-/* ── Week ledger (intention vs. what happened) ── */
-
-.training-calendar--ledger {
-    border: 1px solid var(--tmw-line, rgba(255, 255, 255, 0.1));
-    border-radius: 14px;
-    overflow: hidden;
-    background: var(--tmw-card, var(--background-color-2));
-}
-
-.training-calendar--ledger-head,
-.training-calendar--ledger-row {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr);
-    gap: 14px;
-}
-
-.training-calendar--ledger-head {
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--tmw-line, rgba(255, 255, 255, 0.1));
-    background: var(--tmw-card-soft, var(--background-color-2));
-    color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 10.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-}
-
-#platform .training-calendar .training-calendar--ledger-row {
-    display: grid;
-    width: 100%;
-    min-height: 72px;
-    padding: 13px 14px;
-    border: 0;
-    border-bottom: 1px solid var(--tmw-line, rgba(255, 255, 255, 0.07));
-    border-radius: 0;
-    background: transparent;
-    color: var(--tmw-strong, var(--foreground-color));
-    font-weight: 400;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 160ms ease, box-shadow 160ms ease;
-}
-
-#platform .training-calendar--ledger-row:last-child {
-    border-bottom: 0;
-}
-
-#platform .training-calendar--ledger-row:hover {
-    background: var(--tmw-card-soft, rgba(115, 151, 255, 0.06));
-}
-
-#platform .training-calendar--ledger-row[aria-pressed="true"] {
-    background: var(--tmw-tint, rgba(115, 151, 255, 0.12));
-    box-shadow: inset 0 0 0 2px var(--tmw-blue, #7397ff);
-}
-
-.entry-list {
-    display: grid;
-    align-content: start;
-    gap: 7px;
-    min-width: 0;
-}
-
-.entry-compact {
-    display: grid;
-    gap: 3px;
-    min-width: 0;
-    padding: 8px 11px;
-    border: 0;
-    background: transparent;
-}
-
-.entry-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 12px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-}
-
-.entry-status svg {
-    width: 12px;
-    height: 12px;
-}
-
-.entry-status.plan,
-.entry-status.record {
-    color: var(--tmw-blue, #9eb4ff);
-}
-
-.entry-status.missed {
-    color: var(--tmw-error-text, #e0724f);
-}
-
-.event-name {
-    overflow-wrap: anywhere;
-    font-size: 14px;
-    font-weight: 650;
-    color: var(--tmw-strong, var(--foreground-color));
-}
-
-/* Recorded activities are click-through to their own activity page. */
-.event-name.event-link {
-    cursor: pointer;
-    color: var(--tmw-blue, #7397ff);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-
-.event-name.event-link:hover {
-    color: var(--tmw-strong, var(--foreground-color));
-}
-
-.event-meta {
-    color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-}
-
-.empty {
-    color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 13px;
-    font-style: normal;
-}
-
-.day-label {
-    font-size: 12px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--tmw-strong, var(--foreground-color));
-}
-
-.day-label small {
-    display: block;
-    color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 11px;
-    font-weight: 500;
-    text-transform: none;
-    letter-spacing: 0;
-}
-
-.today-tag {
-    display: inline-block;
-    margin-top: 5px;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--tmw-blue, #7397ff) 12%, transparent);
-    color: var(--tmw-blue, #9eb4ff);
-    font-size: 9px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-}
-
-.training-calendar--ledger-summary {
-    margin-top: 20px;
-    padding: 16px 0;
-    border-top: 1px solid var(--tmw-line, var(--white-opacity-01));
-}
-
-/* Seven day buttons for the selected week, shared by all grid views. */
-.training-calendar--day-strip {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 6px;
-    margin: 0 0 24px;
-}
-
-#platform .training-calendar--day-strip button {
-    display: grid;
-    place-content: center;
-    gap: 1px;
-    min-height: 52px;
-    padding: 6px 4px;
-    border: 1px solid var(--tmw-line, var(--white-opacity-01));
-    border-radius: 12px;
-    background: var(--tmw-card, transparent);
-    color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    cursor: pointer;
-    transition: border-color 160ms ease, background-color 160ms ease,
-        box-shadow 160ms ease, transform 160ms ease;
-}
-
-#platform .training-calendar--day-strip button strong {
-    display: block;
-    font-size: 15px;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    color: var(--tmw-strong, var(--foreground-color));
-}
-
-#platform .training-calendar--day-strip button:hover {
-    border-color: var(--tmw-blue, #7397ff);
-    color: var(--tmw-blue, #7397ff);
-    transform: translateY(-1px);
-}
-
-#platform .training-calendar--day-strip button:hover strong {
-    color: var(--tmw-blue, #7397ff);
-}
-
-#platform .training-calendar--day-strip button[aria-pressed="true"] {
-    background: var(--tmw-tint, rgba(115, 151, 255, 0.12));
-    border-color: var(--tmw-blue, #7397ff);
-    box-shadow: inset 0 0 0 1.5px var(--tmw-blue, #7397ff);
-    color: var(--tmw-blue, #7397ff);
-}
-
-#platform .training-calendar--day-strip button[aria-pressed="true"] strong {
-    color: var(--tmw-blue, #7397ff);
 }
 
 /* ── Activities list ── */
 
+/* Filter toolbar: search field plus sport and period selects in one row. */
 .training-calendar--list-filters {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin: 8px 0;
+    margin: 4px 0 14px;
 }
 
 .training-calendar--list-filters input[type="search"],
 .training-calendar--list-filters select {
+    min-height: 40px;
     color: var(--tmw-strong, var(--foreground-color));
     background: var(--tmw-card, var(--background-color-2));
-    border: 1px solid var(--tmw-line, rgba(255, 255, 255, 0.1));
-    border-radius: 8px;
-    padding: 6px 10px;
-    font-size: 13px;
+    border: 1px solid var(--tmw-input-border, var(--tmw-line, rgba(255, 255, 255, 0.1)));
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 14px;
 }
 
 .training-calendar--list-filters input[type="search"] {
-    flex: 1 1 180px;
+    flex: 1 1 220px;
     min-width: 0;
+    max-width: 340px;
 }
 
 .activity-list--sentinel {
@@ -3657,21 +3716,23 @@ coaching-panel textarea {
 
 .training-calendar--activities-list {
     margin-top: 6px;
-    border: 1px solid var(--tmw-line, rgba(255, 255, 255, 0.1));
-    border-radius: 14px;
+    border: 1px solid var(--tmw-line, var(--white-opacity-01));
+    border-radius: 16px;
     overflow: hidden;
     background: var(--tmw-card, var(--background-color-2));
+    box-shadow: var(--tmw-shadow);
 }
 
 #platform .training-calendar .activity-row {
     display: grid;
-    grid-template-columns: 80px minmax(0, 1fr) minmax(100px, 180px);
+    grid-template-columns: 92px minmax(0, 1fr) minmax(120px, 200px);
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     width: 100%;
-    padding: 12px 14px;
+    min-height: 60px;
+    padding: 14px 20px;
     border: 0;
-    border-bottom: 1px solid var(--tmw-line, rgba(255, 255, 255, 0.07));
+    border-bottom: 1px solid var(--tmw-line, var(--white-opacity-01));
     border-radius: 0;
     background: transparent;
     color: var(--tmw-strong, var(--foreground-color));
@@ -3686,16 +3747,16 @@ coaching-panel textarea {
 }
 
 #platform .training-calendar .activity-row:hover {
-    background: var(--tmw-card-soft, rgba(115, 151, 255, 0.06));
+    background: var(--tmw-tint, var(--tmw-card-soft));
 }
 
 #platform .training-calendar .activity-row[aria-pressed="true"] {
-    background: var(--tmw-tint, rgba(115, 151, 255, 0.12));
-    box-shadow: inset 0 0 0 2px var(--tmw-blue, #7397ff);
+    background: var(--tmw-tint, var(--tmw-tint-soft));
+    box-shadow: inset 0 0 0 2px var(--tmw-blue, #1265ff);
 }
 
 .activity-date {
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -3704,8 +3765,9 @@ coaching-panel textarea {
 
 .activity-date small {
     display: block;
+    margin-top: 2px;
     color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 500;
     text-transform: none;
     letter-spacing: 0;
@@ -3714,7 +3776,7 @@ coaching-panel textarea {
 .activity-main {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-width: 0;
 }
 
@@ -3722,11 +3784,13 @@ coaching-panel textarea {
     display: inline-grid;
     place-items: center;
     flex: none;
-    padding: 4px 8px;
+    padding: 5px 10px;
     border: 1px solid var(--tmw-line, var(--white-opacity-01));
-    border-radius: 6px;
+    border-radius: 8px;
+    background: var(--tmw-card-soft, var(--background-color-2));
     color: var(--tmw-strong, var(--foreground-color));
     font-size: 12px;
+    font-weight: 700;
 }
 
 .activity-main .activity-type .activity-icon {
@@ -3738,6 +3802,7 @@ coaching-panel textarea {
     overflow-wrap: anywhere;
     font-size: 15px;
     font-weight: 650;
+    color: var(--tmw-strong, var(--foreground-color));
 }
 
 .activity-meta,
@@ -3751,6 +3816,7 @@ coaching-panel textarea {
 
 .activity-source {
     grid-column: 2 / -1;
+    font-size: 12px;
 }
 
 /* ── Full-width overview followed by the selected day ── */
@@ -3758,7 +3824,7 @@ coaching-panel textarea {
 .training-calendar--content {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: 20px;
     align-items: start;
     margin-top: 0;
 }
@@ -3774,10 +3840,11 @@ coaching-panel textarea {
 }
 
 .training-calendar--activity-chooser {
-    padding: 16px;
+    padding: 20px;
     border: 1px solid var(--tmw-line, var(--platform-border));
-    border-radius: 12px;
+    border-radius: 16px;
     background: var(--tmw-card, var(--platform-panel));
+    box-shadow: var(--tmw-shadow);
 }
 
 .training-calendar--activity-chooser h3 {
@@ -3821,12 +3888,12 @@ coaching-panel textarea {
 
 .training-calendar--day-count {
     flex: none;
-    padding: 4px 10px;
+    padding: 5px 12px;
     border: 1px solid var(--tmw-line, rgba(255, 255, 255, 0.12));
     border-radius: 999px;
     background: var(--tmw-card, transparent);
     color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
@@ -3847,10 +3914,10 @@ coaching-panel textarea {
     align-items: center;
     gap: 8px;
     margin: 0 0 10px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.09em;
+    letter-spacing: 0.1em;
     color: var(--tmw-slate, var(--foreground-color-inactive));
 }
 
@@ -4024,7 +4091,7 @@ coaching-panel textarea {
 
 .activity-details summary {
     cursor: pointer;
-    color: #83dcc5;
+    color: var(--tmw-cyan-ink, #83dcc5);
     font-weight: 600;
 }
 
@@ -4050,6 +4117,62 @@ coaching-panel textarea {
     white-space: pre-line;
 }
 
+/* Seven day buttons for the selected week, shared by all grid views. */
+.training-calendar--day-strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0 0 24px;
+}
+
+#platform .training-calendar--day-strip button {
+    display: grid;
+    place-content: center;
+    gap: 1px;
+    min-height: 52px;
+    padding: 6px 4px;
+    border: 1px solid var(--tmw-line, var(--white-opacity-01));
+    border-radius: 12px;
+    background: var(--tmw-card, transparent);
+    color: var(--tmw-slate, var(--foreground-color-inactive));
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: border-color 160ms ease, background-color 160ms ease,
+        box-shadow 160ms ease, transform 160ms ease;
+}
+
+#platform .training-calendar--day-strip button strong {
+    display: block;
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--tmw-strong, var(--foreground-color));
+}
+
+#platform .training-calendar--day-strip button:hover {
+    border-color: var(--tmw-blue, #1265ff);
+    color: var(--tmw-blue, #1265ff);
+    transform: translateY(-1px);
+}
+
+#platform .training-calendar--day-strip button:hover strong {
+    color: var(--tmw-blue, #1265ff);
+}
+
+#platform .training-calendar--day-strip button[aria-pressed="true"] {
+    background: var(--tmw-tint, var(--tmw-tint-soft));
+    border-color: var(--tmw-blue, #1265ff);
+    box-shadow: inset 0 0 0 1.5px var(--tmw-blue, #1265ff);
+    color: var(--tmw-blue, #1265ff);
+}
+
+#platform .training-calendar--day-strip button[aria-pressed="true"] strong {
+    color: var(--tmw-blue, #1265ff);
+}
+
 @media (max-width: 1150px) {
     .training-calendar--year-scroll-hint {
         display: block;
@@ -4067,31 +4190,49 @@ coaching-panel textarea {
 @media (min-width: 701px) and (max-width: 900px) {
     #platform .training-calendar--grid th,
     #platform .training-calendar--grid td {
-        padding-left: 1px;
-        padding-right: 1px;
+        padding-left: 2px;
+        padding-right: 2px;
     }
 
-    #platform .training-calendar .calendar-day--select {
-        padding: 6px 4px;
+    #platform .training-calendar--grid .calendar-day--select {
+        padding: 8px 6px;
+        min-height: 96px;
     }
 }
 
 @media (max-width: 700px) {
+    .training-calendar {
+        padding: 1em;
+    }
+
     .training-calendar--header {
         gap: 8px;
     }
 
     .training-calendar--toolbar {
         gap: 8px;
+        padding-bottom: 12px;
+        margin-bottom: 14px;
     }
 
     .training-calendar--week-nav {
         flex: 1 1 100%;
+        grid-template-columns: 44px minmax(0, 1fr) 44px 64px;
+        gap: 6px;
+        min-height: 44px;
+    }
+
+    #platform .training-calendar--week-nav button {
+        min-height: 44px;
+    }
+
+    #platform .training-calendar--week-nav button[aria-label] {
+        width: 44px;
     }
 
     .training-calendar--range {
         min-width: 0;
-        font-size: 13px;
+        font-size: 18px;
         text-align: center;
     }
 
@@ -4102,11 +4243,16 @@ coaching-panel textarea {
 
     #platform .training-calendar--view-switcher button {
         flex: 1;
+        min-height: 44px;
     }
 
     .training-calendar--legend {
-        gap: 4px 10px;
-        font-size: 10px;
+        gap: 4px 8px;
+        font-size: 11.5px;
+    }
+
+    .training-calendar--period-summary {
+        gap: 4px 14px;
     }
 
     .training-calendar--ledger-head {
@@ -4114,10 +4260,10 @@ coaching-panel textarea {
     }
 
     #platform .training-calendar--ledger-row {
-        grid-template-columns: 54px minmax(0, 1fr);
+        grid-template-columns: 56px minmax(0, 1fr);
         gap: 12px;
         min-height: 0;
-        padding: 12px 10px;
+        padding: 12px 12px;
     }
 
     .training-calendar--ledger-row .day-label {
@@ -4128,10 +4274,14 @@ coaching-panel textarea {
         grid-column: 2;
     }
 
+    .training-calendar--week-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     #platform .training-calendar .activity-row {
         grid-template-columns: minmax(0, 1fr);
         gap: 4px;
-        padding: 12px 10px;
+        padding: 12px 14px;
     }
 
     .activity-source {
@@ -4145,6 +4295,55 @@ coaching-panel textarea {
 
     #platform .training-calendar--day-strip button {
         min-height: 44px;
+    }
+
+    /* Month grid collapses to compact day tiles; markers become dots. Scoped to
+       the month grid: year heatmap cells also carry .calendar-day--select and
+       must keep their pinned 24px height. */
+    #platform .training-calendar--grid .calendar-day--select {
+        min-height: 56px;
+        padding: 6px 4px;
+        align-items: center;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        gap: 2px;
+    }
+
+    #platform .training-calendar--grid .calendar-markers {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 3px;
+        margin-top: 3px;
+    }
+
+    #platform .training-calendar--grid .calendar-marker {
+        width: 8px;
+        height: 8px;
+        padding: 0;
+        border-radius: 3px;
+        border-width: 1.5px;
+    }
+
+    #platform .training-calendar--grid .calendar-marker.record {
+        background: var(--tmw-blue, #1265ff);
+        border-color: var(--tmw-blue, #1265ff);
+    }
+
+    #platform .training-calendar--grid .calendar-marker > span,
+    #platform .training-calendar--grid .calendar-marker > i {
+        display: none;
+    }
+
+    #platform .training-calendar--grid .calendar-marker.calendar-more {
+        width: auto;
+        height: auto;
+        padding: 0 4px;
+        font-size: 10px;
+    }
+
+    #platform .training-calendar--grid .calendar-load {
+        display: none;
     }
 }
 
@@ -4160,7 +4359,9 @@ coaching-panel textarea {
 
     .training-calendar--entry:hover,
     #platform .training-calendar--week-nav button:hover,
-    #platform .training-calendar--day-strip button:hover {
+    #platform .training-calendar .calendar-day--select:hover,
+    #platform .training-calendar--day-strip button:hover,
+    #platform .training-calendar .year-cell:hover {
         transform: none;
     }
 }

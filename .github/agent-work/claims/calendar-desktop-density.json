@@ -10,7 +10,7 @@
   "base": "master",
   "branch": "fix/calendar-desktop-density",
   "worktree": "../too-many-watts-worktrees/calendar-desktop-density",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T14:31:39.507Z",
   "ownedPaths": [
     "src/css/base.css",
@@ -50,5 +50,7 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-08T08:28:29.878Z",
+  "note": "Retired as stale: branch and worktree no longer exist; feature merged in master. Retired during calendar-page-redesign claim setup."
 }
