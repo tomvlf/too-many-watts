@@ -376,3 +376,112 @@ test('manual start control follows the sport and the auto-start preference', asy
     await settle();
     expect(xf.dispatch.mock.calls.map(([event]) => event)).toEqual(['ui:watchStart', 'ui:workoutStart']);
 });
+
+test('the cadence tile colors the actual reading by adherence to the prescription', async () => {
+    window.innerWidth = 1280;
+    window.history.replaceState({}, '', '/#/player');
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.loadPlannedMonth = jest.fn();
+    const root = document.querySelector('#platform');
+    // The index.js mock fired app:ready once for the first test in this file; fire it again.
+    const launched = launchPlatform(root);
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+
+    const metric = root.querySelector('#ride-cadence-metric');
+    expect(metric).not.toBeNull();
+    // Without a prescription the reading stays neutral, never colored as failing.
+    db.workout = {id: 'ride', meta: {name: 'Tempo Block', duration: 1200},
+        intervals: [{duration: 1200, steps: [{duration: 1200, power: .85}]}]};
+    db.workoutStatus = 'stopped';
+    delete db.cadenceTarget;
+    xf.dispatch('db:workoutStatus', 'stopped');
+    await settle();
+    expect(metric.dataset.cadenceState).toBe('waiting');
+
+    db.workoutStatus = 'started';
+    db.cadenceTarget = 90;
+
+    db.cadence = 95;
+    xf.dispatch('db:cadence', 95);
+    await settle();
+    expect(metric.dataset.cadenceState).toBe('on-target');
+
+    // Eleven rpm high is beyond the amber band.
+    db.cadence = 101;
+    xf.dispatch('db:cadence', 101);
+    await settle();
+    expect(metric.dataset.cadenceState).toBe('off');
+
+    // Eight rpm low stays inside the amber band.
+    db.cadence = 82;
+    xf.dispatch('db:cadence', 82);
+    await settle();
+    expect(metric.dataset.cadenceState).toBe('near');
+
+    // A dropped cadence source never reports as failing; the tile goes neutral.
+    db.connectedDevices = {trainer: true};
+    db.sources = {cadence: 'disconnected-strap'};
+    xf.dispatch('db:sources', db);
+    await settle();
+    expect(metric.dataset.cadenceState).toBe('waiting');
+
+    db.sources = {};
+    db.connectedDevices = undefined;
+    db.workoutStatus = 'stopped';
+    delete db.cadenceTarget;
+    db.cadence = 90;
+});
+
+test('a finished guided test offers its FTP result with a plausibility warning', async () => {
+    window.innerWidth = 1280;
+    window.history.replaceState({}, '', '/#/player');
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.loadPlannedMonth = jest.fn();
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root);
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+
+    const card = root.querySelector('#ride-ftp-result');
+    expect(card).not.toBeNull();
+    expect(card.hidden).toBe(true);
+
+    // 288 W against a 250 W profile is a plausible 15% change: no warning.
+    xf.dispatch('watch:ftpTestResult', {ftp: 262, share: 0.75, window: 60, kind: 'ramp'});
+    await settle();
+    expect(card.hidden).toBe(false);
+    expect(card.querySelector('#ride-ftp-result-text').textContent).toBe('262 W — 75% of your best 60 seconds.');
+    expect(card.querySelector('#ride-ftp-result-warning').hidden).toBe(true);
+    expect(card.querySelector('[data-action="ftp-apply-test"]').dataset.watts).toBe('262');
+
+    // 380 W is more than 15% away: the warning names the distance.
+    xf.dispatch('watch:ftpTestResult', {ftp: 380, share: 0.75, window: 60, kind: 'ramp'});
+    await settle();
+    expect(card.querySelector('#ride-ftp-result-warning').hidden).toBe(false);
+    expect(card.querySelector('#ride-ftp-result-warning').textContent).toContain('away from your current 250 W');
+
+    // Applying is the rider's decision; it dispatches the same ftp-set event as the settings form.
+    xf.dispatch.mockClear();
+    card.querySelector('[data-action="ftp-apply-test"]').click();
+    await settle();
+    expect(xf.dispatch.mock.calls.map(([event]) => event)).toContain('ui:ftp-set');
+    expect(card.hidden).toBe(true);
+
+    // Dismissing keeps the current FTP untouched.
+    xf.dispatch('watch:ftpTestResult', {ftp: 380, share: 0.75, window: 60, kind: 'ramp'});
+    await settle();
+    xf.dispatch.mockClear();
+    card.querySelector('[data-action="ftp-dismiss-test"]').click();
+    await settle();
+    expect(card.hidden).toBe(true);
+    expect(xf.dispatch.mock.calls.map(([event]) => event)).not.toContain('ui:ftp-set');
+});

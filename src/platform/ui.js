@@ -323,6 +323,7 @@ export async function launchPlatform(root) {
     let coachingError = '';
     let profileSyncError = '';
     let savingRide = false;
+    let ftpTestResult = null;
     let timeline;
     let state;
     let stateVersion = 0;
@@ -1113,12 +1114,19 @@ export async function launchPlatform(root) {
                     <progress id="ride-progress" max="1" value="0" aria-label="Workout progress" ${timeline ? '' : 'hidden'}></progress>
                 </section>
                 <div class="ride-metrics">
-                    <div class="ride-metric"><span id="ride-cadence-label" class="ride-metric-label">Cadence</span><div id="ride-cadence-prescription" hidden><strong id="ride-cadence-target"></strong><small id="ride-cadence-unit">rpm</small></div>
+                    <div class="ride-metric" id="ride-cadence-metric"><span id="ride-cadence-label" class="ride-metric-label">Cadence</span><div id="ride-cadence-prescription" hidden><strong id="ride-cadence-target"></strong><small id="ride-cadence-unit">rpm</small></div>
                         <span class="ride-reading">Actual <b id="ride-cadence">--</b> rpm</span></div>
                     <div class="ride-metric heart"><span class="ride-metric-label">Heart rate</span>
                         <span class="ride-reading"><b id="ride-hr">--</b> bpm</span></div>
                 </div>
                 <p id="ride-instruction" class="ride-instruction" hidden></p>
+                <section id="ride-ftp-result" class="ride-ftp-result" role="status" hidden>
+                    <h3>FTP test result</h3>
+                    <p id="ride-ftp-result-text"></p>
+                    <p id="ride-ftp-result-warning" class="ride-ftp-warning" hidden></p>
+                    <div class="button-row"><button type="button" data-action="ftp-apply-test" data-watts="">Use as my FTP</button>
+                        <button type="button" class="secondary" data-action="ftp-dismiss-test">Not now</button></div>
+                </section>
                 <section id="ride-unsaved" role="alert" hidden><h3>Recording needs saving</h3>
                     <p>Keep this page open. Download your FIT file now, or retry local storage after freeing space.</p>
                     <div class="button-row"><button data-action="recover-download">Download unsaved FIT</button>
@@ -1943,6 +1951,8 @@ export async function launchPlatform(root) {
                 zoneChip: root.querySelector('#ride-zone-chip'),
                 progress: root.querySelector('#ride-progress'),
                 cadencePrescription: root.querySelector('#ride-cadence-prescription'),
+                cadenceMetric: root.querySelector('#ride-cadence-metric'),
+                ftpResult: root.querySelector('#ride-ftp-result'),
                 instruction: root.querySelector('#ride-instruction'),
                 cursor: root.querySelector('#ride-profile-cursor'),
                 cursorLabel: root.querySelector('#ride-profile-cursor span'),
@@ -1973,6 +1983,13 @@ export async function launchPlatform(root) {
         const cadence = finished ? null : running && db.cadenceTarget > 0 ? db.cadenceTarget : step?.cadence;
         const cadenceTarget = Number.isFinite(cadence) && cadence > 0 ? cadence : null;
         const connected = metric => !db.connectedDevices || db.connectedDevices[db.sources?.[metric]] === true;
+        // Cadence adherence for the prescription tile: green within 5 rpm of the
+        // target, amber up to 10 rpm off, red beyond that. A missing reading or
+        // prescription stays neutral rather than counting as zero cadence.
+        const cadenceDelta = cadenceTarget != null && connected('cadence') && Number.isFinite(db.cadence)
+            ? Math.round(db.cadence - cadenceTarget) : null;
+        const cadenceState = cadenceDelta == null ? 'waiting' : Math.abs(cadenceDelta) <= 5
+            ? 'on-target' : Math.abs(cadenceDelta) <= 10 ? 'near' : 'off';
         const run = isRunWorkout(db.workout);
         const profile = coachingData()?.profile;
         const unitSystem = profile?.unitSystem || 'metric';
@@ -2107,10 +2124,36 @@ export async function launchPlatform(root) {
             if(progress.value !== nextProgress) progress.value = nextProgress;
         }
         rideDom.cadencePrescription.hidden = cadenceTarget == null;
+        if(rideDom.cadenceMetric && rideDom.cadenceMetric.dataset.cadenceState !== cadenceState) {
+            rideDom.cadenceMetric.dataset.cadenceState = cadenceState;
+        }
         const instruction = rideDom.instruction;
         const instructionText = db.workoutTextEvent || '';
         if(instruction.textContent !== instructionText) instruction.textContent = instructionText;
         instruction.hidden = !instructionText;
+        // A finished guided test offers its result: the watts, how they were derived and a
+        // plausibility warning when the new FTP strays far from the current one. Applying
+        // it stays the rider's own decision, exactly like the profile-form FTP field.
+        const ftpCard = rideDom.ftpResult;
+        if(ftpCard) {
+            ftpCard.hidden = ftpTestResult == null;
+            if(ftpTestResult != null) {
+                const resultText = `${number(ftpTestResult.ftp)} W — ${Math.round(ftpTestResult.share * 100)}% of your best ${ftpTestResult.window} seconds.`;
+                const text = ftpCard.querySelector('#ride-ftp-result-text');
+                if(text.textContent !== resultText) text.textContent = resultText;
+                const change = db.ftp > 0 ? Math.abs(ftpTestResult.ftp - db.ftp) / db.ftp : 0;
+                const warningText = change > 0.15
+                    ? `That is ${Math.round(change * 100)}% away from your current ${number(db.ftp)} W. Apply it only if the test truly reflected your form.` : '';
+                const warning = ftpCard.querySelector('#ride-ftp-result-warning');
+                warning.hidden = !warningText;
+                if(warningText && warning.textContent !== warningText) warning.textContent = warningText;
+                const apply = ftpCard.querySelector('[data-action="ftp-apply-test"]');
+                if(apply && apply.dataset.watts !== String(ftpTestResult.ftp)) {
+                    apply.dataset.watts = String(ftpTestResult.ftp);
+                    apply.textContent = `Use ${number(ftpTestResult.ftp)} W as my FTP`;
+                }
+            }
+        }
         if(timeline) {
             const fraction = position / duration;
             rideDom.cursor.style.left = `${fraction * 100}%`;
@@ -2528,6 +2571,11 @@ export async function launchPlatform(root) {
         const download = event.target.closest('[data-download]')?.dataset.download;
         if(download) {
             void run(async () => { const {models} = await import('../models/models.js'); await models.activity.download(download); });
+            return;
+        }
+        const downloadZip = event.target.closest('[data-download-zip]')?.dataset.downloadZip;
+        if(downloadZip) {
+            void run(async () => { const {models} = await import('../models/models.js'); await models.activity.downloadZip(downloadZip); });
             return;
         }
         const deleteRide = event.target.closest('[data-delete-ride]')?.dataset.deleteRide;
@@ -3065,6 +3113,21 @@ export async function launchPlatform(root) {
             else if(action === 'ride-finish') {
                 if(db.watchStatus === 'started') xf.dispatch(UI_EVENTS.watchPause);
                 xf.dispatch(WATCH_EVENTS.stop);
+            } else if(action === 'ftp-apply-test') {
+                const watts = Number(event.target.closest('[data-watts]')?.dataset.watts);
+                if(Number.isFinite(watts) && watts > 0) {
+                    if(intervals.status().connected) {
+                        report('FTP and body mass are managed by Intervals.icu. Change them there, or disconnect first.', true);
+                        return;
+                    }
+                    xf.dispatch(UI_EVENTS.ftpSet, Math.round(watts));
+                    ftpTestResult = null;
+                    updateRide();
+                    report(`FTP set to ${Math.round(watts)} W from the guided test.`);
+                }
+            } else if(action === 'ftp-dismiss-test') {
+                ftpTestResult = null;
+                updateRide();
             } else if(action === 'target-up' || action === 'target-down') {
                 if(isRunWorkout(db.workout)) return;
                 const target = db.mode === 'erg' ? 'power' : db.mode === 'resistance' ? 'resistance' : 'slope';
@@ -3261,6 +3324,11 @@ export async function launchPlatform(root) {
     xf.sub(DB_EVENTS.field('workouts'), () => { if(ready && route === 'library') render(); });
     for(const key of ['elapsed', 'lapTime', 'power1s', 'powerTarget', 'cadence', 'cadenceTarget', 'heartRate', 'watchStatus', 'speed',
         'workoutStatus', 'intervalIndex', 'stepIndex', 'workoutTextEvent', 'mode', 'resistanceTarget', 'slopeTarget', 'sources', 'workoutBias', 'gpsStatus']) xf.sub(`db:${key}`, updateRide);
+    // A guided test's result (watch:ftpTestResult) renders its apply card in the cockpit.
+    xf.sub(WATCH_EVENTS.ftpTestResult, result => {
+        ftpTestResult = result;
+        if(ready && route === 'player') updateRide();
+    });
     // The ride engine's stop questions render in the cockpit's own dialog, not a confirm box.
     // Closing the dialog (Esc or Cancel) answers no; only the Confirm button answers yes.
     setStopDialog(message => new Promise(resolve => {
