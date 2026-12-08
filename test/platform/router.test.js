@@ -48,15 +48,16 @@ test('sends the retired devices route to settings', () => {
     expect(routes.devices).toBeUndefined();
 });
 
-test('sends the retired training plan route through the coach alias to Today', () => {
-    expect(parsePlatformRoute('#/plan')).toEqual({route: 'dashboard', selectedId: ''});
+test('sends the retired training plan route to the coach page', () => {
+    expect(parsePlatformRoute('#/plan')).toEqual({route: 'coach', selectedId: ''});
     expect(routes.plan).toBeUndefined();
     expect(moreRoutes).not.toContain('plan');
 });
 
-test('sends the retired coach route to the Today page', () => {
-    expect(parsePlatformRoute('#/coach')).toEqual({route: 'dashboard', selectedId: ''});
-    expect(routes.coach).toBeUndefined();
+test('routes the coach page and its menu entries', () => {
+    expect(parsePlatformRoute('#/coach')).toEqual({route: 'coach', selectedId: ''});
+    expect(routes.coach).toEqual(['Coach', 'Your plan, built around you']);
+    expect(moreRoutes).toContain('coach');
     expect(mobileTabs.some(([route]) => route === 'coach')).toBe(false);
 });
 

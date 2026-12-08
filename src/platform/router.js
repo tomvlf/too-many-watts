@@ -5,6 +5,7 @@
 export const routes = Object.freeze({
     dashboard: ['Overview', 'Your training, in focus'],
     calendar: ['Calendar', 'Make room for progress'],
+    coach: ['Coach', 'Your plan, built around you'],
     library: ['Workout library', 'Find your next session'],
     'pace-guide': ['Running pace guide', 'One reference for every run'],
     workout: ['Workout details', 'Know the work ahead'],
@@ -26,7 +27,7 @@ export const mobileTabs = Object.freeze([
 ]);
 
 export const moreRoutes = Object.freeze([
-    'library', 'heatmap', 'segments', 'climbs', 'settings',
+    'coach', 'library', 'heatmap', 'segments', 'climbs', 'settings',
 ]);
 
 /** Retired routes that now live inside another page. */
@@ -34,7 +35,6 @@ export const routeAliases = Object.freeze({
     devices: 'settings',
     plan: 'coach',
     activities: 'calendar',
-    coach: 'dashboard',
 });
 
 export const openOnMobile = new Set(['Up next', 'workout-notes', 'calendar-month']);
@@ -42,7 +42,7 @@ export const openOnMobile = new Set(['Up next', 'workout-notes', 'calendar-month
 /**
  * Split a #/page/item address into the page to show and the item selected on it. Unknown page
  * names fall back to the dashboard, and retired names are redirected to the page that replaced
- * them, following alias chains (plan -> coach -> dashboard) until a live route is reached.
+ * them, following alias chains (plan -> coach) until a live route is reached.
  */
 export function parsePlatformRoute(hash) {
     const [name, id] = String(hash || '').replace(/^#\/?/, '').split('/');
