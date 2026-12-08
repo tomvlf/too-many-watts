@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "taskId": "coach-form-load-ramp",
+  "title": "CTL-based weekly ramp cap and form-gated planning",
+  "routeIds": [
+    "training-plan"
+  ],
+  "agent": "app-engineer",
+  "base": "4dd01cbc2ffc1940a500f6e503b935cdb8dc5fff",
+  "branch": "feat/coach-form-load-ramp",
+  "worktree": "../too-many-watts-worktrees/coach-form-load-ramp",
+  "status": "claimed",
+  "claimedAt": "2026-12-08T22:40:52.197Z",
+  "ownedPaths": [
+    "src/coaching",
+    "test/coaching"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
