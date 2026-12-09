@@ -9,7 +9,7 @@
   "base": "7ced8d38386c57098c900dfdbc0610be111d5030",
   "branch": "docs/handover-validation-record",
   "worktree": "../too-many-watts-worktrees/handover-validation-record",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-09T08:30:58.774Z",
   "ownedPaths": [
     "HANDOVER.md"
@@ -31,5 +31,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-09T08:37:18.985Z"
 }
