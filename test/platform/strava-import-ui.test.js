@@ -50,10 +50,12 @@ jest.mock('../../src/storage/segments.js', () => ({
     putSegment: jest.fn(), removeSegment: jest.fn(), updateSegment: jest.fn(),
 }));
 jest.mock('../../src/storage/segment-discovery.js', () => ({
+    automaticSegmentDiscoveryAvailable: jest.fn(() => true),
     automaticSegmentDiscoveryEnabled: jest.fn(() => true),
     segmentDiscoveryIsCurrent: jest.fn(() => false),
     setAutomaticSegmentDiscovery: jest.fn(),
     segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),
+    scanImportedClimbRoutes: jest.fn().mockResolvedValue({activitiesScanned: 1}),
     runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
         created: 0, updated: 0, suggestions: 0,
         createdByClassification: {sprint: 0, climb: 0},
@@ -201,4 +203,34 @@ test('a running import shows a progress bar with the processed count and ARIA va
     await settle();
     expect(root.querySelector('#settings-strava [role="progressbar"]')).toBeNull();
     expect(root.querySelector('#settings-strava').textContent).toContain('Imported');
+});
+
+test('a Strava import discovers climbs before archive route compaction', async () => {
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    await go('settings');
+    db.watchStatus = 'stopped';
+    strava.importArchive.mockClear();
+    const discovery = jest.requireMock('../../src/storage/segment-discovery.js');
+    discovery.runAutomaticSegmentDiscovery.mockClear();
+    strava.importArchive.mockImplementationOnce(async (service, file, onProgress, options) => {
+        await options.onRouteBatch({activities: [{id: 'strava:1', sport: 'cycling'}], result: {}});
+        await options.beforeEviction({activities: service.data.activities, result: {}});
+        return {activitiesFound: 1, imported: 1, updated: 0, routesStored: 1, streamsStored: 1,
+            routesRetained: 0, streamsRetained: 0, activityDataEvicted: 1,
+            skipped: [], skippedTotal: 0, truncated: 0};
+    });
+
+    chooseArchive(root, {name: 'large-history.zip', size: 150 * 1024 * 1024});
+    await settle();
+
+    expect(discovery.runAutomaticSegmentDiscovery).toHaveBeenCalledWith(
+        expect.any(Array), expect.objectContaining({onProgress: expect.any(Function)}));
+    expect(discovery.scanImportedClimbRoutes).toHaveBeenCalledWith(
+        [expect.objectContaining({id: 'strava:1', sport: 'cycling'})]);
+    expect(root.querySelector('#settings-strava').textContent.replace(/\s+/g, ' '))
+        .toContain('1 old cached route record exceeded the local storage budget and was compacted');
 });

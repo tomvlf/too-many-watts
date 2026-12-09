@@ -43,9 +43,10 @@ import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.j
 import { fillProgressAnalysis } from './progress-analysis.js';
 import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
 import { getAllSegments, putSegment, removeSegment, updateSegment } from '../storage/segments.js';
-import { automaticSegmentDiscoveryEnabled, discoveryProgressPercent, runAutomaticSegmentDiscovery,
+import { automaticSegmentDiscoveryAvailable, automaticSegmentDiscoveryEnabled,
+    discoveryProgressPercent, runAutomaticSegmentDiscovery,
     dismissClimb, segmentDiscoveryIsCurrent, setAutomaticSegmentDiscovery,
-    withSegmentLock } from '../storage/segment-discovery.js';
+    scanImportedClimbRoutes, withSegmentLock } from '../storage/segment-discovery.js';
 import { safeDownloadName } from '../file.js';
 import { uuid } from '../storage/uuid.js';
 import { initialLibraryFilters, renderLibrary } from './library.js';
@@ -1576,9 +1577,16 @@ export async function launchPlatform(root) {
                     <div><span>Refreshed</span><strong>${result.updated.toLocaleString()}</strong></div>
                 </div>
                 <div class="settings-facts">
-                    <div><span>Routes stored</span><strong>${result.routesStored.toLocaleString()}</strong></div>
-                    <div><span>Sensor samples stored</span><strong>${result.streamsStored.toLocaleString()}</strong></div>
+                    <div><span>Routes available</span><strong>${(result.routesRetained ??
+                        result.routesStored).toLocaleString()}</strong></div>
+                    <div><span>Sensor samples available</span><strong>${(result.streamsRetained ??
+                        result.streamsStored).toLocaleString()}</strong></div>
                 </div>
+                ${result.activityDataEvicted > 0 ? html`<p class="settings-callout">${result.activityDataEvicted.toLocaleString()}
+                    old cached route record${result.activityDataEvicted === 1 ? '' : 's'} exceeded the local
+                    storage budget and ${result.activityDataEvicted === 1 ? 'was' : 'were'} compacted.
+                    Climb and segment discovery ran before that cleanup
+                    when automatic discovery was enabled.</p>` : ''}
                 ${result.truncated > 0 ? html`<p class="settings-callout" role="alert">${result.truncated} oldest activities exceeded the coaching history limit and were not kept.</p>` : ''}
                 ${result.skippedTotal ? html`<details class="settings-skipped"><summary>${result.skippedTotal.toLocaleString()} activit${result.skippedTotal === 1 ? 'y' : 'ies'} skipped</summary><ul>${result.skipped.map(label => html`<li>${label}</li>`)}</ul></details>` : ''}
             ` : ''}`;
@@ -1643,7 +1651,8 @@ export async function launchPlatform(root) {
                 activityDataCache.clear();
                 await refresh();
                 const fullDataChanged = Number(providerSync?.lastSyncResult?.fullDataUpdated ?? 0) > 0;
-                if(automaticSegmentDiscoveryEnabled() && !segmentDiscovery.running &&
+                if(automaticSegmentDiscoveryAvailable() &&
+                    automaticSegmentDiscoveryEnabled() && !segmentDiscovery.running &&
                     (fullDataChanged || !segmentDiscoveryIsCurrent())) {
                     try {
                         segmentDiscovery = {...segmentDiscovery, running: true, error: false,
@@ -2388,14 +2397,48 @@ export async function launchPlatform(root) {
                     if(!confirm(`Import activities from "${file.name}" into this browser?`)) return;
                     stravaImport = {running: true, processed: 0, total: 0, file: file.name};
                     if(route === 'settings') render();
-                    const result = await strava.importArchive(coachingService(), file, current => {
+                    const archiveService = coachingService();
+                    let archiveDiscoveryError = '';
+                    const result = await strava.importArchive(archiveService, file, current => {
                         stravaImport = {...stravaImport, ...current};
                         if(route === 'settings') render();
+                    }, {
+                        onRouteBatch: async ({activities}) => {
+                            if(!automaticSegmentDiscoveryAvailable() ||
+                                !automaticSegmentDiscoveryEnabled()) return;
+                            await scanImportedClimbRoutes(activities);
+                        },
+                        beforeEviction: async ({activities}) => {
+                            if(!automaticSegmentDiscoveryAvailable() ||
+                                !automaticSegmentDiscoveryEnabled()) return;
+                            const controller = new AbortController();
+                            try {
+                                const discovery = await runAutomaticSegmentDiscovery(activities,
+                                    {signal: controller.signal,
+                                        onStart: () => {
+                                            segmentDiscovery = {running: true, controller,
+                                                message: 'Discovering climbs and segments before history is compacted…',
+                                                error: false, progress: 0};
+                                        },
+                                        onProgress: trackDiscoveryProgress});
+                                segmentDiscovery = {running: false, controller: null, error: false,
+                                    message: `Automatic segments: ${discoverySummary(discovery)}`};
+                            } catch(error) {
+                                archiveDiscoveryError = error.message;
+                                segmentDiscovery = {running: false, controller: null, error: true,
+                                    message: `History imported, but automatic discovery failed: ${error.message}`};
+                            }
+                        },
                     });
                     stravaImport = {result};
                     if(result.activitiesFound > 0) {
-                        report(`Strava import completed: ${result.imported} activit${result.imported === 1 ? 'y' : 'ies'} imported, ` +
-                            `${result.updated} refreshed${result.skippedTotal ? `, ${result.skippedTotal} skipped` : ''}.`);
+                        const summary = `Strava import completed: ${result.imported} ` +
+                            `activit${result.imported === 1 ? 'y' : 'ies'} imported, ` +
+                            `${result.updated} refreshed${result.skippedTotal ?
+                                `, ${result.skippedTotal} skipped` : ''}.`;
+                        report(archiveDiscoveryError ?
+                            `${summary} Climb and segment discovery failed: ${archiveDiscoveryError}` :
+                            summary, Boolean(archiveDiscoveryError));
                     } else {
                         report('The archive contains no activities to import.', true);
                     }
@@ -3302,7 +3345,8 @@ export async function launchPlatform(root) {
             `Ride saved, but climb data is incomplete: ${ride.fullDataError ?? ride.elevationError}`,
             true);
         if(route === 'player') window.location.hash = '/calendar';
-        if(automaticSegmentDiscoveryEnabled() && !segmentDiscovery.running && !ride?.fullDataError) {
+        if(automaticSegmentDiscoveryAvailable() &&
+            automaticSegmentDiscoveryEnabled() && !segmentDiscovery.running && !ride?.fullDataError) {
             segmentDiscovery = {running: true, controller: null,
                 message: 'Finding climbs from the saved GPS route…', error: false};
             void runAutomaticSegmentDiscovery(coachingData()?.activities || [])
@@ -3427,7 +3471,8 @@ export async function launchPlatform(root) {
             .finally(() => {
                 if(!message.classList.contains('error')) message.textContent = '';
             });
-    } else if(automaticSegmentDiscoveryEnabled() && !segmentDiscoveryIsCurrent()) {
+    } else if(automaticSegmentDiscoveryAvailable() &&
+        automaticSegmentDiscoveryEnabled() && !segmentDiscoveryIsCurrent()) {
         segmentDiscovery = {running: true, controller: null,
             message: 'Updating climb categories from local history…', error: false};
         void runAutomaticSegmentDiscovery(coachingData()?.activities || [])

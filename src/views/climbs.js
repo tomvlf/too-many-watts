@@ -1,9 +1,10 @@
 import {html, setHTML} from '../html.js';
 import {number, time} from '../platform/format.js';
 import {link, stat} from '../platform/markup.js';
-import {segmentEfforts, segmentMetrics} from '../analysis/segments.js';
+import {createSegmentEffortMatcher, segmentEfforts, segmentMetrics, sortSegmentEfforts}
+    from '../analysis/segments.js';
 import {getAllSegments} from '../storage/segments.js';
-import {decodeActivityData, getAllActivityDataChecked} from '../storage/activity-data.js';
+import {decodeActivityData, getActivityData, getAllActivityDataKeys} from '../storage/activity-data.js';
 import {CLIMB_CATEGORY_MARKERS, initClimbMaps, initInteractiveMaps} from './interactive-map.js';
 import {CLIMB_CATEGORIES} from '../analysis/climbs.js';
 import {projectRoutes, routePath, sampleRoute} from '../platform/activities.js';
@@ -257,20 +258,74 @@ export function renderClimbDetail(row, {maps = null} = {}) {
     </section>`;
 }
 
-async function fillEffortRows(container, climbs, activities, {
+const EFFORT_BATCH_SIZE = 4;
+const EFFORT_CLIMB_BATCH_SIZE = 4;
+
+async function activityRouteBatch(keys, start, activities) {
+    const summaries = new Map((Array.isArray(activities) ? activities : [])
+        .map(activity => [String(activity.id), activity]));
+    const records = await Promise.all(keys.slice(start, start + EFFORT_BATCH_SIZE)
+        .map(key => getActivityData(key)));
+    return records.flatMap(record => {
+        const decoded = decodeActivityData(record, {
+            streams: ['time', 'watts'], includeSignature: false,
+        });
+        if(!decoded?.map?.latlngs) return [];
+        const summary = summaries.get(String(record.id));
+        return [{
+            ...(summary ?? decoded),
+            id: String(record.id),
+            latlngs: decoded.map.latlngs,
+            streamIndexes: decoded.map.indexes,
+            streams: decoded.streams,
+        }];
+    });
+}
+
+async function climbEfforts(climb, activities, keys, {isCurrent = () => true} = {}) {
+    const matcher = createSegmentEffortMatcher(climb);
+    const efforts = [];
+    for(let start = 0; start < keys.length; start += EFFORT_BATCH_SIZE) {
+        if(!isCurrent()) break;
+        efforts.push(...matcher(await activityRouteBatch(keys, start, activities)));
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    return sortSegmentEfforts(efforts);
+}
+
+async function fillEffortRows(container, climbs, activities, keys, {
     isCurrent = () => true,
 } = {}) {
-    for(const climb of climbs) {
-        if(!isCurrent()) break;
-        const [row] = climbRows([climb], activities);
-        if(!row) continue;
-        const tr = [...container.querySelectorAll('[data-climb-id]')]
-            .find(element => element.dataset.climbId === String(climb.id));
-        if(!tr) continue;
-        tr.querySelector('[data-cell="climb-count"]').textContent = number(row.count);
-        tr.querySelector('[data-cell="climb-best"]').textContent =
-            row.best ? time(row.best.duration) : '--';
-        await new Promise(resolve => setTimeout(resolve, 0));
+    for(let climbStart = 0; climbStart < climbs.length && isCurrent();
+        climbStart += EFFORT_CLIMB_BATCH_SIZE) {
+        const states = climbs.slice(
+            climbStart, climbStart + EFFORT_CLIMB_BATCH_SIZE).map(climb => ({
+            climb,
+            matcher: createSegmentEffortMatcher(climb),
+            count: 0,
+            best: null,
+        }));
+        for(let start = 0; start < keys.length && isCurrent(); start += EFFORT_BATCH_SIZE) {
+            const routes = await activityRouteBatch(keys, start, activities);
+            for(const state of states) {
+                const found = state.matcher(routes);
+                state.count += found.length;
+                if(found.length) {
+                    state.best = sortSegmentEfforts([state.best, ...found].filter(Boolean))[0];
+                }
+            }
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        for(const state of states) {
+            if(!isCurrent()) break;
+            const tr = [...container.querySelectorAll('[data-climb-id]')]
+                .find(element => element.dataset.climbId === String(state.climb.id));
+            if(!tr) continue;
+            tr.querySelector('[data-cell="climb-count"]').textContent = number(state.count);
+            tr.querySelector('[data-cell="climb-best"]').textContent =
+                state.best ? time(state.best.duration) : '--';
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
     }
 }
 
@@ -283,29 +338,27 @@ export async function fillClimbs(container, data, {
     const token = ++fillToken;
     setHTML(container, html`<p class="muted" role="status">Loading climbs…</p>`);
     try {
-        const [packedRecords, segments] = await Promise.all([
-            getAllActivityDataChecked(),
+        const [keys, segments] = await Promise.all([
+            getAllActivityDataKeys(),
             getAllSegments(),
         ]);
-        const records = packedRecords.map(record => ({
-            id: String(record.id),
-            ...decodeActivityData(record, {streams: ['time', 'watts']}),
-        }));
         if(token !== fillToken || !container.isConnected) return;
         const summaries = new Map((data?.activities ?? []).map(activity =>
             [String(activity.id), activity]));
-        const withRoutes = records.flatMap(record => {
-            const summary = summaries.get(record.id) ?? record;
-            return Array.isArray(record.map?.latlngs) && record.map.latlngs.length >= 2
-                ? [{...summary, latlngs: record.map.latlngs,
-                    streamIndexes: record.map.indexes, streams: record.streams}]
-                : [];
-        });
+        const activitySummaries = [...summaries.values()];
         const climbs = await withEuropeanClimbs(
             (segments ?? []).filter(segment => segment.classification === 'climb'));
         if(token !== fillToken || !container.isConnected) return;
         if(selectedId) {
-            const row = climbRows(climbs.filter(climb => climb.id === selectedId), withRoutes)[0];
+            const selected = climbs.find(climb => climb.id === selectedId);
+            const [row] = climbRows(selected ? [selected] : [], []);
+            if(row) {
+                row.efforts = await climbEfforts(selected, activitySummaries, keys,
+                    {isCurrent: () => token === fillToken && container.isConnected});
+                row.count = row.efforts.length;
+                row.best = row.efforts[0] ?? null;
+            }
+            if(token !== fillToken || !container.isConnected) return;
             setHTML(container, row ? renderClimbDetail(row, {maps})
                 : html`<p role="alert">Climb not found. ${link('climbs', 'Back to all climbs')}</p>`);
             initInteractiveMaps(container);
@@ -319,7 +372,7 @@ export async function fillClimbs(container, data, {
         if(maps?.interactive) initClimbMaps(container);
         await new Promise(resolve => setTimeout(resolve, 0));
         if(token === fillToken && container.isConnected) await fillEffortRows(
-            container, climbs, withRoutes,
+            container, climbs, activitySummaries, keys,
             {isCurrent: () => token === fillToken && container.isConnected});
     } catch(error) {
         if(token !== fillToken || !container.isConnected) return;

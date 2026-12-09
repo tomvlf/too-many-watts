@@ -218,7 +218,9 @@ export function encodeActivityData(raw) {
  * narrow form: unpacking every 200k-sample stream of every ride froze mobile page loads.
  */
 
-export function decodeActivityData(record, {streams: streamFilter = null, includeRoute = true} = {}) {
+export function decodeActivityData(record, {
+    streams: streamFilter = null, includeRoute = true, includeSignature = true,
+} = {}) {
     if(!record) return null;
     const wanted = streamFilter ? new Set(streamFilter) : null;
     const streams = {};
@@ -253,7 +255,7 @@ export function decodeActivityData(record, {streams: streamFilter = null, includ
             altitudes: routeAltitudes?.length === latlngs.length ? routeAltitudes : null};
     }
     let signature = null;
-    if(record.signature?.cells) {
+    if(includeSignature && record.signature?.cells) {
         signature = {
             checksum: record.signature.checksum,
             cellCount: record.signature.cellCount,

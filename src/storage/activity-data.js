@@ -29,6 +29,10 @@ export function getActivityDataRevision() {
     return revision;
 }
 
+export async function getAllActivityDataKeys() {
+    return idb.getAllKeysChecked(ACTIVITY_DATA_STORE);
+}
+
 /**
  * Enforce the total storage budget: evict oldest-first by activity start until the summed byte
  * sizes fit. Provider data is derived and rebuildable; retained local recordings are never evicted.
@@ -36,8 +40,17 @@ export function getActivityDataRevision() {
  */
 
 export async function evictActivityData(budgetBytes = TOTAL_BUDGET_BYTES) {
-    const records = await idb.getAllChecked(ACTIVITY_DATA_STORE);
-    let total = records.reduce((sum, record) => sum + (record.bytes || 0), 0);
+    const records = [];
+    let total = 0;
+    const keys = await idb.getAllKeysChecked(ACTIVITY_DATA_STORE);
+    for(const key of keys) {
+        const record = await idb.getChecked(ACTIVITY_DATA_STORE, key);
+        if(!record) continue;
+        const metadata = {id: record.id, start: record.start ?? null,
+            bytes: record.bytes || 0, retained: record.retained === true};
+        total += metadata.bytes;
+        records.push(metadata);
+    }
     if(total <= budgetBytes) return 0;
     const oldestFirst = [...records]
         .filter(record => record.retained !== true)

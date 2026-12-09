@@ -32,6 +32,7 @@ jest.mock('../../src/models/models.js', () => ({models: {
     planned: {list: () => [], getIntervals: jest.fn().mockResolvedValue([])},
 }}));
 jest.mock('../../src/storage/segment-discovery.js', () => ({
+    automaticSegmentDiscoveryAvailable: jest.fn(() => true),
     automaticSegmentDiscoveryEnabled: jest.fn(() => false),
     segmentDiscoveryIsCurrent: jest.fn(() => true),
     segmentDiscoveryState: jest.fn(() => ({suggestions: [], dismissed: []})),

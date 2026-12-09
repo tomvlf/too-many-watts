@@ -174,6 +174,7 @@ describe('IDB', () => {
     test('checked reads reject an unavailable store instead of returning empty success', async () => {
         await expect(idb.getChecked('missing', 'id')).rejects.toThrow('IndexedDB store is unavailable');
         await expect(idb.getAllChecked('missing')).rejects.toThrow('IndexedDB store is unavailable');
+        await expect(idb.getAllKeysChecked('missing')).rejects.toThrow('IndexedDB store is unavailable');
     });
 
     test('checked writes and reads complete on committed transactions', async () => {
@@ -185,6 +186,7 @@ describe('IDB', () => {
         ]);
         expect(await idb.getChecked('activity', 'ride')).toEqual({id: 'ride', pendingSync: true});
         expect(await idb.getAllChecked('session')).toEqual([{id: 0, elapsed: 0}]);
+        expect(await idb.getAllKeysChecked('session')).toEqual([0]);
     });
 
     test('a failed checkpoint write rolls back the recording instead of leaving duplicate recovery state', async () => {

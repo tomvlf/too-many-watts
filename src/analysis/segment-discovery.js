@@ -14,7 +14,9 @@ export const DISCOVERY_LIMITS = Object.freeze({
     maxPairEvaluations: 30000, // hard budget on corridor walks, in sorted seed order
     maxTerrainAtoms: 5000,
     maxCandidates: 200,
-    finalizeYieldEvery: 25,
+    prepareYieldEvery: 10,
+    matchingYieldEvery: 10,
+    finalizeYieldEvery: 5,
 });
 
 const CLASS_RULES = Object.freeze({
@@ -234,18 +236,27 @@ export function classifyCandidate(points, sport) {
 const cellFor = point => `${Math.floor(point[0] * 100000 / DISCOVERY_LIMITS.cellMeters)}` +
     `:${Math.floor(point[1] * 100000 / DISCOVERY_LIMITS.cellMeters)}`;
 
-function prepareActivity(activity) {
+export function prepareRouteForDiscovery(activity) {
     if(activity?.indoor || !CLASS_RULES[activity?.sport]) return null;
-    const sampled = sampleRouteForDiscovery(activity.latlngs, activity.routeAltitudes,
-        DISCOVERY_LIMITS.sampleMeters);
+    if(activity.sampled === null) return activity;
+    const sampled = activity.sampled ?? sampleRouteForDiscovery(
+        activity.latlngs, activity.routeAltitudes, DISCOVERY_LIMITS.sampleMeters);
     if(!sampled) return null;
-    const cells = sampled.points.reduce((result, sample, index) => {
+    const cells = Array.isArray(activity.cells) ? activity.cells
+        : sampled.points.reduce((result, sample, index) => {
         const key = cellFor(sample.point);
         if(!result.length || result.at(-1).key !== key) result.push({key, index});
         return result;
     }, []);
     if(cells.length < DISCOVERY_LIMITS.seedCells) return null;
-    return {...activity, sampled, cells};
+    return {
+        id: activity.id,
+        day: activity.day ?? null,
+        sport: activity.sport,
+        altitudeSource: activity.altitudeSource ?? null,
+        sampled,
+        cells,
+    };
 }
 
 function nearestCompatibleEnd(candidate, reference) {
@@ -424,7 +435,7 @@ async function clustersFromSeedsAsync(seeds, {
     while(!step.done) {
         checkCancelled();
         const seedsProcessed = step.value;
-        if(seedsProcessed % 50 === 0) {
+        if(seedsProcessed % DISCOVERY_LIMITS.matchingYieldEvery === 0) {
             onProgress({phase: 'matching', activities, seeds: seedsProcessed});
             await yieldControl();
         }
@@ -616,7 +627,7 @@ function prepareDiscovery(activities) {
     const selected = (Array.isArray(activities) ? activities : [])
         .sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')))
         .slice(0, DISCOVERY_LIMITS.maxActivities);
-    return selected.map(prepareActivity).filter(Boolean);
+    return selected.map(prepareRouteForDiscovery).filter(Boolean);
 }
 
 function addSeeds(prepared) {
@@ -638,10 +649,36 @@ function addSeeds(prepared) {
 
 function corridorCoverage(shorter, longer) {
     if(shorter.length < 2 || longer.length < 2) return 0;
-    const nearby = shorter.filter(point => longer.some(other =>
-        haversineDistance(...point, ...other) <= DISCOVERY_LIMITS.corridorMeters));
-    return nearby.length / shorter.length;
+    const cellSize = 0.001;
+    const byCell = new Map();
+    const key = point => `${Math.floor(point[0] / cellSize)}:${Math.floor(point[1] / cellSize)}`;
+    for(const point of longer) {
+        const cell = key(point);
+        const points = byCell.get(cell) ?? [];
+        points.push(point);
+        byCell.set(cell, points);
+    }
+    const sampled = sampleCoveragePoints(shorter);
+    const covered = sampled.filter(point => {
+        const [latCell, lonCell] = key(point).split(':').map(Number);
+        for(let latOffset = -1; latOffset <= 1; latOffset++) {
+            for(let lonOffset = -1; lonOffset <= 1; lonOffset++) {
+                const points = byCell.get(
+                    `${latCell + latOffset}:${lonCell + lonOffset}`) ?? [];
+                if(points.some(other => haversineDistance(...point, ...other) <=
+                    DISCOVERY_LIMITS.corridorMeters)) return true;
+            }
+        }
+        return false;
+    }).length;
+    return sampled.length ? covered / sampled.length : 0;
 }
+
+const sampleCoveragePoints = points => {
+    if(points.length <= 200) return points;
+    const step = (points.length - 1) / 199;
+    return Array.from({length: 200}, (_, index) => points[Math.round(index * step)]);
+};
 
 function duplicateGeometry(a, b) {
     if(a.sport !== b.sport || a.classification !== b.classification) return false;
@@ -868,9 +905,11 @@ export async function discoverSegmentsAsync(activities, {
     const prepared = [];
     for(let index = 0; index < pending.length; index++) {
         checkCancelled();
-        const activity = prepareActivity(pending[index]);
+        const activity = prepareRouteForDiscovery(pending[index]);
         if(activity) prepared.push(activity);
-        if(index % 20 === 19) {
+        pending[index] = null;
+        if(index % DISCOVERY_LIMITS.prepareYieldEvery ===
+            DISCOVERY_LIMITS.prepareYieldEvery - 1) {
             onProgress({phase: 'preparing', activities: pending.length, processed: index + 1});
             await yieldControl();
         }
@@ -889,7 +928,8 @@ export async function discoverSegmentsAsync(activities, {
                 seeds.set(key, occurrences);
             }
         }
-        if(activityIndex % 20 === 19) {
+        if(activityIndex % DISCOVERY_LIMITS.prepareYieldEvery ===
+            DISCOVERY_LIMITS.prepareYieldEvery - 1) {
             onProgress({phase: 'matching', activities: prepared.length, processed: activityIndex + 1});
             await yieldControl();
         }
@@ -898,5 +938,7 @@ export async function discoverSegmentsAsync(activities, {
         yieldControl, checkCancelled, onProgress, activities: prepared.length,
     });
     checkCancelled();
+    seeds.clear();
+    prepared.length = 0;
     return finalizeCandidatesAsync(clusters, {yieldControl, checkCancelled, onProgress});
 }
