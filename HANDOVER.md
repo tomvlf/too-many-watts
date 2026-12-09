@@ -44,16 +44,13 @@ found one startup-blocking recovery issue, which was fixed before handover.
 
 ### Not completed
 
-Resolved in the follow-up session (work is committed on `master` as `48d849b`):
+Per the explicit instruction to stop and run no further tests:
 
-- The affected E2E rerun completed: `npm run test:e2e` — 88 passed (2.7m). The Playwright
-  Chromium system libraries were missing (`libnspr4.so` etc.); fixed with
-  `npx playwright install-deps chromium`.
-- `npm run test:e2e:pwa` — 1 passed (production build, service worker activates, dashboard
-  reloads offline).
-- `npm run check:prepush` — exit 0, all stages passed: lint, important (cached), coverage
-  (176 suites / 1859 tests), ratchet, build, links.
-- The branch is therefore fully verified through the final integration gate.
+- The affected E2E rerun is incomplete.
+- `npm run test:e2e:pwa` has not been run.
+- `npm run check:prepush` has not been run.
+- Merge completion should therefore be treated as an explicitly requested merge without the
+  final integration gate, not as a fully verified release.
 
 ### Important files
 
