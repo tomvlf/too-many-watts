@@ -7,8 +7,8 @@ const ventouxBedoin = index.sides.find(side =>
     side.slug === 'mont-ventoux' && side.side === 'from Bédoin');
 
 test('the vendored dataset decodes into named sides with reconstructed links', () => {
-    expect(index.sides).toHaveLength(1291);
-    expect(new Set(index.sides.map(side => side.slug)).size).toBe(783);
+    expect(index.sides).toHaveLength(3992);
+    expect(new Set(index.sides.map(side => side.slug)).size).toBe(2759);
     expect(teide).toMatchObject({name: 'El Teide', country: 'ES', region: 'Canary Islands',
         side: 'from Los Cristianos', category: 'HC', lengthKm: 41.8, gainM: 2301,
         avgGradePct: 5.5, maxGradePct: 17.1, summitElevationM: 2311, wikidataId: null,
@@ -18,6 +18,97 @@ test('the vendored dataset decodes into named sides with reconstructed links', (
     expect(teide.track.at(-1)[0]).toBeCloseTo(teide.summit[0], 3);
     expect(EUROPEAN_CLIMBS_ATTRIBUTION).toContain('CycleTrip');
     expect(EUROPEAN_CLIMBS_ATTRIBUTION).toContain('CC BY 4.0');
+});
+
+test('the manually added Berendries side decodes and matches a ride over its track', () => {
+    const berendries = index.sides.find(side => side.slug === 'berendries');
+    expect(berendries).toMatchObject({name: 'Berendries', country: 'BE',
+        region: 'Flanders', side: 'from Berendries', category: '4',
+        lengthKm: 0.9, gainM: 65, avgGradePct: 6.9, maxGradePct: 14,
+        summitElevationM: 98, wikidataId: 'Q2897008'});
+    expect(berendries.track.length).toBeGreaterThan(2);
+    expect(berendries.track[0][0]).toBeCloseTo(berendries.start[0], 3);
+    expect(berendries.track.at(-1)[0]).toBeCloseTo(berendries.summit[0], 3);
+    // A densified ride over the side's road must name the climb despite the
+    // sparse 300 m track subsampling.
+    const dense = [];
+    for(let point = 1; point < berendries.track.length; point++) {
+        const [fromLat, fromLon] = berendries.track[point - 1];
+        const [toLat, toLon] = berendries.track[point];
+        for(let step = 0; step < 6; step++) {
+            dense.push([fromLat + (toLat - fromLat) * step / 6,
+                fromLon + (toLon - fromLon) * step / 6]);
+        }
+    }
+    dense.push(berendries.track.at(-1));
+    const match = matchEuropeanClimb(index, {latlngs: dense});
+    expect(match).toMatchObject({name: 'Berendries', slug: 'berendries',
+        side: 'from Berendries', matchAnchor: 'summit'});
+});
+
+test('a sample of the manually added French sides matches rides over their own roads', () => {
+    // Sides appended after the pinned dataset (1291 sides) are the manual additions.
+    const french = index.sides.filter(side => side.id >= 1291 && side.country === 'FR');
+    expect(french.length).toBeGreaterThan(1800);
+    for(const side of french.filter((_, i) => i % 5 === 0)) {
+        const dense = [];
+        for(let point = 1; point < side.track.length; point++) {
+            const [fromLat, fromLon] = side.track[point - 1];
+            const [toLat, toLon] = side.track[point];
+            for(let step = 0; step < 6; step++) {
+                dense.push([fromLat + (toLat - fromLat) * step / 6,
+                    fromLon + (toLon - fromLon) * step / 6]);
+            }
+        }
+        dense.push(side.track.at(-1));
+        const match = matchEuropeanClimb(index, {latlngs: dense});
+        expect(match?.slug).toBe(side.slug);
+    }
+});
+
+test('a sample of the manually added Italian, Swiss and Spanish sides matches rides over their own roads', () => {
+    const alpine = index.sides.filter(side => side.id >= 1291
+        && ['IT', 'CH', 'ES'].includes(side.country));
+    expect(alpine.length).toBeGreaterThan(700);
+    for(const side of alpine.filter((_, i) => i % 5 === 0)) {
+        const dense = [];
+        for(let point = 1; point < side.track.length; point++) {
+            const [fromLat, fromLon] = side.track[point - 1];
+            const [toLat, toLon] = side.track[point];
+            for(let step = 0; step < 6; step++) {
+                dense.push([fromLat + (toLat - fromLat) * step / 6,
+                    fromLon + (toLon - fromLon) * step / 6]);
+            }
+        }
+        dense.push(side.track.at(-1));
+        const match = matchEuropeanClimb(index, {latlngs: dense});
+        expect(match?.slug).toBe(side.slug);
+    }
+});
+
+test('the manually added Belgian climbs form a complete 64-side batch', () => {
+    const belgian = index.sides.filter(side => side.country === 'BE');
+    expect(belgian.length).toBe(64);
+    expect(new Set(belgian.map(side => side.slug)).size).toBe(63);
+});
+
+test('every Belgian side matches a ride that follows its own road', () => {
+    const belgian = index.sides.filter(side => side.country === 'BE');
+    for(const side of belgian) {
+        const dense = [];
+        for(let point = 1; point < side.track.length; point++) {
+            const [fromLat, fromLon] = side.track[point - 1];
+            const [toLat, toLon] = side.track[point];
+            for(let step = 0; step < 6; step++) {
+                dense.push([fromLat + (toLat - fromLat) * step / 6,
+                    fromLon + (toLon - fromLon) * step / 6]);
+            }
+        }
+        dense.push(side.track.at(-1));
+        const match = matchEuropeanClimb(index, {latlngs: dense});
+        expect(match?.slug).toBe(side.slug);
+        expect(match?.side).toBe(side.side);
+    }
 });
 
 test('a climb that follows a dataset side matches it by name and anchor', () => {

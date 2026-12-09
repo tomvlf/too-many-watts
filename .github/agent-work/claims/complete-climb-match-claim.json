@@ -9,7 +9,7 @@
   "base": "ca0f793dc70e0884584ff648f7b9e8492f62bbab",
   "branch": "chore/complete-climb-match-claim",
   "worktree": "../too-many-watts-worktrees/complete-climb-match-claim",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-09T10:19:19.689Z",
   "ownedPaths": [
     ".github/agent-work/claims/climb-match-point-to-segment.json"
@@ -30,6 +30,8 @@
       "exact command results",
       "known limitations"
     ],
-    "finalGate": "integration-only"
-  }
+    "finalGate": "integration-only",
+    "retirement": "Retired without any work: the branch and worktree were never created locally or on the remote, and no code exists anywhere. Superseded by the european-climbs-catalogue-import task, which landed the road-following matcher improvements on the same files (2026-12-09, with user approval)."
+  },
+  "completedAt": "2026-12-09T21:30:09.382053Z"
 }
