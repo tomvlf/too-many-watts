@@ -679,7 +679,7 @@ async function runDiscovery(activities, {
     });
     const directClimbs = directScanner.finish();
     const eligible = compacted.prepared;
-    onProgress({phase: 'matching', activities: eligible.length});
+    onProgress({phase: 'preparing', activities: eligible.length});
     // The direct worker scan and repeated-route matcher run sequentially. During the first
     // phase only four compact routes are alive at a time; only the device-sized repeated-route
     // subset is retained for the second phase.
@@ -740,20 +740,22 @@ async function runDiscovery(activities, {
         skippedWithoutRoute: compacted.records - compacted.withRoute,
         skippedUnsupported: compacted.withRoute - compacted.eligible,
         terrainAtomsSkipped: candidates.terrainAtomsSkipped ?? 0,
+        terrainClustersSkipped: candidates.terrainClustersSkipped ?? 0,
+        matchingPairEvaluations: candidates.matchingPairEvaluations ?? 0,
+        matchingPairLimitReached: candidates.matchingPairLimitReached === true,
     };
     onProgress({phase: 'done', result});
     return result;
 }
 
 /**
- * Ordered pipeline bands for the progress events emitted during discovery: loading, matching,
- * preparing, the climb scan, classifying, deduplicating, done. Within a band the processed/total
+ * Ordered pipeline bands for the progress events emitted during discovery: loading, the climb
+ * scan, preparing, matching, classifying, deduplicating and done. Within a band processed/total
  * counts scale the fill, so the percentage maps an event onto 0-100. Unknown phases return null.
- * Callers keep the running maximum, because the climb scan and segment matching run concurrently
- * and their interleaved events must not move the bar backwards.
+ * Callers keep the running maximum so repeated events for one phase never move the bar backwards.
  */
-const DISCOVERY_PHASE_BAND = {loading: 0, matching: 1, preparing: 2,
-    'climb-scan': 3, classifying: 4, deduplicating: 5, done: 6};
+const DISCOVERY_PHASE_BAND = {loading: 0, 'climb-scan': 1, preparing: 2,
+    matching: 3, classifying: 4, deduplicating: 5, done: 6};
 const DISCOVERY_PHASE_MAX_BAND = 6;
 
 export function discoveryProgressPercent(event = {}) {

@@ -11,7 +11,8 @@ export const DISCOVERY_LIMITS = Object.freeze({
     endpointMeters: 50,
     minAltitudeCoverage: 0.95,
     maxSeedOccurrences: 25,   // cap per seed window; bounds the pairing work per window
-    maxPairEvaluations: 30000, // hard budget on corridor walks, in sorted seed order
+    maxPairEvaluations: 3000, // hard budget on corridor walks, in sorted seed order
+    maxTerrainClusters: 750,
     maxTerrainAtoms: 5000,
     maxCandidates: 200,
     prepareYieldEvery: 10,
@@ -355,8 +356,8 @@ function seedsCompatible(left, right) {
  *
  * Seed keys are visited in sorted (roughly geographic) order so a budget cut still spreads
  * over the whole area instead of only the newest activities' routes. Iteration is
- * deterministic either way. The generator yields the number of seed keys processed so far
- * after each key and returns the clusters.
+ * deterministic either way. The generator yields bounded progress after each key and returns
+ * clusters plus the matching work counters.
  */
 function* pairingSteps(seeds) {
     const clusters = [];
@@ -364,11 +365,20 @@ function* pairingSteps(seeds) {
     const covered = new Map(); // pair id key -> walked sample ranges
     let walks = 0;
     const keys = [...seeds.keys()].sort();
-    for(let seedNumber = 0; seedNumber < keys.length; seedNumber++) {
+    let seedNumber = 0;
+    for(; seedNumber < keys.length; seedNumber++) {
         const occurrences = seeds.get(keys[seedNumber]);
         const anchor = occurrences[0];
         for(let b = 1; b < occurrences.length; b++) {
-            if(walks >= DISCOVERY_LIMITS.maxPairEvaluations) return clusters;
+            if(walks >= DISCOVERY_LIMITS.maxPairEvaluations) {
+                return {
+                    clusters,
+                    seedsProcessed: seedNumber,
+                    seedsTotal: keys.length,
+                    pairEvaluations: walks,
+                    pairLimitReached: true,
+                };
+            }
             const left = anchor;
             const right = occurrences[b];
             if(left.activity.id === right.activity.id ||
@@ -380,6 +390,11 @@ function* pairingSteps(seeds) {
             walks++;
             const candidate = pairCandidate(left.activity, left.index, right.activity, right.index);
             rememberWalk(covered, candidate);
+            const minimumMeters = Math.min(
+                CLASS_RULES[candidate.sport].sprint.minimumMeters,
+                CLASS_RULES[candidate.sport].climb.minimumMeters,
+            );
+            if(candidate.geometry.distance < minimumMeters) continue;
             delete candidate.walk;
             const cluster = index.find(candidate);
             if(cluster) for(const [id, support] of candidate.evidence) cluster.evidence.set(id, support);
@@ -388,9 +403,15 @@ function* pairingSteps(seeds) {
                 index.add(candidate);
             }
         }
-        yield seedNumber + 1;
+        yield {processed: seedNumber + 1, total: keys.length, pairEvaluations: walks};
     }
-    return clusters;
+    return {
+        clusters,
+        seedsProcessed: seedNumber,
+        seedsTotal: keys.length,
+        pairEvaluations: walks,
+        pairLimitReached: false,
+    };
 }
 
 const pairId = (a, b) => {
@@ -434,9 +455,10 @@ async function clustersFromSeedsAsync(seeds, {
     let step = steps.next();
     while(!step.done) {
         checkCancelled();
-        const seedsProcessed = step.value;
-        if(seedsProcessed % DISCOVERY_LIMITS.matchingYieldEvery === 0) {
-            onProgress({phase: 'matching', activities, seeds: seedsProcessed});
+        const progress = step.value;
+        if(progress.processed % DISCOVERY_LIMITS.matchingYieldEvery === 0) {
+            onProgress({phase: 'matching', activities,
+                total: progress.total, processed: progress.processed});
             await yieldControl();
         }
         step = steps.next();
@@ -698,10 +720,31 @@ function prioritizeAtoms(atoms) {
         .slice(0, DISCOVERY_LIMITS.maxTerrainAtoms);
 }
 
-function withTerrainBudget(result, atomCount) {
+function prioritizeClusters(clusters) {
+    const sorted = [...clusters].sort((a, b) =>
+        b.evidence.size - a.evidence.size ||
+        b.geometry.distance - a.geometry.distance ||
+        String(a.points[0]).localeCompare(String(b.points[0])));
+    const selected = sorted.slice(0, DISCOVERY_LIMITS.maxTerrainClusters);
+    for(const skipped of sorted.slice(DISCOVERY_LIMITS.maxTerrainClusters)) releaseCluster(skipped);
+    return selected;
+}
+
+function withTerrainBudget(result, atomCount, clusterCount) {
     const skipped = Math.max(0, atomCount -
         Math.min(atomCount, DISCOVERY_LIMITS.maxTerrainAtoms));
     if(skipped) result.terrainAtomsSkipped = skipped;
+    const clustersSkipped = Math.max(0, clusterCount -
+        Math.min(clusterCount, DISCOVERY_LIMITS.maxTerrainClusters));
+    if(clustersSkipped) result.terrainClustersSkipped = clustersSkipped;
+    return result;
+}
+
+function withMatchingBudget(result, matching) {
+    if(matching.pairLimitReached) {
+        result.matchingPairEvaluations = matching.pairEvaluations;
+        result.matchingPairLimitReached = true;
+    }
     return result;
 }
 
@@ -857,35 +900,40 @@ async function selectCandidatesAsync(materialized, {
 }
 
 function finalizeCandidates(clusters) {
+    const clusterCount = clusters.length;
+    const selectedClusters = prioritizeClusters(clusters);
     const atoms = [];
-    for(const cluster of clusters) {
+    for(const cluster of selectedClusters) {
         atoms.push(...materializeCandidates(cluster));
         releaseCluster(cluster);
     }
-    return withTerrainBudget(selectCandidates(prioritizeAtoms(atoms)), atoms.length);
+    return withTerrainBudget(selectCandidates(prioritizeAtoms(atoms)), atoms.length, clusterCount);
 }
 
 async function finalizeCandidatesAsync(clusters, {
     yieldControl, checkCancelled, onProgress,
 } = {}) {
+    const clusterCount = clusters.length;
+    const selectedClusters = prioritizeClusters(clusters);
     const candidates = [];
-    for(let index = 0; index < clusters.length; index++) {
+    for(let index = 0; index < selectedClusters.length; index++) {
         checkCancelled();
-        candidates.push(...materializeCandidates(clusters[index]));
-        releaseCluster(clusters[index]);
+        candidates.push(...materializeCandidates(selectedClusters[index]));
+        releaseCluster(selectedClusters[index]);
         if(index % DISCOVERY_LIMITS.finalizeYieldEvery === DISCOVERY_LIMITS.finalizeYieldEvery - 1) {
-            onProgress({phase: 'classifying', total: clusters.length, processed: index + 1});
+            onProgress({phase: 'classifying', total: selectedClusters.length, processed: index + 1});
             await yieldControl();
         }
     }
     const selected = await selectCandidatesAsync(prioritizeAtoms(candidates),
         {yieldControl, checkCancelled, onProgress});
-    return withTerrainBudget(selected, candidates.length);
+    return withTerrainBudget(selected, candidates.length, clusterCount);
 }
 
 export function discoverSegments(activities) {
     const prepared = prepareDiscovery(activities);
-    return finalizeCandidates(clustersFromSeeds(addSeeds(prepared)));
+    const matching = clustersFromSeeds(addSeeds(prepared));
+    return withMatchingBudget(finalizeCandidates(matching.clusters), matching);
 }
 
 /**
@@ -930,15 +978,19 @@ export async function discoverSegmentsAsync(activities, {
         }
         if(activityIndex % DISCOVERY_LIMITS.prepareYieldEvery ===
             DISCOVERY_LIMITS.prepareYieldEvery - 1) {
-            onProgress({phase: 'matching', activities: prepared.length, processed: activityIndex + 1});
+            onProgress({phase: 'preparing', activities: prepared.length,
+                total: prepared.length, processed: activityIndex + 1});
             await yieldControl();
         }
     }
-    const clusters = await clustersFromSeedsAsync(seeds, {
+    const matching = await clustersFromSeedsAsync(seeds, {
         yieldControl, checkCancelled, onProgress, activities: prepared.length,
     });
     checkCancelled();
     seeds.clear();
     prepared.length = 0;
-    return finalizeCandidatesAsync(clusters, {yieldControl, checkCancelled, onProgress});
+    const result = await finalizeCandidatesAsync(matching.clusters, {
+        yieldControl, checkCancelled, onProgress,
+    });
+    return withMatchingBudget(result, matching);
 }

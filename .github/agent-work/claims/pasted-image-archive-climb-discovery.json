@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "taskId": "pasted-image-archive-climb-discovery",
+  "title": "Stabilize climb discovery for large Strava archives",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "0da8b17e817978bc5a9afa88d0547b703fc848d8",
+  "branch": "agents/pasted-image-file-c-3a-users-tvan-appdata",
+  "worktree": ".",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T15:54:06.782Z",
+  "ownedPaths": [
+    "playwright.config.js",
+    "src/analysis/segment-discovery.js",
+    "src/platform/ui.js",
+    "src/storage/segment-discovery.js",
+    "src/views/climbs.js",
+    "test/analysis/segment-discovery.test.js",
+    "test/analysis/strava-named-climbs.integration.test.js",
+    "test/e2e/visual-matrix.spec.js-snapshots",
+    "test/storage/segment-discovery.test.js",
+    "test/views/climbs.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Large Strava archives complete without appearing stuck",
+    "Real archive named climbs remain detectable and visible"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 9 changed JavaScript module(s).",
+      "command": "npx eslint playwright.config.js src/analysis/segment-discovery.js src/platform/ui.js src/storage/segment-discovery.js src/views/climbs.js test/analysis/segment-discovery.test.js test/analysis/strava-named-climbs.integration.test.js test/storage/segment-discovery.test.js test/views/climbs.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/segment-discovery.test.js test/analysis/strava-named-climbs.integration.test.js test/e2e/ test/models/api.test.js test/models/intervals.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/progress-analysis.test.js test/platform/router.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/ test/storage/segment-discovery.test.js test/storage/segments.test.js test/views/analysis.test.js test/views/climbs.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js, test/e2e/, playwright.config.js",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

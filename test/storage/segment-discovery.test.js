@@ -5,6 +5,8 @@ import { serialize, deserialize } from 'node:v8';
 import { idb } from '../../src/storage/idb.js';
 import { encodeActivityData, putActivityData, decodeActivityData } from '../../src/storage/activity-data.js';
 import { getAllSegments, putSegment } from '../../src/storage/segments.js';
+import {buildEuropeanClimbIndex, matchEuropeanClimb}
+    from '../../src/analysis/european-climbs.js';
 import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
     automaticSegmentDiscoveryAvailable,
     discoveryProgressPercent, dismissClimb, runAutomaticSegmentDiscovery, segmentDiscoveryIsCurrent,
@@ -58,15 +60,16 @@ async function storeActivities(count) {
 
 test('discoveryProgressPercent maps phase events onto a monotonic 0-100 scale', () => {
     expect(discoveryProgressPercent({phase: 'loading'})).toBe(0);
-    expect(discoveryProgressPercent({phase: 'matching', activities: 10})).toBe(17);
-    expect(discoveryProgressPercent({phase: 'matching', activities: 10, processed: 5})).toBe(25);
-    expect(discoveryProgressPercent({phase: 'climb-scan', activities: 8, processed: 4})).toBe(58);
+    expect(discoveryProgressPercent({phase: 'climb-scan', activities: 8, processed: 4})).toBe(25);
+    expect(discoveryProgressPercent({phase: 'preparing', total: 10, processed: 5})).toBe(42);
+    expect(discoveryProgressPercent({phase: 'matching', activities: 10})).toBe(50);
+    expect(discoveryProgressPercent({phase: 'matching', total: 10, processed: 5})).toBe(58);
     expect(discoveryProgressPercent({phase: 'classifying', total: 6, processed: 6})).toBe(83);
     expect(discoveryProgressPercent({phase: 'deduplicating', total: 4, processed: 2})).toBe(92);
     expect(discoveryProgressPercent({phase: 'done', result: {}})).toBe(100);
     // Counts are clamped and unknown phases report null instead of a guessed value.
     expect(discoveryProgressPercent({phase: 'classifying', total: 2, processed: 9})).toBe(83);
-    expect(discoveryProgressPercent({phase: 'matching', activities: 0, processed: 3})).toBe(17);
+    expect(discoveryProgressPercent({phase: 'matching', activities: 0, processed: 3})).toBe(50);
     expect(discoveryProgressPercent({phase: 'something-else'})).toBeNull();
     expect(discoveryProgressPercent()).toBeNull();
 });
@@ -144,6 +147,30 @@ test('incremental Strava route scans persist a climb without a resumable checkpo
         activityIds: ['strava-incremental-climb'],
     });
     expect(segmentDiscoveryState().climbScan).toBeUndefined();
+});
+
+test('incremental scans preserve named-climb geometry through persistence', async () => {
+    const index = buildEuropeanClimbIndex();
+    const side = index.sides.find(item =>
+        item.slug === 'mont-ventoux' && item.side === 'from Malaucène');
+    const altitude = side.track.map((_, index, points) =>
+        380 + index / (points.length - 1) * side.gainM);
+    await scanImportedClimbRoutes([{
+        id: 'strava-ventoux',
+        day: '2017-05-17',
+        sport: 'cycling',
+        indoor: false,
+        latlngs: side.track,
+        routeAltitudes: altitude,
+        altitudeSource: 'gpx-altitude',
+    }]);
+    const [climb] = (await getAllSegments())
+        .filter(segment => segment.classification === 'climb')
+        .sort((a, b) => b.evidenceCount - a.evidenceCount);
+    expect(matchEuropeanClimb(index, climb)).toMatchObject({
+        slug: 'mont-ventoux',
+        side: 'from Malaucène',
+    });
 });
 
 test('two activities create a dismissible suggestion rather than a segment', async () => {

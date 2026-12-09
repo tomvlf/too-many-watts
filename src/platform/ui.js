@@ -336,8 +336,7 @@ export async function launchPlatform(root) {
     let discoveryRepaintPending = false;
     /**
      * Fold one discovery progress event into the visible discovery state: the phase message plus
-     * a monotonically increasing bar percentage (the climb scan and segment matching run
-     * concurrently, so the bar never moves backwards). The visible panel is updated in place:
+     * a monotonically increasing bar percentage. The visible panel is updated in place:
      * re-running the full panel fill per event re-read the whole activity store for every event
      * and flashed the "Loading…" placeholder over the bar, which spiked memory until the OS
      * killed the browser. A full repaint happens only while the bar is not on screen yet
@@ -348,9 +347,18 @@ export async function launchPlatform(root) {
         const progress = percent == null ? segmentDiscovery.progress
             : Math.max(segmentDiscovery.progress ?? 0, percent);
         let message = segmentDiscovery.message;
-        if(current.phase === 'matching') message = `Comparing ${current.activities} eligible GPS routes…`;
-        else if(current.phase === 'classifying') message = `Splitting and classifying terrain ${current.processed} of ${current.total}…`;
-        else if(current.phase === 'deduplicating') message = `Consolidating terrain candidates ${current.processed} of ${current.total}…`;
+        if(current.phase === 'preparing') {
+            message = `Preparing ${current.activities} eligible GPS routes…`;
+        } else if(current.phase === 'matching' && current.total) {
+            message = `Comparing ${current.activities} eligible GPS routes: ` +
+                `${current.processed ?? 0} of ${current.total} route windows…`;
+        } else if(current.phase === 'matching') {
+            message = `Comparing ${current.activities} eligible GPS routes…`;
+        } else if(current.phase === 'classifying') {
+            message = `Splitting and classifying terrain ${current.processed} of ${current.total}…`;
+        } else if(current.phase === 'deduplicating') {
+            message = `Consolidating terrain candidates ${current.processed} of ${current.total}…`;
+        }
         segmentDiscovery = {...segmentDiscovery, message, progress};
         if(!ready) return;
         const panel = route === 'climbs' ? content.querySelector('#climbs-panel')
@@ -405,11 +413,18 @@ export async function launchPlatform(root) {
             `${result?.climbsTotal ?? 0} of them climbs. ` +
             `${result?.skippedWithoutRoute ?? 0} records lacked GPS, ${result?.routesWithoutAltitude ?? 0} lacked an altitude stream, ` +
             `${result?.skippedAltitudeCoverage ?? 0} had incomplete altitude coverage for climbs, ` +
-            `${result?.skippedUnsupported ?? 0} were unsupported, ${result?.terrainAtomsSkipped ?? 0} terrain candidates hit the work limit, ` +
+            `${result?.skippedUnsupported ?? 0} were unsupported, ` +
+            `${result?.terrainAtomsSkipped ?? 0} terrain candidates and ` +
+            `${result?.terrainClustersSkipped ?? 0} route clusters hit the work limit, ` +
             `and ${result?.supersededLegacy ?? 0} legacy automatic flat segments were disabled; ` +
             `climbs are ${climbConfidence.provisional ?? 0} provisional, ` +
             `${climbConfidence.suggested ?? 0} suggested and ` +
             `${climbConfidence.automatic ?? 0} automatic.` +
+            (result?.matchingPairLimitReached
+                ? ` Repeated-route matching stopped at its safety budget after ` +
+                    `${result.matchingPairEvaluations} comparisons; one-off climbs were still scanned, ` +
+                    `but some repeated routes may be omitted.`
+                : '') +
             (result?.storageSkipped
                 ? ` ${result.storageSkipped} segments could not be saved because browser storage is full; free up space and run discovery again.`
                 : '');

@@ -98,6 +98,13 @@ test('a climb matched to the European climbs dataset shows its side and the attr
     expect(host.textContent).not.toContain('CC BY 4.0');
 });
 
+test('named European climbs sort before anonymous climbs', () => {
+    const unnamed = {...segments[0], id: 'anonymous'};
+    const named = {...segments[0], id: 'named', name: ventoux.name, europeanClimb: ventoux};
+    expect(climbRows([unnamed, named], activities).map(row => row.segment.id))
+        .toEqual(['named', 'anonymous']);
+});
+
 test('climb detail with a dataset match shows every available reference field', () => {
     const host = document.createElement('div');
     host.innerHTML = renderClimbDetail(climbRows([

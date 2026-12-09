@@ -76,7 +76,9 @@ export function climbRows(segments, activities) {
                 last: efforts.reduce((day, effort) => !day || effort.day > day ? effort.day : day, null),
             };
         })
-        .sort((a, b) => CATEGORY_ORDER.indexOf(a.segment.climbCategory ?? 'unclassified') -
+        .sort((a, b) => Number(Boolean(b.segment.europeanClimb)) -
+                Number(Boolean(a.segment.europeanClimb)) ||
+            CATEGORY_ORDER.indexOf(a.segment.climbCategory ?? 'unclassified') -
                 CATEGORY_ORDER.indexOf(b.segment.climbCategory ?? 'unclassified') ||
             b.metrics.distanceMeters - a.metrics.distanceMeters);
 }

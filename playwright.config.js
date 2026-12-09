@@ -5,7 +5,9 @@ export default defineConfig({
     fullyParallel: false,
     forbidOnly: Boolean(process.env.CI),
     retries: process.env.CI ? 1 : 0,
-    workers: process.env.CI ? 1 : undefined,
+    // The visual matrix is the slow, shared-resource baseline suite. Keep local runs on the
+    // same single-worker schedule as CI so it does not starve critical browser journeys.
+    workers: 1,
     reporter: process.env.CI ? [['github'], ['html', {open: 'never'}]] : [['list']],
     use: {
         baseURL: 'http://127.0.0.1:4174',

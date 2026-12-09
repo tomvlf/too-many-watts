@@ -1,4 +1,4 @@
-import { classifyCandidate, discoverSegments, sampleRouteForDiscovery,
+import { classifyCandidate, discoverSegments, discoverSegmentsAsync, sampleRouteForDiscovery,
     prepareRouteForDiscovery, SEGMENT_DISCOVERY_VERSION, splitTerrainAtoms }
     from '../../src/analysis/segment-discovery.js';
 import { detectClimbs } from '../../src/analysis/climbs.js';
@@ -169,6 +169,21 @@ test('discovery creates a suggestion at two activities and an automatic candidat
     expect(three[0].fingerprint.startsWith(`${SEGMENT_DISCOVERY_VERSION}-`)).toBe(true);
     expect(three[0].evidenceCount).toBe(3);
     expect(three[0].directional).toBeUndefined();
+});
+
+test('cooperative discovery reports bounded repeated-route progress', async () => {
+    const values = Array.from({length: 180}, (_, index) => 20 + index * 0.01);
+    const rides = Array.from({length: 3}, (_, index) => ({
+        id: `progress-${index}`, day: `2026-11-0${index + 1}`,
+        sport: 'cycling', indoor: false,
+        ...route(values, 4 + index * 0.0000001),
+    }));
+    const progress = [];
+    await discoverSegmentsAsync(rides, {onProgress: event => progress.push(event)});
+    const matching = progress.filter(event => event.phase === 'matching');
+    expect(matching.length).toBeGreaterThan(0);
+    expect(matching.every(event => Number.isInteger(event.total) &&
+        Number.isInteger(event.processed) && event.total >= event.processed)).toBe(true);
 });
 
 test('discovery ignores no day limit and scans rides older than 180 days', () => {
