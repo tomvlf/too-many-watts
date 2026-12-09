@@ -9,7 +9,7 @@
   "base": "5f45a31193c3b2e47116aa5b08a44469bc209d60",
   "branch": "chore/ci-tz-jest-flake",
   "worktree": "../too-many-watts-worktrees/ci-tz-jest-flake",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-09T00:05:57.091Z",
   "ownedPaths": [
     "test/storage/auto-backup.test.js",
@@ -41,5 +41,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-09T00:22:27.742Z"
 }
