@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "taskId": "disable-screenshot-e2e",
+  "title": "Disable screenshot-based browser e2e in CI workflow and agent affected-checks",
+  "routeIds": [
+    "browser-e2e"
+  ],
+  "agent": "app-engineer",
+  "base": "0074fbd72d3eb959afe5c6a092038db09c1ffc29",
+  "branch": "feat/disable-screenshot-e2e",
+  "worktree": "../too-many-watts-worktrees/disable-screenshot-e2e",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T16:01:19.588Z",
+  "ownedPaths": [
+    ".github/workflows/publish-image.yml",
+    "scripts/affected-checks.js",
+    "test/agentic/affected-checks.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "CI e2e job skipped unless RUN_BROWSER_E2E=true; affected-checks excludes visual-matrix specs; agentic tests pass"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint scripts/affected-checks.js test/agentic/affected-checks.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/agentic/affected-checks.test.js test/agentic/agent-guard.test.js test/agentic/agent-task.test.js test/platform/html-sinks.test.js test/platform/security-headers.test.js test/platform/version-build.test.js test/views/imported-workout-xss.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

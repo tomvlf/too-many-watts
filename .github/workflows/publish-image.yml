@@ -129,6 +129,10 @@ jobs:
 
   e2e:
     name: browser-e2e
+    # Browser/screenshot e2e disabled in CI. The job and its Playwright setup are
+    # kept intact; re-enable by setting the repository variable RUN_BROWSER_E2E=true
+    # (or by removing this line).
+    if: ${{ vars.RUN_BROWSER_E2E == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -210,7 +214,7 @@ jobs:
     name: container-security
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [quality, quality-tz, e2e]
+    needs: [quality, quality-tz]
     permissions:
       contents: read
     steps:
@@ -326,7 +330,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push'
-    needs: [validate, actionlint, secret-scan, codeql, quality, quality-tz, e2e]
+    needs: [validate, actionlint, secret-scan, codeql, quality, quality-tz]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production

@@ -6,11 +6,15 @@
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const root = process.cwd();
 const manifestPath = path.join(root, '.github', 'agents', 'routing.json');
+
+// Screenshot-baseline browser specs are excluded from the affected-checks loop for
+// now. Re-enable by emptying this list; `npm run test:e2e` always runs every spec.
+const DISABLED_E2E_SPECS = ['test/e2e/visual-matrix.spec.js'];
 
 export function normalizePath(file) {
     return file.replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/+/g, '/');
@@ -75,6 +79,22 @@ function unique(values) {
     return [...new Set(values)].sort();
 }
 
+// Every e2e spec on disk except the disabled screenshot-baseline ones, or null when
+// the directory cannot be read (the caller then falls back to the full Playwright run).
+function enabledE2eSpecs(rootDir) {
+    let entries;
+    try {
+        entries = readdirSync(path.join(rootDir, 'test', 'e2e'), {withFileTypes: true});
+    } catch {
+        return null;
+    }
+    return entries
+        .filter(entry => entry.isFile() && /\.spec\.js$/i.test(entry.name))
+        .map(entry => `test/e2e/${entry.name}`)
+        .filter(spec => !DISABLED_E2E_SPECS.includes(spec))
+        .sort();
+}
+
 function displayCommand(executable, args) {
     return [executable, ...args].map(value => /\s/.test(value) ? `"${value}"` : value).join(' ');
 }
@@ -108,23 +128,22 @@ export function planAffectedChecks(files, manifest, options = {}) {
     const tests = unique([...routeTests, ...directTests, ...relatedTests, ...contractTests]);
     const buildMatches = (planning.buildPaths || []).filter(pattern =>
         changedFiles.some(file => pathMatches(file, pattern)));
+    const isDisabledE2eSpec = file => DISABLED_E2E_SPECS.includes(normalizePath(file));
     const e2eMatches = (planning.e2ePaths || []).filter(pattern =>
         changedFiles.some(file => pathMatches(file, pattern)));
-    const directE2eTests = changedFiles.filter(file =>
-        /^test\/e2e\/.*\.spec\.js$/i.test(file) && pathExists(file));
-    const snapshotE2eTests = changedFiles.some(file =>
-        /^test\/e2e\/.*snapshots\/.*\.png$/i.test(file))
-        ? ['test/e2e/visual-matrix.spec.js']
-        : [];
-    const routeE2eTests = matchedRoutes.flatMap(route => route.e2eTests || []);
-    const targetedE2eTests = unique([
-        ...directE2eTests,
-        ...snapshotE2eTests,
-        ...routeE2eTests,
-    ]);
+    const changedE2eFiles = changedFiles.filter(file => /^test\/e2e\//i.test(file));
+    const directE2eTests = changedE2eFiles.filter(file =>
+        /\.spec\.js$/i.test(file) && pathExists(file) && !isDisabledE2eSpec(file));
+    const routeE2eTests = matchedRoutes.flatMap(route => route.e2eTests || [])
+        .filter(spec => !isDisabledE2eSpec(spec));
+    const targetedE2eTests = unique([...directE2eTests, ...routeE2eTests]);
     const fullE2eRequired = e2eMatches.some(pattern =>
         changedFiles.some(file =>
             pathMatches(file, pattern) && !/^test\/e2e\//i.test(file)));
+    // Shared e2e helpers under test/e2e/ (not a spec, not a snapshot baseline) still
+    // warrant the enabled browser suite; disabled specs and their baselines select nothing.
+    const sharedE2eChange = changedE2eFiles.some(file =>
+        !/\.spec\.js$/i.test(file) && !/snapshots\/.*\.png$/i.test(file));
     const linkMatches = changedFiles.filter(file => /\.md$/i.test(file));
     const commands = [];
 
@@ -164,14 +183,24 @@ export function planAffectedChecks(files, manifest, options = {}) {
             ['run', 'build'],
         ));
     }
-    if (fullE2eRequired) {
-        commands.push(commandStep(
-            'e2e',
-            `Run browser journeys because a route or E2E path changed: ${e2eMatches.join(', ')}`,
-            'npm',
-            ['run', 'test:e2e'],
-        ));
-    } else if (e2eMatches.length > 0 || targetedE2eTests.length > 0) {
+    if (fullE2eRequired || sharedE2eChange) {
+        const reason = fullE2eRequired
+            ? `Run browser journeys because a route or E2E path changed: ${e2eMatches.join(', ')}`
+            : 'Run browser journeys because a shared E2E helper changed.';
+        const specs = enabledE2eSpecs(options.root || root);
+        if (specs === null) {
+            // The spec directory is unreadable; fall back to the full Playwright run
+            // rather than silently skipping browser coverage.
+            commands.push(commandStep('e2e', reason, 'npm', ['run', 'test:e2e']));
+        } else if (specs.length > 0) {
+            commands.push(commandStep(
+                'e2e',
+                `${reason} Screenshot-baseline specs excluded.`,
+                'npm',
+                ['run', 'test:e2e', '--', ...specs],
+            ));
+        }
+    } else if (targetedE2eTests.length > 0) {
         commands.push(commandStep(
             'e2e',
             `Run affected browser specs: ${targetedE2eTests.join(', ')}`,

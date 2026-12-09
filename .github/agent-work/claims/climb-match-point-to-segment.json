@@ -9,7 +9,7 @@
   "base": "48d849b7003ebb326da849378551cdeb48f7d92d",
   "branch": "feat/climb-match-point-to-segment",
   "worktree": "../too-many-watts-worktrees/climb-match-point-to-segment",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-09T08:21:51.233Z",
   "ownedPaths": [
     "src/analysis/european-climbs.js",
@@ -37,5 +37,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-09T10:19:33.387383+00:00"
 }
