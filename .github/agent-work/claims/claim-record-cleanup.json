@@ -9,7 +9,7 @@
   "base": "163bc0f4eea3e08817100fd516a6d3c4bb5be666",
   "branch": "chore/claim-record-cleanup",
   "worktree": ".",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-09T00:23:12.520Z",
   "ownedPaths": [
     ".github/agent-work/claims/ci-tz-jest-flake.json",
@@ -36,5 +36,6 @@
       "claim check output"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-09T00:23:18.131Z"
 }
