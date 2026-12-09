@@ -122,7 +122,10 @@ jobs:
       - name: Run Jest under date-boundary timezone
         env:
           TZ: ${{ matrix.tz }}
-        run: npx jest --silent
+        # Serial execution keeps the shared runner's CPU contention out of
+        # timing-sensitive tests; the date-boundary signal this job exists for
+        # comes from the timezone, not from parallel-load scheduling jitter.
+        run: npx jest --silent --runInBand
 
   e2e:
     name: browser-e2e

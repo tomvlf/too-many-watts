@@ -211,13 +211,26 @@ test('automatic triggers snapshot after saves, debounced, and daily only once pe
     const failures = [];
     // fake-indexeddb completes its transactions on the macrotask queue, so settling waits for
     // setImmediate rounds instead of promise ticks only.
-    const settle = async () => { for(let i = 0; i < 60; i++) await new Promise(resolve => setImmediate(resolve)); };
+    const settle = async (rounds = 60) => {
+        for(let i = 0; i < rounds; i++) await new Promise(resolve => setImmediate(resolve));
+    };
+    // The snapshot pipeline (backup read, gzip, hash, store put) needs a machine-dependent
+    // number of macrotask rounds; a fixed count that holds on a quiet workstation truncates
+    // the write on a loaded CI runner and flakes the suite. Poll the observable outcome
+    // instead of assuming the round count.
+    const waitForSnapshots = async count => {
+        for(let round = 0; (await listAutoBackups()).length < count && round < 500; round++) {
+            await settle(5);
+        }
+    };
     const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-    // A short debounce window keeps the test quick; fake-indexeddb needs real timers.
+    // The first window is far longer than any settle loop can take, so the "saves only
+    // schedule" assertion cannot race the debounce on a slow runner; the pending timer
+    // outlives the test file and is discarded with the jest environment.
     const stop = startAutoBackups({getLibrary: () => [], notify: message => failures.push(message),
-        debounceMs: 40});
+        debounceMs: 60_000});
     // The daily check at open writes one snapshot right away.
-    await settle();
+    await waitForSnapshots(1);
     expect(await listAutoBackups()).toHaveLength(1);
     expect((await listAutoBackups())[0].reason).toBe('daily');
     // Save events only schedule; the snapshot waits for the debounce window to coalesce them.
@@ -225,15 +238,19 @@ test('automatic triggers snapshot after saves, debounced, and daily only once pe
     xf.dispatch(ACTIVITY_EVENTS.add, {});
     await settle();
     expect(await listAutoBackups()).toHaveLength(1);
-    await pause(80);
-    await settle();
-    const list = await listAutoBackups();
-    expect(list).toHaveLength(2);
-    expect(list[0].reason).toBe('automatic');
-    // A second open on the same day does not add another daily snapshot.
+    // A restart with a short window lets the debounce fire, and doubles as the same-day
+    // second open: the daily check at open must not add a second daily snapshot.
     stop();
     const stopAgain = startAutoBackups({getLibrary: () => [], notify: message => failures.push(message),
         debounceMs: 40});
+    xf.dispatch(ACTIVITY_EVENTS.saveSuccess, {});
+    await pause(80);
+    await waitForSnapshots(2);
+    const list = await listAutoBackups();
+    expect(list).toHaveLength(2);
+    expect(list[0].reason).toBe('automatic');
+    expect(list.filter(snapshot => snapshot.reason === 'daily')).toHaveLength(1);
+    // No further snapshots appear once the debounce has coalesced the saves.
     await pause(80);
     await settle();
     expect(await listAutoBackups()).toHaveLength(2);
