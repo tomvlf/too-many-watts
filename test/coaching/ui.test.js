@@ -404,3 +404,60 @@ test('active plan offers local CSV, calendar and print exports', async () => {
         panel.remove();
     }
 });
+
+test('active running plan offers an inline threshold-pace editor with a history estimate', async () => {
+    const service = await initializeCoaching(new IDBFactory());
+    const panel = new CoachingPanel();
+    document.body.append(panel);
+    const workout = {
+        id: 'pace-run', weekId: 'week-1', date: '2026-12-01', status: 'scheduled',
+        sport: 'running', family: 'threshold', title: 'Threshold run', duration: 1800,
+        expectedRpe: 7, steps: [{duration: 1800, power: .98}],
+    };
+    service.data.profile = {...profile, sport: 'running', thresholdPace: 300, thresholdPaceSource: 'declared'};
+    service.data.goal = {name: 'December 10K', type: 'run_10k', date: '2026-12-21'};
+    service.data.snapshots = [];
+    service.data.plan = {
+        id: 'pace-plan', status: 'active', revision: 1, startDate: '2026-12-01',
+        endDate: '2026-12-21', rationale: 'Local test plan.', workouts: [workout],
+        goalDefinition: service.data.goal, validationWarnings: [], adaptations: [],
+        phases: [{type: 'build', startDate: '2026-12-01', endDate: '2026-12-21', rationale: 'Build.'}],
+        weeks: [{id: 'week-1', startDate: '2026-12-01', endDate: '2026-12-07', scheduledMinutes: 30,
+            phaseType: 'build', rationale: 'Build.'}],
+    };
+    const originalActivity = db.activity;
+    const now = Date.now();
+    db.activity = [1, 2, 3].map(i => ({id: `run-${i}`, sport: 'running',
+        timestamp: now - i * 86400000, duration: 3000, distance: 10000}));
+    try {
+        panel.render();
+        // The pace editor is visible on the plan view, prefilled from the saved profile.
+        const editor = panel.querySelector('[data-coach-pace]');
+        expect(editor).not.toBeNull();
+        expect(editor.querySelector('input[name="thresholdPace"]').value).toBe('5:00');
+        expect(editor.querySelector('[data-coach="pace-history"]')).not.toBeNull();
+
+        // Set a declared pace directly.
+        editor.querySelector('input[name="thresholdPace"]').value = '4:40';
+        await panel.click({target: editor.querySelector('[data-coach="pace"]')});
+        expect(service.data.profile.thresholdPace).toBe(280);
+        expect(service.data.profile.thresholdPaceSource).toBe('declared');
+        expect(panel.querySelector('.coach-notice').textContent).toContain('4:40/km');
+
+        // Estimate from recorded runs: 10 km in 3000 s each -> 303 s/km (5:03/km).
+        await panel.click({target: panel.querySelector('[data-coach="pace-history"]')});
+        expect(service.data.profile.thresholdPace).toBe(303);
+        expect(service.data.profile.thresholdPaceSource).toBe('history-estimate');
+        expect(panel.querySelector('.coach-notice').textContent).toContain('5:03/km');
+
+        // Invalid input is rejected without changing the stored pace.
+        const rerendered = panel.querySelector('[data-coach-pace]');
+        rerendered.querySelector('input[name="thresholdPace"]').value = 'fast';
+        await panel.click({target: rerendered.querySelector('[data-coach="pace"]')});
+        expect(service.data.profile.thresholdPace).toBe(303);
+        expect(panel.querySelector('[role=alert]').textContent).toContain('minutes:seconds');
+    } finally {
+        db.activity = originalActivity;
+        panel.remove();
+    }
+});

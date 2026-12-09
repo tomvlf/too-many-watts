@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "taskId": "run-pace-history",
+  "title": "Estimate running threshold pace from activity history",
+  "routeIds": [
+    "coach-panel",
+    "training-plan"
+  ],
+  "agent": "app-engineer",
+  "base": "master",
+  "branch": "feat/run-threshold-pace-from-history",
+  "worktree": "../too-many-watts-worktrees/run-pace-history",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T20:21:01.728Z",
+  "ownedPaths": [
+    "src/coaching/plan-export.js",
+    "src/coaching/running.js",
+    "src/coaching/service.js",
+    "src/platform/running-pace-guide.js",
+    "src/views/coaching-panel.js",
+    "test/coaching/running.test.js",
+    "test/coaching/service.test.js",
+    "test/coaching/ui.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 8 changed JavaScript module(s).",
+      "command": "npx eslint src/coaching/plan-export.js src/coaching/running.js src/coaching/service.js src/platform/running-pace-guide.js src/views/coaching-panel.js test/coaching/running.test.js test/coaching/service.test.js test/coaching/ui.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/coaching/ test/coaching/microcycle.test.js test/coaching/planning.test.js test/coaching/running.test.js test/coaching/service.test.js test/coaching/ui.test.js test/views/activity-details.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
+

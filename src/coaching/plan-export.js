@@ -45,6 +45,7 @@ function runningGuidance(workout, profile) {
 function thresholdPaceSource(profile) {
     if(!(profile?.thresholdPace > 0)) return '';
     const origin = profile.thresholdPaceSource === 'race-estimate' ? 'race estimate'
+        : profile.thresholdPaceSource === 'history-estimate' ? 'history estimate'
         : profile.thresholdPaceSource === 'declared' ? 'declared' : 'saved';
     const pace = formatThresholdPace(profile);
     return `${origin} ${pace}${profile.thresholdPaceDate ? `; reference ${profile.thresholdPaceDate}` : ''}`;

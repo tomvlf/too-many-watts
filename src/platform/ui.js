@@ -1537,7 +1537,7 @@ export async function launchPlatform(root) {
             ${integration.skipped?.length ? html`<details class="settings-skipped"><summary>${integration.skipped.length} activit${integration.skipped.length === 1 ? 'y' : 'ies'} skipped or partially unavailable</summary><ul>${integration.skipped.map(label => html`<li>${label}</li>`)}</ul></details>` : ''}
             ${settingsRow('Automatic segments', 'After a successful route-data sync, find repeated flat straight routes and sustained climbs using all locally stored evidence.',
                 html`<label class="settings-check"><input id="segment-auto-discovery" type="checkbox"
-                    ${automaticSegmentDiscoveryEnabled() ? 'checked' : ''}> Discover after sync</label>`)}
+                    ${automaticSegmentDiscoveryEnabled() ? 'checked' : ''}> Discover after sync</label>`, {className: 'settings-row--stack'})}
             <details class="settings-advanced">
                 <summary>Resync missing activities or full data</summary>
                 <p class="muted">Use a date range to recover an activity or upgrade records imported before all streams and altitude were retained.</p>
