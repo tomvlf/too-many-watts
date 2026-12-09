@@ -1,16 +1,33 @@
 import {html, setHTML} from '../html.js';
-import {number, time} from '../platform/format.js';
+import {number, time, mobileDetails} from '../platform/format.js';
 import {link, stat} from '../platform/markup.js';
-import {createSegmentEffortMatcher, segmentEfforts, segmentMetrics, sortSegmentEfforts}
-    from '../analysis/segments.js';
-import {getAllSegments} from '../storage/segments.js';
-import {decodeActivityData, getActivityData, getAllActivityDataKeys} from '../storage/activity-data.js';
+import {segmentMetrics} from '../analysis/segments.js';
+import {getAllSegments, getSegmentsRevision} from '../storage/segments.js';
+import {getAllSegmentEfforts, getSegmentEfforts, getSegmentEffortsRevision,
+    refreshSegmentEfforts} from '../storage/segment-efforts.js';
 import {CLIMB_CATEGORY_MARKERS, initClimbMaps, initInteractiveMaps} from './interactive-map.js';
 import {CLIMB_CATEGORIES} from '../analysis/climbs.js';
 import {projectRoutes, routePath, sampleRoute} from '../platform/activities.js';
 
 const CATEGORY_ORDER = ['hc', 'cat-1', 'cat-2', 'cat-3', 'cat-4',
     'mountain-pass', 'standard-climb', 'short-hill', 'unclassified'];
+
+export const initialClimbFilters = () => ({
+    search: '', category: 'all', minDistanceKm: '', maxDistanceKm: '',
+    sort: '', sortDir: 'asc',
+});
+
+/** Sortable columns of the overview table. The empty default sort keeps the store order:
+ * named European climbs first, then category severity, then longest distance. */
+export const CLIMB_SORTS = [
+    ['name', 'Climb'],
+    ['category', 'Category'],
+    ['distance', 'Distance'],
+    ['gain', 'Gain'],
+    ['grade', 'Grade'],
+    ['count', 'Times climbed'],
+    ['best', 'Best time'],
+];
 
 const categoryName = climb => CLIMB_CATEGORIES[climb.climbCategory] ??
     'Unclassified climb';
@@ -64,23 +81,89 @@ function positiveGain(segment) {
     return gain;
 }
 
-export function climbRows(segments, activities) {
+/** Default overview order: named European climbs first, then category severity, then distance. */
+const climbRowOrder = (a, b) => Number(Boolean(b.segment.europeanClimb)) -
+        Number(Boolean(a.segment.europeanClimb)) ||
+    CATEGORY_ORDER.indexOf(a.segment.climbCategory ?? 'unclassified') -
+        CATEGORY_ORDER.indexOf(b.segment.climbCategory ?? 'unclassified') ||
+    b.metrics.distanceMeters - a.metrics.distanceMeters;
+
+/**
+ * One row per climb segment: its own metrics plus its ledger efforts. Rows keep the given
+ * (store) order; the overview sorts them via sortClimbRows. A climb without a ledger entry yet
+ * has `efforts: null` (not yet calculated: count renders as "--", never a fabricated zero). A
+ * disabled climb mirrors the live matcher and reports no efforts while keeping its history.
+ */
+export function climbRows(segments, effortRecords) {
+    const bySegment = new Map((Array.isArray(effortRecords) ? effortRecords : [])
+        .map(record => [String(record.segmentId), record.efforts]));
     return (Array.isArray(segments) ? segments : [])
         .filter(segment => segment.classification === 'climb')
         .map(segment => {
             const metrics = segmentMetrics(segment);
-            const efforts = segmentEfforts(segment, Array.isArray(activities) ? activities : []);
+            const stored = bySegment.get(String(segment.id)) ?? null;
+            const efforts = segment.enabled === false ? [] : stored;
             return {
-                segment, metrics, efforts, count: efforts.length,
-                best: efforts[0] ?? null, gainMeters: positiveGain(segment),
-                last: efforts.reduce((day, effort) => !day || effort.day > day ? effort.day : day, null),
+                segment, metrics, efforts,
+                count: efforts == null ? null : efforts.length,
+                best: efforts?.[0] ?? null, gainMeters: positiveGain(segment),
+                last: (efforts ?? []).reduce((day, effort) =>
+                    !day || effort.day > day ? effort.day : day, null),
             };
         })
-        .sort((a, b) => Number(Boolean(b.segment.europeanClimb)) -
-                Number(Boolean(a.segment.europeanClimb)) ||
-            CATEGORY_ORDER.indexOf(a.segment.climbCategory ?? 'unclassified') -
-                CATEGORY_ORDER.indexOf(b.segment.climbCategory ?? 'unclassified') ||
-            b.metrics.distanceMeters - a.metrics.distanceMeters);
+        .sort(climbRowOrder);
+}
+
+const numeric = value => {
+    const parsed = Number.parseFloat(String(value ?? ''));
+    return Number.isFinite(parsed) ? parsed : null;
+};
+
+/** Apply name search, category selection and the distance range (km). */
+export function filterClimbRows(rows, filters) {
+    const query = String(filters?.search ?? '').trim().toLowerCase();
+    const category = String(filters?.category ?? 'all');
+    const minKm = numeric(filters?.minDistanceKm);
+    const maxKm = numeric(filters?.maxDistanceKm);
+    return (Array.isArray(rows) ? rows : []).filter(row => {
+        if(query && !String(row.segment.name).toLowerCase().includes(query)) return false;
+        if(category !== 'all' && (row.segment.climbCategory ?? 'unclassified') !== category) return false;
+        const km = row.metrics.distanceMeters / 1000;
+        if(minKm != null && km < minKm) return false;
+        if(maxKm != null && km > maxKm) return false;
+        return true;
+    });
+}
+
+const climbSortValue = (row, key) => {
+    switch(key) {
+        case 'category': return CATEGORY_ORDER.indexOf(row.segment.climbCategory ?? 'unclassified');
+        case 'distance': return row.metrics.distanceMeters;
+        case 'gain': return row.gainMeters;
+        case 'grade': return row.metrics.averageGradientPct;
+        case 'count': return row.count;
+        case 'best': return row.best?.duration ?? null;
+        default: return String(row.segment.name).toLowerCase();
+    }
+};
+
+/**
+ * Sort a copy of the rows; unavailable measurements (null) always sort last in both directions.
+ * An unknown or empty sort keeps the incoming (store) order untouched.
+ */
+export function sortClimbRows(rows, sort, sortDir) {
+    const list = [...(Array.isArray(rows) ? rows : [])];
+    if(!CLIMB_SORTS.some(([name]) => name === sort)) return list;
+    const factor = sortDir === 'desc' ? -1 : 1;
+    return list.sort((a, b) => {
+        const va = climbSortValue(a, sort);
+        const vb = climbSortValue(b, sort);
+        if(va == null && vb == null) return 0;
+        if(va == null) return 1;
+        if(vb == null) return -1;
+        if(typeof va === 'string') return factor * va.localeCompare(String(vb));
+        return factor * (va - vb);
+    });
 }
 
 const markerLegend = climbs => {
@@ -130,7 +213,7 @@ const climbTableRow = row => html`<tr data-climb-id="${row.segment.id}">
             row.segment.europeanClimb?.side,
             row.segment.enabled === false ? 'Disabled' : confidenceName(row.segment.climbConfidence),
         ].filter(Boolean).join(' · ')}</span></td>
-    <td><span class="climb-category-badge">${categoryName(row.segment)}</span></td>
+    <td>${categoryBadge(row.segment)}</td>
     <td>${number(row.metrics.distanceMeters / 1000, 2)} km</td>
     <td>${row.gainMeters == null ? '--' : `${number(row.gainMeters)} m`}</td>
     <td>${row.metrics.averageGradientPct == null ? '--' : `${number(row.metrics.averageGradientPct, 1)}%`}</td>
@@ -138,12 +221,27 @@ const climbTableRow = row => html`<tr data-climb-id="${row.segment.id}">
     <td data-cell="climb-best">${row.best ? time(row.best.duration) : '--'}</td>
 </tr>`;
 
+/** Category pill reusing the exact map marker color and label for the same category. */
+const categoryBadge = segment => {
+    const marker = CLIMB_CATEGORY_MARKERS[segment.climbCategory ?? 'unclassified'] ??
+        CLIMB_CATEGORY_MARKERS.unclassified;
+    return html`<span class="climb-category-badge"><span class="climb-category-marker"
+        style="--climb-marker:${marker.color}">${marker.label}</span>${categoryName(segment)}</span>`;
+};
+
+const climbSortHeader = (key, label, filters) => {
+    const active = filters?.sort === key;
+    const ariaSort = !active ? 'none' : filters.sortDir === 'desc' ? 'descending' : 'ascending';
+    return html`<th scope="col" aria-sort="${ariaSort}"><button type="button" class="segments-sort" data-climb-sort="${key}">${label}<span class="segments-sort-icon" aria-hidden="true">${active ? (filters.sortDir === 'desc' ? '▼' : '▲') : '↕'}</span></button></th>`;
+};
+
 export function renderClimbsPage(rows, {
-    maps = null, discovery = {},
+    maps = null, discovery = {}, filters = initialClimbFilters(),
 } = {}) {
     const climbs = (Array.isArray(rows) ? rows : []).filter(Boolean);
+    const filtered = sortClimbRows(filterClimbRows(climbs, filters), filters.sort, filters.sortDir);
     const mapPayload = {
-        climbs: climbs.filter(row => row.segment.latlngs?.length)
+        climbs: filtered.filter(row => row.segment.latlngs?.length)
             .map(row => ({
                 id: row.segment.id,
                 name: row.segment.name,
@@ -168,25 +266,50 @@ export function renderClimbsPage(rows, {
             </div>` : ''}
             ${discovery.message ? html`<p class="muted" role="${discovery.error ? 'alert' : 'status'}" data-discovery-message>${discovery.message}</p>` : ''}
         </div>
-        ${climbs.length ? html`
-            <div class="panel climbs-map-panel">
-                <div class="climbs-map-head"><h3>Climb map</h3><p class="muted">Marker labels match the linked list.</p></div>
-                ${maps?.interactive
-                    ? html`<div class="climbs-map" data-climb-map="${JSON.stringify(mapPayload)}"></div>`
-                    : html`<div class="climbs-map climbs-map--static">${climbMapSvg(climbs)}
-                        <p class="muted">Enable Interactive maps in Settings to add street tiles.</p></div>`}
-                ${markerLegend(climbs)}
-            </div>
-            <div class="panel table-scroll">
-                <table class="segments-table climbs-table">
-                    <thead><tr><th>Climb</th><th>Category</th><th>Distance</th><th>Gain</th><th>Grade</th><th>Times climbed</th><th>Best time</th></tr></thead>
-                    <tbody>${climbs.map(climbTableRow)}</tbody>
-                </table>
-            </div>
-            ${climbs.some(row => row.segment.europeanClimb) ? europeanAttribution() : ''}`
-            : html`<div class="panel climbs-empty"><h3>No climbs found yet</h3>
+        ${!climbs.length ? html`<div class="panel climbs-empty"><h3>No climbs found yet</h3>
                 <p class="muted">Record or import an outdoor activity with GPS and altitude. A reliable 200 m ascent at 4% or more becomes a provisional climb after the first ride.</p>
-                <p>${link('settings', 'Open Integrations')}</p></div>`}
+                <p>${link('settings', 'Open Integrations')}</p></div>`
+            : html`<div class="library-toolbar">
+            <p class="library-count" role="status" aria-live="polite" aria-atomic="true">Showing ${number(filtered.length)} of ${number(climbs.length)} ${climbs.length === 1 ? 'climb' : 'climbs'}</p>
+            <label class="library-keywords">Search<input type="search" id="climb-search" aria-controls="climbs-results" placeholder="Climb name" value="${filters.search}"></label>
+        </div>
+        <div class="library-layout">
+            <aside class="panel library-filters" aria-labelledby="climb-filters-heading">
+                <p class="eyebrow">Your climbs</p>
+                <h2 id="climb-filters-heading">Filter climbs</h2>
+                ${mobileDetails('climb-filters', 'Filters', html`
+                <div class="library-filter-fields">
+                    <label>Category<select id="climb-category">
+                        <option value="all" ${filters.category === 'all' ? 'selected' : ''}>All categories</option>
+                        ${CATEGORY_ORDER.map(key => html`<option value="${key}"
+                            ${filters.category === key ? 'selected' : ''}>${CLIMB_CATEGORIES[key] ?? 'Unclassified'}</option>`)}
+                    </select></label>
+                    <label>Distance from (km)<input type="number" id="climb-min-distance" min="0" step="0.1" inputmode="decimal" value="${filters.minDistanceKm}"></label>
+                    <label>Distance to (km)<input type="number" id="climb-max-distance" min="0" step="0.1" inputmode="decimal" value="${filters.maxDistanceKm}"></label>
+                </div>
+                <button class="secondary library-reset" type="button" data-climb-reset>Clear filters</button>`)}
+            </aside>
+            <div class="library-results" id="climbs-results">
+                ${filtered.length ? html`
+                <div class="panel climbs-map-panel">
+                    <div class="climbs-map-head"><h3>Climb map</h3><p class="muted">Marker labels match the linked list.</p></div>
+                    ${maps?.interactive
+                        ? html`<div class="climbs-map" data-climb-map="${JSON.stringify(mapPayload)}"></div>`
+                        : html`<div class="climbs-map climbs-map--static">${climbMapSvg(filtered)}
+                            <p class="muted">Enable Interactive maps in Settings to add street tiles.</p></div>`}
+                    ${markerLegend(filtered)}
+                </div>
+                <div class="panel table-scroll">
+                    <table class="segments-table climbs-table">
+                        <thead><tr>${CLIMB_SORTS.map(([key, label]) => climbSortHeader(key, label, filters))}</tr></thead>
+                        <tbody>${filtered.map(climbTableRow)}</tbody>
+                    </table>
+                </div>
+                ${filtered.some(row => row.segment.europeanClimb) ? europeanAttribution() : ''}`
+                    : html`<div class="panel climbs-empty"><h3>No climbs match your filters</h3>
+                        <p class="muted">Adjust or clear the filters to see your climbs.</p></div>`}
+            </div>
+        </div>`}
     </section>`;
 }
 
@@ -247,7 +370,8 @@ export function renderClimbDetail(row, {maps = null} = {}) {
         ${segment.europeanClimb ? europeanDetailPanel(segment.europeanClimb) : ''}
         <div class="panel">
             <h3>Efforts (${number(count)})</h3>
-            ${efforts.length ? html`<div class="table-scroll"><table class="segments-table">
+            ${efforts == null ? html`<p class="muted" role="status">Effort history is being calculated from your recorded rides…</p>`
+                : efforts.length ? html`<div class="table-scroll"><table class="segments-table">
                 <thead><tr><th>Date</th><th>Time</th><th>Average power</th></tr></thead>
                 <tbody>${efforts.map(effort => html`<tr>
                     <td>${effort.day ?? '--'}</td><td>${time(effort.duration)}</td>
@@ -260,122 +384,58 @@ export function renderClimbDetail(row, {maps = null} = {}) {
     </section>`;
 }
 
-const EFFORT_BATCH_SIZE = 4;
-const EFFORT_CLIMB_BATCH_SIZE = 4;
-
-async function activityRouteBatch(keys, start, activities) {
-    const summaries = new Map((Array.isArray(activities) ? activities : [])
-        .map(activity => [String(activity.id), activity]));
-    const records = await Promise.all(keys.slice(start, start + EFFORT_BATCH_SIZE)
-        .map(key => getActivityData(key)));
-    return records.flatMap(record => {
-        const decoded = decodeActivityData(record, {
-            streams: ['time', 'watts'], includeSignature: false,
-        });
-        if(!decoded?.map?.latlngs) return [];
-        const summary = summaries.get(String(record.id));
-        return [{
-            ...(summary ?? decoded),
-            id: String(record.id),
-            latlngs: decoded.map.latlngs,
-            streamIndexes: decoded.map.indexes,
-            streams: decoded.streams,
-        }];
-    });
-}
-
-async function climbEfforts(climb, activities, keys, {isCurrent = () => true} = {}) {
-    const matcher = createSegmentEffortMatcher(climb);
-    const efforts = [];
-    for(let start = 0; start < keys.length; start += EFFORT_BATCH_SIZE) {
-        if(!isCurrent()) break;
-        efforts.push(...matcher(await activityRouteBatch(keys, start, activities)));
-        await new Promise(resolve => setTimeout(resolve, 0));
-    }
-    return sortSegmentEfforts(efforts);
-}
-
-async function fillEffortRows(container, climbs, activities, keys, {
-    isCurrent = () => true,
-} = {}) {
-    for(let climbStart = 0; climbStart < climbs.length && isCurrent();
-        climbStart += EFFORT_CLIMB_BATCH_SIZE) {
-        const states = climbs.slice(
-            climbStart, climbStart + EFFORT_CLIMB_BATCH_SIZE).map(climb => ({
-            climb,
-            matcher: createSegmentEffortMatcher(climb),
-            count: 0,
-            best: null,
-        }));
-        for(let start = 0; start < keys.length && isCurrent(); start += EFFORT_BATCH_SIZE) {
-            const routes = await activityRouteBatch(keys, start, activities);
-            for(const state of states) {
-                const found = state.matcher(routes);
-                state.count += found.length;
-                if(found.length) {
-                    state.best = sortSegmentEfforts([state.best, ...found].filter(Boolean))[0];
-                }
-            }
-            await new Promise(resolve => setTimeout(resolve, 0));
-        }
-        for(const state of states) {
-            if(!isCurrent()) break;
-            const tr = [...container.querySelectorAll('[data-climb-id]')]
-                .find(element => element.dataset.climbId === String(state.climb.id));
-            if(!tr) continue;
-            tr.querySelector('[data-cell="climb-count"]').textContent = number(state.count);
-            tr.querySelector('[data-cell="climb-best"]').textContent =
-                state.best ? time(state.best.duration) : '--';
-            await new Promise(resolve => setTimeout(resolve, 0));
-        }
-    }
-}
-
 let fillToken = 0;
 
+/**
+ * Render the climbs overview or — when selectedId is set — one climb's detail from the persisted
+ * effort ledger. No activity route is decoded here: the ledger takes the route-matching hit when
+ * activities are stored. When the ledger is behind (new activities, new climbs), a single
+ * background ledger refresh runs and the page repaints when it changed. A ledger entry that has
+ * not been computed yet renders as "--", never as a fabricated zero. Shows a loading state
+ * immediately, an explicit error state on failure, and drops stale fills so rapid navigation
+ * never paints out of order.
+ */
 export async function fillClimbs(container, data, {
-    selectedId = '', maps = null, discovery = {},
+    selectedId = '', maps = null, discovery = {}, filters = initialClimbFilters(),
 } = {}) {
     if(!container) return;
     const token = ++fillToken;
     setHTML(container, html`<p class="muted" role="status">Loading climbs…</p>`);
     try {
-        const [keys, segments] = await Promise.all([
-            getAllActivityDataKeys(),
-            getAllSegments(),
-        ]);
+        const segments = await getAllSegments();
         if(token !== fillToken || !container.isConnected) return;
-        const summaries = new Map((data?.activities ?? []).map(activity =>
-            [String(activity.id), activity]));
-        const activitySummaries = [...summaries.values()];
         const climbs = await withEuropeanClimbs(
             (segments ?? []).filter(segment => segment.classification === 'climb'));
         if(token !== fillToken || !container.isConnected) return;
+        const repaint = () => {
+            if(token === fillToken && container.isConnected) {
+                void fillClimbs(container, data, {selectedId, maps, discovery, filters});
+            }
+        };
+        const refresh = () => {
+            void refreshSegmentEfforts({
+                isCurrent: () => token === fillToken && container.isConnected,
+            }).then(changed => { if(changed) repaint(); })
+                .catch(() => {}); // Stale ledger counts stay visible; the next visit retries.
+        };
         if(selectedId) {
             const selected = climbs.find(climb => climb.id === selectedId);
-            const [row] = climbRows(selected ? [selected] : [], []);
-            if(row) {
-                row.efforts = await climbEfforts(selected, activitySummaries, keys,
-                    {isCurrent: () => token === fillToken && container.isConnected});
-                row.count = row.efforts.length;
-                row.best = row.efforts[0] ?? null;
-            }
+            const efforts = selected ? await getSegmentEfforts(selected.id) : null;
             if(token !== fillToken || !container.isConnected) return;
+            const [row] = climbRows(selected ? [selected] : [],
+                efforts == null ? [] : [{segmentId: selected.id, efforts}]);
             setHTML(container, row ? renderClimbDetail(row, {maps})
                 : html`<p role="alert">Climb not found. ${link('climbs', 'Back to all climbs')}</p>`);
             initInteractiveMaps(container);
+            refresh();
             return;
         }
-        const initial = climbs.map(segment => ({
-            segment, metrics: segmentMetrics(segment), gainMeters: positiveGain(segment),
-            efforts: [], count: 0, best: null,
-        }));
-        setHTML(container, renderClimbsPage(initial, {maps, discovery}));
+        const effortRecords = await getAllSegmentEfforts();
+        if(token !== fillToken || !container.isConnected) return;
+        const rows = climbRows(climbs, effortRecords);
+        setHTML(container, renderClimbsPage(rows, {maps, discovery, filters}));
         if(maps?.interactive) initClimbMaps(container);
-        await new Promise(resolve => setTimeout(resolve, 0));
-        if(token === fillToken && container.isConnected) await fillEffortRows(
-            container, climbs, activitySummaries, keys,
-            {isCurrent: () => token === fillToken && container.isConnected});
+        refresh();
     } catch(error) {
         if(token !== fillToken || !container.isConnected) return;
         setHTML(container, html`<p role="alert">Climbs could not be loaded. ${error?.message ?? 'Reload to retry.'}</p>`);

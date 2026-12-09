@@ -1,32 +1,44 @@
 /** @jest-environment jsdom */
 
-jest.mock('../../src/storage/activity-data.js', () => ({
-    getAllActivityDataKeys: jest.fn(),
-    getActivityData: jest.fn(),
-    decodeActivityData: jest.fn(),
-}));
 jest.mock('../../src/storage/segments.js', () => ({
     getAllSegments: jest.fn().mockResolvedValue([]),
+    getSegmentsRevision: jest.fn(() => 0),
+}));
+jest.mock('../../src/storage/segment-efforts.js', () => ({
+    getAllSegmentEfforts: jest.fn().mockResolvedValue([]),
+    getSegmentEfforts: jest.fn().mockResolvedValue(null),
+    getSegmentEffortsRevision: jest.fn(() => 0),
+    refreshSegmentEfforts: jest.fn(() => Promise.resolve(false)),
 }));
 jest.mock('../../src/views/interactive-map.js', () => ({
-    CLIMB_CATEGORY_MARKERS: {hc: {color: '#ff5555', label: 'HC', radius: 7}},
+    CLIMB_CATEGORY_MARKERS: {hc: {color: '#ff5555', label: 'HC', radius: 7},
+        'cat-4': {color: '#fc6719', label: '4', radius: 6}},
     initClimbMaps: jest.fn(),
     initInteractiveMaps: jest.fn(),
 }));
 
 import {fillClimbs} from '../../src/views/climbs.js';
-import {decodeActivityData, getActivityData, getAllActivityDataKeys}
-    from '../../src/storage/activity-data.js';
 import {getAllSegments} from '../../src/storage/segments.js';
+import {getAllSegmentEfforts, getSegmentEfforts, refreshSegmentEfforts}
+    from '../../src/storage/segment-efforts.js';
 import {buildEuropeanClimbIndex} from '../../src/analysis/european-climbs.js';
 
-test('climb page surfaces activity-data storage failures', async () => {
-    getAllActivityDataKeys.mockRejectedValueOnce(new Error('Activity storage is blocked.'));
+const climb = {
+    id: 'climb-teide', name: 'Auto HC · 41.8 km · 5.5%', source: 'auto',
+    sport: 'cycling', classification: 'climb', climbCategory: 'hc',
+    climbCategoryVersion: 1, climbConfidence: 'automatic',
+    latlngs: [[28.1, -16.7], [28.101, -16.701], [28.102, -16.702]],
+    altitude: [100, 130, 160],
+    directional: true, enabled: true,
+};
+
+test('climb page surfaces storage failures', async () => {
+    getAllSegments.mockRejectedValueOnce(new Error('Segments store is blocked.'));
     const container = document.createElement('div');
     document.body.append(container);
     await fillClimbs(container, {activities: []});
     expect(container.querySelector('[role="alert"]').textContent)
-        .toContain('Activity storage is blocked');
+        .toContain('Segments store is blocked');
     container.remove();
 });
 
@@ -34,14 +46,8 @@ test('fillClimbs names a climb that matches the European climbs dataset', async 
     const index = buildEuropeanClimbIndex();
     const side = index.sides.find(item =>
         item.slug === 'el-teide' && item.side === 'from Los Cristianos');
-    getAllActivityDataKeys.mockResolvedValueOnce([]);
-    getAllSegments.mockResolvedValueOnce([{
-        id: 'climb-teide', name: 'Auto HC · 41.8 km · 5.5%', source: 'auto',
-        sport: 'cycling', classification: 'climb', climbCategory: 'hc',
-        climbCategoryVersion: 1, climbConfidence: 'automatic',
-        latlngs: side.track, altitude: side.track.map((_, i) => 100 + i),
-        directional: true, enabled: true,
-    }]);
+    getAllSegments.mockResolvedValueOnce([{...climb, latlngs: side.track,
+        altitude: side.track.map((_, i) => 100 + i)}]);
     const container = document.createElement('div');
     document.body.append(container);
     await fillClimbs(container, {activities: []});
@@ -52,26 +58,54 @@ test('fillClimbs names a climb that matches the European climbs dataset', async 
     container.remove();
 });
 
-test('fillClimbs decodes each activity once while matching multiple climbs', async () => {
-    const keys = ['ride-1', 'ride-2', 'ride-3', 'ride-4', 'ride-5'];
-    const points = [[52, 4], [52.001, 4], [52.002, 4]];
-    getAllActivityDataKeys.mockResolvedValueOnce(keys);
-    getActivityData.mockImplementation(async id => ({id}));
-    decodeActivityData.mockImplementation(record => ({
-        map: {latlngs: points, indexes: [0, 1, 2]},
-        streams: {time: [0, 10, 20], watts: [100, 110, 120]},
-    }));
-    getAllSegments.mockResolvedValueOnce(['a', 'b'].map(id => ({
-        id, name: `Climb ${id}`, source: 'auto', sport: 'cycling',
-        classification: 'climb', climbCategory: 'hc', climbConfidence: 'provisional',
-        latlngs: points, altitude: [100, 105, 110], directional: true, enabled: true,
-    })));
+test('fillClimbs paints effort counts from the ledger without decoding activity routes', async () => {
+    getAllSegments.mockResolvedValue([climb]);
+    getAllSegmentEfforts.mockResolvedValue([{segmentId: climb.id, efforts: [{
+        activityId: 'ride-1', day: '2026-01-01', start: null, duration: 900,
+        distance: 41000, averagePower: 260,
+    }]}]);
     const container = document.createElement('div');
     document.body.append(container);
-    await fillClimbs(container, {activities: keys.map(id => ({
-        id, sport: 'cycling', day: '2026-01-01',
-    }))});
-    expect(getActivityData).toHaveBeenCalledTimes(keys.length);
-    expect(decodeActivityData).toHaveBeenCalledTimes(keys.length);
+    await fillClimbs(container, {activities: []});
+    expect(container.querySelector('[data-cell="climb-count"]').textContent).toBe('1');
+    expect(container.querySelector('[data-cell="climb-best"]').textContent).toBe('15:00');
+    // The overview hands the ledger its matching hit; the page fill itself only reads segments.
+    expect(refreshSegmentEfforts).toHaveBeenCalled();
+    container.remove();
+});
+
+test('an uncalculated ledger entry paints as -- and repaints after the ledger refresh', async () => {
+    getAllSegments.mockResolvedValue([climb]);
+    getAllSegmentEfforts.mockResolvedValue([]); // nothing calculated yet
+    let resolveRefresh;
+    refreshSegmentEfforts.mockImplementation(() => new Promise(resolve => { resolveRefresh = resolve; }));
+    const container = document.createElement('div');
+    document.body.append(container);
+    await fillClimbs(container, {activities: []});
+    expect(container.querySelector('[data-cell="climb-count"]').textContent).toBe('--');
+    expect(container.querySelector('[data-cell="climb-best"]').textContent).toBe('--');
+
+    resolveRefresh(true);
+    getAllSegmentEfforts.mockResolvedValue([{segmentId: climb.id, efforts: [{
+        activityId: 'ride-1', day: '2026-01-01', start: null, duration: 900,
+        distance: 41000, averagePower: 260,
+    }]}]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(container.querySelector('[data-cell="climb-count"]').textContent).toBe('1');
+    container.remove();
+});
+
+test('climb detail reads its effort history from the ledger', async () => {
+    getAllSegments.mockResolvedValue([climb]);
+    getSegmentEfforts.mockResolvedValue([{
+        activityId: 'ride-1', day: '2026-01-01', start: null, duration: 900,
+        distance: 41000, averagePower: 260,
+    }]);
+    const container = document.createElement('div');
+    document.body.append(container);
+    await fillClimbs(container, {activities: []}, {selectedId: climb.id});
+    expect(container.textContent).toContain('Efforts (1)');
+    expect(container.textContent).toContain('2026-01-01');
+    expect(getSegmentEfforts).toHaveBeenCalledWith(climb.id);
     container.remove();
 });

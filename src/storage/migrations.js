@@ -39,6 +39,16 @@ export const mainDatabaseMigrations = Object.freeze([
             createStore('auto-backups');
         },
     },
+    {
+        version: 7,
+        name: 'add-segment-efforts-store',
+        apply({createStore}) {
+            // Precalculated segment/climb effort summaries (the effort ledger). Derived from
+            // segments + activity-data at store time, so the segments and climbs pages never
+            // re-match routes on load. Rebuildable, therefore not included in backups.
+            createStore('segment-efforts');
+        },
+    },
 ]);
 
 /**

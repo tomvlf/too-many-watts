@@ -1,26 +1,29 @@
 /*
  * The Segments page (src/views/segments.js, ported from Dreeve's /segments): overview row model,
  * filters, sorting, the sortable table markup, the segment detail view and the async fill with
- * its loading/error states. Storage modules are mocked; no real IndexedDB is touched.
+ * its loading/error states. Efforts come from the persisted effort ledger (mocked here); the
+ * page itself never decodes activity routes. No real IndexedDB is touched.
  */
 
 /** @jest-environment jsdom */
 
 import { segmentMetrics } from '../../src/analysis/segments.js';
-import { initialSegmentFilters, SEGMENT_SORTS, segmentRows, lightSegmentRows, applyEffortCells,
+import { initialSegmentFilters, SEGMENT_SORTS, segmentRows,
     filterSegmentRows, sortSegmentRows,
     renderSegmentsPage, renderSegmentDetail, fillSegments } from '../../src/views/segments.js';
 import { getAllSegments, getSegmentsRevision } from '../../src/storage/segments.js';
-import { getActivityDataRevision, getAllActivityData } from '../../src/storage/activity-data.js';
+import { getAllSegmentEfforts, getSegmentEfforts, getSegmentEffortsRevision,
+    refreshSegmentEfforts } from '../../src/storage/segment-efforts.js';
 
 jest.mock('../../src/storage/segments.js', () => ({
     getAllSegments: jest.fn(),
     getSegmentsRevision: jest.fn(() => 0),
 }));
-jest.mock('../../src/storage/activity-data.js', () => ({
-    getActivityDataRevision: jest.fn(() => 0),
-    getAllActivityData: jest.fn(),
-    decodeActivityData: jest.fn(record => record),
+jest.mock('../../src/storage/segment-efforts.js', () => ({
+    getAllSegmentEfforts: jest.fn(),
+    getSegmentEfforts: jest.fn(),
+    getSegmentEffortsRevision: jest.fn(() => 0),
+    refreshSegmentEfforts: jest.fn(() => Promise.resolve(false)),
 }));
 
 const segmentLatlngs = [];
@@ -30,21 +33,28 @@ const mkSegment = (id, name, baseLat = 52.000) => ({
     id, name, createdAt: '2026-11-01T10:00:00Z',
     latlngs: Array.from({length: 21}, (_, i) => [baseLat + i * 0.0005, 4.000]),
 });
-const mkActivity = (id, day, watts, offset = 0) => ({
-    id, day, start: `${day}T10:00:00Z`,
-    latlngs: segmentLatlngs.map(([lat, lon]) => [lat + offset, lon]),
-    streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(watts)},
+const mkEffort = (activityId, day, duration, watts = 200) => ({
+    activityId, day, start: `${day}T10:00:00Z`, duration, distance: 1000, averagePower: watts,
 });
+// Ledger entries are stored fastest-first (sortSegmentEfforts); the fixture mirrors that.
+const s1Efforts = [mkEffort('a2', '2026-11-20', 290, 300), mkEffort('a1', '2026-11-01', 290, 200)];
+// s2 has a ledger record with no efforts: a real zero. A missing record is "uncalculated".
+const effortRecords = [{segmentId: 's1', efforts: s1Efforts}, {segmentId: 's2', efforts: []}];
 
-const activities = [mkActivity('a1', '2026-11-01', 200), mkActivity('a2', '2026-11-20', 300)];
 // s2 lives far away from the recorded routes, so it has no efforts.
 const segments = [mkSegment('s1', 'River loop'), mkSegment('s2', 'Hill climb', 53.0)];
 
+// Unique revision per test: the fill caches painted rows per revision in the module under test.
+let revisionSeq = 0;
+
 beforeEach(() => {
+    revisionSeq += 1;
     getAllSegments.mockReset();
-    getAllActivityData.mockReset();
-    getActivityDataRevision.mockReset().mockReturnValue(0);
-    getSegmentsRevision.mockReset().mockReturnValue(0);
+    getAllSegmentEfforts.mockReset().mockResolvedValue(effortRecords);
+    getSegmentEfforts.mockReset();
+    getSegmentEffortsRevision.mockReset().mockReturnValue(revisionSeq);
+    getSegmentsRevision.mockReset().mockReturnValue(revisionSeq);
+    refreshSegmentEfforts.mockReset().mockResolvedValue(false);
 });
 
 afterEach(() => {
@@ -73,19 +83,32 @@ test('segmentMetrics calculates gradients from an aligned altitude stream', () =
     });
 });
 
-test('segmentRows joins metrics with efforts, best and last effort day', () => {
-    const rows = segmentRows(segments, activities);
+test('segmentRows joins the ledger: count, best and last effort day', () => {
+    const rows = segmentRows(segments, effortRecords);
     expect(rows).toHaveLength(2);
     expect(rows[0].count).toBe(2);
-    expect(rows[0].best.activityId).toBe('a2'); // equal durations: newest day sorts first
+    expect(rows[0].best.activityId).toBe('a2'); // stored fastest-first with newest day first
     expect(rows[0].lastDay).toBe('2026-11-20');
     expect(rows[1].count).toBe(0);
     expect(rows[1].best).toBeNull();
     expect(rows[1].lastDay).toBeNull();
 });
 
+test('segmentRows keeps an uncalculated ledger entry unavailable and a disabled segment at zero', () => {
+    const rows = segmentRows([
+        mkSegment('s1', 'No ledger yet'),
+        {...mkSegment('s2', 'Disabled'), enabled: false},
+    ], [{segmentId: 's2', efforts: [mkEffort('a1', '2026-11-01', 300)]}]);
+    // No ledger record: count stays unavailable (--), never a fabricated zero.
+    expect(rows[0].count).toBeNull();
+    expect(rows[0].efforts).toBeNull();
+    // Disabled mirrors the live matcher: no reported efforts, stored history kept aside.
+    expect(rows[1].count).toBe(0);
+    expect(rows[1].efforts).toEqual([]);
+});
+
 test('filterSegmentRows applies search, distance, last-effort and efforts-only filters', () => {
-    const rows = segmentRows(segments, activities);
+    const rows = segmentRows(segments, effortRecords);
     expect(filterSegmentRows(rows, {...initialSegmentFilters(), search: 'hill'}).map(r => r.segment.id)).toEqual(['s2']);
     expect(filterSegmentRows(rows, {...initialSegmentFilters(), minDistanceKm: '2'}).map(r => r.segment.id)).toEqual([]);
     expect(filterSegmentRows(rows, {...initialSegmentFilters(), maxDistanceKm: '2'}).map(r => r.segment.id)).toEqual(['s1', 's2']);
@@ -94,12 +117,15 @@ test('filterSegmentRows applies search, distance, last-effort and efforts-only f
     expect(filterSegmentRows(rows, {...initialSegmentFilters(), lastTo: '2026-11-10'})).toEqual([]);
     expect(filterSegmentRows(rows, {...initialSegmentFilters(), lastTo: '2026-11-30'}).map(r => r.segment.id)).toEqual(['s1']);
     expect(filterSegmentRows(rows, {...initialSegmentFilters(), effortsOnly: true}).map(r => r.segment.id)).toEqual(['s1']);
+    // an uncalculated ledger entry has no known efforts either
+    expect(filterSegmentRows(segmentRows([mkSegment('s3', 'Pending')], []),
+        {...initialSegmentFilters(), effortsOnly: true})).toEqual([]);
     // invalid numeric input is ignored, not treated as zero
     expect(filterSegmentRows(rows, {...initialSegmentFilters(), minDistanceKm: 'abc'})).toHaveLength(2);
 });
 
 test('sortSegmentRows orders by every column and keeps unavailable values last', () => {
-    const rows = segmentRows(segments, activities);
+    const rows = segmentRows(segments, effortRecords);
     expect(sortSegmentRows(rows, 'name', 'asc').map(r => r.segment.id)).toEqual(['s2', 's1']);
     expect(sortSegmentRows(rows, 'count', 'desc').map(r => r.segment.id)).toEqual(['s1', 's2']);
     expect(sortSegmentRows(rows, 'count', 'asc').map(r => r.segment.id)).toEqual(['s2', 's1']);
@@ -111,7 +137,7 @@ test('sortSegmentRows orders by every column and keeps unavailable values last',
 });
 
 test('renderSegmentsPage renders the sortable table, links and delete actions', () => {
-    const rows = segmentRows(segments, activities);
+    const rows = segmentRows(segments, effortRecords);
     const filters = {...initialSegmentFilters(), sort: 'count', sortDir: 'desc'};
     document.body.innerHTML = '<div id="host"></div>';
     const host = document.querySelector('#host');
@@ -130,7 +156,7 @@ test('renderSegmentsPage renders the sortable table, links and delete actions', 
 });
 
 test('renderSegmentsPage shows automatic discovery progress and keeps the discover action', () => {
-    const rows = segmentRows(segments, activities);
+    const rows = segmentRows(segments, effortRecords);
     document.body.innerHTML = '<div id="host"></div>';
     const host = document.querySelector('#host');
     host.innerHTML = renderSegmentsPage(rows, initialSegmentFilters(), {
@@ -164,13 +190,13 @@ test('renderSegmentsPage shows distinct empty states for no segments and no matc
     const host = document.querySelector('#host');
     host.innerHTML = renderSegmentsPage([], initialSegmentFilters());
     expect(host.textContent).toContain('No segments yet');
-    host.innerHTML = renderSegmentsPage(segmentRows(segments, activities),
+    host.innerHTML = renderSegmentsPage(segmentRows(segments, effortRecords),
         {...initialSegmentFilters(), search: 'zzz'});
     expect(host.textContent).toContain('No segments match your filters');
 });
 
 test('renderSegmentDetail renders stats, route sketch and the effort history', () => {
-    const [row] = segmentRows(segments, activities);
+    const [row] = segmentRows(segments, effortRecords);
     document.body.innerHTML = '<div id="host"></div>';
     const host = document.querySelector('#host');
     host.innerHTML = renderSegmentDetail(row, {});
@@ -184,18 +210,28 @@ test('renderSegmentDetail renders stats, route sketch and the effort history', (
     expect(host.textContent).toContain('no aligned altitude profile');
 });
 
-test('fillSegments loads storage and renders the overview, detail or an explicit error', async () => {
+test('renderSegmentDetail keeps an uncalculated ledger entry explicitly unavailable', () => {
+    const [row] = segmentRows([mkSegment('s9', 'Pending')], []);
     document.body.innerHTML = '<div id="host"></div>';
     const host = document.querySelector('#host');
-    const mkRecord = (id, watts) => ({id, map: {latlngs: segmentLatlngs},
-        streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(watts)}});
-    getAllActivityData.mockResolvedValue([mkRecord('a1', 200), mkRecord('a2', 300)]);
+    host.innerHTML = renderSegmentDetail(row, {});
+    expect(host.textContent).toContain('being calculated');
+    expect(host.textContent).toContain('Efforts (--)');
+});
+
+test('fillSegments renders the overview, detail or an explicit error from the ledger', async () => {
+    document.body.innerHTML = '<div id="host"></div>';
+    const host = document.querySelector('#host');
     getAllSegments.mockResolvedValue(segments);
-    const data = {activities: [{id: 'a1', day: '2026-11-01'}, {id: 'a2', day: '2026-11-20'}]};
+    const data = {activities: []};
 
     await fillSegments(host, data, {filters: initialSegmentFilters()});
     expect(host.querySelectorAll('.segments-table tbody tr')).toHaveLength(2);
+    expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('2');
+    // s2 has a ledger record with no efforts: a real zero, not an uncalculated --.
+    expect(host.querySelector('tr[data-row-id="s2"] [data-cell="count"]').textContent).toBe('0');
 
+    getSegmentEfforts.mockResolvedValue(s1Efforts);
     await fillSegments(host, data, {selectedId: 's1', filters: initialSegmentFilters()});
     expect(host.textContent).toContain('Efforts (2)');
 
@@ -203,78 +239,45 @@ test('fillSegments loads storage and renders the overview, detail or an explicit
     expect(host.textContent).toContain('Segment not found');
 
     getAllSegments.mockRejectedValue(new Error('no segments store'));
+    // A fresh revision busts the overview cache so the fill actually reads storage.
+    getSegmentsRevision.mockReturnValue(++revisionSeq);
+    getSegmentEffortsRevision.mockReturnValue(++revisionSeq);
     await fillSegments(host, data, {filters: initialSegmentFilters()});
     expect(host.querySelector('[role="alert"]').textContent).toContain('Segments could not be loaded');
 });
 
-test('fillSegments matches efforts over all stored route records, not only the Coach activity list', async () => {
+test('fillSegments paints an uncalculated ledger as -- and repaints after the ledger refresh', async () => {
     document.body.innerHTML = '<div id="host"></div>';
     const host = document.querySelector('#host');
-    const mkRecord = id => ({id, day: '2026-12-01', sport: 'cycling', map: {latlngs: segmentLatlngs},
-        streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(250)}});
-    // a3 exists only as a stored route record (e.g. a saved local ride rebuilt during
-    // discovery); it is not part of data.activities but still backs the segment's evidence.
-    getAllActivityData.mockResolvedValue([mkRecord('a1'), mkRecord('a2'), mkRecord('a3')]);
-    getAllSegments.mockResolvedValue([{...mkSegment('s1', 'River loop'), source: 'auto',
-        sport: 'cycling', classification: 'sprint', evidenceCount: 3}]);
-    const data = {activities: [{id: 'a1', day: '2026-11-01'}, {id: 'a2', day: '2026-11-20'}]};
-
-    await fillSegments(host, data, {selectedId: 's1', filters: initialSegmentFilters()});
-    expect(host.textContent).toContain('discovered from 3 activities');
-    expect(host.textContent).toContain('Efforts (3)');
-    expect(host.querySelectorAll('.segments-table tbody tr')).toHaveLength(3);
-});
-
-test('overview paints immediately with placeholder effort cells, then fills them in place', async () => {
-    jest.useFakeTimers();
-    document.body.innerHTML = '<div id="host"></div>';
-    const host = document.querySelector('#host');
-    const mkRecord = id => ({id, map: {latlngs: segmentLatlngs},
-        streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(250)}});
-    getAllActivityData.mockResolvedValue([mkRecord('a1'), mkRecord('a2')]);
     getAllSegments.mockResolvedValue(segments);
-    const data = {activities: [{id: 'a1', day: '2026-11-01'}, {id: 'a2', day: '2026-11-20'}]};
+    getAllSegmentEfforts.mockResolvedValue([]); // nothing calculated yet
+    let resolveRefresh;
+    refreshSegmentEfforts.mockImplementation(() => new Promise(resolve => { resolveRefresh = resolve; }));
 
-    // lightSegmentRows carries metrics only: the list can render before any route matching.
-    const light = lightSegmentRows(segments);
-    expect(light).toHaveLength(2);
-    expect(light[0].count).toBe(0);
-    expect(light[0].metrics.distanceMeters).toBeGreaterThan(1000);
+    await fillSegments(host, {activities: []}, {filters: initialSegmentFilters()});
+    expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('--');
+    expect(refreshSegmentEfforts).toHaveBeenCalledTimes(1);
 
-    await fillSegments(host, data, {filters: initialSegmentFilters()});
-    const rows = [...host.querySelectorAll('.segments-table tbody tr')];
-    expect(rows).toHaveLength(2);
-    // Effort cells filled after the background pass resolves.
-    await jest.runAllTimersAsync();
-    const first = host.querySelector('tr[data-row-id="s1"]');
-    expect(first.querySelector('[data-cell="count"]').textContent).toBe('2');
-    expect(first.querySelector('[data-cell="last"]').textContent).not.toBe('--');
-    expect(host.querySelector('tr[data-row-id="s2"] [data-cell="count"]').textContent).toBe('0');
-
-    // applyEffortCells updates an already-rendered table without a full re-render.
-    const full = segmentRows(segments, [
-        {id: 'a1', day: '2026-11-01', latlngs: segmentLatlngs, streams: {time: [0], power: [100]}},
-    ]);
-    applyEffortCells(host, full);
-    expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('1');
+    // The ledger pass writes and bumps its revision; the page repaints from the fresh ledger.
+    resolveRefresh(true);
+    getSegmentEffortsRevision.mockReturnValue(7);
+    getAllSegmentEfforts.mockResolvedValue(effortRecords);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('2');
 });
 
-test('overview cache survives fresh storage clones with unchanged semantic revisions', async () => {
-    jest.useFakeTimers();
+test('overview reshow with unchanged revisions repaints from the cache without re-reading storage', async () => {
     document.body.innerHTML = '<div id="host"></div>';
     const host = document.querySelector('#host');
-    const mkRecord = id => ({id, map: {latlngs: segmentLatlngs},
-        streams: {time: Array.from({length: 21}, (_, i) => i), power: new Array(21).fill(250)}});
-    getActivityDataRevision.mockReturnValue(101);
-    getSegmentsRevision.mockReturnValue(202);
-    getAllSegments.mockImplementation(async () => structuredClone(segments));
-    getAllActivityData.mockImplementation(async () => [mkRecord('cache-a1'), mkRecord('cache-a2')]);
-    const data = {activities: [{id: 'cache-a1', day: '2026-11-01'}, {id: 'cache-a2', day: '2026-11-20'}]};
+    getAllSegments.mockResolvedValue(segments);
+    const data = {activities: []};
 
     await fillSegments(host, data, {filters: initialSegmentFilters()});
-    await jest.runAllTimersAsync();
-    expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('2');
+    expect(getAllSegments).toHaveBeenCalledTimes(1);
+    expect(getAllSegmentEfforts).toHaveBeenCalledTimes(1);
 
-    await fillSegments(host, structuredClone(data), {filters: initialSegmentFilters()});
+    await fillSegments(host, data, {filters: initialSegmentFilters()});
+    expect(getAllSegments).toHaveBeenCalledTimes(1);
+    expect(getAllSegmentEfforts).toHaveBeenCalledTimes(1);
     expect(host.querySelector('tr[data-row-id="s1"] [data-cell="count"]').textContent).toBe('2');
 });

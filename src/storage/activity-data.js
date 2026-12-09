@@ -29,6 +29,19 @@ export function getActivityDataRevision() {
     return revision;
 }
 
+// Ids stored in this page since the last drain. The segment-effort ledger takes the route-matching
+// hit when activities are stored instead of on every page show; the drain hands the new ids to
+// that background pass. Durability needs no extra persistence: a pass missed before shutdown is
+// re-derived from the ledger meta diff on the next page visit.
+const storedActivityDataIds = new Set();
+
+/** New-and-updated packed-record ids since the previous call, then empty. */
+export function drainStoredActivityDataIds() {
+    const ids = [...storedActivityDataIds];
+    storedActivityDataIds.clear();
+    return ids;
+}
+
 export async function getAllActivityDataKeys() {
     return idb.getAllKeysChecked(ACTIVITY_DATA_STORE);
 }
@@ -115,6 +128,7 @@ export async function putActivityData(record, {
     }
     await idb.putChecked(ACTIVITY_DATA_STORE, record);
     await heatmapCacheAdd(String(record.id), signatureCellsOf(record), routeLineOf(record));
+    storedActivityDataIds.add(String(record.id));
     revision++;
     return evict || record?.retained === true ? evictActivityData(budgetBytes) : 0;
 }

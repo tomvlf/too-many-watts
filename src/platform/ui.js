@@ -39,7 +39,7 @@ import { setStopDialog } from '../activity/stop-dialog.js';
 import { initInteractiveMaps } from '../views/interactive-map.js';
 import { fillHeatmap } from '../views/heatmap.js';
 import { initialSegmentFilters, fillSegments } from '../views/segments.js';
-import { fillClimbs } from '../views/climbs.js';
+import {initialClimbFilters, fillClimbs} from '../views/climbs.js';
 import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.js';
 import { fillProgressAnalysis } from './progress-analysis.js';
 import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
@@ -333,6 +333,7 @@ export async function launchPlatform(root) {
     let powerCurvePeriod = 'allTime';
     let heatmapSport = 'all';
     let segmentFilters = initialSegmentFilters();
+    let climbFilters = initialClimbFilters();
     let segmentDiscovery = {running: false, controller: null, message: '', error: false, progress: null};
     let discoveryRepaintPending = false;
     /**
@@ -370,7 +371,8 @@ export async function launchPlatform(root) {
             if(discoveryRepaintPending) return;
             discoveryRepaintPending = true;
             const repaint = route === 'climbs'
-                ? fillClimbs(panel, coachingData(), {maps: db.maps, discovery: segmentDiscovery})
+                ? fillClimbs(panel, coachingData(),
+                    {maps: db.maps, filters: climbFilters, discovery: segmentDiscovery})
                 : fillSegments(panel, coachingData(),
                     {maps: db.maps, filters: segmentFilters, discovery: segmentDiscovery});
             void Promise.resolve(repaint).finally(() => { discoveryRepaintPending = false; });
@@ -1961,7 +1963,7 @@ export async function launchPlatform(root) {
         }
         if(route === 'climbs') {
             void fillClimbs(content.querySelector('#climbs-panel'), data,
-                {selectedId, maps: db.maps, discovery: segmentDiscovery});
+                {selectedId, maps: db.maps, filters: climbFilters, discovery: segmentDiscovery});
         }
         if(route === 'activity') void fillActivityDetail(content, selectedId);
     }
@@ -2277,6 +2279,29 @@ export async function launchPlatform(root) {
                 void fillSegments(content.querySelector('#segments-panel'), coachingData(),
                     {maps: db.maps, filters: segmentFilters}).then(() => root.querySelector(`#${id}`)?.focus());
             }
+            return;
+        }
+        if(event.target.id === 'climb-search') {
+            climbFilters.search = event.target.value;
+            if(ready && route === 'climbs' && !selectedId) {
+                const position = event.target.selectionStart;
+                void fillClimbs(content.querySelector('#climbs-panel'), coachingData(),
+                    {maps: db.maps, filters: climbFilters, discovery: segmentDiscovery}).then(() => {
+                    const input = root.querySelector('#climb-search');
+                    input?.focus();
+                    input?.setSelectionRange(position, position);
+                });
+            }
+            return;
+        }
+        if(event.target.id === 'climb-min-distance' || event.target.id === 'climb-max-distance') {
+            climbFilters[event.target.id === 'climb-min-distance' ? 'minDistanceKm' : 'maxDistanceKm'] = event.target.value;
+            if(ready && route === 'climbs' && !selectedId) {
+                const id = event.target.id;
+                void fillClimbs(content.querySelector('#climbs-panel'), coachingData(),
+                    {maps: db.maps, filters: climbFilters, discovery: segmentDiscovery})
+                    .then(() => root.querySelector(`#${id}`)?.focus());
+            }
         }
     });
     /**
@@ -2346,6 +2371,15 @@ export async function launchPlatform(root) {
                 const id = event.target.id;
                 void fillSegments(content.querySelector('#segments-panel'), coachingData(),
                     {maps: db.maps, filters: segmentFilters}).then(() => root.querySelector(`#${id}`)?.focus());
+            }
+            return;
+        }
+        if(event.target.id === 'climb-category') {
+            climbFilters.category = event.target.value;
+            if(ready && route === 'climbs' && !selectedId) {
+                void fillClimbs(content.querySelector('#climbs-panel'), coachingData(),
+                    {maps: db.maps, filters: climbFilters, discovery: segmentDiscovery})
+                    .then(() => root.querySelector('#climb-category')?.focus());
             }
             return;
         }
@@ -2635,6 +2669,29 @@ export async function launchPlatform(root) {
             }
             return;
         }
+        const climbSortButton = event.target.closest('[data-climb-sort]');
+        if(climbSortButton) {
+            const key = climbSortButton.dataset.climbSort;
+            if(climbFilters.sort === key) climbFilters.sortDir = climbFilters.sortDir === 'asc' ? 'desc' : 'asc';
+            else { climbFilters.sort = key; climbFilters.sortDir = 'asc'; }
+            if(ready && route === 'climbs' && !selectedId) {
+                void fillClimbs(content.querySelector('#climbs-panel'), coachingData(),
+                    {maps: db.maps, filters: climbFilters, discovery: segmentDiscovery})
+                    .then(() => root.querySelector(`[data-climb-sort="${key}"]`)?.focus());
+            }
+            return;
+        }
+        if(event.target.closest('[data-climb-reset]')) {
+            climbFilters = initialClimbFilters();
+            if(ready && route === 'climbs' && !selectedId) {
+                void fillClimbs(content.querySelector('#climbs-panel'), coachingData(),
+                    {maps: db.maps, filters: climbFilters, discovery: segmentDiscovery})
+                    .then(() => root.querySelector('#climb-search')?.focus());
+            } else {
+                root.querySelector('#climb-search')?.focus();
+            }
+            return;
+        }
         const pageButton = event.target.closest('[data-library-page]');
         if(pageButton) {
             libraryPage = Number(pageButton.dataset.libraryPage);
@@ -2896,7 +2953,7 @@ export async function launchPlatform(root) {
                 }
                 if(ready && route === 'climbs') {
                     void fillClimbs(content.querySelector('#climbs-panel'), coachingData(),
-                        {selectedId, maps: db.maps, discovery: segmentDiscovery});
+                        {selectedId, maps: db.maps, filters: climbFilters, discovery: segmentDiscovery});
                 }
             });
             return;
