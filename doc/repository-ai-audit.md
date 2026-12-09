@@ -36,13 +36,15 @@ agents are the root `llms.txt`, [AGENTS.md](../AGENTS.md), and the generated
 
 ## Current Inventory
 
+As of 2026-12-09, verified against the working tree; the generated `doc/module-map.md` header
+always carries the live module and test-file counts:
+
 - 6 specialized agents (including the dispatcher for auto agent/skill picking)
-- 19 repository skills (8 workflow skills + 11 domain skills)
+- 42 skills under `.github/skills/`
 - 2 shared standards plus testing, DevOps, and product standards
-- 126 Jest test files (the generated `doc/module-map.md` header carries the current count)
-- Full run on 2026-11-30: 1287 tests — 1273 passing, 11 skipped, 1 skipped suite; two suites (Parcel build timeout, coaching UI timeout) flaked under full parallel load and pass with `--runInBand`
-- No snapshots
-- 2 Playwright Chromium test files (8 tests)
+- 212 src JS modules and 176 Jest test files
+- Full run on 2026-12-09 (`--runInBand`): 1858 tests in 176 suites — all passing, 0 skipped, 0 snapshots
+- 5 Playwright Chromium spec files (26 tests)
 - 1 hardened publish workflow
 - 1 Dependabot configuration
 - 1 Gitleaks configuration

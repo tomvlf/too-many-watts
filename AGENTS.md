@@ -193,6 +193,13 @@ server cannot serve behind that proxy (`npm start` is for direct local access on
 the static production build above is the only supported path. If `~/tmw-host/` is
 missing (fresh workspace), re-create it from that README before hosting.
 
+Workspace shell quirk: code-server injects its own bundled directory into
+`LD_LIBRARY_PATH` for every shell it spawns, which makes the system `node` fail with
+`GLIBCXX`/`CXXABI` loader errors. In this workspace, run Node commands with
+`env -u LD_LIBRARY_PATH` (for example
+`env -u LD_LIBRARY_PATH /usr/bin/node node_modules/.bin/jest --runInBand ...`) or
+unset `LD_LIBRARY_PATH` once per shell; outside this workspace no workaround is needed.
+
 ## Execution Rules
 
 - Preserve browser-only and local-data behavior. Do not introduce an account server or server-side Coach.
