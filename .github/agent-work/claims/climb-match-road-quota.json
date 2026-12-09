@@ -9,7 +9,7 @@
   "base": "dbc7d4caacbd69b8348e0ae2d595bfcf48922582",
   "branch": "feat/climb-match-road-quota",
   "worktree": "../too-many-watts-worktrees/climb-match-road-quota",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-09T09:43:46.341Z",
   "ownedPaths": [
     "src/analysis/european-climbs.js",
@@ -44,6 +44,8 @@
       "exact command results",
       "known limitations"
     ],
-    "finalGate": "integration-only"
-  }
+    "finalGate": "integration-only",
+    "retirement": "Retired without any work: the branch and worktree were never created locally or on the remote, and no code exists anywhere. Superseded by the european-climbs-catalogue-import task, which landed the road-following matcher improvements on the same files (2026-12-09, with user approval)."
+  },
+  "completedAt": "2026-12-09T21:30:09.382053Z"
 }

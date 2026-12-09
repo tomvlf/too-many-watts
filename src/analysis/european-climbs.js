@@ -37,6 +37,13 @@ const MIN_START_MATCH_COVERAGE = 0.75;
  */
 const MIN_FOLLOW_COVERAGE = 0.6;
 const MIN_SIDE_COVERAGE = 0.5;
+/**
+ * Anchor strength for choosing among several matching sides: a climb finishing at a
+ * side's summit is stronger evidence than one merely starting at the side's start
+ * (a shared approach road can start-anchor several sides), which in turn beats a
+ * road-follow without endpoint anchors.
+ */
+const ANCHOR_RANK = {summit: 2, start: 1, road: 0};
 /** A climb following the side's road cannot be much longer than the side itself. */
 const MAX_LENGTH_RATIO = 1.35;
 /** Summit grid cell (~2.2 km) for candidate lookup; the 3x3 neighborhood is scanned. */
@@ -207,8 +214,21 @@ export function matchEuropeanClimb(index, climb) {
                 ? 'start' : coverage >= MIN_FOLLOW_COVERAGE &&
                     corridorCoverage(side.track, climbSegments) >= MIN_SIDE_COVERAGE
                 ? 'road' : null;
-        if(matched && (!best || coverage > best.matchCoverage)) {
-            best = {...side, matchCoverage: coverage, matchAnchor: matched};
+        if(!matched) continue;
+        // Prefer the stronger anchor, then the longest-followed road, then the
+        // side whose summit is nearest the climb's finish (sides sharing one
+        // summit area would otherwise be resolved by candidate order).
+        const rank = ANCHOR_RANK[matched];
+        const finishDistance = haversineDistance(finish[0], finish[1],
+            side.summit[0], side.summit[1]);
+        const better = !best || rank > ANCHOR_RANK[best.matchAnchor]
+            || (rank === ANCHOR_RANK[best.matchAnchor]
+                && (coverage > best.matchCoverage + 1e-9
+                    || (Math.abs(coverage - best.matchCoverage) <= 1e-9
+                        && finishDistance < best.matchFinishDistance)));
+        if(better) {
+            best = {...side, matchCoverage: coverage, matchAnchor: matched,
+                matchFinishDistance: finishDistance};
         }
     }
     return best;
