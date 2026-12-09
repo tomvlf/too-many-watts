@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "taskId": "handover-claim-record-refresh",
+  "title": "Commit local claim records and merge branches",
+  "routeIds": [
+    "documentation"
+  ],
+  "agent": "architect",
+  "base": "48d849b7003ebb326da849378551cdeb48f7d92d",
+  "branch": "chore/handover-claim-record-refresh",
+  "worktree": "../too-many-watts-worktrees/handover-claim-record-refresh",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T09:04:25.088Z",
+  "ownedPaths": [
+    ".github/agent-work/claims/ai-audit-inventory-refresh.json",
+    ".github/agent-work/claims/handover-validation-record.json",
+    "HANDOVER.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/agentic/affected-checks.test.js test/agentic/agent-guard.test.js test/agentic/agent-task.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
