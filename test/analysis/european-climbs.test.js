@@ -28,6 +28,24 @@ test('a climb that follows a dataset side matches it by name and anchor', () => 
     expect(match.url).toBe('https://cycletrip.pro/climbs/el-teide');
 });
 
+test('a ride between sparse dataset track points still follows the side road', () => {
+    // Densify the side track so most ride points sit between, not on, track points;
+    // corridor coverage is measured against the track line, not just its points.
+    const dense = [];
+    for(let index = 1; index < teide.track.length; index++) {
+        const [fromLat, fromLon] = teide.track[index - 1];
+        const [toLat, toLon] = teide.track[index];
+        for(let step = 0; step < 4; step++) {
+            dense.push([fromLat + (toLat - fromLat) * step / 4,
+                fromLon + (toLon - fromLon) * step / 4]);
+        }
+    }
+    dense.push(teide.track.at(-1));
+    const match = matchEuropeanClimb(index, {latlngs: dense});
+    expect(match).toMatchObject({name: 'El Teide', slug: 'el-teide', matchAnchor: 'summit'});
+    expect(match.matchCoverage).toBeGreaterThanOrEqual(0.99);
+});
+
 test('a partial ascent that still finishes at the summit matches', () => {
     const partial = teide.track.slice(-25);
     const match = matchEuropeanClimb(index, {latlngs: partial});

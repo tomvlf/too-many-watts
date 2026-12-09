@@ -22,7 +22,10 @@ const QUANTUM = europeanClimbsData.quantum;
 const SUMMIT_ANCHOR_METERS = 250;
 /** Start anchor: a climb that stops short may instead anchor at the side's start. */
 const START_ANCHOR_METERS = 250;
-/** Corridor tolerance: decimated track points are up to ~150 m apart, plus GPS error. */
+/**
+ * Corridor tolerance: dataset track points can be several hundred meters apart, so
+ * coverage is measured against the track line (point-to-segment), plus GPS error.
+ */
 const CORRIDOR_TOLERANCE_METERS = 200;
 const MIN_SUMMIT_MATCH_COVERAGE = 0.4;
 const MIN_START_MATCH_COVERAGE = 0.75;
@@ -63,6 +66,7 @@ function addToIndex(byCell, point, side) {
 export function buildEuropeanClimbIndex(data = europeanClimbsData) {
     const sides = data.sides.map((side, id) => {
         const climb = data.climbs[side[0]];
+        const track = decodeTrack(side[12]);
         return {
             id,
             slug: climb[0],
@@ -79,7 +83,8 @@ export function buildEuropeanClimbIndex(data = europeanClimbsData) {
             summitElevationM: side[7],
             summit: [side[8], side[9]],
             start: [side[10], side[11]],
-            track: decodeTrack(side[12]),
+            track,
+            segments: track.slice(1).map((point, index) => [track[index], point]),
             url: `https://cycletrip.pro/climbs/${climb[0]}`,
         };
     });
@@ -113,12 +118,34 @@ function routeDistanceMeters(points) {
     return total;
 }
 
-/** Share of climb points that run within the corridor tolerance of the side track. */
-function corridorCoverage(points, track) {
+/**
+ * Distance in meters from a point to a track segment, via a local equirectangular
+ * projection around the point (accurate at the sub-kilometer segment scale).
+ */
+function pointToSegmentDistanceMeters(point, from, to) {
+    const cosLat = Math.cos(point[0] * Math.PI / 180);
+    const fromX = (from[1] - point[1]) * Math.PI / 180 * cosLat;
+    const fromY = (from[0] - point[0]) * Math.PI / 180;
+    const toX = (to[1] - point[1]) * Math.PI / 180 * cosLat;
+    const toY = (to[0] - point[0]) * Math.PI / 180;
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared === 0 ? 0
+        : Math.max(0, Math.min(1, -(fromX * dx + fromY * dy) / lengthSquared));
+    return Math.hypot(fromX + t * dx, fromY + t * dy) * 6371000;
+}
+
+/**
+ * Share of climb points that run within the corridor tolerance of the side track.
+ * Measured point-to-segment so points between sparse dataset track points still
+ * count as following the road.
+ */
+function corridorCoverage(points, segments) {
     let covered = 0;
-    for(const [lat, lon] of points) {
-        if(track.some(([trackLat, trackLon]) =>
-            haversineDistance(lat, lon, trackLat, trackLon) <= CORRIDOR_TOLERANCE_METERS)) {
+    for(const point of points) {
+        if(segments.some(([from, to]) =>
+            pointToSegmentDistanceMeters(point, from, to) <= CORRIDOR_TOLERANCE_METERS)) {
             covered++;
         }
     }
@@ -159,7 +186,7 @@ export function matchEuropeanClimb(index, climb) {
         if(!summitAnchor && !startAnchor) continue;
         const distanceMeters = routeDistanceMeters(latlngs);
         if(side.lengthKm && distanceMeters > side.lengthKm * 1000 * MAX_LENGTH_RATIO) continue;
-        const coverage = corridorCoverage(sampled, side.track);
+        const coverage = corridorCoverage(sampled, side.segments);
         const matched = summitAnchor && coverage >= MIN_SUMMIT_MATCH_COVERAGE
             ? 'summit' : startAnchor && coverage >= MIN_START_MATCH_COVERAGE
                 ? 'start' : null;
