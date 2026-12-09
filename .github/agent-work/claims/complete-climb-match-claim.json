@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "taskId": "complete-climb-match-claim",
+  "title": "Complete climb-match-point-to-segment claim record",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "ca0f793dc70e0884584ff648f7b9e8492f62bbab",
+  "branch": "chore/complete-climb-match-claim",
+  "worktree": "../too-many-watts-worktrees/complete-climb-match-claim",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T10:19:19.689Z",
+  "ownedPaths": [
+    ".github/agent-work/claims/climb-match-point-to-segment.json"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/agentic/affected-checks.test.js test/agentic/agent-guard.test.js test/agentic/agent-task.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
