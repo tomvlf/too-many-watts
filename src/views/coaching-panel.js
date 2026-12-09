@@ -15,7 +15,7 @@ import { db } from '../db.js';
 import intervals from '../models/intervals.js';
 import { coachingService, coachingData } from '../coaching/service.js';
 import { GOALS, RUN_GOALS, DEFAULTS, localDay, addDays, sportOf, sportForGoalType, goalRegistry } from '../coaching/domain.js';
-import { parsePace, thresholdPaceFromRace, formatPace } from '../coaching/running.js';
+import { parsePace, thresholdPaceFromRace, thresholdPaceFromHistory, formatPace } from '../coaching/running.js';
 import { planCsv, planIcs, printablePlan } from '../coaching/plan-export.js';
 import { todayRecommendation } from '../coaching/microcycle-summary.js';
 import { fileHandler, safeDownloadName } from '../file.js';
@@ -212,7 +212,7 @@ class CoachingPanel extends HTMLElement {
                         : '<button type="button" class="secondary" data-coach="confirm-archive">Archive plan and start over</button>'}
                         <p class="muted">FTP, availability and goal changes adapt the plan automatically. Use this only to start over. History is kept.</p></div>
                 </div>
-                ${running ? '' : this.ftpEditor({cycling: true, plan: true})}
+                ${running ? this.paceEditor({plan: true}) : this.ftpEditor({cycling: true, plan: true})}
             </section>
             <details class="coach-card">
                 <summary>Why this plan? <span class="muted">Revision ${plan.revision}</span></summary>
@@ -309,6 +309,27 @@ class CoachingPanel extends HTMLElement {
                 : plan
                     ? 'Every workout target is a percentage of this number. Changing FTP recalculates your active plan automatically.'
                     : 'Every workout target is a percentage of this number. The plan uses it when you create it.'}</p>
+        </div>`;
+    }
+    // Inline threshold-pace editor so the runner can set the pace directly or estimate it from
+    // recorded runs without archiving the plan; mirrors the FTP editor for cycling.
+    paceEditor({plan = false} = {}) {
+        const profile = coachingService().data.profile || {};
+        const unit = db.measurement;
+        const value = profile.thresholdPace ? formatPace(profile.thresholdPace, unit).split('/')[0] : '';
+        const source = profile.thresholdPaceSource === 'race-estimate' ? 'estimated from a recent race'
+            : profile.thresholdPaceSource === 'history-estimate' ? 'estimated from your recent runs'
+            : profile.thresholdPaceSource === 'declared' ? 'declared by you' : '';
+        return `<div class="coach-ftp" data-coach-pace>
+            <label for="coach-pace-value">Threshold pace (min:sec per ${unit === 'imperial' ? 'mile' : 'km'})</label>
+            <div class="coach-ftp--row">
+                <input id="coach-pace-value" name="thresholdPace" value="${escape(value)}" placeholder="e.g. 5:00" inputmode="numeric">
+                <button type="button" data-coach="pace">${value ? 'Update pace' : 'Set pace'}</button>
+                <button type="button" class="secondary" data-coach="pace-history">Estimate from history</button>
+            </div>
+            <p class="muted">${profile.thresholdPace ? `Current pace ${escape(formatPace(profile.thresholdPace, unit))}${source ? ` (${source})` : ''}. ` : ''}${plan
+                ? 'Every run target is a percentage of this pace. Changing it recalculates your active plan automatically.'
+                : 'Every run target is a percentage of this pace. The plan uses it when you create it.'}</p>
         </div>`;
     }
     // Build the one-question-at-a-time setup wizard, prefilled from any earlier profile/goal
@@ -877,6 +898,26 @@ class CoachingPanel extends HTMLElement {
             if(action === 'export') {
                 fileHandler.download()(JSON.stringify(service.data, null, 2), 'too-many-watts-coaching-history.json', 'application/json');
                 return;
+            }
+            if(action === 'pace' || action === 'pace-history') {
+                if(action === 'pace') {
+                    const input = button.closest('[data-coach-pace]')?.querySelector('input[name="thresholdPace"]');
+                    const parsed = parsePace(String(input?.value ?? '').trim());
+                    if(parsed == null) throw new Error('Enter threshold pace as minutes:seconds, e.g. 5:00.');
+                    const pace = Math.round(db.measurement === 'imperial' ? parsed / 1.609344 : parsed);
+                    if(pace < DEFAULTS.runThresholdPaceMinimum || pace > DEFAULTS.runThresholdPaceMaximum) {
+                        throw new Error(`Threshold pace must be between ${formatPace(DEFAULTS.runThresholdPaceMinimum)} and ${
+                            formatPace(DEFAULTS.runThresholdPaceMaximum)}.`);
+                    }
+                    await service.setThresholdPace(pace, 'declared');
+                    this.notice = `Threshold pace set to ${formatPace(pace, db.measurement)}.`;
+                } else {
+                    const estimate = thresholdPaceFromHistory([...db.activity, ...(service.data.activities || [])]);
+                    if(!estimate) throw new Error('Not enough recent runs with distance to estimate a pace: record at least 3 runs of 1 km or more in the last 12 weeks, or set the pace directly.');
+                    await service.setThresholdPace(estimate.pace, 'history-estimate');
+                    this.notice = `Threshold pace estimated at ${formatPace(estimate.pace, db.measurement)} from ${
+                        estimate.sessionsUsed} recent runs.`;
+                }
             }
             this.changed();
         } catch(error) {

@@ -8,6 +8,7 @@ import { html } from '../html.js';
 
 const sourceText = profile => {
     if(profile?.thresholdPaceSource === 'race-estimate') return 'Estimated from a recent race';
+    if(profile?.thresholdPaceSource === 'history-estimate') return 'Estimated from your recent runs';
     if(profile?.thresholdPaceSource === 'declared') return 'Declared threshold pace';
     return 'Saved threshold pace';
 };
@@ -37,9 +38,9 @@ export function renderRunningPaceGuide(data = {}) {
         ` : html`
             <div class="running-pace-guide--empty">
                 <h3>No absolute running paces yet</h3>
-                <p>Set a threshold pace directly or estimate one from a recent race in Coach.
-                    Until then, run workouts show effort and threshold-speed percentages without
-                    inventing an absolute pace.</p>
+                <p>Set a threshold pace directly, estimate one from a recent race, or let Coach
+                    estimate one from your recorded runs. Until then, run workouts show effort and
+                    threshold-speed percentages without inventing an absolute pace.</p>
                 <a class="button" href="#/dashboard">Set up a running pace</a>
             </div>
         `}

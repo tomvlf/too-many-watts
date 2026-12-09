@@ -508,3 +508,41 @@ describe('guard rails and replan fallbacks', () => {
         expect(service.data.profile.heartRateZones).toBeUndefined();
     });
 });
+
+describe('running threshold pace updates', () => {
+    const runner = {...profile, sport: 'running', ftp: null, powerMeter: false, smartTrainer: false,
+        thresholdPace: 300, availableDays: [1, 3, 5, 6], maxSessionMinutes: {1: 60, 3: 60, 5: 60, 6: 120},
+        longRideDay: 6, typicalWeeklyHours: 5, maxWeeklyHours: 6};
+    const runGoal = {id: 'run-goal', name: 'Spring 10 km', type: 'run_10k', date: '2026-04-01',
+        priority: 'A', active: true, distanceKm: 10};
+    test('setThresholdPace saves the pace and source, replans the active plan and persists across reload', async () => {
+        const storage = memoryStorage();
+        const service = new CoachingService(storage, () => timestamp);
+        await service.configure(runner, runGoal);
+        await service.generate(start);
+        const before = JSON.parse(JSON.stringify(service.data.plan));
+        await service.setThresholdPace(280, 'history-estimate');
+        expect(service.data.profile.thresholdPace).toBe(280);
+        expect(service.data.profile.thresholdPaceSource).toBe('history-estimate');
+        expect(service.data.profile.thresholdPaceDate).toBe('2026-01-01');
+        expect(service.data.plan.replanTrigger).toBe('pace-change');
+        expect(service.data.plan.revision).toBe(before.revision + 1);
+        expect(() => validatePlan(service.data.plan, {...runner, thresholdPace: 280})).not.toThrow();
+        // The new pace survives a reload from storage.
+        expect(new CoachingService(storage, () => timestamp).data.profile.thresholdPace).toBe(280);
+        // Clearing returns run workouts to effort-only guidance.
+        await service.setThresholdPace(null);
+        expect(service.data.profile.thresholdPace).toBeUndefined();
+        expect(service.data.profile.thresholdPaceSource).toBeUndefined();
+        // Invalid values are explicit errors, never a silent no-op.
+        await expect(service.setThresholdPace(0, 'declared')).rejects.toThrow(/Invalid threshold pace/);
+        await expect(service.setThresholdPace(9999, 'declared')).rejects.toThrow();
+        expect(service.data.profile.thresholdPace).toBeUndefined();
+    });
+    test('setThresholdPace requires a running profile', async () => {
+        const service = new CoachingService(memoryStorage(), () => timestamp);
+        await expect(service.setThresholdPace(300, 'declared')).rejects.toThrow(/Set up the athlete profile/);
+        await service.configure(profile, goal);
+        await expect(service.setThresholdPace(300, 'declared')).rejects.toThrow(/only applies to running/);
+    });
+});

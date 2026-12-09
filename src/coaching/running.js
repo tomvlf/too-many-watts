@@ -103,6 +103,47 @@ export function thresholdPaceFromRace(distanceKm, seconds, exponent = DEFAULTS.r
 }
 
 /**
+ * Estimates threshold pace from recent recorded runs: each run's distance and duration feed the
+ * Riegel 60-minute model, and the median of the per-run estimates is the candidate. The median,
+ * not the fastest run, keeps one all-out effort or one very easy jog from dominating. Accepts raw
+ * activity summaries (`timestamp`) as well as normalized activities (`start`); runs need
+ * `sport: 'running'`, positive `duration` in seconds and `distance` in metres.
+ *
+ * @param {Array<object>} activities - Recorded activities to consider.
+ * @param {object} [options]
+ * @param {string} [options.asOf] - ISO timestamp the recency window is anchored to (default now).
+ * @param {number} [options.windowDays=84] - Only runs inside this many days before asOf count.
+ * @param {number} [options.minSessions=3] - Fewer qualifying runs than this yields null.
+ * @param {number} [options.minDistanceKm=1] - Shorter runs are too noisy for a Riegel estimate.
+ * @returns {{pace: number, sessionsUsed: number, windowDays: number}|null} Estimate in seconds
+ *     per kilometre, or null when the history cannot support one. A low-confidence heuristic,
+ *     not a measured threshold.
+ */
+export function thresholdPaceFromHistory(activities, {asOf = new Date().toISOString(), windowDays = 84,
+    minSessions = 3, minDistanceKm = 1} = {}) {
+    const end = Date.parse(asOf);
+    if(!Number.isFinite(end) || !(windowDays > 0)) return null;
+    const windowStart = end - windowDays * 86400000;
+    const estimates = [];
+    for(const activity of activities || []) {
+        if(activity?.sport !== 'running') continue;
+        const when = activity.start ? Date.parse(activity.start) : activity.timestamp;
+        const duration = Number(activity.duration), distanceKm = Number(activity.distance) / 1000;
+        if(!Number.isFinite(when) || when < windowStart || when > end) continue;
+        if(!(duration > 0) || !(distanceKm >= minDistanceKm)) continue;
+        const pace = thresholdPaceFromRace(distanceKm, duration);
+        if(pace != null) estimates.push(pace);
+    }
+    if(estimates.length < minSessions) return null;
+    estimates.sort((a, b) => a - b);
+    const middle = Math.floor(estimates.length / 2);
+    const median = estimates.length % 2 ? estimates[middle] : (estimates[middle - 1] + estimates[middle]) / 2;
+    const pace = Math.round(median);
+    if(pace < DEFAULTS.runThresholdPaceMinimum || pace > DEFAULTS.runThresholdPaceMaximum) return null;
+    return {pace, sessionsUsed: estimates.length, windowDays};
+}
+
+/**
  * Predicts a finish time from threshold pace with Riegel's exponent; optimistic beyond the
  * half marathon (Vickers & Vertosick 2016), so callers must label it low confidence.
  */

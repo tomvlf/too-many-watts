@@ -10,7 +10,7 @@ import { generatePlan, validatePlan, qualityReferenceMinutes, distanceReferenceK
 import { adaptPlan, matchWorkout } from '../../src/coaching/adaptation.js';
 import { normalizeActivity } from '../../src/coaching/normalizer.js';
 import { estimateState } from '../../src/coaching/state.js';
-import { STRIDE, RUN_WALK_STAGES, thresholdPaceFromRace, predictedRaceSeconds, parsePace, formatPace, describeRunPaces } from '../../src/coaching/running.js';
+import { STRIDE, RUN_WALK_STAGES, thresholdPaceFromRace, thresholdPaceFromHistory, predictedRaceSeconds, parsePace, formatPace, describeRunPaces } from '../../src/coaching/running.js';
 import { exportZwo, FAMILIES } from '../../src/coaching/workouts.js';
 import { profile, goal as rideGoal, start, timestamp, state as rideState } from './fixtures.js';
 
@@ -311,5 +311,36 @@ describe('running metrics, paces and exports', () => {
         expect(matchWorkout(activity, plan.workouts).workoutId).toBe(run.id);
         const ride = generatePlan({profile, goal: rideGoal, state: rideState(), startDate: start, generatedAt: timestamp});
         expect(matchWorkout({...activity, day: ride.workouts[0].date}, ride.workouts).workoutId).toBeNull();
+    });
+});
+
+describe('threshold pace from history', () => {
+    const asOf = '2026-01-01T12:00:00Z';
+    // Raw activity summaries like the ones in db.activity: timestamp in ms, distance in metres.
+    const rawRun = (id, daysAgo, duration, distance) => ({id, sport: 'running',
+        timestamp: Date.parse(asOf) - daysAgo * 86400000, duration, distance});
+    test('takes the median Riegel estimate of recent runs with distance', () => {
+        const runs = [rawRun('a', 10, 3000, 10000), rawRun('b', 20, 1500, 5000), rawRun('c', 30, 2400, 8000)];
+        const estimate = thresholdPaceFromHistory(runs, {asOf});
+        // Per-run estimates are 303, 315 and 307 s/km; the median wins over the fastest run.
+        expect(estimate).toEqual({pace: 307, sessionsUsed: 3, windowDays: 84});
+    });
+    test('ignores rides, runs without distance, too-short runs and runs outside the window', () => {
+        const runs = [
+            rawRun('a', 10, 3000, 10000), rawRun('b', 20, 1500, 5000), rawRun('c', 30, 2400, 8000),
+            {id: 'ride', sport: 'cycling', timestamp: Date.parse(asOf) - 86400000, duration: 3600, distance: 40000},
+            rawRun('no-dist', 5, 1800, null), rawRun('short', 5, 300, 800), rawRun('old', 100, 3000, 10000),
+        ];
+        expect(thresholdPaceFromHistory(runs, {asOf})).toEqual({pace: 307, sessionsUsed: 3, windowDays: 84});
+        // With the window shrunk to 25 days only two runs qualify: no estimate.
+        expect(thresholdPaceFromHistory(runs, {asOf, windowDays: 25})).toBeNull();
+    });
+    test('needs the minimum number of sessions and plausible bounds', () => {
+        expect(thresholdPaceFromHistory([rawRun('a', 10, 3000, 10000), rawRun('b', 20, 1500, 5000)], {asOf})).toBeNull();
+        expect(thresholdPaceFromHistory([], {asOf})).toBeNull();
+        expect(thresholdPaceFromHistory(null, {asOf})).toBeNull();
+        // Absurdly fast 1 km efforts push the median below the plausible minimum: no estimate.
+        const sprints = [1, 2, 3].map(i => rawRun(`s${i}`, i, 60, 1000));
+        expect(thresholdPaceFromHistory(sprints, {asOf})).toBeNull();
     });
 });

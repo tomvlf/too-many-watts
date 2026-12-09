@@ -301,6 +301,35 @@ export class CoachingService {
         return this.commit(next);
     }
     /**
+     * Save or clear the running threshold pace on the athlete profile and recalculate the active
+     * plan, mirroring how device FTP changes flow through applyDeviceFtp. `source` records where
+     * the pace came from ('declared', 'race-estimate' or 'history-estimate'); pass a null pace to
+     * clear it and return to effort-only guidance for run workouts.
+     *
+     * @param {number|null} pace - Threshold pace in seconds per kilometre, or null to clear.
+     * @param {string} [source] - Provenance label stored next to the pace.
+     * @returns {Promise<object>} Updated coaching state.
+     */
+    async setThresholdPace(pace, source) {
+        if(!this.data.profile) throw new Error('Set up the athlete profile in Coach first.');
+        if(sportOf(this.data.profile) !== 'running') throw new Error('Threshold pace only applies to running.');
+        const next = JSON.parse(JSON.stringify(this.data));
+        const profile = next.profile;
+        if(pace == null) {
+            delete profile.thresholdPace;
+            delete profile.thresholdPaceSource;
+            delete profile.thresholdPaceDate;
+        } else {
+            if(!Number.isFinite(pace) || pace <= 0) throw new Error(`Invalid threshold pace: ${pace}`);
+            profile.thresholdPace = Math.round(pace);
+            profile.thresholdPaceSource = source;
+            profile.thresholdPaceDate = localDay(this.clock(), profile.timeZone);
+        }
+        validateProfile(profile);
+        this.replanActive(next, 'pace-change');
+        return this.commit(next);
+    }
+    /**
      * Save or clear the heart-rate zones of one sport on the athlete profile. Unlike configure(),
      * this does not require archiving an active plan: zones only change how history is banded and
      * displayed, never the generated plan itself. Saving zones is a manual entry: automatic
