@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "taskId": "ci-tz-jest-flake",
+  "title": "Deflake the auto-backup daily-snapshot test and serialize the quality-tz jest run",
+  "routeIds": [
+    "docker-ci-release"
+  ],
+  "agent": "devops",
+  "base": "5f45a31193c3b2e47116aa5b08a44469bc209d60",
+  "branch": "chore/ci-tz-jest-flake",
+  "worktree": "../too-many-watts-worktrees/ci-tz-jest-flake",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T00:05:57.091Z",
+  "ownedPaths": [
+    "test/storage/auto-backup.test.js",
+    ".github/workflows/publish-image.yml",
+    "doc/repository-ai-audit.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "quality tz jobs pass reliably on the GitHub runner,--acceptance",
+    "the auto-backup daily-snapshot test cannot fail from settle-loop truncation"
+  ],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/profile-sync.test.js test/server/backup.test.js test/storage/"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
