@@ -131,6 +131,51 @@ test('route-specific browser coverage avoids the full E2E matrix', () => {
         .toEqual(['run', 'test:e2e', '--', 'test/e2e/app.spec.js']);
 });
 
+test('full browser escalation runs the e2e specs except screenshot baselines', () => {
+    const plan = planAffectedChecks(['src/platform/ui.js'], manifest, {
+        relatedTestsProvider: () => [],
+    });
+
+    const e2e = plan.commands.find(step => step.id === 'e2e');
+    expect(e2e.args[0]).toBe('run');
+    expect(e2e.args[1]).toBe('test:e2e');
+    const specs = e2e.args.slice(3);
+    expect(specs).toContain('test/e2e/app.spec.js');
+    expect(specs).not.toContain('test/e2e/visual-matrix.spec.js');
+});
+
+test('screenshot-baseline spec changes select no browser run', () => {
+    const plan = planAffectedChecks(['test/e2e/visual-matrix.spec.js'], manifest, {
+        relatedTestsProvider: () => [],
+    });
+
+    expect(plan.commands.find(step => step.id === 'e2e')).toBeUndefined();
+});
+
+test('screenshot baseline PNG changes select no browser run', () => {
+    const plan = planAffectedChecks(
+        ['test/e2e/visual-matrix.spec.js-snapshots/dashboard-mobile.png'],
+        manifest,
+        {relatedTestsProvider: () => []},
+    );
+
+    expect(plan.commands.find(step => step.id === 'e2e')).toBeUndefined();
+});
+
+test('route-mapped screenshot specs are excluded from targeted browser runs', () => {
+    const scopedManifest = {
+        ...manifest,
+        routes: manifest.routes.map(route => route.id === 'analysis-reports'
+            ? {...route, e2eTests: ['test/e2e/visual-matrix.spec.js']}
+            : route),
+    };
+    const plan = planAffectedChecks(['src/analysis/result.js'], scopedManifest, {
+        relatedTestsProvider: () => [],
+    });
+
+    expect(plan.commands.find(step => step.id === 'e2e')).toBeUndefined();
+});
+
 test('package-manager commands execute through Node without a Windows shell', () => {
     const npmCli = process.argv[1];
     const invocation = commandInvocation({
