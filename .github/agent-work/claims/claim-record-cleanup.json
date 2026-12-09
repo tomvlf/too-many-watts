@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "taskId": "claim-record-cleanup",
+  "title": "Complete the ci-tz-jest-flake claim and retire stale claim records",
+  "routeIds": [
+    "architecture-planning"
+  ],
+  "agent": "app-engineer",
+  "base": "163bc0f4eea3e08817100fd516a6d3c4bb5be666",
+  "branch": "chore/claim-record-cleanup",
+  "worktree": ".",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T00:23:12.520Z",
+  "ownedPaths": [
+    ".github/agent-work/claims/ci-tz-jest-flake.json",
+    ".github/agent-work/claims/fix-quality-claim.json",
+    ".github/agent-work/claims/repo-file-cleanup.json",
+    "doc/repository-ai-audit.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "ci-tz-jest-flake is marked completed now that its branch is merged",
+    "The orphaned repo-file-cleanup and obsolete fix-quality-claim records are retired",
+    "npm run agent:task -- check passes with no active overlap"
+  ],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Claim contract tests",
+      "command": "npm test -- --runInBand test/agentic"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "claim check output"
+    ],
+    "finalGate": "integration-only"
+  }
+}
