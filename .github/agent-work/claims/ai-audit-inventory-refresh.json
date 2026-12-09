@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "taskId": "ai-audit-inventory-refresh",
+  "title": "Refresh AI audit inventory and document workspace node workaround",
+  "routeIds": [
+    "documentation"
+  ],
+  "agent": "architect",
+  "base": "48d849b7003ebb326da849378551cdeb48f7d92d",
+  "branch": "docs/ai-audit-inventory-refresh",
+  "worktree": "../too-many-watts-worktrees/ai-audit-inventory-refresh",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T08:30:58.015Z",
+  "ownedPaths": [
+    "AGENTS.md",
+    "doc/repository-ai-audit.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 2 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
