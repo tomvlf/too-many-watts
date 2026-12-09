@@ -33,7 +33,8 @@ import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, 
 import { pmcSeries } from '../analysis/load-chart.js';
 import { pmcSvg } from '../views/analysis.js';
 import { html, raw, setHTML, insertHTML } from '../html.js';
-import { renderActivityStreamData, renderActivityDetailPage, loadLabels } from './activities.js';
+import { renderActivityStreamData, renderActivityDetailPage, renderActivityRouteLarge, loadLabels } from './activities.js';
+import { renderActivityAnalysisPanel } from '../views/activity-report.js';
 import { setStopDialog } from '../activity/stop-dialog.js';
 import { initInteractiveMaps } from '../views/interactive-map.js';
 import { fillHeatmap } from '../views/heatmap.js';
@@ -980,6 +981,7 @@ export async function launchPlatform(root) {
             connected: Boolean(intervals.status().connected),
             profile: data?.profile,
             timeZone: data?.profile?.timeZone,
+            state,
         });
     }
     /**
@@ -1011,9 +1013,35 @@ export async function launchPlatform(root) {
                     setHTML(streamPanel, renderActivityStreamData(streamData, {maps: db.maps}));
                     initInteractiveMaps(streamPanel);
                 }
+                // The hero map slot renders the same route at the larger hero size, or gets out of
+                // the way when no route exists so the stat grid fills the row.
+                const heroMap = container.querySelector('[data-hero-map]');
+                if(heroMap?.isConnected) {
+                    if(streamData.map?.latlngs) {
+                        setHTML(heroMap, renderActivityRouteLarge(streamData.map, {maps: db.maps}));
+                        initInteractiveMaps(heroMap);
+                    } else {
+                        heroMap.remove();
+                    }
+                }
+                // Ride report, zone histograms and splits are computed once per loaded stream.
+                const analysisPanel = container.querySelector('[data-analysis-panel]');
+                if(analysisPanel?.isConnected) {
+                    const ftp = Number.isFinite(activity.ftp) ? activity.ftp
+                        : Number.isFinite(coachingData()?.profile?.ftp) ? coachingData().profile.ftp : null;
+                    setHTML(analysisPanel, renderActivityAnalysisPanel(activity, streamData,
+                        {ftp, profile: coachingData()?.profile ?? null}));
+                }
             } catch(error) {
                 console.error('Unable to load activity route and data:', error);
                 if(streamPanel.isConnected) setHTML(streamPanel, html`<p role="alert">Route and data could not be loaded.</p>`);
+                // The hero slot and the report panel must not keep claiming to be loading.
+                const heroMap = container.querySelector('[data-hero-map]');
+                if(heroMap?.isConnected) heroMap.remove();
+                const analysisPanel = container.querySelector('[data-analysis-panel]');
+                if(analysisPanel?.isConnected) {
+                    setHTML(analysisPanel, html`<p role="alert">Ride report, zones and splits could not be loaded.</p>`);
+                }
             }
         }
         const similarPanel = container.querySelector('[data-similar-panel]');
@@ -3335,7 +3363,8 @@ export async function launchPlatform(root) {
                 if(version !== stateVersion) return;
                 try { state = estimateState(data.activities, data.profile, today(data)); }
                 catch(error) { report(`Training load could not be calculated: ${error.message}`, true); }
-                if(['dashboard', 'progress'].includes(route)) render();
+                // The activity page re-renders so its training impact card picks the state up.
+                if(['dashboard', 'progress', 'activity'].includes(route)) render();
             }, error => {
                 if(version !== stateVersion) return;
                 report(`Training load could not be calculated: ${error.message}`, true);

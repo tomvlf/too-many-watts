@@ -9,6 +9,7 @@ import { addDays, localDay, weekday } from '../coaching/domain.js';
 import { renderPowerProfile } from '../views/power-profile.js';
 import { activityIcon, activityTypeLabel } from '../views/activity-icon.js';
 import { renderActivityDetails } from '../views/activity-details.js';
+import { renderRideVerdict, trainingImpact, renderTrainingImpact } from '../views/activity-report.js';
 import { number, time, mobileDetails } from './format.js';
 import { card, empty, link, stat } from './markup.js';
 import { html } from '../html.js';
@@ -342,15 +343,16 @@ export function sampleRoute(points, maxPoints = 1000) {
  * Draw a simplified, locally projected route outline with start/finish markers. It uses supplied
  * GPS coordinates, not a map-tile service or live location tracking. When the opt-in interactive
  * map is enabled (options.maps.interactive), render a mount point for src/views/interactive-map.js
- * instead; the SVG path is carried along so that module can fall back to it offline.
+ * instead; the SVG path is carried along so that module can fall back to it offline. The hero
+ * variant renders the same data at a larger size.
  */
-function renderActivityRoute(map, options) {
+function renderActivityRoute(map, options, {width = 320, height = 140, markerRadius = 3} = {}) {
     const points = map?.latlngs;
     if(!Array.isArray(points) || points.length < 2) {
         return html`<p class="activity-route-empty">No route is available for this activity.</p>`;
     }
-    const sampled = sampleRoute(points);
-    const [screenPoints] = projectRoutes([sampled]);
+    const sampled = sampleRoute(points, width >= 900 ? 2000 : 1000);
+    const [screenPoints] = projectRoutes([sampled], width, height);
     const path = routePath(screenPoints);
     const maps = options?.maps;
     if(maps?.interactive) {
@@ -360,8 +362,8 @@ function renderActivityRoute(map, options) {
             path,
             start: screenPoints[0].map(value => Number(value.toFixed(1))),
             finish: screenPoints.at(-1).map(value => Number(value.toFixed(1))),
-            width: 320,
-            height: 140,
+            width,
+            height,
             pointCount: points.length,
         };
         return html`<figure class="activity-route activity-route--interactive">
@@ -372,12 +374,17 @@ function renderActivityRoute(map, options) {
     }
     return html`<figure class="activity-route">
         <figcaption>Activity route <span>${points.length.toLocaleString()} GPS points</span></figcaption>
-        <svg viewBox="0 0 320 140" role="img" aria-label="Map of the recorded activity route">
+        <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Map of the recorded activity route">
             <path d="${path}" vector-effect="non-scaling-stroke"></path>
-            <circle class="activity-route-start" cx="${screenPoints[0][0].toFixed(1)}" cy="${screenPoints[0][1].toFixed(1)}" r="3"></circle>
-            <circle class="activity-route-finish" cx="${screenPoints.at(-1)[0].toFixed(1)}" cy="${screenPoints.at(-1)[1].toFixed(1)}" r="3"></circle>
+            <circle class="activity-route-start" cx="${screenPoints[0][0].toFixed(1)}" cy="${screenPoints[0][1].toFixed(1)}" r="${markerRadius}"></circle>
+            <circle class="activity-route-finish" cx="${screenPoints.at(-1)[0].toFixed(1)}" cy="${screenPoints.at(-1)[1].toFixed(1)}" r="${markerRadius}"></circle>
         </svg>
     </figure>`;
+}
+
+/** Large hero variant of the route sketch or interactive map for the activity detail page. */
+export function renderActivityRouteLarge(map, options) {
+    return renderActivityRoute(map, options, {width: 900, height: 420, markerRadius: 4});
 }
 
 /**
@@ -425,12 +432,23 @@ export function renderActivityPage(data, lists, {timeZone, connected = false, st
         <p class="muted">Missing measurements are shown as --, not estimated. FIT downloads are retained locally for the most recent seven rides.</p>`;
 }
 
+/** Short scale label for the hero load stat, or null when no load estimate is available. */
+const LOAD_SCALE_LABELS = {power: 'power', sessionRpe: 'RPE', heartRate: 'HR', duration: 'min'};
+
+function heroLoad(activity) {
+    const source = ['power', 'sessionRpe', 'heartRate', 'duration']
+        .find(key => Number.isFinite(activity.loadMetrics?.[key]?.value));
+    return source ? {value: activity.loadMetrics[source].value, label: LOAD_SCALE_LABELS[source]} : null;
+}
+
 /**
- * Compose the standalone activity page (#/activity/<id>): headline stats, the recorded power
- * profile, every available metric, and the ride file actions. The stream and similar-effort
- * panels sit inside a list item so the shared data-load handlers (closest('tr, li')) find them.
+ * Compose the standalone activity page (#/activity/<id>): a map-first hero (the route sketch or,
+ * for indoor rides, the power profile takes its slot), a stat grid, the heuristic verdict line,
+ * the training impact card, the recorded power profile, every available metric, and the ride file
+ * actions. The ride report/zones/splits panel is computed from the recorded streams and filled by
+ * the shared data-load handlers, which find the panels inside the list item via closest('tr, li').
  */
-export function renderActivityDetailPage(activity, local, {connected = false, profile = null, timeZone} = {}) {
+export function renderActivityDetailPage(activity, local, {connected = false, profile = null, timeZone, state = null} = {}) {
     if(!activity) return '';
     const intervalsId = activity.source === 'intervals' ? activity.externalId : null;
     const day = activityDay(activity, timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -441,20 +459,37 @@ export function renderActivityDetailPage(activity, local, {connected = false, pr
     const source = activity.source === 'intervals' ? 'Intervals.icu'
         : activity.source === 'too-many-watts' ? 'Local recording'
         : activity.source === 'strava' ? 'Strava archive' : String(activity.source || 'Recording');
+    const load = heroLoad(activity);
+    // Indoor rides have no route: the power profile takes the hero's map slot (chart first).
+    const indoor = activity.indoor === true;
+    const impact = trainingImpact(activity, day, state, {loadLabel: state ? loadLabels[state.loadSource] : null});
     return html`<article class="activity-page">
         <header class="activity-page--hero">
             <span class="activity-heading">${activityIcon(activity)}<h2>${activity.name || 'Activity'}</h2></span>
             <p class="muted">${[dateLabel, activityTypeLabel(activity.activityType, activity.sport || 'cycling'), source]
                 .filter(Boolean).join(' · ')}</p>
-            <div class="stats">${stat('Duration', time(activity.duration))}
-                ${stat('Distance', measurement(activity.distance == null ? null : activity.distance / 1000, 'km', 1))}
-                ${stat('Avg power', measurement(activity.averagePower, 'W'))}
-                ${stat('Avg HR', measurement(activity.averageHeartRate, 'bpm'))}
-                ${stat('Load / feedback', loadAndFeedback(activity))}</div>
+            ${renderRideVerdict(activity)}
+            <div class="activity-page--grid">
+                ${indoor ? profileMarkup(activity, local)
+                    : html`<div class="activity-hero-map" data-hero-map="${activity.id}">
+                        <p class="muted activity-route-empty">Loading route…</p></div>`}
+                <dl class="hero-stats">
+                    <div class="hero-primary"><dt>Duration</dt><dd>${time(activity.duration)}</dd></div>
+                    <div><dt>Distance</dt><dd>${measurement(activity.distance == null ? null : activity.distance / 1000, 'km', 1)}</dd></div>
+                    <div><dt>Elevation</dt><dd>${measurement(activity.elevation, 'm')}</dd></div>
+                    <div><dt>Avg power</dt><dd>${measurement(activity.averagePower, 'W')}</dd></div>
+                    <div><dt>Avg HR</dt><dd>${measurement(activity.averageHeartRate, 'bpm')}</dd></div>
+                    <div><dt>Load</dt><dd>${load ? html`${number(load.value, 1)} <small>${load.label}</small>` : '--'}</dd></div>
+                </dl>
+            </div>
             <div class="button-row">${link('calendar', 'Back to calendar', 'button secondary')}</div>
         </header>
         <ul class="activity-page--body"><li>
-            ${profileMarkup(activity, local)}
+            <div class="activity-analysis-panel" data-analysis-panel="${activity.id}">
+                <p class="muted">Loading ride report, zones and splits…</p>
+            </div>
+            ${renderTrainingImpact(impact)}
+            ${indoor ? '' : profileMarkup(activity, local)}
             ${renderActivityDetails(activity, profile)}
             <div class="button-row activity-file-actions">
                 ${local ? html`<button class="secondary" data-download="${activity.id}">Download FIT</button>` : ''}

@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "taskId": "activity-detail-recommended-view",
+  "title": "Implement the recommended activity detail view (first wave)",
+  "routeIds": [
+    "calendar-activities"
+  ],
+  "agent": "app-engineer",
+  "base": "fa2e3c97180d8b1be16df1f78e7224f8917c93ba",
+  "branch": "feat/activity-detail-recommended-view",
+  "worktree": "../too-many-watts-worktrees/activity-detail-recommended-view",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T21:36:32.023Z",
+  "ownedPaths": [
+    "src/css/platform.css",
+    "src/platform/activities.js",
+    "src/platform/ui.js",
+    "src/views/activity-report.js",
+    "test/platform/activities.test.js",
+    "test/views/activity-details.test.js",
+    "test/views/activity-report.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 6 changed JavaScript module(s).",
+      "command": "npx eslint src/platform/activities.js src/platform/ui.js src/views/activity-report.js test/platform/activities.test.js test/views/activity-details.test.js test/views/activity-report.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/coaching/planning.test.js test/coaching/service.test.js test/coaching/ui.test.js test/fit/ test/models/activity.test.js test/models/api.test.js test/models/intervals.test.js test/platform/activities.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/router.test.js test/platform/similar-activities.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/ test/storage/activity-data.test.js test/views/activity-details.test.js test/views/activity-report.test.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js Screenshot-baseline specs excluded.",
+      "command": "npm run test:e2e -- test/e2e/accessibility.spec.js test/e2e/app.spec.js test/e2e/critical-journeys.spec.js test/e2e/journeys.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

@@ -8,7 +8,7 @@
 
 import {
     activityLists, historyActivityRow, localActivityRow, renderActivityDetailPage, renderActivityOverview,
-    renderActivityStreamData, summarizeActivityPeriods,
+    renderActivityRouteLarge, renderActivityStreamData, summarizeActivityPeriods,
 } from '../../src/platform/activities.js';
 
 /**
@@ -305,4 +305,81 @@ test('renders the standalone activity page with metrics and file actions', () =>
     expect(other.querySelector('[data-download-zip]')).toBeNull();
     expect(other.querySelector('a[href="#/calendar"]')).not.toBeNull();
     expect(renderActivityDetailPage(null, null, {})).toBe('');
+});
+
+test('renders the recommended first-wave hero with map slot, stat grid and verdict', () => {
+    const activity = ride('ride-7', '2026-03-01', {
+        name: 'Threshold morning', source: 'too-many-watts', averagePower: 214,
+        averageHeartRate: 148, elevation: 780, ftp: 245, duration: 5050,
+        details: {workAboveFtp: 180000, intensity: 84, decoupling: 3.1},
+    });
+    const local = {id: 'ride-7', powerProfile: [120, 200, 240], ftp: 245};
+    const container = document.createElement('div');
+    container.innerHTML = renderActivityDetailPage(activity, local, {profile: {timeZone: 'UTC'}});
+
+    // The hero grid holds the (still loading) map slot beside the stat grid; the analysis panel
+    // and stream panel wait for the shared data-load handlers.
+    const hero = container.querySelector('.activity-page--hero');
+    expect(hero.querySelector('.activity-page--grid')).not.toBeNull();
+    expect(hero.querySelector('[data-hero-map="ride-7"]')).not.toBeNull();
+    expect(hero.querySelector('.activity-hero-map').textContent).toContain('Loading route');
+    const stats = hero.querySelector('.hero-stats');
+    const value = label => metric(stats, label);
+    expect(value('Duration')).toBe('84:10');
+    expect(value('Distance')).toBe('10 km');
+    expect(value('Elevation')).toBe('780 m');
+    expect(value('Avg power')).toBe('214 W');
+    expect(value('Load')).toBe('50 power');
+    expect(stats.querySelector('dd small')?.textContent).toBe('power');
+    // The verdict names its inputs and its heuristic basis.
+    expect(hero.querySelector('.activity-verdict').textContent).toContain('Threshold session:');
+    expect(hero.querySelector('.activity-verdict').textContent).toContain('180 kJ of work above FTP');
+    expect(hero.querySelector('.activity-verdict').textContent).toContain('Heuristic summary');
+    expect(container.querySelector('[data-analysis-panel="ride-7"]')).not.toBeNull();
+    // Without a coaching state the impact card stays away instead of guessing.
+    expect(container.querySelector('.activity-impact')).toBeNull();
+
+    // An indoor ride takes the chart-first fallback: the power profile fills the map slot and is
+    // not duplicated in the body.
+    const indoor = {...activity, indoor: true};
+    const indoorRoot = document.createElement('div');
+    indoorRoot.innerHTML = renderActivityDetailPage(indoor, local, {profile: {timeZone: 'UTC'}});
+    expect(indoorRoot.querySelector('[data-hero-map]')).toBeNull();
+    expect(indoorRoot.querySelectorAll('.power-profile')).toHaveLength(1);
+    expect(indoorRoot.querySelector('.activity-page--grid .power-profile')).not.toBeNull();
+
+    // No intensity or work-above-FTP inputs: no verdict line.
+    const bare = document.createElement('div');
+    bare.innerHTML = renderActivityDetailPage(ride('bare', '2026-03-01', {}), null, {profile: {timeZone: 'UTC'}});
+    expect(bare.querySelector('.activity-verdict')).toBeNull();
+    expect(bare.querySelector('[data-hero-map="bare"]')).not.toBeNull();
+});
+
+test('renders the training impact card from the coaching state and stays absent outside the model', () => {
+    const series = Array.from({length: 40}, (_, index) => ({
+        day: `2026-03-${String(index + 1).padStart(2, '0')}`, load: 20,
+    }));
+    const state = {date: '2026-03-30', loadSource: 'power', chronicLoad: 20, acuteLoad: 20, dailyLoad: series};
+    const activity = ride('ride-8', '2026-03-15', {loadMetrics: {power: {value: 100}}});
+    const container = document.createElement('div');
+    container.innerHTML = renderActivityDetailPage(activity, null, {profile: {timeZone: 'UTC'}, state});
+    const impact = container.querySelector('.activity-impact');
+    expect(impact).not.toBeNull();
+    expect(metric(impact, 'Power load')).toBe('100');
+    expect(impact.textContent).toContain('Form after this ride');
+    expect(impact.textContent).toContain('next day');
+    expect(impact.textContent).toContain('not direct measurements');
+
+    // A ride day outside the modelled window renders no card.
+    const other = document.createElement('div');
+    other.innerHTML = renderActivityDetailPage(ride('ride-9', '2025-01-01'), null,
+        {profile: {timeZone: 'UTC'}, state});
+    expect(other.querySelector('.activity-impact')).toBeNull();
+});
+
+test('renders the large hero route sketch at hero size', () => {
+    const root = document.createElement('div');
+    root.innerHTML = renderActivityRouteLarge({latlngs: [[52.1, 5.1], [52.2, 5.2], [52.15, 5.3]]});
+    expect(root.querySelector('svg').getAttribute('viewBox')).toBe('0 0 900 420');
+    expect(root.querySelector('.activity-route-start').getAttribute('r')).toBe('4');
 });
