@@ -9,7 +9,7 @@
   "base": "b1e809bca4f67affc5b90c5bcc14b8535b922903",
   "branch": "feat/climbs-table-filter-sort",
   "worktree": "../too-many-watts-worktrees/climbs-table-filter-sort",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-09T18:20:00.000Z",
   "ownedPaths": [
     ".github/agent-work/claims/climb-match-road-quota.json",
@@ -57,5 +57,7 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-09T22:59:28.902Z",
+  "note": "Merged into master with user approval; the full check:prepush gate was skipped on explicit user instruction (check:affected passed: lint, affected Jest suites, link check, 26/26 E2E)."
 }
