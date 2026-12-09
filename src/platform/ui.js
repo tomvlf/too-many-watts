@@ -409,7 +409,10 @@ export async function launchPlatform(root) {
             `and ${result?.supersededLegacy ?? 0} legacy automatic flat segments were disabled; ` +
             `climbs are ${climbConfidence.provisional ?? 0} provisional, ` +
             `${climbConfidence.suggested ?? 0} suggested and ` +
-            `${climbConfidence.automatic ?? 0} automatic.`;
+            `${climbConfidence.automatic ?? 0} automatic.` +
+            (result?.storageSkipped
+                ? ` ${result.storageSkipped} segments could not be saved because browser storage is full; free up space and run discovery again.`
+                : '');
     };
     /**
      * Run one screen action at a time, mark the interface busy, surface failures and always release

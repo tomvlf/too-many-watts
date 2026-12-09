@@ -39,6 +39,24 @@ export function setAutomaticSegmentDiscovery(enabled) {
     window.localStorage.setItem(AUTO_DISCOVERY_SETTING, String(Boolean(enabled)));
 }
 
+/** Browser storage quota failures (IndexedDB puts, full localStorage). */
+function isStorageQuotaError(error) {
+    return error?.name === 'QuotaExceededError' ||
+        /quota/i.test(String(error?.message ?? error ?? ''));
+}
+
+/**
+ * Best-effort state write: a full localStorage must never abort discovery, because the
+ * in-memory state is still valid for this run and the next run simply retries.
+ */
+function writeState(state) {
+    try {
+        window.localStorage.setItem(DISCOVERY_STATE_KEY, JSON.stringify(state));
+    } catch {
+        // Discovery state is a checkpoint, not user data; skipping the write is safe.
+    }
+}
+
 function readState() {
     const stored = window.localStorage.getItem(DISCOVERY_STATE_KEY);
     if(!stored) return {suggestions: [], dismissed: [], dismissedClimbs: []};
@@ -63,7 +81,7 @@ export function dismissSegmentSuggestion(fingerprint) {
     const state = readState();
     state.dismissed = [...new Set([...state.dismissed, String(fingerprint)])].slice(-500);
     state.suggestions = state.suggestions.filter(candidate => candidate.fingerprint !== fingerprint);
-    window.localStorage.setItem(DISCOVERY_STATE_KEY, JSON.stringify(state));
+    writeState(state);
 }
 
 export function dismissClimb(segment) {
@@ -94,7 +112,7 @@ export function dismissClimb(segment) {
     if(segment.fingerprint) {
         state.dismissed = [...new Set([...state.dismissed, segment.fingerprint])].slice(-500);
     }
-    window.localStorage.setItem(DISCOVERY_STATE_KEY, JSON.stringify(state));
+    writeState(state);
 }
 
 function isDismissedClimb(candidate, state) {
@@ -272,7 +290,11 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
             route: {...ride.route, altitudes},
             signature: signatureFor(ride.route.latlngs),
         });
-        await putActivityData(packed, {evict: false});
+        try {
+            await putActivityData(packed, {evict: false});
+        } catch {
+            // The in-memory route is still usable; a later run retries the upgrade.
+        }
         await consume(packed);
     }
     if(batch.length) await onBatch(batch);
@@ -318,7 +340,7 @@ function saveClimbScanCheckpoint(scanned) {
     const state = readState();
     state.climbScan = {version: SEGMENT_DISCOVERY_VERSION,
         activityIds: [...scanned].slice(-1000)};
-    window.localStorage.setItem(DISCOVERY_STATE_KEY, JSON.stringify(state));
+    writeState(state);
 }
 
 /** Attach activity attribution and an evidence map to one scanned climb candidate. */
@@ -579,7 +601,18 @@ async function persistCandidate(candidate, shared, counts,
         activityIds: reconciled ? reconciled.activityIds : candidateActivityIds(candidate),
         activityDays: reconciled ? reconciled.activityDays : candidateActivityDays(candidate),
     };
-    const stored = await putSegment(segment);
+    let stored;
+    try {
+        stored = await putSegment(segment);
+    } catch(error) {
+        if(isStorageQuotaError(error)) {
+            // Keep discovering: climbs persisted by earlier chunks stay, and the summary
+            // reports how many segments the browser refused to store.
+            shared.storageSkipped = (shared.storageSkipped ?? 0) + 1;
+            return;
+        }
+        throw error;
+    }
     rememberPersisted(shared, stored);
     if(candidate.classification === 'climb') counts.climbConfidenceCounts[stored.climbConfidence]++;
     for(const legacy of shared.existing) {
@@ -608,7 +641,8 @@ async function runDiscovery(activities, {
     const previousByFingerprint = new Map(existing.filter(segment => segment.fingerprint)
         .map(segment => [segment.fingerprint, segment]));
     const shared = {existing, existingIds: new Set(existing.map(segment => segment.id)),
-        previousByFingerprint, persisted: new Map(), superseded: new Set()};
+        previousByFingerprint, persisted: new Map(), superseded: new Set(),
+        storageSkipped: 0};
     const resumed = (climbScanCheckpoint(readState())?.size ?? 0) > 0;
     const countedSegmentIds = new Set();
     const chunkTotals = {
@@ -683,7 +717,7 @@ async function runDiscovery(activities, {
     delete state.climbScan;
     state.discoveryVersion = SEGMENT_DISCOVERY_VERSION;
     state.lastCompletedAt = new Date().toISOString();
-    window.localStorage.setItem(DISCOVERY_STATE_KEY, JSON.stringify(state));
+    writeState(state);
     // Totals of what is actually persisted after the run: "0 created" is not "no climbs" —
     // climbs reconciled with an existing segment count as updated, and chunk-persisted climbs
     // from a resumed scan survive even when the rest of the history yields nothing new.
@@ -697,7 +731,7 @@ async function runDiscovery(activities, {
         created, updated, suggestions: suggestions.length,
         supersededLegacy: finalCounts.supersededLegacy,
         createdByClassification, updatedByClassification, suggestionsByClassification,
-        climbConfidenceCounts,
+        climbConfidenceCounts, storageSkipped: shared.storageSkipped,
         routesWithoutAltitude: compacted.withoutAltitude,
         // Eligible routes whose per-point route altitude is missing or below the discovery
         // coverage floor are silently dropped by the climb scan, so report them instead of

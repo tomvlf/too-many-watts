@@ -11,6 +11,11 @@ import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
     scanImportedClimbRoutes, segmentDiscoveryState, setAutomaticSegmentDiscovery, withSegmentLock,
     DISCOVERY_STATE_KEY } from '../../src/storage/segment-discovery.js';
 
+jest.mock('../../src/storage/segments.js', () => {
+    const actual = jest.requireActual('../../src/storage/segments.js');
+    return {...actual, putSegment: jest.fn(actual.putSegment)};
+});
+
 window.indexedDB = indexedDB;
 if(!globalThis.structuredClone) {
     globalThis.structuredClone = value => deserialize(serialize(value));
@@ -220,6 +225,31 @@ test('segment edit fallback serializes operations without Web Locks', async () =
     release();
     await Promise.all([first, second]);
     expect(order).toEqual(['first-start', 'first-end', 'second']);
+});
+
+test('a full segment store does not abort discovery and is reported as skipped', async () => {
+    const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
+    const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const activity = activities(1)[0];
+    await putActivityData(encodeActivityData({
+        id: activity.id,
+        start: activity.start,
+        streams: {time: altitude.map((_, index) => index), altitude},
+        altitudeSource: 'intervals-altitude',
+        advertisedStreamTypes: ['time', 'altitude', 'latlng'],
+        route: {latlngs: climbRoute},
+    }));
+    const quotaError = new Error('The quota has been exceeded.');
+    quotaError.name = 'QuotaExceededError';
+    putSegment.mockRejectedValue(quotaError);
+    try {
+        const result = await runAutomaticSegmentDiscovery([activity]);
+        expect(result.storageSkipped).toBeGreaterThan(0);
+        expect(await getAllSegments()).toEqual([]);
+    } finally {
+        putSegment.mockImplementation(
+            jest.requireActual('../../src/storage/segments.js').putSegment);
+    }
 });
 
 test('a pre-cancelled manual discovery does not write segments', async () => {
