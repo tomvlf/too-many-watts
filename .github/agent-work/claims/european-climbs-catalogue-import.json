@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "taskId": "european-climbs-catalogue-import",
+  "title": "Import curated European climbs into the vendored dataset",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "59bff7e69f94ce3d60c6be7561dc4ac919dafd5d",
+  "branch": "feat/european-climbs-catalogue-import",
+  "worktree": "../too-many-watts-worktrees/european-climbs-catalogue-import",
+  "status": "completed",
+  "claimedAt": "2026-12-09T21:32:15.326Z",
+  "ownedPaths": [
+    ".github/agent-work/claims/climb-match-road-quota.json",
+    ".github/agent-work/claims/complete-climb-match-claim.json",
+    "doc/repository-ai-audit.md",
+    "src/analysis/european-climbs-data.json",
+    "src/analysis/european-climbs-data.md",
+    "src/analysis/european-climbs.js",
+    "src/views/climbs.js",
+    "test/analysis/european-climbs.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 3 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/european-climbs.js src/views/climbs.js test/analysis/european-climbs.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/agentic/affected-checks.test.js test/agentic/agent-guard.test.js test/agentic/agent-task.test.js test/analysis/ test/analysis/european-climbs.test.js test/platform/progress-analysis.test.js test/storage/segments.test.js test/views/analysis.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 2 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-09T21:44:04.645Z"
+}
