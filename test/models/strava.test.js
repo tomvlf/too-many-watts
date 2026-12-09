@@ -326,6 +326,53 @@ test('importArchive imports the English bulk generation: summaries, routes and s
     expect(stored.streams.watts).toEqual([210, 220, 230, 240]);
 });
 
+test('incremental archive discovery runs before the activity-data budget evicts routes', async () => {
+    const coaching = service();
+    const beforeEviction = jest.fn(async () => {
+        expect(await getActivityData('strava:7000001')).toBeNull();
+    });
+    const onRouteBatch = jest.fn(async ({activities: [activity]}) => {
+        expect(activity).toMatchObject({id: 'strava:7000001', sport: 'cycling'});
+        expect(activity.day).toBe('2024-02-18');
+        expect(activity.routeAltitudes).toHaveLength(activity.latlngs.length);
+        expect(await getActivityData(activity.id)).not.toBeNull();
+    });
+    const result = await strava.importArchive(coaching, archiveFile({
+        'activities.csv': `${EN_HEADERS}\n${enRideRow(1)}\n`,
+        'activities/7000001_Morning_Ride.gpx': rideGpx,
+    }), () => {}, {onRouteBatch, beforeEviction, budgetBytes: 1});
+    expect(onRouteBatch).toHaveBeenCalledTimes(1);
+    expect(beforeEviction).toHaveBeenCalledWith({
+        activities: coaching.data.activities,
+        result: expect.objectContaining({routesStored: 1, streamsStored: 1}),
+    });
+    expect(await getActivityData('strava:7000001')).toBeNull();
+    expect(result).toEqual(expect.objectContaining({
+        routesStored: 1, routesRetained: 0, streamsStored: 1, streamsRetained: 0,
+        activityDataEvicted: 1,
+    }));
+});
+
+test('large route batches are scanned and evicted incrementally during import', async () => {
+    const coaching = service();
+    const files = {'activities.csv': `${EN_HEADERS}\n`};
+    for(let index = 1; index <= 4; index++) {
+        files['activities.csv'] += `${enRideRow(index)}\n`;
+        files[`activities/700000${index}_Morning_Ride.gpx`] = rideGpx;
+    }
+    const onRouteBatch = jest.fn(async ({activities}) => {
+        expect(activities.length).toBeLessThanOrEqual(4);
+        expect(await getActivityData(activities[0].id)).not.toBeNull();
+    });
+    const result = await strava.importArchive(
+        coaching, archiveFile(files), () => {}, {onRouteBatch, budgetBytes: 1});
+    expect(onRouteBatch).toHaveBeenCalledTimes(4);
+    expect(result).toEqual(expect.objectContaining({
+        routesStored: 4, routesRetained: 0, activityDataEvicted: 4,
+    }));
+    expect(await getActivityData('strava:7000001')).toBeNull();
+});
+
 test('importArchive imports the localized GDPR generation with .fit.gz files', async () => {
     const coaching = service();
     const fitEntry = gzipSync(fitBytes());

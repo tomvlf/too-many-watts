@@ -63,6 +63,7 @@ jest.mock('../../src/storage/segments.js', () => ({
     updateSegment: jest.fn(),
 }));
 jest.mock('../../src/storage/segment-discovery.js', () => ({
+    automaticSegmentDiscoveryAvailable: jest.fn(() => true),
     automaticSegmentDiscoveryEnabled: jest.fn(() => true),
     segmentDiscoveryIsCurrent: jest.fn(() => false),
     setAutomaticSegmentDiscovery: jest.fn(),

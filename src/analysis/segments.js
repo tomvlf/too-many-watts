@@ -228,64 +228,76 @@ export function findSegmentWindow(segmentLatlngs, routeLatlngs) {
  * streams: {power, time}}. Returns efforts sorted fastest first:
  * [{activityId, day, start, duration, distance, averagePower}].
  */
-export function segmentEfforts(segment, activities) {
+export function createSegmentEffortMatcher(segment) {
     const segmentLatlngs = segment?.latlngs;
-    if(segment?.enabled === false || !Array.isArray(segmentLatlngs) || segmentLatlngs.length < 2) return [];
+    if(segment?.enabled === false || !Array.isArray(segmentLatlngs) ||
+        segmentLatlngs.length < 2) return () => [];
     // Densify and project the segment once for all activities; per activity this previously
     // re-densified the segment and recomputed every edge's trigonometry per route point.
     const segmentPoints = densify(sanitize(segmentLatlngs), 0.0005, 25000);
-    if(segmentPoints.length < 2) return [];
+    if(segmentPoints.length < 2) return () => [];
     const geometry = prepareSegmentGeometry(segmentPoints);
     const segmentMeters = polylineLength(segmentPoints);
-    const efforts = [];
-    for(const activity of Array.isArray(activities) ? activities : []) {
-        if(segment?.sport && activity.sport !== segment.sport) continue;
-        const latlngs = activity.latlngs || activity.map?.latlngs;
-        if(!Array.isArray(latlngs) || latlngs.length < 2) continue;
-        const window = findWindowInRoute(geometry, segmentMeters, sanitize(latlngs));
-        if(!window) continue;
-        if(segment.directional) {
-            const routeStart = latlngs[window.startIndex];
-            const routeEnd = latlngs[window.endIndex];
-            const segmentStart = segmentLatlngs[0];
-            const segmentEnd = segmentLatlngs.at(-1);
-            if(!routeStart || !routeEnd ||
-                haversineDistance(...routeStart, ...segmentStart) > SEGMENT_MATCH_THRESHOLD_METERS ||
-                haversineDistance(...routeEnd, ...segmentEnd) > SEGMENT_MATCH_THRESHOLD_METERS) continue;
-        }
-        const power = activity.streams?.power ?? activity.streams?.watts;
-        const time = activity.streams?.time;
-        const indexes = Array.isArray(activity.streamIndexes)
-            ? activity.streamIndexes
-            : Array.isArray(time) && time.length === latlngs.length
-                ? latlngs.map((_, index) => index) : null;
-        const streamIndex = routeIndex => Number.isInteger(indexes?.[routeIndex])
-            ? indexes[routeIndex] : routeIndex;
-        const streamStart = streamIndex(window.startIndex);
-        const streamEnd = streamIndex(window.endIndex);
-        let duration = null;
-        let averagePower = null;
-        let distance = window.coveredMeters;
-        if(Array.isArray(time) && indexes) {
-            const start = time[streamStart];
-            const end = time[streamEnd];
-            if(Number.isFinite(start) && Number.isFinite(end)) {
-                duration = Math.max(0, end - start);
+    return activities => {
+        const efforts = [];
+        for(const activity of Array.isArray(activities) ? activities : []) {
+            if(segment?.sport && activity.sport !== segment.sport) continue;
+            const latlngs = activity.latlngs || activity.map?.latlngs;
+            if(!Array.isArray(latlngs) || latlngs.length < 2) continue;
+            const window = findWindowInRoute(geometry, segmentMeters, sanitize(latlngs));
+            if(!window) continue;
+            if(segment.directional) {
+                const routeStart = latlngs[window.startIndex];
+                const routeEnd = latlngs[window.endIndex];
+                const segmentStart = segmentLatlngs[0];
+                const segmentEnd = segmentLatlngs.at(-1);
+                if(!routeStart || !routeEnd ||
+                    haversineDistance(...routeStart, ...segmentStart) >
+                        SEGMENT_MATCH_THRESHOLD_METERS ||
+                    haversineDistance(...routeEnd, ...segmentEnd) >
+                        SEGMENT_MATCH_THRESHOLD_METERS) continue;
             }
+            const power = activity.streams?.power ?? activity.streams?.watts;
+            const time = activity.streams?.time;
+            const indexes = Array.isArray(activity.streamIndexes)
+                ? activity.streamIndexes
+                : Array.isArray(time) && time.length === latlngs.length
+                    ? latlngs.map((_, index) => index) : null;
+            const streamIndex = routeIndex => Number.isInteger(indexes?.[routeIndex])
+                ? indexes[routeIndex] : routeIndex;
+            const streamStart = streamIndex(window.startIndex);
+            const streamEnd = streamIndex(window.endIndex);
+            let duration = null;
+            let averagePower = null;
+            const distance = window.coveredMeters;
+            if(Array.isArray(time) && indexes) {
+                const start = time[streamStart];
+                const end = time[streamEnd];
+                if(Number.isFinite(start) && Number.isFinite(end)) {
+                    duration = Math.max(0, end - start);
+                }
+            }
+            if(Array.isArray(power) && indexes) {
+                const slice = power.slice(streamStart, streamEnd + 1);
+                const valid = slice.filter(v => Number.isFinite(v) && v >= 0);
+                if(valid.length) averagePower = valid.reduce((a, b) => a + b, 0) / valid.length;
+            }
+            efforts.push({activityId: String(activity.id ?? ''), day: activity.day ?? null,
+                start: activity.start ?? null, duration, distance, averagePower, window});
         }
-        if(Array.isArray(power) && indexes) {
-            const slice = power.slice(streamStart, streamEnd + 1);
-            const valid = slice
-                .filter(v => Number.isFinite(v) && v >= 0);
-            if(valid.length) averagePower = valid.reduce((a, b) => a + b, 0) / valid.length;
-        }
-        efforts.push({activityId: String(activity.id ?? ''), day: activity.day ?? null,
-            start: activity.start ?? null, duration, distance, averagePower, window});
-    }
-    return efforts.sort((a, b) => {
+        return efforts;
+    };
+}
+
+export function sortSegmentEfforts(efforts) {
+    return [...efforts].sort((a, b) => {
         if(a.duration == null && b.duration != null) return 1;
         if(a.duration != null && b.duration == null) return -1;
         return (a.duration ?? 0) - (b.duration ?? 0) ||
             String(b.day ?? '').localeCompare(String(a.day ?? ''));
     });
+}
+
+export function segmentEfforts(segment, activities) {
+    return sortSegmentEfforts(createSegmentEffortMatcher(segment)(activities));
 }

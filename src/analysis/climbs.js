@@ -248,9 +248,35 @@ export function detectClimbs(sampledRoute, sport = 'cycling') {
 
 function corridorCoverage(shorter, longer) {
     if(shorter.length < 2 || longer.length < 2) return 0;
-    return shorter.filter(point => longer.some(other =>
-        haversineDistance(...point, ...other) <= 30)).length / shorter.length;
+    const cellSize = 0.001;
+    const byCell = new Map();
+    const key = point => `${Math.floor(point[0] / cellSize)}:${Math.floor(point[1] / cellSize)}`;
+    for(const point of longer) {
+        const cell = key(point);
+        const points = byCell.get(cell) ?? [];
+        points.push(point);
+        byCell.set(cell, points);
+    }
+    const sampled = sampleCoveragePoints(shorter);
+    const covered = sampled.filter(point => {
+        const [latCell, lonCell] = key(point).split(':').map(Number);
+        for(let latOffset = -1; latOffset <= 1; latOffset++) {
+            for(let lonOffset = -1; lonOffset <= 1; lonOffset++) {
+                const points = byCell.get(
+                    `${latCell + latOffset}:${lonCell + lonOffset}`) ?? [];
+                if(points.some(other => haversineDistance(...point, ...other) <= 30)) return true;
+            }
+        }
+        return false;
+    }).length;
+    return sampled.length ? covered / sampled.length : 0;
 }
+
+const sampleCoveragePoints = points => {
+    if(points.length <= 200) return points;
+    const step = (points.length - 1) / 199;
+    return Array.from({length: 200}, (_, index) => points[Math.round(index * step)]);
+};
 
 export function sameClimb(a, b) {
     if(a?.sport !== b?.sport || a?.classification !== 'climb' ||

@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "taskId": "strava-climb-detection",
+  "title": "Reliable Strava climb and segment detection",
+  "routeIds": [
+    "analysis-reports",
+    "settings-backup"
+  ],
+  "agent": "app-engineer",
+  "base": "dbc7d4caacbd69b8348e0ae2d595bfcf48922582",
+  "branch": "agents/export-908321-zip-file-c-3a-users-tvan",
+  "worktree": ".",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T12:23:42.063Z",
+  "ownedPaths": [
+    "src/analysis/climb-scan.js",
+    "src/analysis/climbs.js",
+    "src/analysis/segment-discovery.js",
+    "src/analysis/segments.js",
+    "src/models/strava.js",
+    "src/platform/ui.js",
+    "src/storage/activity-data-codec.js",
+    "src/storage/activity-data.js",
+    "src/storage/idb.js",
+    "src/storage/segment-discovery.js",
+    "src/views/climbs.js",
+    "test/analysis/segment-discovery.test.js",
+    "test/models/strava.test.js",
+    "test/platform/startup-sync-quiet.test.js",
+    "test/platform/strava-import-ui.test.js",
+    "test/platform/ui.test.js",
+    "test/storage/idb.test.js",
+    "test/storage/segment-discovery.test.js",
+    "test/views/climbs-loading.test.js",
+    "test/views/training-calendar.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 20 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/climb-scan.js src/analysis/climbs.js src/analysis/segment-discovery.js src/analysis/segments.js src/models/strava.js src/platform/ui.js src/storage/activity-data-codec.js src/storage/activity-data.js src/storage/idb.js src/storage/segment-discovery.js src/views/climbs.js test/analysis/segment-discovery.test.js test/models/strava.test.js test/platform/startup-sync-quiet.test.js test/platform/strava-import-ui.test.js test/platform/ui.test.js test/storage/idb.test.js test/storage/segment-discovery.test.js test/views/climbs-loading.test.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/segment-discovery.test.js test/models/api.test.js test/models/intervals.test.js test/models/strava.test.js test/platform/activities.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/progress-analysis.test.js test/platform/router.test.js test/platform/similar-activities.test.js test/platform/startup-sync-quiet.test.js test/platform/strava-import-ui.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/ test/storage/activity-data.test.js test/storage/idb.test.js test/storage/segment-discovery.test.js test/storage/segments.test.js test/views/analysis.test.js test/views/climbs-loading.test.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js",
+      "command": "npm run test:e2e"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

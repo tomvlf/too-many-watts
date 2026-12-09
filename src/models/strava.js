@@ -25,7 +25,8 @@
 
 import { sportForType } from '../coaching/activity-types.js';
 import { normalizeActivity } from '../coaching/normalizer.js';
-import { encodeActivityData, putActivityData, evictActivityData } from '../storage/activity-data.js';
+import { encodeActivityData, putActivityData, evictActivityData,
+    getAllActivityDataKeys, TOTAL_BUDGET_BYTES } from '../storage/activity-data.js';
 import { signatureFor } from '../activity/route-signature.js';
 import { compactProfile } from './intervals-data.js';
 import { openZip } from './zip.js';
@@ -35,6 +36,7 @@ export const MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_CSV_BYTES = 64 * 1024 * 1024;
 const MAX_SKIPPED_REPORTED = 50;
 const BATCH_ACTIVITIES = 50;
+const IMPORT_EVICTION_CHUNK_BYTES = 8 * 1024 * 1024;
 const CSV_NAME = 'activities.csv';
 
 /** Parse RFC 4180 CSV (quoted fields, embedded commas and newlines, CR/LF, UTF-8 BOM). */
@@ -318,7 +320,9 @@ let importing = false;
  * committed in batches so progress stays visible, and the result reports what happened — never a
  * bare success when activities were skipped or dropped by the history limit.
  */
-export async function importArchive(service, file, onProgress = () => {}, {decompress} = {}) {
+export async function importArchive(service, file, onProgress = () => {}, {
+    decompress, onRouteBatch = null, beforeEviction = null, budgetBytes,
+} = {}) {
     if(importing) throw new Error('A Strava archive import is already running.');
     if(typeof file?.arrayBuffer !== 'function' || !Number.isFinite(file.size)) {
         throw new Error('Choose the Strava export ZIP file first.');
@@ -332,6 +336,23 @@ export async function importArchive(service, file, onProgress = () => {}, {decom
     const result = {activitiesFound: 0, imported: 0, updated: 0, routesStored: 0,
         streamsStored: 0, skipped, skippedTotal: 0, truncated: 0};
     let storedActivityData = false;
+    let importCompleted = false;
+    const routeIds = new Set();
+    const streamIds = new Set();
+    const routeBatch = [];
+    let bytesSinceEviction = 0;
+    const evictionThreshold = Math.min(IMPORT_EVICTION_CHUNK_BYTES,
+        Math.max(1, (budgetBytes ?? TOTAL_BUDGET_BYTES) / 10));
+    const evictImportedData = async () => {
+        const count = await evictActivityData(budgetBytes);
+        result.activityDataEvicted = (result.activityDataEvicted ?? 0) + count;
+        bytesSinceEviction = 0;
+    };
+    const flushRouteBatch = async () => {
+        if(!routeBatch.length) return;
+        const pending = routeBatch.splice(0);
+        if(typeof onRouteBatch === 'function') await onRouteBatch({activities: pending, result});
+    };
     try {
         const zip = await openZip(file);
         const csv = zip.entry(CSV_NAME);
@@ -406,8 +427,9 @@ export async function importArchive(service, file, onProgress = () => {}, {decom
                 ? compactProfile(fileData.streams.watts) ?? undefined : undefined;
             activity.heartRateProfile = fileData?.streams?.heartrate
                 ? compactProfile(fileData.streams.heartrate) ?? undefined : undefined;
+            let normalizedActivity;
             try {
-                normalizeActivity(activity, service.data.profile || undefined);
+                normalizedActivity = normalizeActivity(activity, service.data.profile || undefined);
             } catch(error) {
                 skip(values, error.message);
                 processed++;
@@ -416,41 +438,76 @@ export async function importArchive(service, file, onProgress = () => {}, {decom
             const exists = service.data.activities.some(entry => entry.id === activity.id);
             if(fileData) {
                 try {
-                    await putActivityData(encodeActivityData({
+                    const packed = encodeActivityData({
                         id: activity.id, externalId: activity.externalId, analyzed: null,
                         start, streams: fileData.streams,
-                        advertisedStreamTypes: Object.keys(fileData.streams),
+                        advertisedStreamTypes: Object.keys(fileData.streams ?? {}),
                         altitudeSource: fileData.streams?.altitude?.some(value => value != null)
                             ? 'gpx-altitude' : null,
                         unavailableResources: [],
                         route: fileData.route
                             ? {latlngs: fileData.route, altitudes: fileData.routeAltitudes} : undefined,
                         signature: fileData.route ? signatureFor(fileData.route) : undefined,
-                    }), {evict: false});
+                    });
+                    await putActivityData(packed, {evict: false});
+                    bytesSinceEviction += packed.bytes || 0;
                     storedActivityData = true;
-                    if(fileData.route) result.routesStored++;
-                    if(fileData.streams) result.streamsStored++;
+                    if(fileData.route) {
+                        routeIds.add(activity.id);
+                        result.routesStored++;
+                        routeBatch.push({
+                            id: activity.id,
+                            day: normalizedActivity.day,
+                            sport: activity.sport,
+                            indoor: activity.indoor === true,
+                            latlngs: fileData.route,
+                            routeAltitudes: fileData.routeAltitudes,
+                            altitudeSource: fileData.streams?.altitude?.some(value => value != null)
+                                ? 'gpx-altitude' : null,
+                        });
+                    }
+                    if(fileData.streams) {
+                        streamIds.add(activity.id);
+                        result.streamsStored++;
+                    }
                 } catch(error) {
                     skip(values, `route and samples could not be cached: ${error.message}`);
                 }
             }
+            if(routeBatch.length >= 4) await flushRouteBatch();
+            if(bytesSinceEviction >= evictionThreshold) {
+                await flushRouteBatch();
+                await evictImportedData();
+            }
             if(exists) result.updated++;
             else result.imported++;
-            batch.push(activity);
+            batch.push(normalizedActivity);
             processed++;
             if(processed % 10 === 0) onProgress({processed, total: valueRows.length});
             if(batch.length >= BATCH_ACTIVITIES) await flush();
         }
+        await flushRouteBatch();
         await flush();
         onProgress({processed, total: valueRows.length});
         result.truncated = Math.max(0, preExisting + result.imported - (service.data.activities?.length ?? 0));
         await service.advance();
+        if(typeof beforeEviction === 'function') {
+            await beforeEviction({activities: service.data.activities ?? [], result});
+        }
+        importCompleted = true;
         return result;
     } finally {
         if(storedActivityData) {
             try {
-                await evictActivityData();
+                await evictImportedData();
+                const retainedIds = new Set((await getAllActivityDataKeys())
+                    .map(String));
+                result.routesRetained = [...routeIds].filter(id => retainedIds.has(String(id))).length;
+                result.streamsRetained = [...streamIds].filter(id => retainedIds.has(String(id))).length;
             } catch(error) {
+                if(importCompleted) {
+                    throw new Error(`History was imported, but route-data cleanup failed: ${error.message}`);
+                }
                 console.warn('Activity data budget cleanup failed:', error.message);
             }
         }

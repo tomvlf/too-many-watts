@@ -184,6 +184,10 @@ function IDB(args = {}) {
         return readChecked(storeName, 'getAll');
     }
 
+    function getAllKeysChecked(storeName) {
+        return readChecked(storeName, 'getAllKeys');
+    }
+
     /**
      * The basic add/put/get/getAll/remove/clear helpers select the operation and read/write mode
      * for transaction. add requires a new key; put also replaces an existing key.
@@ -307,6 +311,7 @@ function IDB(args = {}) {
         getChecked,
         getAll,
         getAllChecked,
+        getAllKeysChecked,
         remove,
         removeChecked,
         removeManyChecked,

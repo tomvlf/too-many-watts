@@ -16,7 +16,8 @@ import { sampleRouteForDiscovery } from './segment-discovery.js';
 export function scanClimbsBatch(activities) {
     const scanned = [];
     for(const activity of Array.isArray(activities) ? activities : []) {
-        const sampled = sampleRouteForDiscovery(activity.latlngs, activity.routeAltitudes);
+        const sampled = activity.sampled === null ? null : activity.sampled ??
+            sampleRouteForDiscovery(activity.latlngs, activity.routeAltitudes);
         if(!sampled?.hasAltitude) continue;
         for(const candidate of detectClimbs(sampled.points, activity.sport)) {
             scanned.push({

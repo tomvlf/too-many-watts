@@ -846,7 +846,8 @@ describe('training calendar', () => {
     // scale — neutral gray empty days plus a yellow-to-red ramp — in every theme.
     // Guard it so no redesign or scheme can swap it for theme variables again.
     test('year heatmap colors are hardcoded and theme-independent', () => {
-        const base = readFileSync(resolve('src', 'css', 'base.css'), 'utf8');
+        const base = readFileSync(resolve('src', 'css', 'base.css'), 'utf8')
+            .replace(/\r\n/g, '\n');
         const palette = {
             1: '#ffe08a',
             2: '#ffb45c',

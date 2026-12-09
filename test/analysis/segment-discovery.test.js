@@ -1,5 +1,7 @@
 import { classifyCandidate, discoverSegments, sampleRouteForDiscovery,
-    SEGMENT_DISCOVERY_VERSION, splitTerrainAtoms } from '../../src/analysis/segment-discovery.js';
+    prepareRouteForDiscovery, SEGMENT_DISCOVERY_VERSION, splitTerrainAtoms }
+    from '../../src/analysis/segment-discovery.js';
+import { detectClimbs } from '../../src/analysis/climbs.js';
 
 const route = (altitude, startLon = 4, reverse = false) => {
     const points = altitude.map((_, index) => [52, startLon + index * 0.0004]);
@@ -7,6 +9,54 @@ const route = (altitude, startLon = 4, reverse = false) => {
     // Altitude is one value per route point: the only altitude form discovery consumes.
     return {latlngs, routeAltitudes: reverse ? [...altitude].reverse() : altitude};
 };
+
+const interpolateProfile = (stations, meters) => {
+    const values = Array.from({length: meters + 1});
+    for(let index = 0; index <= meters; index++) {
+        const rightIndex = stations.findIndex(([distance]) => distance >= index);
+        if(rightIndex <= 0) {
+            values[index] = stations[rightIndex === -1 ? stations.length - 1 : 0][1];
+            continue;
+        }
+        const [rightDistance, rightAltitude] = stations[rightIndex];
+        const [leftDistance, leftAltitude] = stations[rightIndex - 1];
+        const ratio = (index - leftDistance) / (rightDistance - leftDistance);
+        values[index] = leftAltitude + (rightAltitude - leftAltitude) * ratio;
+    }
+    return values;
+};
+
+test('real Strava HC profile remains one long climb in direct and terrain discovery', () => {
+    // Rounded altitude/distance stations from the supplied 2017 Mont Ventoux activity:
+    // 20.95 km, 1,543 m climbed, followed by the summit hairpins rather than a linear grade.
+    const stations = [
+        [0, 339], [1600, 545.8], [3200, 657.1], [4800, 754.8],
+        [6400, 864.8], [8000, 965.1], [9600, 1088.5], [11200, 1214.6],
+        [12800, 1355.5], [14400, 1440.1], [16000, 1560.6], [17600, 1692.8],
+        [19200, 1798.9], [20950, 1882.4],
+    ];
+    const altitude = interpolateProfile(stations, 20950);
+    const metresPerLongitude = 111320 * Math.cos(44.173 * Math.PI / 180);
+    const latlngs = altitude.map((_, distance) =>
+        [44.173 + Math.sin(distance / 900) * 0.00002,
+            5.134 + distance / metresPerLongitude]);
+    const sampled = sampleRouteForDiscovery(latlngs, altitude, 20);
+    const direct = detectClimbs(sampled.points, 'cycling');
+    const atoms = splitTerrainAtoms(
+        sampled.points.map(point => point.point),
+        sampled.points.map(point => point.altitude),
+        {hasAltitude: true, sport: 'cycling'},
+    );
+
+    expect(direct).toHaveLength(1);
+    expect(direct[0]).toMatchObject({classification: 'climb', category: 'hc'});
+    expect(direct[0].geometry.distance).toBeGreaterThan(20900);
+    expect(direct[0].geometry.distance).toBeLessThan(21100);
+    expect(direct[0].elevation.gain).toBeGreaterThan(1540);
+    expect(direct[0].elevation.netGrade).toBeGreaterThan(0.07);
+    expect(atoms).toHaveLength(1);
+    expect(atoms[0].classification).toBe('climb');
+});
 
 test('sample and classification distinguish flat routes from climbs and rolling profiles', () => {
     const flat = sampleRouteForDiscovery(
@@ -29,6 +79,22 @@ test('altitude resampling follows cumulative distance instead of point index', (
         Math.abs(item.distance - 600) < Math.abs(nearest.distance - 600) ? item : nearest);
     expect(point.altitude).toBeGreaterThan(35);
     expect(point.altitude).toBeLessThan(55);
+});
+
+test('discovery preparation keeps only compact sampled route data', () => {
+    const compact = prepareRouteForDiscovery({
+        id: 'large-history-ride',
+        day: '2026-01-01',
+        sport: 'cycling',
+        indoor: false,
+        altitudeSource: 'intervals-altitude',
+        latlngs: Array.from({length: 1000}, (_, index) => [52, 4 + index * 0.00001]),
+        routeAltitudes: Array.from({length: 1000}, (_, index) => 20 + index * 0.1),
+    });
+    expect(compact.sampled.points.length).toBeLessThan(100);
+    expect(compact.cells.length).toBeGreaterThan(2);
+    expect(compact).not.toHaveProperty('latlngs');
+    expect(compact).not.toHaveProperty('routeAltitudes');
 });
 
 test('short altitude gaps are interpolated without fabricating zero elevation', () => {
