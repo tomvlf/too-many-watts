@@ -55,12 +55,28 @@ jest.mock('../../src/coaching/service.js', () => ({
     coachingData: jest.fn(), coachingService: jest.fn(() => ({data: {}, revision: 1})),
 }));
 jest.mock('../../src/storage/idb.js', () => ({idb: {getChecked: jest.fn(), removeChecked: jest.fn()}}));
+// Incrementing per call keeps the segments-page overview cache (keyed on these revisions)
+// from serving rows cached under an earlier test's storage doubles.
+let mockSegmentRevisionSeq = 0;
 jest.mock('../../src/storage/segments.js', () => ({
-    getSegmentsRevision: jest.fn(() => 0),
+    getSegmentsRevision: jest.fn(() => mockSegmentRevisionSeq += 1),
     getAllSegments: jest.fn().mockRejectedValue(new Error('no segments store')),
     putSegment: jest.fn(),
     removeSegment: jest.fn(),
     updateSegment: jest.fn(),
+}));
+// The climbs page reads only the activity-data key list; keep every other real behavior.
+jest.mock('../../src/storage/activity-data.js', () => ({
+    ...jest.requireActual('../../src/storage/activity-data.js'),
+    getAllActivityDataKeys: jest.fn().mockResolvedValue([]),
+    getActivityDataRevision: jest.fn(() => 0),
+}));
+// The segments and climbs pages paint efforts from the persisted ledger; no route matching here.
+jest.mock('../../src/storage/segment-efforts.js', () => ({
+    getAllSegmentEfforts: jest.fn().mockResolvedValue([]),
+    getSegmentEfforts: jest.fn().mockResolvedValue([]),
+    getSegmentEffortsRevision: jest.fn(() => mockSegmentRevisionSeq += 1),
+    refreshSegmentEfforts: jest.fn().mockResolvedValue(false),
 }));
 jest.mock('../../src/storage/segment-discovery.js', () => ({
     automaticSegmentDiscoveryAvailable: jest.fn(() => true),
@@ -124,6 +140,9 @@ jest.mock('../../src/functions.js', () => {
  * previous UI action.
  */
 const settle = async () => { for(let i = 0; i < 10; i++) await Promise.resolve(); };
+/** Several macrotasks: fillClimbs yields with setTimeout around its effort batches and
+ * restores input focus only after the full pass resolves. */
+const frames = async (count = 6) => { for(let i = 0; i < count; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
 /** Update the desktop hash route, emit the navigation event and wait for the page update. */
 const go = async route => {
     window.history.replaceState({}, '', `/#/${route}`);
@@ -957,6 +976,97 @@ test('segments route applies and resets filters and supports keyboard-focusable 
     await settle();
     expect(segmentNames()).toEqual(['Zulu loop', 'Alpha climb']);
     expect(document.activeElement.dataset.segmentSort).toBe('distance');
+});
+
+test('climbs route applies and resets filters and supports sortable columns', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
+    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
+        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    getAllSegments.mockResolvedValue([
+        {id: 'zulu-hill', name: 'Zulu hill', source: 'auto', sport: 'cycling',
+            classification: 'climb', climbCategory: 'cat-4', climbConfidence: 'automatic',
+            latlngs: [[52, 4], [52.001, 4]], altitude: [100, 105], directional: true, enabled: true},
+        {id: 'alpha-hill', name: 'Alpha hill', source: 'auto', sport: 'cycling',
+            classification: 'climb', climbCategory: 'hc', climbConfidence: 'automatic',
+            latlngs: [[52, 4], [52.002, 4]], altitude: [100, 130], directional: true, enabled: true},
+    ]);
+    const root = document.querySelector('#platform');
+    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    await settle();
+    await frames();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+    await frames();
+    await go('climbs');
+    await settle();
+    await frames();
+    const climbNames = () => [...root.querySelectorAll('.climbs-table tbody a')]
+        .map(link => link.textContent.trim());
+    // Store order: higher categories first (HC before Category 4), then longest distance.
+    expect(climbNames()).toEqual(['Alpha hill', 'Zulu hill']);
+    expect(root.textContent).toContain('Showing 2 of 2 climbs');
+    // The category badge reuses the exact climb map marker color.
+    expect(root.querySelector('.climb-category-badge .climb-category-marker')
+        .getAttribute('style')).toContain('--climb-marker:#f7d046');
+
+    const search = root.querySelector('#climb-search');
+    search.value = 'Zulu';
+    search.dispatchEvent(new Event('input', {bubbles: true}));
+    await settle();
+    await frames();
+    expect(climbNames()).toEqual(['Zulu hill']);
+    expect(document.activeElement.id).toBe('climb-search');
+
+    root.querySelector('[data-climb-reset]').click();
+    await settle();
+    await frames();
+    expect(climbNames()).toEqual(['Alpha hill', 'Zulu hill']);
+    expect(document.activeElement.id).toBe('climb-search');
+
+    const category = root.querySelector('#climb-category');
+    category.value = 'hc';
+    category.dispatchEvent(new Event('change', {bubbles: true}));
+    await settle();
+    await frames();
+    expect(climbNames()).toEqual(['Alpha hill']);
+    expect(document.activeElement.id).toBe('climb-category');
+    root.querySelector('[data-climb-reset]').click();
+    await settle();
+    await frames();
+
+    const minDistance = root.querySelector('#climb-min-distance');
+    minDistance.value = '1';
+    minDistance.dispatchEvent(new Event('input', {bubbles: true}));
+    await settle();
+    await frames();
+    expect(root.textContent).toContain('No climbs match your filters');
+    expect(document.activeElement.id).toBe('climb-min-distance');
+    root.querySelector('[data-climb-reset]').click();
+    await settle();
+    await frames();
+
+    root.querySelector('[data-climb-sort="name"]').click();
+    await settle();
+    await frames();
+    expect(climbNames()).toEqual(['Alpha hill', 'Zulu hill']);
+    expect(root.querySelector('[data-climb-sort="name"]').closest('th')
+        .getAttribute('aria-sort')).toBe('ascending');
+    expect(document.activeElement.dataset.climbSort).toBe('name');
+
+    root.querySelector('[data-climb-sort="name"]').click();
+    await settle();
+    await frames();
+    expect(climbNames()).toEqual(['Zulu hill', 'Alpha hill']);
+    expect(root.querySelector('[data-climb-sort="name"]').closest('th')
+        .getAttribute('aria-sort')).toBe('descending');
 });
 
 test('discovery progress events move the segments progress bar in place without reloading the panel', async () => {

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "taskId": "climbs-table-filter-sort",
+  "title": "Climbs page filter, sortable columns, marker-colored category badges",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "b1e809bca4f67affc5b90c5bcc14b8535b922903",
+  "branch": "feat/climbs-table-filter-sort",
+  "worktree": "../too-many-watts-worktrees/climbs-table-filter-sort",
+  "status": "completed",
+  "claimedAt": "2026-12-09T18:20:00.000Z",
+  "ownedPaths": [
+    ".github/agent-work/claims/climb-match-road-quota.json",
+    "doc/module-map.md",
+    "doc/repository-ai-audit.md",
+    "src/db.js",
+    "src/platform/ui.js",
+    "src/storage/activity-data.js",
+    "src/storage/migrations.js",
+    "src/storage/segment-efforts.js",
+    "src/views/climbs.js",
+    "src/views/segments.js",
+    "test/platform/ui.test.js",
+    "test/storage/idb.test.js",
+    "test/storage/segment-efforts.test.js",
+    "test/views/climbs-loading.test.js",
+    "test/views/climbs.test.js",
+    "test/views/segments.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "climbs table filters by name, category and distance range",
+    "climbs table columns sort with aria-sort feedback and nulls last",
+    "category badges reuse the climb map marker colors",
+    "segments and climbs pages paint efforts from a persisted ledger without decoding routes",
+    "effort matching runs at activity-store/refresh time, not on every page show"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 3 changed JavaScript module(s).",
+      "command": "npx eslint src/views/climbs.js src/platform/ui.js test/views/climbs.test.js test/views/climbs-loading.test.js test/platform/ui.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/views/climbs-loading.test.js test/views/climbs.test.js test/platform/ui.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-09T22:59:28.902Z",
+  "note": "Merged into master with user approval; the full check:prepush gate was skipped on explicit user instruction (check:affected passed: lint, affected Jest suites, link check, 26/26 E2E)."
+}

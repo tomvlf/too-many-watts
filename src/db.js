@@ -16,6 +16,7 @@ import { coachingService, initializeCoaching } from './coaching/service.js';
 import { localDay } from './coaching/domain.js';
 import { toAppWorkout } from './coaching/workouts.js';
 import { accountDatabase } from './storage/account.js';
+import { refreshSegmentEfforts } from './storage/segment-efforts.js';
 import intervals from './models/intervals.js';
 import { syncRecordedRides } from './storage/ride-sync.js';
 import { ACTIVITY_EVENTS, ANT_EVENTS, APP_EVENTS, BLE_EVENTS, COACH_EVENTS, DB_EVENTS, INTERVALS_EVENTS, LOCK_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from './state/events.js';
@@ -632,6 +633,11 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
     sound.start();
 
     xf.dispatch(APP_EVENTS.ready);
+    // Take the effort-matching hit after startup instead of on the segments and climbs pages:
+    // bring the persisted effort ledger up to date in the background (new activities, changed
+    // segments). Pages repaint from it when it changed; a failure just keeps the last ledger.
+    void refreshSegmentEfforts()
+        .catch(error => console.error('Segment effort ledger refresh failed:', error));
     // TODO: remove
     // xf.dispatch(UI_EVENTS.pageSet, 'workouts');
 

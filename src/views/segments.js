@@ -3,18 +3,20 @@
  * spirit of Dreeve's /segments — a sortable, filterable table of user-defined segments with last
  * effort, best effort, distance, gradient and completion count, plus a per-segment effort history
  * with a route sketch. Row/filter/sort builders are pure and exported for tests; rendering only
- * uses html templates. Manual routes may carry no elevation, so an unavailable gradient renders
- * as "--" and is never fabricated as 0.
+ * uses html templates. Effort counts come from the persisted effort ledger
+ * (src/storage/segment-efforts.js), which takes the route-matching hit when activities are
+ * stored, so this page never decodes activity routes: a ledger entry that has not been computed
+ * yet renders as "--" and is filled by a background ledger refresh, never fabricated as 0.
  */
 
 import { html, setHTML } from '../html.js';
 import { number, time, mobileDetails } from '../platform/format.js';
 import { link, stat } from '../platform/markup.js';
-import { segmentMetrics, segmentEfforts } from '../analysis/segments.js';
-import { activityRoutes } from '../platform/progress-analysis.js';
-import { getActivityDataRevision } from '../storage/activity-data.js';
+import { segmentMetrics } from '../analysis/segments.js';
 import { getAllSegments, getSegmentsRevision } from '../storage/segments.js';
 import { automaticSegmentDiscoveryEnabled } from '../storage/segment-discovery.js';
+import { getAllSegmentEfforts, getSegmentEfforts, getSegmentEffortsRevision,
+    refreshSegmentEfforts } from '../storage/segment-efforts.js';
 import { projectRoutes, routePath, sampleRoute } from '../platform/activities.js';
 import { initInteractiveMaps } from '../views/interactive-map.js';
 
@@ -43,58 +45,25 @@ const kmh = effort => effort?.duration > 0 && Number.isFinite(effort.distance)
     ? effort.distance / effort.duration * 3.6 : null;
 
 /**
- * One overview row per segment: its own metrics plus every matched effort across activities.
- * Rows keep the segment order of the store; sorting happens in sortSegmentRows.
+ * One overview row per segment: its own metrics plus its ledger efforts. Rows keep the segment
+ * order of the store; sorting happens in sortSegmentRows. A segment without a ledger entry yet
+ * has `efforts: null` (not yet calculated: never rendered as a zero count). A disabled segment
+ * mirrors the live matcher and reports no efforts while keeping its stored history.
  */
-export function segmentRows(segments, activities) {
+export function segmentRows(segments, effortRecords) {
+    const bySegment = new Map((Array.isArray(effortRecords) ? effortRecords : [])
+        .map(record => [String(record.segmentId), record.efforts]));
     return (Array.isArray(segments) ? segments : []).map(segment => {
         const metrics = segmentMetrics(segment);
-        const efforts = segmentEfforts(segment, Array.isArray(activities) ? activities : []);
-        const lastDay = efforts.reduce((latest, effort) =>
+        const stored = bySegment.get(String(segment.id)) ?? null;
+        const efforts = segment.enabled === false ? [] : stored;
+        const lastDay = (efforts ?? []).reduce((latest, effort) =>
             !effort.day ? latest : !latest || effort.day > latest ? effort.day : latest, null);
-        return {segment, metrics, efforts, best: efforts[0] ?? null, lastDay, count: efforts.length};
+        return {
+            segment, metrics, efforts,
+            best: efforts?.[0] ?? null, lastDay, count: efforts == null ? null : efforts.length,
+        };
     });
-}
-
-/**
- * Metrics-only rows for the first paint of the overview: listing segments must not wait for
- * effort matching (segments x activities route matching). The effort columns render as "--"
- * and are filled in place once the background pass finishes.
- */
-export function lightSegmentRows(segments) {
-    return (Array.isArray(segments) ? segments : []).map(segment => ({
-        segment, metrics: segmentMetrics(segment), efforts: [], best: null, lastDay: null, count: 0,
-    }));
-}
-
-/**
- * Compute full overview rows cooperatively, yielding between segments so the already-painted
- * list stays responsive on a phone while efforts are matched in the background.
- */
-async function computeOverviewRowsAsync(segments, activities, {isCurrent = () => true} = {}) {
-    const rows = [];
-    for(const segment of Array.isArray(segments) ? segments : []) {
-        if(!isCurrent()) break;
-        rows.push(...segmentRows([segment], activities));
-        await new Promise(resolve => setTimeout(resolve, 0));
-    }
-    return rows;
-}
-
-/** Fill the effort cells of an already-rendered overview table in place. */
-export function applyEffortCells(container, rows) {
-    if(!container) return;
-    const byId = new Map((Array.isArray(rows) ? rows : []).map(row => [String(row.segment.id), row]));
-    for(const tr of container.querySelectorAll('tr[data-row-id]')) {
-        const row = byId.get(tr.dataset.rowId);
-        if(!row) continue;
-        const last = tr.querySelector('[data-cell="last"]');
-        const best = tr.querySelector('[data-cell="best"]');
-        const count = tr.querySelector('[data-cell="count"]');
-        if(last) last.textContent = row.lastDay ? dayLabel(row.lastDay) : '--';
-        if(best) best.textContent = bestEffortText(row.best);
-        if(count) count.textContent = number(row.count);
-    }
 }
 
 const numeric = value => {
@@ -114,7 +83,7 @@ export function filterSegmentRows(rows, filters) {
         const km = row.metrics.distanceMeters / 1000;
         if(minKm != null && km < minKm) return false;
         if(maxKm != null && km > maxKm) return false;
-        if(filters?.effortsOnly && row.count === 0) return false;
+        if(filters?.effortsOnly && !(row.count > 0)) return false;
         if(from && (row.lastDay == null || row.lastDay < from)) return false;
         if(to && (row.lastDay == null || row.lastDay > to)) return false;
         return true;
@@ -302,7 +271,8 @@ export function renderSegmentDetail(row, {maps} = {}) {
         </div>
         <div class="panel">
             <h2>Efforts (${number(count)})</h2>
-            ${efforts.length ? html`<div class="table-scroll"><table class="segments-table">
+            ${efforts == null ? html`<p class="muted" role="status">Effort history is being calculated from your recorded rides…</p>`
+                : efforts.length ? html`<div class="table-scroll"><table class="segments-table">
                 <thead><tr><th scope="col">Date</th><th scope="col">Duration</th><th scope="col">Avg speed</th><th scope="col">Avg power</th></tr></thead>
                 <tbody>${efforts.map(effort => html`<tr>
                     <td>${effort.day ? dayLabel(effort.day) : '--'}</td>
@@ -321,14 +291,16 @@ const renderSegmentMissing = id => html`<section class="segments-page"><div clas
 </div></section>`;
 
 let fillToken = 0;
-// Last fully computed overview, keyed by derived storage revisions and stable activity metadata.
+// Last painted overview, keyed by the segments and effort-ledger revisions: reshowing the page
+// with unchanged data repaints instantly without re-reading anything from IndexedDB.
 let overviewCache = null;
 
 /**
- * Load stored activity routes and segments, then render the overview or — when selectedId is
- * set — one segment's detail. The overview paints immediately with metrics-only rows and the
- * effort columns fill in from a cooperative background pass (cached, so re-renders are
- * instant); the detail view matches efforts for the selected segment only. Shows a loading
+ * Render the overview or — when selectedId is set — one segment's detail from the persisted
+ * effort ledger. No activity route is decoded here: the ledger takes the route-matching hit
+ * when activities are stored. When the ledger is behind (new activities, changed segments), a
+ * single background ledger refresh runs and the page repaints when it changed. A ledger entry
+ * that has not been computed yet renders as "--", never as a fabricated zero. Shows a loading
  * state immediately, an explicit error state on failure, and drops stale fills so rapid
  * navigation never paints out of order.
  */
@@ -339,57 +311,54 @@ export async function fillSegments(container, data, {
     const token = ++fillToken;
     setHTML(container, html`<p role="status" class="muted">Loading segments…</p>`);
     try {
-        // Only the GPS route and the power/time streams feed segment matching; decoding every
-        // stream of every ride here was a main cause of the slow segments page on phones.
-        const [records, segments] = await Promise.all([
-            activityRoutes({streams: ['time', 'watts']}),
-            getAllSegments(),
-        ]);
-        if(token !== fillToken || !container.isConnected) return;
-        const activities = data?.activities || [];
-        // Match efforts over every stored route record, not only the Coach activity list:
-        // automatic discovery builds its evidence from the full activity-data store (plus
-        // saved local rides), so an evidence activity missing from data.activities would
-        // otherwise appear in the header's evidence count but never in the efforts list.
-        const summaries = new Map(activities.map(activity => [String(activity.id), activity]));
-        const withRoutes = records.flatMap(record => {
-            if(!Array.isArray(record.map?.latlngs) || record.map.latlngs.length < 2) return [];
-            // Record fields (day, sport, start) fill any gap the Coach summary leaves behind.
-            const summary = summaries.get(String(record.id));
-            return [{...(summary ? {...record, ...summary} : record), id: String(record.id),
-                latlngs: record.map.latlngs,
-                streamIndexes: record.map.indexes, streams: record.streams ?? summary?.streams}];
-        });
-        if(selectedId) {
-            // Detail: match efforts for this one segment only instead of every segment.
-            const segment = (segments ?? []).find(entry => entry.id === selectedId);
-            const row = segment ? segmentRows([segment], withRoutes)[0] : null;
-            setHTML(container, row ? renderSegmentDetail(row, {maps}) : renderSegmentMissing(selectedId));
-            if(row) initInteractiveMaps(container);
+        const isCurrent = () => token === fillToken && container.isConnected;
+        const refresh = () => {
+            void refreshSegmentEfforts({isCurrent})
+                .then(changed => {
+                    if(!changed) return;
+                    overviewCache = null;
+                    if(isCurrent()) {
+                        void fillSegments(container, data, {selectedId, maps, filters, discovery});
+                    }
+                })
+                .catch(() => {}); // Stale ledger counts stay visible; the next visit retries.
+        };
+        // Reshow with unchanged revisions repaints the cached rows without touching IndexedDB.
+        const cacheKey = `${getSegmentsRevision()}:${getSegmentEffortsRevision()}`;
+        const cached = !selectedId && overviewCache?.key === cacheKey ? overviewCache.rows : null;
+        if(cached) {
+            setHTML(container, renderSegmentsPage(cached, filters, {
+                discovery: {enabled: automaticSegmentDiscoveryEnabled(), ...discovery},
+            }));
+            refresh();
             return;
         }
-        const activityKey = activities.map(activity =>
-            `${activity.id}:${activity.day ?? ''}:${activity.sport ?? ''}`).join('|');
-        const cacheKey = `${getActivityDataRevision()}:${getSegmentsRevision()}:${activityKey}`;
-        const cached = overviewCache?.key === cacheKey
-            ? overviewCache.rows : null;
-        const rows = cached ?? lightSegmentRows(segments ?? []);
+        const [segments, effortRecords] = await Promise.all([
+            getAllSegments(),
+            selectedId ? Promise.resolve([]) : getAllSegmentEfforts(),
+        ]);
+        if(!isCurrent()) return;
+        if(selectedId) {
+            const segment = (segments ?? []).find(entry => entry.id === selectedId);
+            const efforts = segment ? await getSegmentEfforts(segment.id) : null;
+            if(!isCurrent()) return;
+            const row = segment
+                ? segmentRows([segment], efforts == null ? [] : [{segmentId: segment.id, efforts}])[0]
+                : null;
+            setHTML(container, row ? renderSegmentDetail(row, {maps}) : renderSegmentMissing(selectedId));
+            if(row) initInteractiveMaps(container);
+            refresh();
+            return;
+        }
+        const rows = segmentRows(segments ?? [], effortRecords);
         setHTML(container, renderSegmentsPage(rows, filters, {
             discovery: {
                 enabled: automaticSegmentDiscoveryEnabled(),
                 ...discovery,
             },
         }));
-        if(cached) return;
-        // Background pass (fire-and-forget, so fillSegments resolves as soon as the list is
-        // painted): full effort matching per segment, then fill the painted cells in place.
-        void computeOverviewRowsAsync(segments ?? [], withRoutes, {
-            isCurrent: () => token === fillToken && container.isConnected,
-        }).then(fullRows => {
-            if(token !== fillToken || !container.isConnected) return;
-            overviewCache = {key: cacheKey, rows: fullRows};
-            applyEffortCells(container, fullRows);
-        });
+        refresh();
+        overviewCache = {key: cacheKey, rows};
     } catch(error) {
         if(token !== fillToken || !container.isConnected) return;
         setHTML(container, html`<p role="alert">Segments could not be loaded. ${error?.message || 'Reload the page to retry.'}</p>`);
