@@ -70,6 +70,15 @@ test('a mid-section without anchors is not attributed to the climb', () => {
     expect(matchEuropeanClimb(index, {latlngs: middle})).toBeNull();
 });
 
+test('a mid-road ride covering most of the side matches without endpoint anchors', () => {
+    // Points 10-79 of 87: neither end is near the side's start or summit, but the
+    // ride follows ~80% of the side's road, so the road-following rule names it.
+    const middle = teide.track.slice(10, 80);
+    const match = matchEuropeanClimb(index, {latlngs: middle});
+    expect(match).toMatchObject({name: 'El Teide', slug: 'el-teide', matchAnchor: 'road'});
+    expect(match.matchCoverage).toBeGreaterThanOrEqual(0.9);
+});
+
 test('a climb far from every dataset side does not match', () => {
     const route = Array.from({length: 40}, (_, i) => [52 + i * 0.0002, 4]);
     expect(matchEuropeanClimb(index, {latlngs: route})).toBeNull();
