@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "taskId": "intervals-settings-layout",
+  "title": "Fix Intervals.icu settings panel layout",
+  "routeIds": [
+    "intervals-icu",
+    "theming-mobile"
+  ],
+  "agent": "app-engineer",
+  "base": "5bf9a0fe5e2d899016b32b0a550d95ed3b473026",
+  "branch": "feat/intervals-settings-layout",
+  "worktree": "../too-many-watts-worktrees/intervals-settings-layout",
+  "status": "claimed",
+  "claimedAt": "2026-12-06T19:57:08.468Z",
+  "ownedPaths": [
+    "proposals/intervals-settings-layout",
+    "src/css/cyberpunk.css"
+  ],
+  "readOnlyPaths": [
+    "src/css/platform.css",
+    "src/platform/ui.js"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Resync section content aligns with the settings card inset",
+    "Section spacing follows the settings hairline rhythm"
+  ],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/branding.test.js test/platform/mobile.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: test/e2e/visual-matrix.spec.js",
+      "command": "npm run test:e2e -- test/e2e/visual-matrix.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
