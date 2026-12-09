@@ -1,6 +1,6 @@
 # Agent Gate Cache Warmup
 
-Status: proposed
+Status: accepted (adopted in the workflow instructions on `docs/agent-gate-warmup-adoption`)
 
 Follow-up to `proposals/agent-gate-overhead/` (accepted, implemented), which made the
 integration gate stage-cached. This proposal is about the *order* of the agent

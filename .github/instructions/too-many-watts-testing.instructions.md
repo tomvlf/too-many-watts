@@ -28,9 +28,11 @@ description: Too Many Watts test strategy and assertion standards
 - Nearest test: `npm test -- --runInBand test/platform/ride.test.js`
 - Name filter: `npm test -- --runInBand test/platform/ride.test.js -t "test name"`
 - Related area: `npm test -- --runInBand test/coaching test/platform`
-- Full suite: `npm test -- --runInBand`
+- Full suite: `npm test -- --runInBand` (diagnostic only; not a task-completion step)
 - Coverage: `npm run test:coverage`
-- Integration gate: `npm run check:prepush` (stage-cached; `npm run check:prepush:fresh` forces a full run)
+- Integration gate: `npm run check:prepush` (stage-cached; `npm run check:prepush:fresh` forces a
+  full run). This is the standard task-completion check: it runs every Jest suite under coverage,
+  and its cached passes are reused by the completion and pre-push gates over unchanged inputs.
 - Browser: `npm run test:e2e`
 - Build: `npm run build`
 

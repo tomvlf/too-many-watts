@@ -101,6 +101,10 @@ panel (plan dashboard and setup wizard) as its own menu item.
   lint, Jest, link, build and E2E commands, then run `npm run check:affected` for frequent
   focused feedback. This development loop does not replace the complete `check:prepush`
   integration gate.
+- Conclude a task with a single `npm run check:prepush` (not a bare full-suite `npm test`
+  run): the gate is stage-cached, so the completion and pre-push gates reuse its passes over
+  unchanged inputs instead of repeating the whole Jest suite. A `check:affected` run before a
+  requested commit is sufficient when the gate already passed over the same content.
 - Install the shared repository hooks with `npm run hooks:install`. The pre-commit hook blocks
   direct commits on `master`/`main`, files outside the active claim, and visual snapshot-only
   updates. The pre-push hook runs the full integration gate.

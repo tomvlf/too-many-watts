@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "taskId": "agent-gate-warmup-adoption",
+  "title": "Adopt agent gate cache warmup proposal in workflow instructions",
+  "routeIds": [
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "9ffb7aefd308ca7fdd87ea82886c0ca56fba47b9",
+  "branch": "docs/agent-gate-warmup-adoption",
+  "worktree": "../too-many-watts-worktrees/agent-gate-warmup-adoption",
+  "status": "claimed",
+  "claimedAt": "2026-12-09T22:41:03.558Z",
+  "ownedPaths": [
+    ".github/instructions/too-many-watts-standards.instructions.md",
+    ".github/instructions/too-many-watts-testing.instructions.md",
+    "AGENTS.md",
+    "proposals/agent-gate-cache-warmup"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 3 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

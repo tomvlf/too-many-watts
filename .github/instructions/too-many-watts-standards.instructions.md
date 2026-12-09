@@ -75,5 +75,8 @@ This file centralizes repository-specific conventions. Prefer it over generic fr
   committing and stop if it fails. The full integration gate (`npm run check:prepush`,
   stage-cached by `scripts/gate.mjs`) runs at push and completion time and is repeated uncached
   by CI on pull requests and `master`.
+- The final verification of a task is one `npm run check:prepush`. A bare full-suite run
+  (`npm test -- --runInBand`) is a debugging tool, not a completion step: its result is invisible
+  to the gate cache, so the gate would repeat the whole Jest suite over identical inputs.
 - Do not publish or alter GitHub settings unless explicitly requested.
 
