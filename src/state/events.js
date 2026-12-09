@@ -40,6 +40,7 @@ export const ACTIVITY_EVENTS = Object.freeze({
     saveFail: 'activity:save:fail',
     retrySave: 'activity:retry-save',
     restore: 'activity:restore',
+    recoveryError: 'activity:recovery:error',
 });
 
 export const WATCH_EVENTS = Object.freeze({

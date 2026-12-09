@@ -285,8 +285,8 @@ export function prepareBackupRestore(backup) {
 
 /**
  * Save the validated backup, storage system by storage system, and report what was restored. Each
- * system commits on its own, so a later coaching failure is reported without undoing restored
- * workouts and files.
+ * system commits on its own, so a later settings, calendar, planned-workout or coaching failure is
+ * reported without undoing restored workouts and files.
  */
 export async function commitBackupRestore(prepared) {
     const database = await openDatabase();
@@ -300,7 +300,7 @@ export async function commitBackupRestore(prepared) {
         activityDataRestored: false, // set only when packed synced activity data is actually written
         segmentDiscoveryRestored: false, // set only when detected-segment state is actually written
         coachingRestored: false, // set only when a v2 backup actually restores coaching data
-        plannedRestored: prepared.planned !== null,
+        plannedRestored: false,
     };
     try {
         // Only name stores that exist in this database, so a restore never fails on a missing store.
@@ -328,29 +328,35 @@ export async function commitBackupRestore(prepared) {
         });
         if(restoreSegments) report.segmentsRestored = true;
         if(restoreActivityData) report.activityDataRestored = true;
-        if(prepared.segmentDiscovery) {
-            window.localStorage.setItem(SEGMENT_DISCOVERY_STATE_KEY, JSON.stringify(prepared.segmentDiscovery));
-            report.segmentDiscoveryRestored = true;
-        }
-        for(const [key, value] of Object.entries(prepared.settings)) {
-            if(value === null) accountStorage.removeItem(key);
-            else accountStorage.setItem(key, value);
-        }
-        report.settingsRestored = true;
-        accountStorage.setItem('training-calendar', JSON.stringify(prepared.calendar));
-        report.calendarRestored = true;
-        if(prepared.planned) accountStorage.setItem('planned', JSON.stringify(prepared.planned));
-        if(prepared.version === 2) {
-            const storage = await openCoachingStorage(window.indexedDB);
-            try {
-                await storage.setItem('too-many-watts-coaching-v1', JSON.stringify(prepared.coaching));
-                report.coachingRestored = true;
+        try {
+            if(prepared.segmentDiscovery) {
+                window.localStorage.setItem(SEGMENT_DISCOVERY_STATE_KEY, JSON.stringify(prepared.segmentDiscovery));
+                report.segmentDiscoveryRestored = true;
             }
-            catch(error) {
-                const restoreError = new Error(`Files and settings were restored, but coaching could not be restored. Retry: ${error.message}`);
-                restoreError.restoreReport = report;
-                throw restoreError;
-            } finally { storage.close(); }
+            for(const [key, value] of Object.entries(prepared.settings)) {
+                if(value === null) accountStorage.removeItem(key);
+                else accountStorage.setItem(key, value);
+            }
+            report.settingsRestored = true;
+            accountStorage.setItem('training-calendar', JSON.stringify(prepared.calendar));
+            report.calendarRestored = true;
+            if(prepared.planned) {
+                accountStorage.setItem('planned', JSON.stringify(prepared.planned));
+                report.plannedRestored = true;
+            }
+            if(prepared.version === 2) {
+                const storage = await openCoachingStorage(window.indexedDB);
+                try {
+                    await storage.setItem('too-many-watts-coaching-v1', JSON.stringify(prepared.coaching));
+                    report.coachingRestored = true;
+                } finally { storage.close(); }
+            }
+        } catch(error) {
+            const restoreError = new Error(
+                `Files were restored, but the remaining backup data could not be restored completely. Retry: ${error.message}`,
+            );
+            restoreError.restoreReport = report;
+            throw restoreError;
         }
         return report;
     } finally { database.close(); }

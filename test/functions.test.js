@@ -380,30 +380,22 @@ describe('XF', () => {
 
         const countSubId = xf.sub('db:count', countSub, options);
 
-        test('init value', () => {
+        test('supports set, increment, unsubscribe and re-subscribe as one lifecycle', () => {
             expect(count).toBe(0);
             expect(db.count).toBe(0);
-        });
 
-        test('inc value', () => {
             xf.dispatch('count-inc');
             expect(count).toBe(1);
             expect(db.count).toBe(1);
-        });
 
-        test('dec value', () => {
             xf.dispatch('count-dec');
             expect(count).toBe(0);
             expect(db.count).toBe(0);
-        });
 
-        test('set value', () => {
             xf.dispatch('count-set', 4);
             expect(count).toBe(4);
             expect(db.count).toBe(4);
-        });
 
-        test('unsub', () => {
             xf.unsub('db:count', countSubId);
             xf.unsub('count-dec', decSubId);
 
@@ -414,10 +406,7 @@ describe('XF', () => {
             xf.dispatch('count-dec'); // does nothing
             expect(count).toBe(4);
             expect(db.count).toBe(2);
-        });
 
-        // subscribe again
-        test('re-sub', () => {
             const countSubId2 = xf.sub('db:count', countSub);
 
             expect(count).toBe(4);
@@ -426,6 +415,7 @@ describe('XF', () => {
             xf.dispatch('count-set', 3); // now it can update local count again
             expect(count).toBe(3);
             expect(db.count).toBe(3);
+            xf.unsub('db:count', countSubId2);
         });
 
         // probably not yet supported for events in this env

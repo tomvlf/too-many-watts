@@ -29,8 +29,21 @@ Playwright proves:
 - Library and calendar routes update.
 - Mobile navigation activates at 390 px.
 - Desktop navigation activates at 1024 px.
+- Critical save failure/retry, discard, backup/erase/restore and Coach reload journeys.
+- Provider authentication failures are visible without exposing a browser credential.
+- Keyboard skip-link operation, wizard focus movement and core-route 200% reflow.
 
 It does not prove live Bluetooth, ANT+, a real trainer, real Intervals.icu access, or physiological validity.
+
+Run the production service-worker journey separately:
+
+```sh
+npm run test:e2e:pwa
+```
+
+That command builds the production bundle, activates its service worker in Chromium and reloads
+the dashboard offline. Physical-device compatibility remains a manual qualification recorded
+according to [hardware-qualification.md](./hardware-qualification.md).
 
 ## Quality Thresholds
 

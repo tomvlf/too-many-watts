@@ -8,9 +8,12 @@
 /** @jest-environment jsdom */
 import { models } from '../../src/models/models.js';
 import { idb } from '../../src/storage/idb.js';
+import { ACTIVITY_EVENTS } from '../../src/state/events.js';
 
 jest.mock('../../src/storage/idb.js', () => ({idb: {
-    remove: jest.fn(), get: jest.fn(), getChecked: jest.fn(), getAll: jest.fn(), getAllChecked: jest.fn(), put: jest.fn(), putChecked: jest.fn(), putManyChecked: jest.fn(),
+    remove: jest.fn(), removeChecked: jest.fn(), get: jest.fn(), getChecked: jest.fn(),
+    getAll: jest.fn(), getAllChecked: jest.fn(), put: jest.fn(), putChecked: jest.fn(),
+    putManyChecked: jest.fn(),
 }}));
 beforeEach(() => {
     jest.clearAllMocks();
@@ -108,6 +111,35 @@ test('local write failure retains the complete recording and retries the same id
     ]);
 });
 
+test('session restore resumes only a compatible checkpoint and clears stale empty data', async () => {
+    const restored = {elapsed: 0, records: [], laps: [], events: [], lap: []};
+    const db = {};
+    idb.getAllChecked.mockResolvedValueOnce([{id: 0, elapsed: 45, records: [{power: 100}],
+        laps: [], events: [], lap: []}]);
+    await models.session.restore(db);
+    expect(db).toMatchObject({elapsed: 45, records: [{power: 100}]});
+
+    idb.getAllChecked.mockResolvedValueOnce([{id: 0, ...restored}]);
+    await models.session.restore({});
+    expect(idb.removeChecked).toHaveBeenCalledWith('session', 0);
+});
+
+test('session restore reports corrupt checkpoints without blocking the rest of the app', async () => {
+    idb.getAllChecked.mockResolvedValue([{id: 0, elapsed: 30, records: 'corrupt'}]);
+    const recoveryError = jest.fn();
+    window.addEventListener(ACTIVITY_EVENTS.recoveryError, recoveryError);
+    const db = {};
+
+    await expect(models.session.restore(db)).resolves.toBeUndefined();
+
+    expect(db).toEqual({});
+    expect(recoveryError).toHaveBeenCalledWith(expect.objectContaining({
+        detail: {data: expect.stringContaining('invalid or incompatible')},
+    }));
+    expect(idb.removeChecked).not.toHaveBeenCalled();
+    window.removeEventListener(ACTIVITY_EVENTS.recoveryError, recoveryError);
+});
+
 test('provider upload status uses a checked write', async () => {
     const record = {
         id: 'ride',
@@ -126,4 +158,25 @@ test('provider upload status uses a checked write', async () => {
             status: expect.objectContaining({intervals: 'success'}),
         }),
     }));
+});
+
+test('provider success is not reported when persisting the local upload status fails', async () => {
+    const record = {
+        id: 'ride',
+        summary: {id: 'ride', status: {intervals: 'none'}},
+    };
+    idb.getChecked.mockResolvedValue(record);
+    idb.putChecked.mockRejectedValue(new Error('Local storage unavailable'));
+    const uploaded = jest.fn().mockResolvedValue(':success');
+    const originalApi = models.activity.api;
+    models.activity.api = {intervals: {uploadWorkout: uploaded}};
+    const announced = jest.fn();
+    window.addEventListener('action:activity:ride', announced);
+
+    await expect(models.activity.upload('intervals', 'ride')).rejects.toThrow('Local storage unavailable');
+    expect(uploaded).toHaveBeenCalledWith(record);
+    expect(announced).not.toHaveBeenCalled();
+
+    window.removeEventListener('action:activity:ride', announced);
+    models.activity.api = originalApi;
 });

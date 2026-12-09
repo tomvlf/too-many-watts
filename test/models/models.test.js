@@ -30,7 +30,7 @@ describe('power1s', () => {
 
     jest.useFakeTimers();
 
-    test('test 180', () => {
+    test('samples, stops and restarts complete one-second power windows in order', () => {
         // first tick
         xf.dispatch('power', 180);
         jest.advanceTimersByTime(250);
@@ -73,9 +73,6 @@ describe('power1s', () => {
         expect(models.power1s.accumulator).toBe(0);
         expect(models.power1s.count).toBe(0);
         expect(db.power1s).toBe(100);
-    });
-
-    test('stop', () => {
         // third tick
         xf.dispatch('power', 0);
         jest.advanceTimersByTime(500);
@@ -92,9 +89,6 @@ describe('power1s', () => {
         expect(models.power1s.accumulator).toBe(0);
         expect(models.power1s.count).toBe(0);
         expect(db.power1s).toBe(0);
-    });
-
-    test('start again', () => {
         // third tick
         xf.dispatch('power', 180);
         jest.advanceTimersByTime(500);
@@ -111,9 +105,6 @@ describe('power1s', () => {
         expect(models.power1s.accumulator).toBe(0);
         expect(models.power1s.count).toBe(0);
         expect(db.power1s).toBe(180);
-    });
-
-    test('stop mid interval', () => {
         // fourth tick
         xf.dispatch('power', 180);
         jest.advanceTimersByTime(250);

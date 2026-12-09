@@ -462,7 +462,19 @@ xf.reg(UI_EVENTS.workoutUpload, async function(files, db) {
  * coaching failure leaves the recording saved and marked for retry; a file-save failure keeps the
  * session available for retry.
  */
+let stoppedRideSave;
 async function saveStoppedRide(_, db) {
+    if(stoppedRideSave) return stoppedRideSave;
+    const operation = persistStoppedRide(db);
+    stoppedRideSave = operation;
+    try {
+        return await operation;
+    } finally {
+        if(stoppedRideSave === operation) stoppedRideSave = null;
+    }
+}
+
+async function persistStoppedRide(db) {
     try {
         xf.dispatch(ACTIVITY_EVENTS.saving);
         const recording = models.activity.pendingRecording ? models.activity.retrySave(db)
@@ -481,9 +493,9 @@ async function saveStoppedRide(_, db) {
         xf.dispatch(ACTIVITY_EVENTS.saveSuccess, record.ride);
     } catch (err) {
         console.error(`Error on activity save: `, err);
+        stoppedRideSave = null;
         xf.dispatch(ACTIVITY_EVENTS.saveFail);
     }
-
 }
 /**
  * Discard and save are distinct paths. A discard resets the live session without creating a new

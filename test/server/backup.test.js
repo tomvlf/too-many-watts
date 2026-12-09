@@ -281,6 +281,32 @@ test('a failed restore transaction does not partially merge workouts', async () 
     expect((await createBackup()).workouts).toEqual([]);
 });
 
+test('restore reports partial completion when localStorage fails after file data commits', async () => {
+    const backup = await createBackup();
+    backup.workouts = [workout];
+    backup.calendar = calendar;
+    backup.settings.ftp = '260';
+    const prepared = prepareBackupRestore(backup);
+    const setStored = localStorage.setItem.bind(localStorage);
+    const setItem = jest.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+        if(key === 'training-calendar') throw new Error('Storage blocked');
+        return setStored(key, value);
+    });
+
+    await expect(commitBackupRestore(prepared)).rejects.toMatchObject({
+        message: expect.stringContaining('could not be restored completely'),
+        restoreReport: expect.objectContaining({
+            workoutCount: 1,
+            settingsRestored: true,
+            calendarRestored: false,
+            plannedRestored: false,
+        }),
+    });
+    expect((await createBackup()).workouts).toEqual([workout]);
+    expect(localStorage.getItem('ftp')).toBe('260');
+    setItem.mockRestore();
+});
+
 test('backup restore can be prepared and committed as separate stages', async () => {
     const backup = await createBackup();
     backup.workouts = [workout];

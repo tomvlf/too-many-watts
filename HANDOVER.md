@@ -1,4 +1,69 @@
-# Handover — branch `fix/tz-stable-ci`
+# Handover — branch `agents/implement-all-priorities`
+
+## Current handover
+
+The branch contains a broad reliability and test-hardening pass. The requested final review
+found one startup-blocking recovery issue, which was fixed before handover.
+
+### Completed work
+
+- Deduplicated simultaneous stopped-ride save attempts in `src/db.js`.
+- Added recovery-checkpoint shape validation and checked cleanup of empty checkpoints.
+- Invalid checkpoints now remain untouched, emit `activity:recovery:error`, and do not block
+  application startup; `src/platform/ui.js` surfaces the error to the rider.
+- Backup restore now reports partial completion per storage system when settings, calendar,
+  planned workouts or Coach restoration fails after the IndexedDB file transaction commits.
+- Added save-failure, retry, discard, backup/restore, Coach reload and provider-authentication
+  browser journeys.
+- Added keyboard, focus and 200% reflow browser checks.
+- Added a separate production-build service-worker/offline Playwright journey and test server.
+- Added physical-device/provider qualification documentation.
+- Consolidated order-dependent tests and removed impossible skipped examples.
+
+### Review fixes applied
+
+1. A corrupt recovery checkpoint originally threw during startup, causing a permanent
+   "application could not be opened" state. It now dispatches the registered recovery error,
+   leaves the checkpoint untouched, and allows the rest of the application to open.
+2. The partial backup-restore test now binds the original `localStorage.setItem` receiver,
+   so it reaches the intended calendar-write failure instead of throwing from an unbound host
+   method.
+
+### Validation performed
+
+- `git diff --check`: passed.
+- Changed-file ESLint, including the new event, source, Jest, Playwright and server files: passed.
+- Focused recovery/backup/event Jest run: 37 tests passed.
+- All directly changed Jest suites: 163 tests passed.
+- `npm run check:affected -- --dry-run`: completed and selected the expected Jest, links,
+  build and E2E surfaces.
+- `npm run check:affected`: lint, affected Jest, links and build completed; E2E then stopped
+  because the Playwright Chromium binary was missing.
+- Chromium was installed with `npx playwright install chromium`.
+- The rerun of `npm run check:affected` was started, then deliberately stopped by the user.
+
+### Not completed
+
+Per the explicit instruction to stop and run no further tests:
+
+- The affected E2E rerun is incomplete.
+- `npm run test:e2e:pwa` has not been run.
+- `npm run check:prepush` has not been run.
+- Merge completion should therefore be treated as an explicitly requested merge without the
+  final integration gate, not as a fully verified release.
+
+### Important files
+
+- Recovery behavior: `src/db.js`, `src/models/models.js`, `src/platform/ui.js`,
+  `src/state/events.js`
+- Restore reporting: `src/storage/backup.js`, `test/server/backup.test.js`
+- Browser journeys: `test/e2e/critical-journeys.spec.js`, `test/e2e/accessibility.spec.js`
+- Production PWA smoke test: `test/e2e-pwa/offline.spec.js`,
+  `playwright.production.config.js`, `scripts/serve-production-test.mjs`
+- Qualification and testing docs: `doc/hardware-qualification.md`,
+  `doc/testing-strategy.md`, `doc/code-guide.md`
+
+## Previous historical handover
 
 **Status: historical (superseded).** Everything described below was committed on `master`
 (`cba1629 fix`, the scrollbar/Menu fixes via PRs #39/#41); this file is kept as the session

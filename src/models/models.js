@@ -1432,15 +1432,31 @@ function Session(args = {}) {
         xf.dispatch(`${name}:restore`, sessions);
         print.log(`:idb :restore '${name}' :length ${sessions.length}`);
 
-        let session = last(sessions);
+        const session = last(sessions);
 
         if(!empty(sessions)) {
+            if(!validCheckpoint(session)) {
+                const message = 'A saved ride could not be recovered because its checkpoint is invalid or incompatible. ' +
+                    'The checkpoint was left untouched; the rest of the app is available.';
+                console.error(message);
+                xf.dispatch(ACTIVITY_EVENTS.recoveryError, message);
+                return;
+            }
             if(session.elapsed > 0) {
                 sessionToDb(db, session);
             } else {
-                idb.clear(`${name}`);
+                await idb.removeChecked(`${name}`, session.id ?? 0);
             }
         }
+    }
+
+    function validCheckpoint(session) {
+        return session && typeof session === 'object' &&
+            Number.isFinite(session.elapsed) && session.elapsed >= 0 &&
+            (session.records == null || Array.isArray(session.records)) &&
+            (session.laps == null || Array.isArray(session.laps)) &&
+            (session.events == null || Array.isArray(session.events)) &&
+            (session.lap == null || Array.isArray(session.lap));
     }
 
     /**

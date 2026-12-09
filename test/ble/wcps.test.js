@@ -2,7 +2,6 @@
  * Checks Wahoo command bytes and decoded replies without a trainer. Examples
  * cover unlock, watts, percent grade, simulation mass/drag, wind, wheel size
  * and resistance. Offset/reversed scales are checked against explicit numbers.
- * Unsupported ERG-decoding examples remain skipped, not active coverage.
  */
 
 import { control, SimModeRetry } from '../../src/ble/wcps/control-point.js';
@@ -58,23 +57,7 @@ describe('Control Point', () => {
             expect(view.getUint16(1, true)).toBe(200);
         });
 
-        // SetERG is a write-only command; it has no decode, so no decode round-trip exists.
-        test.skip('decode', () => {
-            const view = new DataView((new Uint8Array(3)).buffer);
-            view.setUint8( 0, 0x42, true);
-            view.setUint16(1, 200, true);
-
-            const res = control.setERG.decode(view);
-            expect(res).toEqual({power: 200});
-        });
-
-        test.skip('encode -> decode', () => {
-            const value  = {power: 200};
-            const buffer = control.setERG.encode(value);
-            const res    = control.setER.decode(new DataView(buffer));
-
-            expect(res).toEqual(value);
-        });
+        // SetERG is write-only, so decoding and round-trip assertions would be invalid.
     });
 
     // Flat road is stored at 32768; downhill/uphill values fall below/above that midpoint.

@@ -322,6 +322,7 @@ export async function launchPlatform(root) {
     });
     let coachingError = '';
     let profileSyncError = '';
+    let recoveryError = '';
     let savingRide = false;
     let ftpTestResult = null;
     let timeline;
@@ -3283,6 +3284,10 @@ export async function launchPlatform(root) {
         if(!['player', 'settings'].includes(route) && !deferEstimateRender) render();
     });
     xf.sub(ACTIVITY_EVENTS.saving, () => { savingRide = true; updateRide(); });
+    xf.sub(ACTIVITY_EVENTS.recoveryError, message => {
+        recoveryError = message;
+        report(message, true);
+    });
     xf.sub(ACTIVITY_EVENTS.discarded, () => {
         report('Ride discarded.');
         updateRide();
@@ -3439,7 +3444,8 @@ export async function launchPlatform(root) {
             });
     }
     if(profileSyncError) report(profileSyncError, true);
-    if(db.elapsed > 0) {
+    if(recoveryError) report(recoveryError, true);
+    else if(db.elapsed > 0) {
         report('A previous ride was recovered. Reconnect your trainer and resume in Ride.');
         window.location.hash = '/player';
     }
