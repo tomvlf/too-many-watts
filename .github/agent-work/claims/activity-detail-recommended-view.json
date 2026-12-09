@@ -9,7 +9,7 @@
   "base": "fa2e3c97180d8b1be16df1f78e7224f8917c93ba",
   "branch": "feat/activity-detail-recommended-view",
   "worktree": "../too-many-watts-worktrees/activity-detail-recommended-view",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-09T21:36:32.023Z",
   "ownedPaths": [
     "src/css/platform.css",
@@ -47,5 +47,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-09T22:30:49.212Z"
 }
