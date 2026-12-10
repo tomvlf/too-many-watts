@@ -1291,13 +1291,14 @@ class TrainingCalendar extends HTMLElement {
                 distance,
                 Number.isFinite(load) ? `Load ${Math.round(load)}` : 'Load unavailable',
             ].filter(Boolean).join(' · ');
+            const name = activity.name || 'Activity';
             return `<a class="activity-row" href="#/activity/${escapeHTML(encodeURIComponent(id))}" data-entry="${escapeHTML(id)}"
-                    aria-label="${escapeHTML(activity.name || 'Activity')}, ${escapeHTML(label)}. View activity">
+                    aria-label="${escapeHTML(name)}, ${escapeHTML(label)}. View activity">
                 <span class="activity-date">${dayDate.toLocaleDateString(undefined, {weekday: 'short'})}
                     <small>${dayDate.toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}</small></span>
-                <span class="activity-main"><span class="activity-sport">${escapeHTML(activityTypeLabel(activity.activityType, sport))}</span><strong>${escapeHTML(activity.name || 'Activity')}</strong></span>
+                <span class="activity-main"><span class="activity-sport">${escapeHTML(activityTypeLabel(activity.activityType, sport))}</span><strong title="${escapeHTML(name)}">${escapeHTML(name)}</strong></span>
+                <span class="activity-source" title="${escapeHTML(source)} · ${linked ? 'linked to a plan' : 'additional training'}">${source} · ${linked ? 'linked to a plan' : 'additional training'}</span>
                 <span class="activity-meta">${escapeHTML(meta)}</span>
-                <span class="activity-source">${source} · ${linked ? 'linked to a plan' : 'additional training'}</span>
             </a>`;
         };
         const sentinel = filtered.length > rows.length

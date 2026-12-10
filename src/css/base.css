@@ -3731,12 +3731,13 @@ coaching-panel textarea {
 
 #platform .training-calendar .activity-row {
     display: grid;
-    grid-template-columns: 92px minmax(0, 1fr) minmax(120px, 200px);
+    grid-template-columns: 72px minmax(0, 1fr) auto auto;
+    grid-template-areas: 'date main source meta';
     align-items: center;
-    gap: 16px;
+    gap: 4px 12px;
     width: 100%;
-    min-height: 60px;
-    padding: 14px 20px;
+    min-height: 44px;
+    padding: 8px 16px;
     border: 0;
     border-bottom: 1px solid var(--tmw-line, var(--white-opacity-01));
     border-radius: 0;
@@ -3762,27 +3763,29 @@ coaching-panel textarea {
 }
 
 .activity-date {
-    font-size: 11.5px;
+    grid-area: date;
+    font-size: 12px;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
     color: var(--tmw-strong, var(--foreground-color));
 }
 
 .activity-date small {
-    display: block;
-    margin-top: 2px;
+    margin-left: 2px;
     color: var(--tmw-slate, var(--foreground-color-inactive));
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     text-transform: none;
     letter-spacing: 0;
 }
 
 .activity-main {
-    display: inline-flex;
+    grid-area: main;
+    display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     min-width: 0;
 }
 
@@ -3790,12 +3793,12 @@ coaching-panel textarea {
     display: inline-grid;
     place-items: center;
     flex: none;
-    padding: 5px 10px;
+    padding: 2px 8px;
     border: 1px solid var(--tmw-line, var(--white-opacity-01));
-    border-radius: 8px;
+    border-radius: 6px;
     background: var(--tmw-card-soft, var(--background-color-2));
     color: var(--tmw-strong, var(--foreground-color));
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
 }
 
@@ -3805,8 +3808,11 @@ coaching-panel textarea {
 }
 
 .activity-main strong {
-    overflow-wrap: anywhere;
-    font-size: 15px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
     font-weight: 650;
     color: var(--tmw-strong, var(--foreground-color));
 }
@@ -3816,13 +3822,22 @@ coaching-panel textarea {
     color: var(--tmw-slate, var(--foreground-color-inactive));
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
 }
 
 .activity-source {
-    grid-column: 2 / -1;
+    grid-area: source;
+    justify-self: end;
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12px;
+}
+
+.activity-meta {
+    grid-area: meta;
+    justify-self: end;
+    font-size: 12.5px;
 }
 
 /* ── Full-width overview followed by the selected day ── */
@@ -4285,17 +4300,27 @@ coaching-panel textarea {
     }
 
     #platform .training-calendar .activity-row {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 4px;
-        padding: 12px 14px;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+            'date meta'
+            'main main'
+            'source source';
+        gap: 2px 12px;
+        padding: 9px 12px;
+    }
+
+    .activity-date {
+        align-self: center;
     }
 
     .activity-source {
-        grid-column: auto;
+        justify-self: start;
+        max-width: none;
     }
 
-    .activity-meta,
-    .activity-source {
+    .activity-meta {
+        justify-self: end;
+        text-align: right;
         white-space: normal;
     }
 

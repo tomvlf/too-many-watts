@@ -327,6 +327,8 @@ describe('training calendar', () => {
         expect(rows[0].querySelector('.activity-meta').textContent).toContain('30m');
         expect(rows[0].querySelector('.activity-meta').textContent).toContain('10.0 km');
         expect(rows[0].querySelector('.activity-meta').textContent).toContain('Load 30');
+        // Compact rows keep the full name reachable on truncation.
+        expect(rows[0].querySelector('.activity-main strong').getAttribute('title')).toBe('Easy run');
         expect(rows[1].querySelector('.activity-source').textContent).toContain('linked to a plan');
         expect(rows[2].querySelector('.activity-source').textContent).toContain('additional training');
         // A missing load stays "unavailable", never zero.

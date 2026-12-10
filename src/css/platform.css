@@ -999,8 +999,9 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app #legacy-slot .training-calendar--ledger-row { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; min-height: 0; padding: 12px 4px; }
 .mobile-app #legacy-slot .training-calendar--ledger-row .day-label { grid-row: span 2; }
 .mobile-app #legacy-slot .training-calendar--ledger-row .entry-list:last-child { grid-column: 2; }
-.mobile-app #legacy-slot .activity-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px 4px; }
-.mobile-app #legacy-slot .activity-meta, .mobile-app #legacy-slot .activity-source { white-space: normal; }
+.mobile-app #legacy-slot .activity-row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'date meta' 'main main' 'source source'; gap: 2px 12px; padding: 9px 4px; }
+.mobile-app #legacy-slot .activity-row .activity-meta { justify-self: end; text-align: right; white-space: normal; }
+.mobile-app #legacy-slot .activity-row .activity-source { justify-self: start; max-width: none; white-space: normal; }
 .mobile-app #legacy-slot .training-calendar--day-strip { gap: 3px; }
 .mobile-app #platform .training-calendar--year-scroll { margin-top: 8px; }
 .mobile-app #platform .training-calendar--year-layout { min-width: 1504px; }
