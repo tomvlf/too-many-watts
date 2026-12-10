@@ -4,7 +4,7 @@
  * storage or network is involved.
  */
 
-import { GRID, haversineDistance, sanitize, densify, cellsFor, waypointsFor, checksumFor,
+import { GRID, haversineDistance, sanitize, sanitizeRoute, densify, cellsFor, waypointsFor, checksumFor,
          signatureFor, maxWaypointDriftMeters, findRouteMatches } from '../../src/activity/route-signature.js';
 
 // A straight route of lengthKm starting at (startLat, startLon), sampled every ~50 m.
@@ -36,6 +36,22 @@ test('haversine matches known distances and sanitizes invalid points', () => {
     expect(Math.round(haversineDistance(52.37, 4.89, 52.37, 4.90))).toBe(679);
     expect(Math.round(haversineDistance(52.37, 4.89, 52.38, 4.89))).toBe(1112);
     expect(sanitize([[95, 10], [10, 200], [NaN, 5], [52.3, 4.9]])).toEqual([[10, -160], [52.3, 4.9]]);
+});
+
+test('sanitizeRoute keeps only the longest usable GPS segment', () => {
+    expect(sanitizeRoute([
+        [52.3700, 4.8900],
+        [52.3750, 4.8950],
+        [52.3800, 4.9000],
+        [35.0000, -5.0000],
+        [34.9995, -5.0005],
+        [34.9990, -5.0010],
+        [0, 0],
+    ])).toEqual([
+        [52.3700, 4.8900],
+        [52.3750, 4.8950],
+        [52.3800, 4.9000],
+    ]);
 });
 
 test('densify caps the point count and never exceeds the step', () => {

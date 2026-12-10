@@ -11,10 +11,12 @@
  */
 import { accountStorage } from './account.js';
 import { getAllActivityDataChecked, decodeActivityData } from './activity-data-codec.js';
-import { decodeRouteLine, encodeRouteLine, simplifyRouteLine } from '../analysis/heatmap.js';
+import { decodeRouteLine, encodeRouteLine, simplifyRouteLine,
+         MAX_CACHE_ROUTE_LINE_POINTS } from '../analysis/heatmap.js';
+import { signatureFor } from '../activity/route-signature.js';
 
 export const HEATMAP_CACHE_KEY = 'route-heatmap-cache';
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 5;
 const PERSIST_DEBOUNCE_MS = 400;
 
 // In-memory id -> {cells: number[], line: number[] (delta-encoded, possibly empty)}. null means
@@ -55,6 +57,13 @@ function persistNow() {
     }
 }
 
+/** Bound every cache entry even if a caller supplies a larger already-decoded line. */
+function boundCacheLine(flat) {
+    const points = decodeRouteLine(flat);
+    if(!points) return [];
+    return encodeRouteLine(simplifyRouteLine(points, MAX_CACHE_ROUTE_LINE_POINTS)) ?? [];
+}
+
 /** Coalesce bursts of writes (a sync adds many records) into one localStorage write. */
 function schedulePersist() {
     if(persistTimer) return;
@@ -80,13 +89,20 @@ function schedulePersist() {
 async function buildFromStore() {
     const map = new Map();
     // Checked read: a storage failure must propagate, never rebuild as an empty cache.
-    for(const record of await getAllActivityDataChecked()) {
+    const stored = await getAllActivityDataChecked();
+    for(let index = 0; index < stored.length; index++) {
+        const record = stored[index];
         // Signature plus route: the streams stay packed, the route is needed for the track line.
         const decoded = decodeActivityData(record, {streams: [], includeRoute: true});
-        const cells = decoded?.signature?.cells;
+        const routeCells = Array.isArray(decoded?.map?.latlngs)
+            ? signatureFor(decoded.map.latlngs).cells
+            : null;
+        const cells = routeCells?.length ? routeCells : decoded?.signature?.cells;
         if(!Array.isArray(cells) || !cells.length || !cells.every(Number.isInteger)) continue;
-        const line = encodeRouteLine(simplifyRouteLine(decoded?.map?.latlngs ?? [])) ?? [];
+        const line = encodeRouteLine(simplifyRouteLine(
+            decoded?.map?.latlngs ?? [], MAX_CACHE_ROUTE_LINE_POINTS)) ?? [];
         map.set(String(record.id), {cells, line});
+        if(index % 25 === 24) await new Promise(resolve => setTimeout(resolve, 0));
     }
     return map;
 }
@@ -134,7 +150,9 @@ export async function routeHeatmapRecords() {
 export async function heatmapCacheAdd(id, cells, line = null) {
     const map = await ensureLoaded();
     id = String(id);
-    const validLine = Array.isArray(line) && line.every(Number.isInteger) ? line : [];
+    const validLine = Array.isArray(line) && line.every(Number.isInteger)
+        ? boundCacheLine(line)
+        : [];
     if(Array.isArray(cells) && cells.length) map.set(id, {cells, line: validLine});
     else map.delete(id);
     schedulePersist();

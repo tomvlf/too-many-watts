@@ -6,22 +6,23 @@
     "analysis-reports"
   ],
   "agent": "app-engineer",
-  "base": "0dad0663f807fe982248a0cbcaa3824939b0b459",
+  "base": "cf34847",
   "branch": "feat/clean-heatmap-traces",
   "worktree": "../too-many-watts-worktrees/clean-heatmap-traces",
   "status": "claimed",
   "claimedAt": "2026-12-10T20:50:37.762Z",
   "ownedPaths": [
+    "src/activity/route-signature.js",
     "src/analysis/heatmap.js",
+    "src/storage/activity-data.js",
     "src/storage/heatmap-cache.js",
     "src/views/heatmap.js",
+    "test/activity/route-signature.test.js",
     "test/analysis/heatmap-milestones.test.js",
     "test/storage/heatmap-cache.test.js",
     "test/views/heatmap.test.js"
   ],
-  "readOnlyPaths": [
-    "src/storage/activity-data.js"
-  ],
+  "readOnlyPaths": [],
   "dependencies": [],
   "acceptanceCriteria": [],
   "developmentChecks": [
