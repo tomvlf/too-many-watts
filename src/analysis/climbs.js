@@ -286,18 +286,19 @@ export function sameClimb(a, b) {
     const bDistance = cumulativePoints(b.points).at(-1);
     const shorter = aDistance <= bDistance ? a.points : b.points;
     const longer = shorter === a.points ? b.points : a.points;
+    const coverage = corridorCoverage(shorter, longer);
+    const startDistance = haversineDistance(...a.points[0], ...b.points[0]);
+    const endDistance = haversineDistance(...a.points.at(-1), ...b.points.at(-1));
     const sharedEvidence = (a.activityIds ?? []).some(id =>
         (b.activityIds ?? []).includes(id));
-    if(sharedEvidence && corridorCoverage(shorter, longer) >= 0.85) return true;
-    // Rides of one hill end where that ride turned off, so the same climb legitimately
-    // comes in different extents: the same start with the shorter route fully inside the
-    // longer one is the same climb, even when the length ratio misses the 0.75 gate.
-    if(haversineDistance(...a.points[0], ...b.points[0]) <= 50 &&
-        corridorCoverage(shorter, longer) >= 0.85) return true;
-    if(haversineDistance(...a.points[0], ...b.points[0]) > 90 ||
-        haversineDistance(...a.points.at(-1), ...b.points.at(-1)) > 90) return false;
+    if(sharedEvidence && coverage >= 0.85) return true;
+    // Rides of one hill turn off at different extents, so the same climb can share a
+    // start or summit rather than matching both endpoints. GPS anchors can be offset
+    // by roughly a road width, while corridor coverage proves the detections share it.
+    if((startDistance <= 90 || endDistance <= 90) && coverage >= 0.85) return true;
+    if(startDistance > 90 || endDistance > 90) return false;
     return Math.min(aDistance, bDistance) / Math.max(aDistance, bDistance) >= 0.75 &&
-        corridorCoverage(shorter, longer) >= 0.80;
+        coverage >= 0.80;
 }
 
 /** Deterministically consolidate same-direction climb atoms and their activity evidence. */
