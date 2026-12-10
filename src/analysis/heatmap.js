@@ -6,6 +6,7 @@
  * thin heat-colored polylines) with their compact encoding, heat-bucket splitting and SVG
  * projection. Pure functions.
  */
+import { sanitizeRoute } from '../activity/route-signature.js';
 
 // Must mirror the offsets in src/activity/route-signature.js.
 const LAT_OFFSET = 9_000_000;
@@ -139,6 +140,8 @@ export function blockBounds(key, factor = 1) {
  * screen pixels, so lines never need the zoom-dependent merging the cells use.
  */
 export const MAX_ROUTE_LINE_POINTS = 2000;
+export const MAX_CACHE_ROUTE_LINE_POINTS = 500;
+const MAX_ROUTE_RDP_INPUT_POINTS = 4000;
 
 const ROUTE_LINE_MAX_JUMP_METRES = 250;
 const ROUTE_LINE_SMOOTH_TOLERANCE_METRES = 18;
@@ -217,11 +220,19 @@ function simplifyInMetres(points, tolerance) {
  */
 export function simplifyRouteLine(latlngs, maxPoints = MAX_ROUTE_LINE_POINTS) {
     let points = [];
-    for(const [lat, lng] of Array.isArray(latlngs) ? latlngs : []) {
+    for(const [lat, lng] of sanitizeRoute(latlngs)) {
         if(!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
         points.push([lat, lng]);
     }
     if(points.length < 2) return [];
+    const rdpInputLimit = Math.max(1000, Math.min(MAX_ROUTE_RDP_INPUT_POINTS,
+        Math.max(1, maxPoints) * 4));
+    if(points.length > rdpInputLimit) {
+        const last = points.at(-1);
+        const stride = Math.max(1, Math.ceil(points.length / rdpInputLimit));
+        points = points.filter((_, index) => index % stride === 0);
+        if(points.at(-1) !== last) points.push(last);
+    }
     points = removeGpsSpikes(points);
     points = simplifyInMetres(points, ROUTE_LINE_SMOOTH_TOLERANCE_METRES);
     if(points.length < 2) return [];

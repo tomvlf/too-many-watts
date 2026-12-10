@@ -18,6 +18,7 @@ import { ACTIVITY_DATA_STORE, encodeActivityData, putActivityData, evictActivity
 import { HEATMAP_CACHE_KEY, routeHeatmapRecords, heatmapCacheAdd, heatmapCacheRemove,
          heatmapCacheReset, flushHeatmapCache } from '../../src/storage/heatmap-cache.js';
 import { encodeRouteLine } from '../../src/analysis/heatmap.js';
+import { signatureFor } from '../../src/activity/route-signature.js';
 
 window.indexedDB = indexedDB;
 if(!globalThis.structuredClone) {
@@ -68,9 +69,33 @@ test('rebuilds from the activity-data store when no persisted cache exists', asy
     expect(records.find(r => r.id === 'act-r').line).toEqual([[52.37, 4.89], [52.38, 4.9]]);
     // The rebuild is persisted for the next visit, line included.
     const persisted = JSON.parse(accountStorage.getItem(HEATMAP_CACHE_KEY)).records['act-r'];
-    expect(persisted.cells).toEqual([14, 15]);
+    expect(persisted.cells).toEqual(signatureFor([[52.37, 4.89], [52.38, 4.90]]).cells);
     expect(persisted.line).toEqual(encodeRouteLine([[52.37, 4.89], [52.38, 4.9]]));
     expect(persistedIds().sort()).toEqual(['act-a', 'act-b', 'act-r']);
+});
+
+test('disjoint GPS jumps do not become cached heatmap lines or signature cells', async () => {
+    const europeAfrica = encodeActivityData({
+        id: 'act-jump',
+        streams: {time: [0, 1, 2, 3, 4]},
+        route: {latlngs: [
+            [52.3700, 4.8900],
+            [52.3750, 4.8950],
+            [52.3800, 4.9000],
+            [35.0000, -5.0000],
+            [34.9990, -5.0010],
+        ]},
+        signature: {checksum: 'stale', cellCount: 2, cells: [999, 1000], waypoints: []},
+    });
+    await putActivityData(europeAfrica);
+    flushHeatmapCache();
+    const record = (await routeHeatmapRecords()).find(item => item.id === 'act-jump');
+    expect(record.line).toEqual([[52.37, 4.89], [52.38, 4.9]]);
+    expect(record.signature.cells).toEqual(signatureFor([
+        [52.3700, 4.8900],
+        [52.3750, 4.8950],
+        [52.3800, 4.9000],
+    ]).cells);
 });
 
 test('putActivityData updates cells and track line incrementally so page visits never re-read the store', async () => {
@@ -83,7 +108,7 @@ test('putActivityData updates cells and track line incrementally so page visits 
     // Simulate a reload: memory is gone, the persisted document remains, the store is emptied.
     heatmapCacheReset();
     accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify({
-        version: 3,
+        version: 5,
         records: {
             'act-a': {cells: [11, 12], line: []},
             'act-r': {cells: [14, 15], line: encodeRouteLine([[52.37, 4.89], [52.38, 4.9]])},
@@ -140,6 +165,22 @@ test('persistence is debounced across a burst of adds and flushed on demand', as
     jest.advanceTimersByTime(1000);
     expect(setSpy).toHaveBeenCalledTimes(1);
     expect(persistedIds().sort()).toEqual(['act-a', 'act-x', 'act-y', 'act-z']);
+});
+
+test('400 routes keep the persisted cache bounded', async () => {
+    const line = encodeRouteLine(Array.from({length: 2000}, (_, index) => [
+        48 + (index % 100) * 0.0001,
+        2 + Math.floor(index / 100) * 0.0001,
+    ]));
+    for(let index = 0; index < 400; index++) {
+        await heatmapCacheAdd(`act-${index}`, [index + 1], line);
+    }
+    flushHeatmapCache();
+
+    const persisted = accountStorage.getItem(HEATMAP_CACHE_KEY);
+    expect(persisted.length).toBeLessThan(5 * 1024 * 1024);
+    const entries = Object.values(JSON.parse(persisted).records);
+    expect(entries.every(entry => entry.line.length <= 1000)).toBe(true);
 });
 
 test('a corrupt or outdated cache document is rebuilt from the store', async () => {
