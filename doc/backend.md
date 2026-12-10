@@ -36,6 +36,13 @@ storage. For the code behind this flow, see the [code guide](code-guide.md).
 | Offline cache | Browser-held copies of website files | Eligible app files for later loading; not a backup of training data. |
 | Downloaded backup | A file you keep separately | The exported data listed below, without the integration key. |
 
+The running threshold pace is stored separately from the Coach profile in the
+same local coaching database. It works without a Coach setup and is included in
+version-2 backups. Existing Coach profile paces are read as the running reference
+when no independent reference has been saved. Restoring a version-2 backup
+replaces that reference along with coaching data; a version-1 backup leaves it
+unchanged.
+
 The recent FIT cache normally holds seven recordings, but recordings still
 awaiting the local Coach hand-off are protected from removal. Full Coach
 history is separate; it is not limited to seven activities.

@@ -295,12 +295,18 @@ stress, and their training loads are modelled separately. Subjective feedback
 from recent other-sport activities can raise fatigue caution, but their duration
 is not combined into the coached sport's load budget.
 
-**Threshold pace.** Enter it directly, or enter a recent all-out race. The race
+**Threshold pace.** The Running pace guide is available without setting up a
+Coach, including while a cycling plan is active. Enter a pace there or detect
+one from at least three runs of 1 km or more in the last 12 weeks. Detection is
+a low-confidence estimate; new runs can automatically replace the saved pace
+when the estimate is faster, even if the previous pace was entered manually.
+You can also enter a recent all-out race during running Coach setup. The race
 time is converted to a one-hour equivalent with Riegel's formula
 (`T2 = T1 x (D2 / D1)^1.06`); for example 5 km in 25:00 gives about 5:15/km.
 The profile keeps whether the value was declared or estimated from that race,
 and the **Running pace guide** derives recovery, easy, threshold, interval and
-repetition paces from the same source.
+repetition paces from the same source. Running plans use the saved reference;
+changing it recalculates an eligible active running plan, not a cycling plan.
 Without a threshold pace the plan still works, but sessions are described by
 effort (RPE) and recorded runs have no pace load.
 

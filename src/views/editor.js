@@ -13,7 +13,7 @@ import { print,  xf, equals, exists, empty, first, second, toFixed } from '../fu
 import { models, } from '../models/models.js';
 import { db } from '../db.js';
 import { coachingData } from '../coaching/service.js';
-import { formatPace, parsePace, paceForIntensity } from '../coaching/running.js';
+import { formatPace, parsePace, paceForIntensity, runningPaceReference } from '../coaching/running.js';
 import { formatTime } from '../utils.js';
 import { zwo } from '../workouts/zwo.js';
 import { fileHandler, safeDownloadName } from '../file.js';
@@ -687,7 +687,7 @@ class WorkoutEditor extends HTMLElement {
         this.$author.value = this.editor.getAuthor();
         this.$category.value = this.editor.getCategory();
         this.$description.value = this.editor.getDescription();
-        const savedPace = coachingData()?.profile?.thresholdPace;
+        const savedPace = runningPaceReference(coachingData())?.pace;
         if(savedPace > 0) {
             this.editor.setThresholdPace(savedPace);
             this.$threshold.value = formatPace(savedPace, unit()).split('/')[0];
@@ -727,6 +727,11 @@ class WorkoutEditor extends HTMLElement {
     onSport(e) {
         this.editor.setSport(e.target.value);
         if(this.editor.getSport() === 'run') {
+            const savedPace = runningPaceReference(coachingData())?.pace;
+            if(!this.$threshold.value && savedPace > 0) {
+                this.editor.setThresholdPace(savedPace);
+                this.$threshold.value = formatPace(savedPace, unit()).split('/')[0];
+            }
             for(const row of this.rows.values()) {
                 if(row.root()?.querySelector('.power')?.value === '0%') {
                     row.root().querySelector('.power').value = '80%';

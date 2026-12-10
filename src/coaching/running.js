@@ -158,6 +158,14 @@ export function predictedRaceSeconds(thresholdPace, distanceKm, exponent = DEFAU
  */
 export const paceForIntensity = (thresholdPace, intensity) => thresholdPace / intensity;
 
+/** Read the independent reference, retaining compatibility with older saved Coach profiles. */
+export function runningPaceReference(data) {
+    if(data && Object.hasOwn(data, 'runningThresholdPace')) return data.runningThresholdPace;
+    const profile = data?.profile;
+    return profile?.thresholdPace > 0 ? {pace: profile.thresholdPace,
+        source: profile.thresholdPaceSource, date: profile.thresholdPaceDate} : null;
+}
+
 /**
  * Show seconds per kilometre as a minutes:seconds pace, converting to per-mile units for an
  * imperial display. Missing/nonpositive pace produces no pace label.

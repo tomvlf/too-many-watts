@@ -7,7 +7,7 @@
 
 import { equals, exists, xf } from './functions.js';
 import { db } from './db.js';
-import { isRunWorkout, paceForIntensity } from './coaching/running.js';
+import { isRunWorkout, paceForIntensity, runningPaceReference } from './coaching/running.js';
 import { coachingData } from './coaching/service.js';
 import { DB_EVENTS, GPS_EVENTS, WATCH_EVENTS } from './state/events.js';
 
@@ -94,12 +94,13 @@ function Sound(args) {
         xf.sub(WATCH_EVENTS.step, () => {
             if(!voiceEnabled || db.workoutStatus !== 'started') return;
             const run = isRunWorkout(db.workout);
-            const profile = coachingData()?.profile;
+            const reference = runningPaceReference(coachingData());
             const step = db.workout?.intervals?.[db.intervalIndex]?.steps?.[db.stepIndex];
             const text = run
-                ? spokenTarget({run: true, unitSystem: profile?.unitSystem,
-                    pace: profile?.thresholdPace > 0 && step?.power != null
-                        ? paceForIntensity(profile.thresholdPace, step.power) : null})
+                ? spokenTarget({run: true, unitSystem: db.measurement,
+                    pace: reference?.pace > 0 && step?.power != null
+                        ? paceForIntensity(reference.pace, step.power) *
+                            (db.measurement === 'imperial' ? 1.609344 : 1) : null})
                 : spokenTarget({run: false, watts: db.powerTarget});
             speak(text);
         }, signal);

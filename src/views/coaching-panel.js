@@ -15,7 +15,7 @@ import { db } from '../db.js';
 import intervals from '../models/intervals.js';
 import { coachingService, coachingData } from '../coaching/service.js';
 import { GOALS, RUN_GOALS, DEFAULTS, localDay, addDays, sportOf, sportForGoalType, goalRegistry } from '../coaching/domain.js';
-import { parsePace, thresholdPaceFromRace, thresholdPaceFromHistory, formatPace } from '../coaching/running.js';
+import { parsePace, thresholdPaceFromRace, thresholdPaceFromHistory, formatPace, runningPaceReference } from '../coaching/running.js';
 import { estimateFtp } from '../analysis/ftp.js';
 import { planCsv, planIcs, printablePlan } from '../coaching/plan-export.js';
 import { todayRecommendation } from '../coaching/microcycle-summary.js';
@@ -350,7 +350,8 @@ class CoachingPanel extends HTMLElement {
         const type = goal?.type || 'general_fitness';
         const sport = sportForGoalType(type);
         const unit = db.measurement === 'imperial' ? 'imperial' : 'metric';
-        const pace = profile?.thresholdPace ? formatPace(profile.thresholdPace, unit).split('/')[0] : '';
+        const reference = runningPaceReference(data);
+        const pace = reference?.pace ? formatPace(reference.pace, unit).split('/')[0] : '';
         const step = this.setupStep || 0;
         const phase = WIZARD_STEP_PHASE[step];
         const hidden = index => index === step ? '' : 'hidden';
@@ -462,7 +463,7 @@ class CoachingPanel extends HTMLElement {
                                 <label>and its finish time (h:mm:ss or mm:ss)<input name="raceTime" placeholder="e.g. 27:30"
                                     inputmode="numeric"><small>An all-out effort from the last 2 months gives the best estimate.</small></label>
                                 <label>Date of threshold estimate / race result<input type="date" name="thresholdPaceDate"
-                                    value="${escape(profile?.thresholdPaceDate || '')}" max="${today}">
+                                    value="${escape(reference?.date || '')}" max="${today}">
                                     <small>Optional; helps flag when pace may need recalibration.</small></label>
                             </div>
                             <div class="coach-fields" data-sport="cycling" ${sport === 'cycling' ? '' : 'hidden'}>
@@ -701,9 +702,11 @@ class CoachingPanel extends HTMLElement {
         if(sport === 'running') {
             const thresholdPace = this.thresholdPaceFrom(values);
             if(thresholdPace != null) {
+                const savedReference = runningPaceReference(service.data);
                 profile.thresholdPace = thresholdPace;
-                profile.thresholdPaceSource = String(values.get('thresholdPace') ?? '').trim()
-                    ? 'declared' : 'race-estimate';
+                profile.thresholdPaceSource = savedReference?.pace === thresholdPace
+                    ? savedReference.source
+                    : String(values.get('thresholdPace') ?? '').trim() ? 'declared' : 'race-estimate';
                 if(values.get('thresholdPaceDate')) profile.thresholdPaceDate = values.get('thresholdPaceDate');
             }
         }

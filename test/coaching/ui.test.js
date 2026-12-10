@@ -415,7 +415,8 @@ test('active running plan offers an inline threshold-pace editor with a history 
         expectedRpe: 7, steps: [{duration: 1800, power: .98}],
     };
     service.data.profile = {...profile, sport: 'running', thresholdPace: 300, thresholdPaceSource: 'declared'};
-    service.data.goal = {name: 'December 10K', type: 'run_10k', date: '2026-12-21'};
+    service.data.goal = {id: 'december-10k', name: 'December 10K', type: 'run_10k',
+        date: '2026-12-21', priority: 'A', active: true};
     service.data.snapshots = [];
     service.data.plan = {
         id: 'pace-plan', status: 'active', revision: 1, startDate: '2026-12-01',
@@ -426,6 +427,8 @@ test('active running plan offers an inline threshold-pace editor with a history 
             phaseType: 'build', rationale: 'Build.'}],
     };
     const originalActivity = db.activity;
+    const originalClock = service.clock;
+    service.clock = () => '2026-12-10T12:00:00Z';
     const now = Date.now();
     db.activity = [1, 2, 3].map(i => ({id: `run-${i}`, sport: 'running',
         timestamp: now - i * 86400000, duration: 3000, distance: 10000}));
@@ -458,6 +461,7 @@ test('active running plan offers an inline threshold-pace editor with a history 
         expect(panel.querySelector('[role=alert]').textContent).toContain('minutes:seconds');
     } finally {
         db.activity = originalActivity;
+        service.clock = originalClock;
         panel.remove();
     }
 });

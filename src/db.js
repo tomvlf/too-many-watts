@@ -13,10 +13,10 @@ import { MAIN_DB_VERSION } from './storage/migrations.js';
 import { ControlMode, } from './ble/enums.js';
 import { TimerStatus, } from './activity/enums.js';
 import { coachingService, initializeCoaching } from './coaching/service.js';
-import { localDay, sportOf } from './coaching/domain.js';
+import { localDay } from './coaching/domain.js';
 import { toAppWorkout } from './coaching/workouts.js';
 import { estimateFtp } from './analysis/ftp.js';
-import { thresholdPaceFromHistory } from './coaching/running.js';
+import { runningPaceReference, thresholdPaceFromHistory } from './coaching/running.js';
 import { getAllActivityData } from './storage/activity-data.js';
 import { powerBestEffort } from './storage/activity-data-codec.js';
 import { accountDatabase } from './storage/account.js';
@@ -388,14 +388,15 @@ const referenceDetection = {activityCount: null};
 async function autoDetectReferences() {
     let service;
     try { service = coachingService(); } catch { return; }
-    if(!service?.data?.profile) return;
+    if(!service?.data) return;
     const activities = service.data.activities || [];
     if(referenceDetection.activityCount != null && activities.length <= referenceDetection.activityCount) return;
+    const previousCount = referenceDetection.activityCount;
     referenceDetection.activityCount = activities.length;
     try {
         // Stored one-second streams live outside the coach summaries; join them in so rides
         // recorded or imported without inline streams still feed the best-effort curve.
-        const records = await getAllActivityData();
+        const records = service.data.profile ? await getAllActivityData() : [];
         const byId = new Map(records.map(record => [String(record.id), record]));
         const considered = activities.map(activity => {
             if(Array.isArray(activity.streams?.power)) return activity;
@@ -411,7 +412,7 @@ async function autoDetectReferences() {
         // updates the device profile, backs it up and follows it into the Coach (which
         // recalculates an active plan); while Intervals.icu manages the profile it refuses the
         // change with a readable error, exactly like a manual edit.
-        const ftpEstimate = estimateFtp(considered);
+        const ftpEstimate = service.data.profile ? estimateFtp(considered) : null;
         if(ftpEstimate && !intervals.status().connected) {
             const watts = Math.round(ftpEstimate.watts);
             if(db.ftp == null || watts > db.ftp) {
@@ -420,13 +421,15 @@ async function autoDetectReferences() {
         }
         // Running: a faster threshold-pace estimate replaces the known pace.
         const paceEstimate = thresholdPaceFromHistory(considered);
-        const profile = coachingService().data.profile;
-        if(paceEstimate && sportOf(profile) === 'running' &&
-           (!(profile.thresholdPace > 0) || paceEstimate.pace < profile.thresholdPace)) {
+        const currentPace = runningPaceReference(service.data)?.pace;
+        if(paceEstimate && (!(currentPace > 0) || paceEstimate.pace < currentPace)) {
             await service.setThresholdPace(paceEstimate.pace, 'history-estimate');
+            xf.dispatch(COACH_EVENTS.changed);
         }
     } catch(error) {
+        referenceDetection.activityCount = previousCount;
         console.warn('Auto-detecting FTP and threshold pace failed:', error.message);
+        xf.dispatch(COACH_EVENTS.error, `Automatic FTP or pace detection failed: ${error.message}`);
     }
 }
 

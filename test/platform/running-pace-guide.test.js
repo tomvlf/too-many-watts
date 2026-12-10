@@ -27,3 +27,19 @@ test('renders pace provenance and does not invent pace when the source is missin
     expect(root.textContent).toContain('No absolute running paces yet');
     expect(root.textContent).not.toContain('undefined');
 });
+
+test.each([null, {sport: 'cycling'}])('allows setting and detecting running pace without a running Coach profile', profile => {
+    const root = document.createElement('div');
+    root.innerHTML = renderRunningPaceGuide({profile});
+    expect(root.querySelector('input[name="thresholdPace"]')).not.toBeNull();
+    expect(root.querySelector('[data-action="detect-pace"]')).not.toBeNull();
+    expect(root.textContent).not.toContain('Set up a running pace');
+});
+
+test('displays the independent pace in the selected units', () => {
+    const root = document.createElement('div');
+    root.innerHTML = renderRunningPaceGuide({profile: null,
+        runningThresholdPace: {pace: 300, source: 'declared'}}, 'imperial');
+    expect(root.querySelector('input[name="thresholdPace"]').value).toBe('8:03');
+    expect(root.querySelector('.running-pace-guide--source').textContent).toContain('8:03/mi');
+});

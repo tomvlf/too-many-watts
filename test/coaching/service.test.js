@@ -539,10 +539,75 @@ describe('running threshold pace updates', () => {
         await expect(service.setThresholdPace(9999, 'declared')).rejects.toThrow();
         expect(service.data.profile.thresholdPace).toBeUndefined();
     });
-    test('setThresholdPace requires a running profile', async () => {
-        const service = new CoachingService(memoryStorage(), () => timestamp);
-        await expect(service.setThresholdPace(300, 'declared')).rejects.toThrow(/Set up the athlete profile/);
+    test.each([false, true])('saves pace without a running Coach profile (cycling: %s)', async cycling => {
+        const storage = memoryStorage();
+        const service = new CoachingService(storage, () => timestamp);
+        if(cycling) {
+            await service.configure(profile, goal);
+            await service.generate(start);
+        }
+        const plan = JSON.parse(JSON.stringify(service.data.plan));
+        await service.setThresholdPace(300, 'declared');
+        expect(service.data.runningThresholdPace).toMatchObject({pace: 300, source: 'declared'});
+        expect(service.data.plan).toEqual(plan);
+        expect(new CoachingService(storage, () => timestamp).data.runningThresholdPace.pace).toBe(300);
+    });
+
+    test('retains a legacy profile pace and does not restore it after clearing', async () => {
+        const storage = memoryStorage();
+        const service = new CoachingService(storage, () => timestamp);
+        await service.configure(runner, runGoal);
+        const old = JSON.parse(storage.getItem('too-many-watts-coaching-v1'));
+        delete old.runningThresholdPace;
+        storage.setItem('too-many-watts-coaching-v1', JSON.stringify(old));
+        const migrated = new CoachingService(storage, () => timestamp);
+        expect(migrated.data.runningThresholdPace.pace).toBe(300);
+        await migrated.setThresholdPace(null);
+        const restored = new CoachingService(storage, () => timestamp);
+        expect(restored.data.runningThresholdPace).toBeNull();
+        expect(restored.data.profile.thresholdPace).toBeUndefined();
+    });
+
+    test('a failed pace write leaves the saved reference unchanged', async () => {
+        const storage = memoryStorage();
+        const service = new CoachingService(storage, () => timestamp);
+        await service.setThresholdPace(300, 'declared');
+        storage.setItem = () => { throw new Error('Storage unavailable'); };
+        await expect(service.setThresholdPace(280, 'history-estimate')).rejects.toThrow('Storage unavailable');
+        expect(service.data.runningThresholdPace.pace).toBe(300);
+        expect(new CoachingService(storage, () => timestamp).data.runningThresholdPace.pace).toBe(300);
+    });
+
+    test('updates an active running plan when pace changes after the plan started', async () => {
+        const storage = memoryStorage();
+        let now = timestamp;
+        const service = new CoachingService(storage, () => now);
+        await service.configure(runner, runGoal);
+        await service.generate(start);
+        const revision = service.data.plan.revision;
+        now = '2026-01-02T10:00:00Z';
+        await service.setThresholdPace(280, 'declared');
+        expect(service.data.plan.revision).toBe(revision + 1);
+        expect(service.data.plan.replanTrigger).toBe('pace-change');
+        expect(service.data.plan.startDate).toBe(start);
+        expect(service.data.profile.thresholdPaceDate).toBe('2026-01-02');
+        const future = JSON.parse(JSON.stringify(service.data));
+        future.profile.thresholdPaceDate = '2026-01-03';
+        expect(() => service.replanOn(future, 'pace-change')).toThrow(/after the plan reference date/);
+    });
+
+    test('a quick switch from cycling to running uses the independent pace', async () => {
+        const storage = memoryStorage();
+        let now = timestamp;
+        const service = new CoachingService(storage, () => now);
         await service.configure(profile, goal);
-        await expect(service.setThresholdPace(300, 'declared')).rejects.toThrow(/only applies to running/);
+        await service.generate(start);
+        now = '2026-01-02T10:00:00Z';
+        await service.setThresholdPace(280, 'declared');
+        const preview = service.previewQuickGoal({profile: runner, goal: runGoal});
+        expect(preview.profile.thresholdPace).toBe(280);
+        await service.acceptQuickGoal(preview);
+        expect(service.data.profile.thresholdPace).toBe(280);
+        expect(new CoachingService(storage, () => now).data.runningThresholdPace.pace).toBe(280);
     });
 });

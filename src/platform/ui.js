@@ -26,7 +26,7 @@ import { DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
     addDays, localDay, positive, sportForGoalType, sportOf, heartRateZonesFor,
     zoneReferenceValue, heartRateZonesAutoFor } from '../coaching/domain.js';
 import { estimateFtp } from '../analysis/ftp.js';
-import { thresholdPaceFromHistory, describeRunPaces, formatPace, isRunWorkout, paceForIntensity, runEffortZone } from '../coaching/running.js';
+import { thresholdPaceFromHistory, describeRunPaces, formatPace, isRunWorkout, paceForIntensity, parsePace, runEffortZone, runningPaceReference } from '../coaching/running.js';
 import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-summary.js';
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
 import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, mobileDetails,
@@ -885,8 +885,8 @@ export async function launchPlatform(root) {
         const runSteps = planned?.steps || (workout.intervals || []).flatMap(interval => interval.steps || []);
         const blocked = run ? '' : startBlocker(data, planned);
         const canStart = !blocked;
-        const thresholdPace = data.profile?.thresholdPace;
-        const unitSystem = data.profile?.unitSystem;
+        const thresholdPace = runningPaceReference(data)?.pace;
+        const unitSystem = db.measurement;
         const paces = run ? describeRunPaces(runSteps, thresholdPace, unitSystem) : '';
         const target = step => run ? thresholdPace > 0 ? formatPace(paceForIntensity(thresholdPace, step.power), unitSystem)
             : `${number(step.power * 100)}% of threshold speed`
@@ -933,7 +933,7 @@ export async function launchPlatform(root) {
                     <h3 id="workout-detail-profile-title">${run ? 'Pace profile' : 'Power profile'}</h3></div>
                     <span>${run ? 'Pace / effort prescription' : 'FTP-relative targets'}</span></div>
                 ${profileGraph(workout)}
-                ${run ? html`<p class="workout-detail--pace">${paces ? `Pace guide: ${paces}.` : 'Set a threshold pace in Coach to see pace targets; run by effort (RPE) until then.'}</p>` : ''}
+                ${run ? html`<p class="workout-detail--pace">${paces ? `Pace guide: ${paces}.` : 'Set a threshold pace in the running pace guide to see pace targets; run by effort (RPE) until then.'}</p>` : ''}
             </section>
             <div class="workout-detail--grid">
                 <section class="workout-detail--notes">
@@ -1088,9 +1088,8 @@ export async function launchPlatform(root) {
         // Runs always offer a manual start (GPS speed is slow or absent); bike sessions only when
         // pedal auto-start cannot fire, so the row keeps its compact four-button layout by default.
         const manualStart = db.watchStatus === 'stopped' && (run || db.sources?.autoStart === false);
-        const profile = coachingData()?.profile;
-        const paceUnit = profile?.unitSystem === 'imperial' ? '/mi' : '/km';
-        timeline = run ? runTimeline(db.workout, profile?.thresholdPace) : rideTimeline(db.workout, db.ftp, targetPower);
+        const paceUnit = db.measurement === 'imperial' ? '/mi' : '/km';
+        timeline = run ? runTimeline(db.workout, runningPaceReference(coachingData())?.pace) : rideTimeline(db.workout, db.ftp, targetPower);
         const workoutName = db.workout?.meta?.name || 'Free ride';
         return html`<section class="ride-panel" aria-label="${run ? 'Run' : 'Ride'} cockpit">
             <header class="ride-topbar">
@@ -1151,7 +1150,7 @@ export async function launchPlatform(root) {
                         </div></div>
                 </div>
                 <section class="ride-profile-wrap" aria-label="${run ? 'Workout target pace profile' : 'Workout target power profile'}">
-                    <div id="ride-profile" class="ride-profile" role="img" aria-label="${run ? 'Workout target pace profile' : 'Workout target power profile'}">${run ? runProfile(timeline, profile?.unitSystem) : rideProfile(timeline)}</div>
+                    <div id="ride-profile" class="ride-profile" role="img" aria-label="${run ? 'Workout target pace profile' : 'Workout target power profile'}">${run ? runProfile(timeline, db.measurement) : rideProfile(timeline)}</div>
                     <progress id="ride-progress" max="1" value="0" aria-label="Workout progress" ${timeline ? '' : 'hidden'}></progress>
                 </section>
                 <div class="ride-metrics">
@@ -1460,9 +1459,9 @@ export async function launchPlatform(root) {
                             unit: 'kg', unitName: 'kilograms', helpId: 'settings-weight-help', disabled: locked}),
                         {for: 'settings-weight', helpId: 'settings-weight-help'})}
                     ${settingsRow(html`Threshold pace <span class="settings-row--unit">min/km</span>`,
-                        'Optional reference for run targets, shown from the Coach. Detect it below or edit it in the Coach view.',
-                        html`<input id="settings-threshold-pace" value="${escape(coachingData()?.profile?.thresholdPace
-                            ? formatPace(coachingData().profile.thresholdPace, db.measurement) : '')}"
+                        'Optional reference for run targets. Detect it below or enter it in the running pace guide.',
+                        html`<input id="settings-threshold-pace" value="${escape(runningPaceReference(coachingData())?.pace
+                            ? formatPace(runningPaceReference(coachingData()).pace, db.measurement) : '')}"
                             placeholder="not set" readonly aria-describedby="settings-threshold-pace-help">`,
                         {for: 'settings-threshold-pace', helpId: 'settings-threshold-pace-help'})}
                     <div class="settings-foot">
@@ -1478,10 +1477,11 @@ export async function launchPlatform(root) {
                     </div>` : ''}
                 </form>
                 ${settingsRow('Detect from history',
-                    'Estimates FTP from your best recorded 20-minute power (95%) and threshold pace from recent runs of 1 km or more. Applying a detected value updates the Coach plan targets automatically.',
+                    'Estimates FTP from your best recorded 20-minute power (95%) and threshold pace from recent runs of 1 km or more. Running plans use the saved pace.',
                     html`<div class="button-row">
                         <button type="button" class="secondary" data-action="detect-ftp" ${locked ? 'disabled' : ''}>Detect FTP</button>
                         <button type="button" class="secondary" data-action="detect-pace">Detect pace</button>
+                        <a class="button secondary" href="#/pace-guide">Set pace manually</a>
                     </div>`)}
                 ${hrZonesBlock()}`)}
             ${settingsGroup('settings-appearance', 'Appearance', 'appearance', html`
@@ -1933,7 +1933,7 @@ export async function launchPlatform(root) {
             coach: () => coachPage(),
             library: () => renderLibrary(db.workouts, libraryFilters,
                 {page: libraryPage, pageSize: mobile ? 6 : Infinity}),
-            'pace-guide': () => renderRunningPaceGuide(data),
+            'pace-guide': () => renderRunningPaceGuide(data, db.measurement),
             workout: () => details(data),
             activity: () => activityDetail(data),
             progress: () => progress(),
@@ -2052,9 +2052,8 @@ export async function launchPlatform(root) {
         const cadenceState = cadenceDelta == null ? 'waiting' : Math.abs(cadenceDelta) <= 5
             ? 'on-target' : Math.abs(cadenceDelta) <= 10 ? 'near' : 'off';
         const run = isRunWorkout(db.workout);
-        const profile = coachingData()?.profile;
-        const unitSystem = profile?.unitSystem || 'metric';
-        const thresholdPace = profile?.thresholdPace;
+        const unitSystem = db.measurement || 'metric';
+        const thresholdPace = runningPaceReference(coachingData())?.pace;
         const livePower = connected('power') && Number.isFinite(db.power1s) ? db.power1s : null;
         const livePace = run && connected('speed') && Number.isFinite(db.speed) && db.speed > 0 ? 1000 / db.speed : null;
         const target = finished || step?.power == null ? null
@@ -2939,12 +2938,30 @@ export async function launchPlatform(root) {
             }
             return;
         }
+        if(action === 'save-pace') {
+            void run(async () => {
+                const text = root.querySelector('#running-threshold-pace')?.value.trim();
+                const parsed = parsePace(text);
+                if(parsed == null) throw new Error('Enter threshold pace as minutes:seconds, e.g. 5:00.');
+                const pace = Math.round(db.measurement === 'imperial' ? parsed / 1.609344 : parsed);
+                if(pace < DEFAULTS.runThresholdPaceMinimum || pace > DEFAULTS.runThresholdPaceMaximum) {
+                    throw new Error(`Threshold pace must be between ${formatPace(DEFAULTS.runThresholdPaceMinimum, db.measurement)} and ${formatPace(DEFAULTS.runThresholdPaceMaximum, db.measurement)}.`);
+                }
+                await coachingService().setThresholdPace(pace, 'declared');
+                xf.dispatch(COACH_EVENTS.changed);
+                render();
+                report(`Threshold pace set to ${formatPace(pace, db.measurement)}.`);
+            });
+            return;
+        }
         if(action === 'detect-ftp' || action === 'detect-pace') {
             void run(async () => {
-                const records = await activityRoutes({streams: ['watts']});
-                const activities = withPowerStreams([...db.activity, ...(coachingData()?.activities || [])], records);
+                const activities = [...new Map([...db.activity, ...(coachingData()?.activities || [])]
+                    .map(activity => [activity.id == null ? Symbol() : String(activity.id), activity])).values()];
                 if(action === 'detect-ftp') {
-                    const estimate = estimateFtp(activities);
+                    const records = await activityRoutes({streams: ['watts']});
+                    const estimate = estimateFtp(withPowerStreams([...db.activity,
+                        ...(coachingData()?.activities || [])], records));
                     if(!estimate) {
                         report('Not enough recorded power to estimate FTP: record a ride with a power meter first.', true);
                         return;
@@ -2960,8 +2977,9 @@ export async function launchPlatform(root) {
                     return;
                 }
                 await coachingService().setThresholdPace(estimate.pace, 'history-estimate');
+                xf.dispatch(COACH_EVENTS.changed);
                 render();
-                report(`Threshold pace set to ${formatPace(estimate.pace, db.measurement)} from ${estimate.sessionsUsed} recent runs. An active plan recalculates automatically.`);
+                report(`Threshold pace set to ${formatPace(estimate.pace, db.measurement)} from ${estimate.sessionsUsed} recent runs.`);
             });
             return;
         }

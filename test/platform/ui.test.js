@@ -1215,6 +1215,55 @@ test('library, workout detail, pace guide and dashboard routes render through th
     }
 });
 
+test.each([null, {...coachingProfile, sport: 'cycling'}])('pace guide saves and detects pace independently of Coach: %s', async profile => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/mobile');
+    const now = Date.now();
+    const runs = [1, 2, 3].map(i => ({id: `run-${i}`, sport: 'running',
+        timestamp: now - i * 86400000, duration: 3000, distance: 10000}));
+    const previousActivity = db.activity;
+    const previousMeasurement = db.measurement;
+    db.activity = runs.slice(0, 2);
+    db.measurement = 'metric';
+    const data = {activities: runs.slice(0, 2), plan: null, profile};
+    const setThresholdPace = jest.fn(async (pace, source) => {
+        data.runningThresholdPace = {pace, source};
+    });
+    coachingData.mockReturnValue(data);
+    coachingService.mockReturnValue({data, setThresholdPace});
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.plannedWorkouts = [];
+    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
+    const root = document.querySelector('#platform');
+    try {
+        const launched = launchPlatform(root, {email: 'athlete@example.com'});
+        await settle();
+        window.dispatchEvent(new CustomEvent('app:ready'));
+        await launched;
+        await go('pace-guide');
+        root.querySelector('[name="thresholdPace"]').value = '5:00';
+        root.querySelector('[data-action="save-pace"]').click();
+        await settle();
+        expect(setThresholdPace).toHaveBeenLastCalledWith(300, 'declared');
+        expect(root.querySelector('.running-pace-guide--source').textContent).toContain('5:00/km');
+
+        root.querySelector('[data-action="detect-pace"]').click();
+        await settle();
+        expect(setThresholdPace).toHaveBeenCalledTimes(1);
+        expect(root.querySelector('#platform-message').textContent).toContain('at least 3 runs');
+
+        data.activities.push(runs[2]);
+        root.querySelector('[data-action="detect-pace"]').click();
+        await settle();
+        expect(setThresholdPace).toHaveBeenLastCalledWith(303, 'history-estimate');
+    } finally {
+        db.activity = previousActivity;
+        db.measurement = previousMeasurement;
+    }
+});
+
 test('settings export, reload and pwa error reporting run their action branches', async () => {
     window.innerWidth = 1024;
     window.history.replaceState({}, '', '/mobile');

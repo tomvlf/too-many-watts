@@ -5,7 +5,7 @@
  * promises of improvement or injury prevention; calculations do not save data or contact a service.
  */
 
-import { VERSION, addDays, daysBetween, weekday, sum, round, positive, sportOf, goalRegistry,
+import { VERSION, addDays, date, daysBetween, weekday, sum, round, positive, sportOf, goalRegistry,
     validateProfile, validateGoal, validateCoachingConfig } from './domain.js';
 import { modelGoalDemand, analyzeGaps } from './demands.js';
 import { progressWorkout, FAMILIES, familySpec, stepLoad } from './workouts.js';
@@ -720,14 +720,19 @@ export function validatePlan(plan, profile, rules = plan.coachingConfig, asOf = 
  * result before returning it. Keep original generation warnings so later revisions cannot silently
  * drop them.
  */
-export function generatePlan({profile, goal, state, startDate, generatedAt, registry = goalRegistry(sportOf(profile))}) {
+export function generatePlan({profile, goal, state, startDate, generatedAt,
+    referenceDate = startDate, registry = goalRegistry(sportOf(profile))}) {
     validateProfile(profile);
     const sport = sportOf(profile);
     const config = validateCoachingConfig(state.config);
     validateGoal(goal, startDate, registry, config);
+    date(referenceDate);
+    if(referenceDate < startDate || referenceDate > state.date) {
+        throw new Error('Plan reference date must be between its start and state snapshot.');
+    }
     for(const key of ['ftpTestDate', 'thresholdPaceDate']) {
-        if(profile[key] && profile[key] > startDate) {
-            throw new Error(`${key} cannot be after the plan start date.`);
+        if(profile[key] && profile[key] > referenceDate) {
+            throw new Error(`${key} cannot be after the ${referenceDate === startDate ? 'plan start' : 'plan reference'} date.`);
         }
     }
     if(state.date < startDate || state.athleteId !== profile.id || !Number.isFinite(Date.parse(generatedAt))) {
@@ -778,7 +783,7 @@ export function generatePlan({profile, goal, state, startDate, generatedAt, regi
         if(profile[metric] == null) continue;
         if(!profile[dateKey]) {
             plan.generationWarnings.push(`${label} measurement date is not recorded; verify this value before relying on its intensity targets.`);
-        } else if(daysBetween(profile[dateKey], startDate) > 90) {
+        } else if(daysBetween(profile[dateKey], referenceDate) > 90) {
             plan.generationWarnings.push(`${label} measurement is over 90 days old; verify or recalibrate it before relying on its intensity targets. The 90-day reminder is a heuristic, not a physiological validity cutoff.`);
         }
     }

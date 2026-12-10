@@ -17,7 +17,7 @@ import { FAMILIES } from './workouts.js';
 
 const KEY = 'too-many-watts-coaching-v1';
 /** The blank saved record: no profile, goal, activities, snapshots, revisions or plan yet. */
-const empty = () => ({version: VERSION, profile: null, goal: null, activities: [],
+const empty = () => ({version: VERSION, profile: null, runningThresholdPace: null, goal: null, activities: [],
     snapshots: [], revisions: [], plan: null, microcycleReviews: []});
 
 // A plain object is a data record (not a list or function), the only shape accepted in saved state.
@@ -73,6 +73,28 @@ export function validateCoachingState(state) {
         throw new Error('Invalid coaching history; export or repair it before continuing.');
     }
     if(state.profile) validateProfile(state.profile);
+    if(!Object.hasOwn(state, 'runningThresholdPace')) {
+        const profile = state.profile;
+        state.runningThresholdPace = profile?.thresholdPace > 0 ? {
+            pace: profile.thresholdPace,
+            ...(typeof profile.thresholdPaceSource === 'string' ? {source: profile.thresholdPaceSource} : {}),
+            ...(profile.thresholdPaceDate != null ? {date: profile.thresholdPaceDate} : {}),
+        } : null;
+    }
+    const reference = state.runningThresholdPace;
+    if(reference != null) {
+        if(!isPlainObject(reference) || !Number.isFinite(reference.pace) ||
+            reference.pace < DEFAULTS.runThresholdPaceMinimum ||
+            reference.pace > DEFAULTS.runThresholdPaceMaximum ||
+            (reference.source != null && typeof reference.source !== 'string')) {
+            throw new Error('Invalid saved running threshold pace.');
+        }
+        if(reference.date != null) date(reference.date);
+    }
+    if(state.profile && sportOf(state.profile) === 'running' &&
+        (state.profile.thresholdPace ?? null) !== (reference?.pace ?? null)) {
+        throw new Error('Running pace and Coach profile disagree. Restore a consistent backup before continuing.');
+    }
     if(state.goal) {
         // Structural check only: a stored goal may legitimately be near or past its date,
         // so the plan-relative checks in validateGoal do not apply at load time.
@@ -209,7 +231,7 @@ export class CoachingService {
         // stay stable per date, so calendar and matching references survive the recalculation.
         const state = this.snapshot(next, today);
         const fresh = generatePlan({profile: next.profile, goal, state,
-            startDate: plan.startDate, generatedAt: this.clock()});
+            startDate: plan.startDate, referenceDate: today, generatedAt: this.clock()});
         const oldByDate = new Map(plan.workouts.map(w => [w.date, w]));
         fresh.workouts = fresh.workouts.map(w => {
             const previous = oldByDate.get(w.date);
@@ -261,11 +283,24 @@ export class CoachingService {
         validateProfile(profile);
         if(profile.adultAthleteConfirmed !== true) throw new Error('The coaching plan is designed for adults; confirm that the athlete is 18 or older.');
         if(this.data.activities.length && this.data.profile && this.data.profile.id !== profile.id) throw new Error('Existing coaching history belongs to a different athlete.');
+        profile = JSON.parse(JSON.stringify(profile));
+        let runningThresholdPace = this.data.runningThresholdPace;
+        if(sportOf(profile) === 'running') {
+            if(profile.thresholdPace != null) {
+                runningThresholdPace = {pace: profile.thresholdPace,
+                    ...(typeof profile.thresholdPaceSource === 'string' ? {source: profile.thresholdPaceSource} : {}),
+                    ...(profile.thresholdPaceDate != null ? {date: profile.thresholdPaceDate} : {})};
+            } else if(runningThresholdPace) {
+                profile.thresholdPace = runningThresholdPace.pace;
+                if(runningThresholdPace.source != null) profile.thresholdPaceSource = runningThresholdPace.source;
+                if(runningThresholdPace.date != null) profile.thresholdPaceDate = runningThresholdPace.date;
+            }
+        }
         const activities = this.data.activities.map(activity => normalizeActivity({
             ...activity.original, providerIds: activity.providerIds,
             rpe: activity.rpe, feedback: activity.feedback,
         }, profile));
-        const next = {...this.data, activities, profile: JSON.parse(JSON.stringify(profile)),
+        const next = {...this.data, activities, profile, runningThresholdPace,
             goal: JSON.parse(JSON.stringify(goal))};
         this.applyAutoHeartRateZones(next);
         this.replanActive(next, 'configure');
@@ -301,8 +336,7 @@ export class CoachingService {
         return this.commit(next);
     }
     /**
-     * Save or clear the running threshold pace on the athlete profile and recalculate the active
-     * plan, mirroring how device FTP changes flow through applyDeviceFtp. `source` records where
+     * Save or clear the running threshold pace and update any running Coach plan. `source` records where
      * the pace came from ('declared', 'race-estimate' or 'history-estimate'); pass a null pace to
      * clear it and return to effort-only guidance for run workouts.
      *
@@ -311,22 +345,28 @@ export class CoachingService {
      * @returns {Promise<object>} Updated coaching state.
      */
     async setThresholdPace(pace, source) {
-        if(!this.data.profile) throw new Error('Set up the athlete profile in Coach first.');
-        if(sportOf(this.data.profile) !== 'running') throw new Error('Threshold pace only applies to running.');
+        if(pace != null && (!Number.isFinite(pace) || pace < DEFAULTS.runThresholdPaceMinimum ||
+            pace > DEFAULTS.runThresholdPaceMaximum)) throw new Error(`Invalid threshold pace: ${pace}`);
+        if(source != null && typeof source !== 'string') throw new Error('Invalid threshold pace source.');
         const next = JSON.parse(JSON.stringify(this.data));
         const profile = next.profile;
-        if(pace == null) {
-            delete profile.thresholdPace;
-            delete profile.thresholdPaceSource;
-            delete profile.thresholdPaceDate;
-        } else {
-            if(!Number.isFinite(pace) || pace <= 0) throw new Error(`Invalid threshold pace: ${pace}`);
-            profile.thresholdPace = Math.round(pace);
-            profile.thresholdPaceSource = source;
-            profile.thresholdPaceDate = localDay(this.clock(), profile.timeZone);
+        next.runningThresholdPace = pace == null ? null : {
+            pace: Math.round(pace), ...(source != null ? {source} : {}),
+            date: localDay(this.clock(), profile?.timeZone),
+        };
+        if(profile && sportOf(profile) === 'running') {
+            if(pace == null) {
+                delete profile.thresholdPace;
+                delete profile.thresholdPaceSource;
+                delete profile.thresholdPaceDate;
+            } else {
+                profile.thresholdPace = next.runningThresholdPace.pace;
+                profile.thresholdPaceSource = source;
+                profile.thresholdPaceDate = next.runningThresholdPace.date;
+            }
+            validateProfile(profile);
+            this.replanOn(next, 'pace-change');
         }
-        validateProfile(profile);
-        this.replanActive(next, 'pace-change');
         return this.commit(next);
     }
     /**
@@ -396,6 +436,21 @@ export class CoachingService {
      * @returns {object} Stable preview with source revisions and candidate plan.
      */
     previewQuickGoal({profile, goal}) {
+        profile = JSON.parse(JSON.stringify(profile));
+        if(sportOf(profile) === 'running') {
+            const reference = this.data.runningThresholdPace;
+            if(reference) {
+                profile.thresholdPace = reference.pace;
+                if(reference.source != null) profile.thresholdPaceSource = reference.source;
+                else delete profile.thresholdPaceSource;
+                if(reference.date != null) profile.thresholdPaceDate = reference.date;
+                else delete profile.thresholdPaceDate;
+            } else {
+                delete profile.thresholdPace;
+                delete profile.thresholdPaceSource;
+                delete profile.thresholdPaceDate;
+            }
+        }
         validateProfile(profile);
         const sport = sportOf(profile);
         validateGoal(goal, this.data.plan?.startDate || date(localDay(this.clock(), profile.timeZone)),
@@ -407,14 +462,16 @@ export class CoachingService {
         next.profile = JSON.parse(JSON.stringify(profile));
         next.goal = JSON.parse(JSON.stringify(goal));
         const startDate = next.plan?.startDate || date(localDay(this.clock(), profile.timeZone));
-        const state = estimateState(next.activities, profile, startDate, this.rules,
+        const referenceDate = sport === 'running' && profile.thresholdPaceDate > startDate
+            ? localDay(this.clock(), profile.timeZone) : startDate;
+        const state = estimateState(next.activities, profile, referenceDate, this.rules,
             next.plan?.workouts.filter(workout => workout.status !== 'scheduled').map(workout =>
                 ({date: workout.date, status: workout.status, quality: workout.completionQuality,
                     family: workout.family, activityId: workout.matchedActivity,
                     expectedRpe: workout.expectedRpe, progressionEligible: workout.progressionEligible})) || []);
         state.id += `:${next.snapshots.length + 1}`;
         const candidate = generatePlan({profile, goal, state,
-            startDate, generatedAt: this.clock()});
+            startDate, referenceDate, generatedAt: this.clock()});
         candidate.id = next.plan?.id || candidate.id;
         candidate.revision = (next.plan?.revision || 0) + 1;
         candidate.sourceSnapshot = state.id;
@@ -470,7 +527,7 @@ export class CoachingService {
             throw new Error('The quick-goal preview changed. Build a new preview.');
         }
         const next = JSON.parse(JSON.stringify(this.data));
-        next.profile = JSON.parse(JSON.stringify(preview.profile));
+        next.profile = JSON.parse(JSON.stringify(rebuilt.profile));
         next.goal = JSON.parse(JSON.stringify(preview.goal));
         next.activities = next.activities.map(activity => normalizeActivity({
             ...activity.original,
@@ -483,9 +540,11 @@ export class CoachingService {
             pushRevision(next, next.plan);
         }
         const startDate = next.plan?.startDate || date(localDay(this.clock(), next.profile.timeZone));
-        const state = this.snapshot(next, startDate);
+        const referenceDate = sportOf(next.profile) === 'running' && next.profile.thresholdPaceDate > startDate
+            ? localDay(this.clock(), next.profile.timeZone) : startDate;
+        const state = this.snapshot(next, referenceDate);
         const candidate = generatePlan({profile: next.profile, goal: next.goal, state,
-            startDate, generatedAt: this.clock()});
+            startDate, referenceDate, generatedAt: this.clock()});
         candidate.id = preview.candidate.id;
         candidate.revision = preview.candidate.revision;
         candidate.sourceSnapshot = state.id;

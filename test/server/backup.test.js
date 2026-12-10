@@ -339,6 +339,41 @@ test('backup restore rejects malformed nested coaching state', async () => {
     }})).toThrow('Invalid coaching plan history');
 });
 
+test('backs up independent running pace and restores it without a Coach profile', async () => {
+    let storage = await openCoachingStorage(indexedDB);
+    let service = new CoachingService(storage);
+    await service.setThresholdPace(300, 'declared');
+    storage.close();
+    const backup = await createBackup();
+    expect(backup.coaching.profile).toBeNull();
+    expect(backup.coaching.runningThresholdPace.pace).toBe(300);
+    expect(() => prepareBackupRestore({...backup, coaching: {...backup.coaching,
+        runningThresholdPace: {pace: 1, source: 'declared'}}})).toThrow(/Invalid saved running threshold pace/);
+
+    storage = await openCoachingStorage(indexedDB);
+    service = new CoachingService(storage);
+    await service.setThresholdPace(320, 'declared');
+    storage.close();
+    await restoreBackup({...backup, version: 1});
+    expect((await createBackup()).coaching.runningThresholdPace.pace).toBe(320);
+    await restoreBackup(backup);
+    expect((await createBackup()).coaching.runningThresholdPace.pace).toBe(300);
+});
+
+test('restoring an older Coach backup retains its running pace', async () => {
+    const storage = await openCoachingStorage(indexedDB);
+    const service = new CoachingService(storage);
+    await service.configure({...profile, sport: 'running', thresholdPace: 300,
+        thresholdPaceSource: 'declared'}, {...goal, type: 'run_10k'});
+    storage.close();
+    const backup = await createBackup();
+    delete backup.coaching.runningThresholdPace;
+    await restoreBackup(backup);
+    expect((await createBackup()).coaching.runningThresholdPace).toMatchObject({
+        pace: 300, source: 'declared',
+    });
+});
+
 test('local backup restores coaching plans and history without including the Intervals API key', async () => {
     const storage = await openCoachingStorage(indexedDB);
     const coach = new CoachingService(storage);

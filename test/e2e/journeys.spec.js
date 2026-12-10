@@ -107,6 +107,14 @@ test.describe('Too Many Watts headless smoke journeys (no paired devices)', () =
         await expect(page).toHaveURL(/#\/pace-guide$/);
         await expect(page.locator('#route-title')).toContainText('Running pace guide');
         await expect(page.locator('.running-pace-guide')).toContainText('No absolute running paces yet');
+        await page.getByLabel('Threshold pace (min:sec per km)', {exact: true}).fill('5:00');
+        await page.getByRole('button', {name: 'Save pace'}).click();
+        await expect(page.locator('.running-pace-guide--source')).toContainText('5:00/km');
+        await page.reload();
+        await expect(page.locator('.running-pace-guide--source')).toContainText('5:00/km');
+        await page.setViewportSize({width: 390, height: 844});
+        await expect(page.getByRole('button', {name: 'Detect pace from runs'})).toBeVisible();
+        await expect(page.getByLabel('Threshold pace (min:sec per km)', {exact: true})).toHaveValue('5:00');
 
         await page.goto('/#/editor');
         const editor = page.locator('workout-editor#view--workouts-editor');
@@ -114,7 +122,7 @@ test.describe('Too Many Watts headless smoke journeys (no paired devices)', () =
         await expect(editor).toHaveAttribute('data-sport', 'run');
         await expect(editor.locator('.editor--target-label')).toHaveText('Pace / effort');
         await expect(editor.locator('.editor--ramp').first()).toBeHidden();
-        await editor.locator('.editor--threshold-pace').fill('5:00');
+        await expect(editor.locator('.editor--threshold-pace')).toHaveValue('5:00');
         await editor.locator('.editor--body .power').fill('4:30');
 
         const downloadPromise = page.waitForEvent('download');

@@ -241,4 +241,24 @@ test('a new activity auto-detects FTP and threshold pace, applying only improvem
     expect(service.data.profile.thresholdPace).toBeGreaterThan(300);
     expect(service.data.profile.thresholdPace).toBeLessThan(400);
     expect(service.data.profile.thresholdPaceSource).toBe('history-estimate');
+    // Pace detection also works without Coach and while a cycling Coach is active.
+    service.data.profile = null;
+    await service.setThresholdPace(400, 'declared');
+    service.data.activities.push({id: 'run-4', sport: 'running',
+        start: new Date(now - 4 * 86400000).toISOString(), duration: 3000, distance: 10000});
+    xf.dispatch('coaching:changed');
+    await settle();
+    expect(service.data.profile).toBeNull();
+    expect(service.data.runningThresholdPace).toMatchObject({pace: 303, source: 'history-estimate'});
+
+    service.data.profile = {id: 'athlete', sport: 'cycling', ftp: 250, weight: 70,
+        experience: 'intermediate', typicalWeeklyHours: 6, maxWeeklyHours: 10,
+        timeZone: 'UTC', availableDays: [1, 2, 3], maxSessionMinutes: {1: 60, 2: 60, 3: 60}};
+    await service.setThresholdPace(400, 'declared');
+    service.data.activities.push({id: 'run-5', sport: 'running',
+        start: new Date(now - 5 * 86400000).toISOString(), duration: 3000, distance: 10000});
+    xf.dispatch('coaching:changed');
+    await settle();
+    expect(service.data.profile.sport).toBe('cycling');
+    expect(service.data.runningThresholdPace).toMatchObject({pace: 303, source: 'history-estimate'});
 }, 20000);
