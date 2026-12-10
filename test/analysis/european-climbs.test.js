@@ -175,6 +175,11 @@ test('a climb far from every dataset side does not match', () => {
     expect(matchEuropeanClimb(index, {latlngs: route})).toBeNull();
 });
 
+test('a named climb with ordinary cross-track GPS offset still matches', () => {
+    const offset = teide.track.map(([lat, lon]) => [lat, lon + 0.002]);
+    expect(matchEuropeanClimb(index, {latlngs: offset})?.slug).toBe('el-teide');
+});
+
 test('a route that anchors but does not follow the side road does not match', () => {
     // Same start and summit as the side, but the points in between sit 10 km away.
     const detour = [teide.track[0],

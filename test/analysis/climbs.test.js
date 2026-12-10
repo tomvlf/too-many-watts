@@ -1,4 +1,4 @@
-import {classifyClimb, detectClimbs, mergeSimilarClimbs} from '../../src/analysis/climbs.js';
+import {classifyClimb, detectClimbs, mergeSimilarClimbs, sameClimb} from '../../src/analysis/climbs.js';
 
 const sampled = (distanceMetres, altitude) => altitude.map((value, index) => ({
     point: [52, 4 + (distanceMetres / (altitude.length - 1) * index) / 68000],
@@ -157,4 +157,32 @@ test('a shorter extent of the same climb merges even below the length-ratio gate
     otherStart.points = otherStart.points.map(([lat, lon]) => [lat + 0.002, lon]);
     otherStart.activityIds = ['other-start'];
     expect(mergeSimilarClimbs([full, otherStart])).toHaveLength(2);
+});
+
+test('small GPS offset does not split the same climb into two detections', () => {
+    const points = Array.from({length: 30}, (_, index) => [52 + index * 0.0001, 4]);
+    const offsetPoints = points.map(([lat, lon]) => [lat + 0.000675, lon]);
+    expect(sameClimb({
+        sport: 'cycling',
+        classification: 'climb',
+        points,
+    }, {
+        sport: 'cycling',
+        classification: 'climb',
+        points: offsetPoints,
+    })).toBe(true);
+});
+
+test('larger offsets do not merge clearly separate roads', () => {
+    const points = Array.from({length: 30}, (_, index) => [52 + index * 0.0001, 4]);
+    const separatePoints = points.map(([lat, lon]) => [lat + 0.001, lon]);
+    expect(sameClimb({
+        sport: 'cycling',
+        classification: 'climb',
+        points,
+    }, {
+        sport: 'cycling',
+        classification: 'climb',
+        points: separatePoints,
+    })).toBe(false);
 });

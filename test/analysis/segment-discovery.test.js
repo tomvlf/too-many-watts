@@ -232,7 +232,7 @@ test('altitude noise no longer kills a true flat segment (smoothed merged classi
     expect(found[0].confidence).toBe('automatic');
 });
 
-test('gps jitter of a few metres still pairs rides on the same route (coarse 3-cell seeds)', () => {
+test('gps offset within the matching corridor still pairs rides on the same route', () => {
     const values = Array.from({length: 180}, (_, index) => 20 + index * 0.01);
     const jittered = index => {
         const points = values.map((_, i) =>
