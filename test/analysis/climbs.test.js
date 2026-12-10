@@ -173,6 +173,21 @@ test('small GPS offset does not split the same climb into two detections', () =>
     })).toBe(true);
 });
 
+test('nested climb extents merge when GPS offsets shift the detected start', () => {
+    const full = Array.from({length: 120}, (_, index) => [52 + index * 0.0001, 4]);
+    const partial = Array.from({length: 60}, (_, index) =>
+        [52.000675 + index * 0.0001, 4]);
+    expect(sameClimb({
+        sport: 'cycling',
+        classification: 'climb',
+        points: full,
+    }, {
+        sport: 'cycling',
+        classification: 'climb',
+        points: partial,
+    })).toBe(true);
+});
+
 test('larger offsets do not merge clearly separate roads', () => {
     const points = Array.from({length: 30}, (_, index) => [52 + index * 0.0001, 4]);
     const separatePoints = points.map(([lat, lon]) => [lat + 0.001, lon]);
