@@ -12,7 +12,7 @@
   "base": "15af8d9",
   "branch": "feat/auto-detect-ftp-pace",
   "worktree": ".",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-10T19:40:00.000Z",
   "ownedPaths": [
     "src/css/cyberpunk.css",
@@ -34,5 +34,7 @@
   "handoff": {
     "requires": [],
     "finalGate": "integration-only"
-  }
+  },
+  "released": true,
+  "completedAt": "2026-12-10T20:09:33.574Z"
 }
