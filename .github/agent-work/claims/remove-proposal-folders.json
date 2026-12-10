@@ -9,7 +9,7 @@
   "base": "c49c2687e0bab960953fcd9c49562980c7768f2a",
   "branch": "chore/remove-proposal-folders",
   "worktree": "../too-many-watts-worktrees/remove-proposal-folders",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-10T19:01:48.007Z",
   "ownedPaths": [
     "README.md",
@@ -51,5 +51,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-10T19:04:30.647Z"
 }
