@@ -9,7 +9,7 @@
   "base": "c49c2687e0bab960953fcd9c49562980c7768f2a",
   "branch": "feat/calendar-list-density",
   "worktree": "../too-many-watts-worktrees/calendar-list-density",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-10T20:02:15.120Z",
   "ownedPaths": [
     "src/css/base.css",
@@ -44,5 +44,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-10T20:21:37.219Z"
 }
