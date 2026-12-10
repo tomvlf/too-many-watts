@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "taskId": "calendar-list-density",
+  "title": "Denser calendar list view: single-line activity rows",
+  "routeIds": [
+    "calendar-activities"
+  ],
+  "agent": "app-engineer",
+  "base": "c49c2687e0bab960953fcd9c49562980c7768f2a",
+  "branch": "feat/calendar-list-density",
+  "worktree": "../too-many-watts-worktrees/calendar-list-density",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T20:02:15.120Z",
+  "ownedPaths": [
+    "src/css/base.css",
+    "src/css/platform.css",
+    "src/views/training-calendar.js",
+    "test/views/training-calendar.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/views/training-calendar.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/activities.test.js test/platform/branding.test.js test/platform/mobile.test.js test/platform/similar-activities.test.js test/storage/activity-data.test.js test/views/training-calendar.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run affected browser specs: test/e2e/app.spec.js",
+      "command": "npm run test:e2e -- test/e2e/app.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
