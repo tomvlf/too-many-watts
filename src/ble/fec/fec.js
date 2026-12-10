@@ -2,7 +2,7 @@
  * Runs Fitness Equipment Control (FE-C) messages over Bluetooth instead of an
  * ANT USB adapter. The trainer sends measurements and command status on one
  * characteristic (a Bluetooth value channel), and accepts commands on another.
- * Startup sends rider/bike mass and wind settings; later calls control the load.
+ * Startup sends athlete/bike mass and wind settings; later calls control the load.
  */
 
 //

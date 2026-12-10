@@ -6,7 +6,7 @@
  * discovery. Failure hooks let tests drive retry ladders, dropped links and
  * flaky browsers without hardware; hooks accept true (always fail) or a
  * positive count (fail the first N calls), matching Chrome's flaky first
- * connect. Test-only: no part of this file ships to riders.
+ * connect. Test-only: no part of this file ships to athletes.
  */
 
 // Chrome rejects overlapped GATT operations with this error; src/ble turns it

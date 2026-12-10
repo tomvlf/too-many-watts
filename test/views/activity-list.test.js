@@ -1,7 +1,7 @@
 /*
  * Checks saved-ride restoration, metric labels, power previews, and safe activity cards.
  * jsdom supplies a simulated browser page. Storage/coaching functions are replaced
- * with controlled answers so these checks need no rider account or saved history.
+ * with controlled answers so these checks need no athlete account or saved history.
  * Missing training estimates must stay absent, and imported text must stay literal.
  */
 

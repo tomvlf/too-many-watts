@@ -12,11 +12,11 @@ Home indoor cyclists and runners who train on a smart trainer or connected senso
 
 ## Product Purpose
 
-Turn a browser tab into an indoor cycling cockpit. Too Many Watts runs structured workouts, drives a smart trainer (ERG, resistance, slope), records every ride as a FIT file on the device, and plans the weeks ahead with a local Coach. Success means a rider finishes a session having always known the target, and finds the recording and plan waiting afterwards.
+Turn a browser tab into an indoor cycling cockpit. Too Many Watts runs structured workouts, drives a smart trainer (ERG, resistance, slope), records every ride as a FIT file on the device, and plans the weeks ahead with a local Coach. Success means a athlete finishes a session having always known the target, and finds the recording and plan waiting afterwards.
 
 ## Positioning
 
-A local-first indoor training app: no account, no server, and training data stays on the device unless the rider explicitly uploads to Intervals.icu. The Coach is deterministic, rule-based guidance that explains its reasoning and states its limits — a mechanism a cloud-account product could not truthfully copy without giving up the on-device guarantee.
+A local-first indoor training app: no account, no server, and training data stays on the device unless the athlete explicitly uploads to Intervals.icu. The Coach is deterministic, rule-based guidance that explains its reasoning and states its limits — a mechanism a cloud-account product could not truthfully copy without giving up the on-device guarantee.
 
 ## Operating Context
 
@@ -55,7 +55,7 @@ A local-first indoor training app: no account, no server, and training data stay
 
 ## Product Principles
 
-1. Data stays on the device. No account, no server; the only network path is the rider's own optional Intervals.icu upload.
+1. Data stays on the device. No account, no server; the only network path is the athlete's own optional Intervals.icu upload.
 2. The effort is the interface. Live target, actual power and the gap between them are the largest elements during a ride.
 3. Honest data. Unavailable readings stay unavailable (`--`), and nothing claims success it did not achieve.
 4. Usable mid-effort. Controls stay reachable while riding, on phone and desktop alike.

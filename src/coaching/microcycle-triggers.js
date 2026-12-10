@@ -1,6 +1,6 @@
 /**
  * Detects when the Coach should prepare a fresh microcycle review. Triggers are deterministic and
- * read-only: they may create a proposal for the rider to inspect, but never accept or persist it.
+ * read-only: they may create a proposal for the athlete to inspect, but never accept or persist it.
  */
 
 import { daysBetween, localDay } from './domain.js';

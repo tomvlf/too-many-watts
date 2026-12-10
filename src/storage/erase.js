@@ -1,7 +1,7 @@
 /**
  * Erase everything this app keeps for this origin: the ride/workout database, coaching history,
  * settings, calendar, integration credentials and offline caches. The caller must confirm with the
- * rider first. This is local deletion, not a server request.
+ * athlete first. This is local deletion, not a server request.
  */
 import { accountDatabase } from './account.js';
 import { heatmapCacheReset } from './heatmap-cache.js';

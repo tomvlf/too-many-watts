@@ -1,6 +1,6 @@
 /*
  * zip.js: reads entries out of a ZIP archive in this browser, without a dependency and without
- * any network request. This exists for files the rider already downloaded, such as the Strava
+ * any network request. This exists for files the athlete already downloaded, such as the Strava
  * bulk export. It supports the two methods those archives use (stored and raw deflate, the
  * latter through DecompressionStream), tolerates Zip64 sizes and offsets, and verifies every
  * entry's CRC-32 so a truncated or damaged archive fails loudly instead of importing half

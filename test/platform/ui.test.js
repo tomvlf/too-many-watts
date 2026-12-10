@@ -160,7 +160,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
     const root = document.querySelector('#platform');
     coachingData.mockReturnValue({activities: [], plan: null, profile: null});
-    await launchPlatform(root, {email: 'rider@example.com'});
+    await launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     expect(document.body.classList.contains('mobile-app')).toBe(false);
     expect(root.querySelector('.sidebar .brand').getAttribute('aria-label')).toBe('Too Many Watts home');
@@ -533,7 +533,7 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     const backupChip = root.querySelector('[data-settings-jump="settings-backup"]');
     backupChip.click();
     expect(backupChip.getAttribute('aria-current')).toBe('true');
-    expect(root.querySelector('[data-settings-jump="settings-rider"]').getAttribute('aria-current')).toBe('false');
+    expect(root.querySelector('[data-settings-jump="settings-athlete"]').getAttribute('aria-current')).toBe('false');
     expect(root.querySelector('#settings-backup details').open).toBe(true);
     expect(root.querySelector('#profile-form')).toBe(profile);
     const form = root.querySelector('#intervals-connect');
@@ -731,7 +731,7 @@ test('progress route renders analysis cards without a segments card', async () =
     calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
     const root = document.querySelector('#platform');
     // The index.js mock fired app:ready once for the first test in this file; fire it again.
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -758,7 +758,7 @@ test('segments route renders the page shell and surfaces a storage failure as an
     calendar.plannedWorkouts = [];
     calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
     const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -792,7 +792,7 @@ test('segment delete asks for confirmation and never reports a failed delete as 
     calendar.plannedWorkouts = [];
     calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
     const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -835,7 +835,7 @@ test('heatmap route renders the page shell and surfaces a storage failure as an 
     calendar.plannedWorkouts = [];
     calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
     const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -876,7 +876,7 @@ test('segments route applies and resets filters and supports keyboard-focusable 
         {id: 'alpha', name: 'Alpha climb', latlngs: [[52, 4], [52.002, 4]]},
     ]);
     const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -998,7 +998,7 @@ test('climbs route applies and resets filters and supports sortable columns', as
             latlngs: [[52, 4], [52.002, 4]], altitude: [100, 130], directional: true, enabled: true},
     ]);
     const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     await frames();
     window.dispatchEvent(new CustomEvent('app:ready'));
@@ -1085,7 +1085,7 @@ test('discovery progress events move the segments progress bar in place without 
         {id: 'alpha', name: 'Alpha climb', latlngs: [[52, 4], [52.002, 4]]},
     ]);
     const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -1128,7 +1128,7 @@ test('delete-all warns instead of reloading when a database is blocked by anothe
     calendar.plannedWorkouts = [];
     calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
     const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -1158,7 +1158,7 @@ test('delete-all reloads after a complete erase and the editor route renders an 
     calendar.plannedWorkouts = [];
     calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
     const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -1192,7 +1192,7 @@ test('library, workout detail, pace guide and dashboard routes render through th
     calendar.plannedWorkouts = [];
     calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
     const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -1219,7 +1219,7 @@ test('settings export, reload and pwa error reporting run their action branches'
     calendar.plannedWorkouts = [];
     calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
     const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -1271,7 +1271,7 @@ test('settings lists automatic snapshots with verified counts, restore preview a
     listAutoBackups.mockResolvedValue(snapshots);
     const payload = {version: 2, workouts: [{id: 'w'}], activities: []};
     readAutoBackup.mockResolvedValue({backup: payload, info: snapshots[0]});
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -1333,7 +1333,7 @@ test('the coaching panel hosts on the coach page and parks in its legacy home el
     calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
     const root = document.querySelector('#platform');
     coachingData.mockReturnValue({activities: [], plan: null, profile: null});
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;

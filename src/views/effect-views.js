@@ -61,7 +61,7 @@ class FloatInput extends IntInput {
     }
 }
 
-// Store weight in kilograms while allowing the rider to view and enter pounds.
+// Store weight in kilograms while allowing the athlete to view and enter pounds.
 class WeightInput extends IntInput {
     postInit() {
         this.measurement = models.measurement.default;

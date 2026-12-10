@@ -97,7 +97,7 @@ export function intervalsVerified(activity, workout, rules = DEFAULTS) {
 
 /**
  * Compare an activity with unresolved sessions in the same sport and local day. Return a match only
- * when confidence is sufficient; duration alone normally needs rider confirmation. A match and
+ * when confidence is sufficient; duration alone normally needs athlete confirmation. A match and
  * proof of hard-interval completion are separate decisions.
  */
 export function matchWorkout(activity, workouts, explicitId = null, rules = DEFAULTS) {

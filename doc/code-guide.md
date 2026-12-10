@@ -21,7 +21,7 @@ Too Many Watts has three main jobs:
 
 There is no separate Too Many Watts account server. The web host delivers the app's
 files; your browser runs them. Node, Jest and Parcel are development/build
-tools, not services each rider must run.
+tools, not services each athlete must run.
 
 ## Code vocabulary, without assuming a programming course
 
@@ -98,7 +98,7 @@ interfaces. They do not restore a login system.
 5. If Intervals.icu is connected, provider-owned FTP/body mass are refreshed
    before the interface is enabled. A failure is shown and cached values are
    retained. History import continues separately afterward. Strava history is
-   different: *Settings → Strava* reads the bulk-export ZIP the rider downloaded,
+   different: *Settings → Strava* reads the bulk-export ZIP the athlete downloaded,
    entirely offline ([models/strava.js](../src/models/strava.js) plus the ZIP
    reader in [models/zip.js](../src/models/zip.js)), and feeds the same Coach
    import path as Intervals.icu.

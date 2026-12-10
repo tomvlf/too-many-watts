@@ -504,7 +504,7 @@ test('a GPX file with hostile markup keeps its summary but reports the route as 
 
 test('archives without activities.csv, empty exports and oversized files fail loudly', async () => {
     const coaching = service();
-    await expect(strava.importArchive(coaching, archiveFile({'profile.csv': 'id,name\n1,rider'})))
+    await expect(strava.importArchive(coaching, archiveFile({'profile.csv': 'id,name\n1,athlete'})))
         .rejects.toThrow('no activities.csv');
     const result = await strava.importArchive(coaching, archiveFile({'activities.csv': EN_HEADERS + '\n'}));
     expect(result).toEqual(expect.objectContaining({activitiesFound: 0, imported: 0}));

@@ -13,7 +13,7 @@ import { existance, exists, } from '../functions.js';
  *
  * @param {object} step player step: {power?, slope?, cadence?, distance?}
  * @param {object} args
- *   ftp rider threshold power in watts;
+ *   ftp athlete threshold power in watts;
  *   bias session-wide target scale in percent, zero keeps the prescribed watts;
  *   toAbsolute converts an FTP fraction below nine into watts (models.ftp.toAbsolute),
  *   injected so this module carries no model state of its own.

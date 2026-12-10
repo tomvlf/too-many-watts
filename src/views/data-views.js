@@ -219,7 +219,7 @@ class IntervalTime extends DataView {
 
 customElements.define('interval-time', IntervalTime);
 
-// Convert stored metres per second to the rider's preferred km/h or mph display.
+// Convert stored metres per second to the athlete's preferred km/h or mph display.
 class SpeedValue extends DataView {
     postInit() {
         this.measurement = this.getDefaults().measurement;
@@ -663,7 +663,7 @@ class PowerTarget extends DataView {
 
 customElements.define('power-target', PowerTarget);
 
-// Express target watts as a percentage of FTP, the rider's reference power.
+// Express target watts as a percentage of FTP, the athlete's reference power.
 class PowerTargetFTP extends DataView {
     getDefaults() {
         return {

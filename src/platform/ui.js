@@ -252,7 +252,7 @@ export async function launchPlatform(root) {
     let engineModels;
     const targetPower = (value, ftp) => engineModels.ftp.toAbsolute(value, ftp);
     let route = 'dashboard';
-    // Workout and editor screens keep the tab the rider came from highlighted.
+    // Workout and editor screens keep the tab the athlete came from highlighted.
     let activeTab = 'dashboard';
     /** Highlight the current page; activity details belong to the calendar. */
     const markNavigation = () => {
@@ -1085,7 +1085,7 @@ export async function launchPlatform(root) {
      * Build the full-screen ride cockpit (proposal 21: cinematic delta): a slim top bar, an
      * interval bar with the big countdown, a next-interval strip, a TARGET/REMAINING row, the
      * huge live reading with its delta balance at the centre, the workout profile strip and the
-     * cadence/heart-rate row. The engine keeps running when the rider leaves this page;
+     * cadence/heart-rate row. The engine keeps running when the athlete leaves this page;
      * updateRide fills the placeholders.
      */
     function player() {
@@ -1218,7 +1218,7 @@ export async function launchPlatform(root) {
      * forms, ids and events stay the ones the engine already listens to.
      */
     const settingsIcons = {
-        rider: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c.9-4 3.7-6.5 7-6.5s6.1 2.5 7 6.5"/>',
+        athlete: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c.9-4 3.7-6.5 7-6.5s6.1 2.5 7 6.5"/>',
         appearance: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 14.5h16"/><path d="M12 14.5V20"/>',
         integration: '<path d="M10.6 13.4a4.6 4.6 0 0 0 6.5 0l2.1-2.1a4.6 4.6 0 0 0-6.5-6.5l-1.1 1.1"/><path d="M13.4 10.6a4.6 4.6 0 0 0-6.5 0l-2.1 2.1a4.6 4.6 0 0 0 6.5 6.5l1.1-1.1"/>',
         backup: '<path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4.5 16.5v2.2a1.8 1.8 0 0 0 1.8 1.8h11.4a1.8 1.8 0 0 0 1.8-1.8v-2.2"/>',
@@ -1227,7 +1227,7 @@ export async function launchPlatform(root) {
         danger: '<path d="M4.5 7h15"/><path d="M9.5 7V5.6a1.6 1.6 0 0 1 1.6-1.6h1.8a1.6 1.6 0 0 1 1.6 1.6V7"/><path d="M6.6 7l.7 11.9a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9L17.4 7"/>',
     };
     const settingsSections = [
-        ['settings-rider', 'Rider', 'rider'],
+        ['settings-athlete', 'Athlete', 'athlete'],
         ['settings-appearance', 'Appearance', 'appearance'],
         ['settings-devices', 'Devices', 'devices'],
         ['settings-intervals', 'Intervals.icu', 'integration'],
@@ -1259,7 +1259,7 @@ export async function launchPlatform(root) {
             ${control ? html`<div class="settings-row--control">${control}</div>` : ''}
         </div>`;
     /**
-     * A number its rider nudges in steps. The input keeps type=number, so typing any valid value
+     * A number its athlete nudges in steps. The input keeps type=number, so typing any valid value
      * stays possible; the buttons only adjust by the step printed in their labels.
      */
     const settingsStepper = ({field, spoken, value, min, max, step, unit, unitName, helpId, disabled = false}) => html`
@@ -1291,7 +1291,7 @@ export async function launchPlatform(root) {
             </details>
         </section>`;
     /**
-     * Heart-rate zone visualization for the Rider settings group. Bars reuse the shared zone
+     * Heart-rate zone visualization for the Athlete settings group. Bars reuse the shared zone
      * palette, so every color scheme follows automatically. One bar is shown when cycling and
      * running resolve to the same zones; when they differ, both sports are shown with a label.
      * The bars are read-only: editing happens in the dialog opened by the edit buttons.
@@ -1395,7 +1395,7 @@ export async function launchPlatform(root) {
         </dialog>`;
     }
     /**
-     * The Rider settings row with the heart-rate zone bars and, when a profile exists, the edit
+     * The Athlete settings row with the heart-rate zone bars and, when a profile exists, the edit
      * dialog. Without a profile only a pointer to Coach is shown; zones cannot be saved yet.
      */
     function hrZonesBlock() {
@@ -1451,7 +1451,7 @@ export async function launchPlatform(root) {
             <nav class="settings-chips" aria-label="Settings sections">${settingsSections.map(([id, label, iconName]) =>
                 html`<button type="button" class="settings-chip" data-settings-jump="${id}">
                     <span class="settings-chip--icon" aria-hidden="true">${icon(settingsIcons[iconName])}</span>${label}</button>`)}</nav>
-            ${settingsGroup('settings-rider', 'Rider', 'rider', html`
+            ${settingsGroup('settings-athlete', 'Athlete', 'athlete', html`
                 <p class="settings-lede">Settings, workouts, recordings, calendar and coaching are stored only on this device.</p>
                 <form id="profile-form">
                     ${settingsRow(html`FTP <span class="settings-row--unit">watts</span>`,
@@ -1595,7 +1595,7 @@ export async function launchPlatform(root) {
             <p class="settings-note">Your API key is stored in this browser, not on a Too Many Watts server. Disconnect removes it; imported history is retained.${integration.remembered === false ? ' This connection is kept only until you close this tab.' : ''}</p>`;
     }
     /**
-     * Present the one-file Strava archive import: no account is connected, the ZIP the rider
+     * Present the one-file Strava archive import: no account is connected, the ZIP the athlete
      * downloaded is read in this browser, and progress, results and skipped activities stay
      * visible. Choosing the same file again always works because the input clears after a run.
      */
@@ -1745,7 +1745,7 @@ export async function launchPlatform(root) {
     }
     /**
      * Report persistence and space use in Settings. Failure to read an estimate is not an error the
-     * rider needs to act on, so the text stays factual and the controls remain available.
+     * athlete needs to act on, so the text stays factual and the controls remain available.
      */
     async function refreshStorageStatus() {
         const element = root.querySelector('#storage-status');
@@ -1803,7 +1803,7 @@ export async function launchPlatform(root) {
     // Sport whose heart-rate zones the settings dialog is editing; null means the profile sport.
     let hrZonesSport = null;
     /**
-     * A ride keeps running while the rider is elsewhere in the app. This banner makes the active
+     * A ride keeps running while the athlete is elsewhere in the app. This banner makes the active
      * session visible and returns to it; it is never shown on the cockpit itself.
      */
     const rideBanner = () => {
@@ -2199,7 +2199,7 @@ export async function launchPlatform(root) {
         instruction.hidden = !instructionText;
         // A finished guided test offers its result: the watts, how they were derived and a
         // plausibility warning when the new FTP strays far from the current one. Applying
-        // it stays the rider's own decision, exactly like the profile-form FTP field.
+        // it stays the athlete's own decision, exactly like the profile-form FTP field.
         const ftpCard = rideDom.ftpResult;
         if(ftpCard) {
             ftpCard.hidden = ftpTestResult == null;

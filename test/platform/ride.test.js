@@ -26,7 +26,7 @@ test('power timeline uses exact timed steps, absolute watts and cadence rather t
     expect(graph).not.toMatch(/NaN|Infinity|undefined/);
 });
 
-test('classifies absolute power against the rider FTP', () => {
+test('classifies absolute power against the athlete FTP', () => {
     expect(ridePowerZone(100, 200).name).toBe('Z1 · Recovery');
     expect(ridePowerZone(200, 200).name).toBe('Z5 · VO2');
     expect(ridePowerZone(300, 200).name).toBe('Z7 · Neuromuscular');

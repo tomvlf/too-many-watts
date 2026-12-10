@@ -33,7 +33,7 @@ function SerialDriver(args = {}) {
     };
 
     async function defaultRequest() {
-        // Ask the rider to choose an ANT adapter and grant this page access to it.
+        // Ask the athlete to choose an ANT adapter and grant this page access to it.
         const port = await navigator.serial.requestPort(filters.dynastream);
         return port;
     }

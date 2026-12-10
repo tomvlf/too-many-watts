@@ -1,6 +1,6 @@
 /*
  * Tests ANT+ trainer pages without hardware: resistance %, watts, wind, slope,
- * rider/bike mass and received trainer readings. Exact eight-byte expectations
+ * athlete/bike mass and received trainer readings. Exact eight-byte expectations
  * protect the agreed message layout, including missing-data markers and values
  * sharing a byte. Decoding checks translate those examples back to named fields.
  */

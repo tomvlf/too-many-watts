@@ -11,7 +11,7 @@ import { prescribeWorkout } from './library.js';
 const clone = value => JSON.parse(JSON.stringify(value));
 
 /**
- * Validate and normalise rider-supplied temporary constraints.
+ * Validate and normalise athlete-supplied temporary constraints.
  *
  * @param {object} [disruptions] - Unavailable dates, per-day limits and optional note.
  * @param {object} window - Inclusive microcycle review window.
@@ -113,7 +113,7 @@ const environmentVariant = ({workout, profile, state, environment, limit}) => {
  * @param {object} input.profile - Athlete profile.
  * @param {object} input.state - Current athlete-state snapshot.
  * @param {object} input.window - Inclusive review window.
- * @param {object} input.disruptions - Rider disruption constraints.
+ * @param {object} input.disruptions - Athlete disruption constraints.
  * @returns {object} Updated plan and recorded disruption changes.
  * @throws {Error} When disruption values are invalid.
  */

@@ -1,5 +1,5 @@
 /**
- * Settings > Rider heart-rate zone display and edit dialog (proposal variant C). Boots the real
+ * Settings > Athlete heart-rate zone display and edit dialog (proposal variant C). Boots the real
  * platform renderer with controlled engine/provider doubles; the coach profile is fictional. Verifies
  * the colored per-sport bars, the read-only bars with popup editing, preset alternatives, custom
  * bpm boundaries and reset. jsdom has no showModal, so the dialog fallback sets the open attribute.
@@ -60,7 +60,7 @@ async function boot(profile) {
     coachingData.mockReturnValue({activities: [], plan: null, profile});
     const root = document.querySelector('#platform');
     // The app:ready mock fires only once per module registry; re-signal it for repeat launches.
-    const launching = launchPlatform(root, {email: 'rider@example.com'});
+    const launching = launchPlatform(root, {email: 'athlete@example.com'});
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launching;
     await settle();
@@ -68,7 +68,7 @@ async function boot(profile) {
     return root;
 }
 
-test('settings Rider shows one colored zone bar per sport when zones differ, editing via popup', async () => {
+test('settings Athlete shows one colored zone bar per sport when zones differ, editing via popup', async () => {
     const root = await boot(hrProfile({heartRateZones: {
         cycling: {reference: 'maxHeartRate', cuts: [0.6, 0.7, 0.8, 0.9]},
         running: {reference: 'maxHeartRate', cuts: [0.62, 0.72, 0.82, 0.92]},
@@ -227,5 +227,5 @@ test('reset to default clears the sport override; without a profile only a Coach
     await go('settings');
     expect(root.querySelector('.hr-zones--sport-block')).toBeNull();
     expect(root.querySelector('#hr-zones-dialog')).toBeNull();
-    expect(root.querySelector('#settings-rider').textContent).toMatch(/Coach/);
+    expect(root.querySelector('#settings-athlete').textContent).toMatch(/Coach/);
 });

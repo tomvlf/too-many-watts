@@ -164,7 +164,7 @@ function DataPage49() {
     });
 }
 
-// Rider/bike kg, wheel diameter in metres and gear ratio; bike mass shares a byte with wheel adjustment.
+// Athlete/bike kg, wheel diameter in metres and gear ratio; bike mass shares a byte with wheel adjustment.
 function DataPage55() {
     // DataPage 55 (0x37) - User Configuration
     const number = 55;

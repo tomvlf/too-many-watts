@@ -58,7 +58,7 @@ test('the background Intervals.icu history sync at startup stays quiet on succes
     await launchPlatform(root);
     await settle();
     const message = root.querySelector('#platform-message');
-    // While the background sync is running the rider still sees the transient progress line.
+    // While the background sync is running the athlete still sees the transient progress line.
     expect(message.textContent).toContain('Syncing Intervals.icu history into local coaching');
     finishSync();
     await settle();

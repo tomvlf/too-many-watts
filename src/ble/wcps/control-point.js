@@ -1,6 +1,6 @@
 /*
  * Wahoo trainer command formats. The first byte identifies the operation; later
- * bytes hold settings such as watts, road grade or rider mass. A byte is a small
+ * bytes hold settings such as watts, road grade or athlete mass. A byte is a small
  * whole-number storage unit, so decimal or negative measurements need scaling.
  * Encoders return ArrayBuffers to send; decoders read DataViews and return named
  * values. Actual Bluetooth writes and command ordering live in wcps.js.

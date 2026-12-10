@@ -43,7 +43,7 @@ export function Reconnector(args = {}) {
         retry();
     }
 
-    /** Stop trying, e.g. when the rider disconnects the device on purpose. */
+    /** Stop trying, e.g. when the athlete disconnects the device on purpose. */
     function close() {
         closed = true;
         if(timer !== null) cancel(timer);

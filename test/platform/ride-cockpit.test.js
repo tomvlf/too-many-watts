@@ -1,7 +1,7 @@
 /**
  * Checks the full-screen ride cockpit and background session continuity: leaving the ride screen
  * never stops or pauses the session, other pages show a live return banner without re-rendering
- * forms on each tick, and the rider can return directly to the active cockpit.
+ * forms on each tick, and the athlete can return directly to the active cockpit.
  */
 
 /** @jest-environment jsdom */
@@ -469,7 +469,7 @@ test('a finished guided test offers its FTP result with a plausibility warning',
     expect(card.querySelector('#ride-ftp-result-warning').hidden).toBe(false);
     expect(card.querySelector('#ride-ftp-result-warning').textContent).toContain('away from your current 250 W');
 
-    // Applying is the rider's decision; it dispatches the same ftp-set event as the settings form.
+    // Applying is the athlete's decision; it dispatches the same ftp-set event as the settings form.
     xf.dispatch.mockClear();
     card.querySelector('[data-action="ftp-apply-test"]').click();
     await settle();

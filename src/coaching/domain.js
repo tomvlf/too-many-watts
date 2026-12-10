@@ -199,7 +199,7 @@ export function zoneReferenceValue(profile, zones) {
 
 /**
  * Whether heart-rate zones of a sport are still auto-calculated from history. Automatic is the
- * default; saving manual zones for a sport turns it off until the rider turns it back on.
+ * default; saving manual zones for a sport turns it off until the athlete turns it back on.
  */
 export const heartRateZonesAutoFor = (profile, sport) => profile?.heartRateZonesAuto?.[sport] !== false;
 
@@ -368,7 +368,7 @@ export const weekday = value => new Date(`${date(value)}T00:00:00Z`).getUTCDay()
  *
  * @param {number|string} timestamp - UTC timestamp or ISO date value.
  * @param {string} timeZone - IANA time zone such as Europe/Amsterdam.
- * @returns {string} The rider-local date in YYYY-MM-DD format.
+ * @returns {string} The athlete-local date in YYYY-MM-DD format.
  */
 export function localDay(timestamp, timeZone) {
     const parts = new Intl.DateTimeFormat('en-US', {

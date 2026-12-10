@@ -2725,7 +2725,7 @@ body[data-route="settings"] #platform .settings-file::file-selector-button {
 
 body[data-route="settings"] #platform .settings-file::file-selector-button:hover { background: var(--tmw-tint); }
 
-/* Heart-rate zone bars in Settings > Rider. Segment colors come from the shared .zone-one..seven
+/* Heart-rate zone bars in Settings > Athlete. Segment colors come from the shared .zone-one..seven
    classes in base.css, so every color scheme follows automatically. */
 body[data-route="settings"] #platform .hr-zones--bars { flex: 1 1 22rem; min-width: 0; max-width: 44rem; }
 

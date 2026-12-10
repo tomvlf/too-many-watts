@@ -1,5 +1,5 @@
 /*
- * Checks which Bluetooth setup guidance the rider sees: insecure page address,
+ * Checks which Bluetooth setup guidance the athlete sees: insecure page address,
  * missing browser capability, or no warning when Bluetooth is available.
  *
  * jsdom supplies a simulated page but no real Bluetooth hardware. Tests replace

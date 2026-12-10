@@ -294,7 +294,7 @@ class CoachingPanel extends HTMLElement {
             </div>
         </section>`;
     }
-    // Inline FTP editor so the rider can set/update FTP without leaving the Coach view.
+    // Inline FTP editor so the athlete can set/update FTP without leaving the Coach view.
     // It saves through the same profile lock as Settings, so provider-managed values stay read-only.
     ftpEditor({plan = false} = {}) {
         let locked = false;
@@ -766,7 +766,7 @@ class CoachingPanel extends HTMLElement {
     }
     // Handle setup, history-import, or feedback forms through the service.
     // Setup also imports local ride summaries before optional plan generation.
-    // On failure, show the error and retain field values so the rider can correct them.
+    // On failure, show the error and retain field values so the athlete can correct them.
     async submit(event) {
         const form = event.target.closest('[data-coach-form]');
         if(!form) return;

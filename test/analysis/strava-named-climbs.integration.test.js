@@ -11,7 +11,7 @@ import {openZip} from '../../src/models/zip.js';
 
 const archivePath = process.env.TMW_STRAVA_ARCHIVE;
 const archiveSuite = archivePath ? describe : describe.skip;
-// Opt-in because the source export is rider data and roughly 230 MB:
+// Opt-in because the source export is athlete data and roughly 230 MB:
 // TMW_STRAVA_ARCHIVE=/path/to/export_908321.zip npm test -- --runInBand test/analysis/strava-named-climbs.integration.test.js
 const expectedClimbs = {
     'mont-ventoux': {name: 'Mont Ventoux', side: 'from Malaucène'},

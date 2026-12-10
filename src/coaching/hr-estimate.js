@@ -1,6 +1,6 @@
 /**
  * Estimates per-sport heart-rate references (maximum, resting and threshold heart rate) and
- * zone boundaries from recorded sport sessions, so the rider's heart-rate zones can be filled in
+ * zone boundaries from recorded sport sessions, so the athlete's heart-rate zones can be filled in
  * automatically instead of guessed. Every estimate is a labelled observation from the supplied
  * history, never a clinical measurement: a missing value stays null and never becomes zero.
  *

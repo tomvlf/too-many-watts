@@ -61,7 +61,7 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     calendar.entriesForDate = () => [];
     calendar.loadPlannedMonth = jest.fn();
     const root = document.querySelector('#platform');
-    await launchPlatform(root, {email: 'rider@example.com'});
+    await launchPlatform(root, {email: 'athlete@example.com'});
     await new Promise(resolve => setTimeout(resolve, 5));
     expect(document.body.classList.contains('mobile-app')).toBe(true);
     expect(root.querySelector('.mobile-brand-mark').getAttribute('aria-hidden')).toBe('true');

@@ -386,7 +386,7 @@ async function athlete() {
 
 /**
  * Fetch dated workout events for up to 63 days and keep those containing a ZWO file. Announce
- * success/failure for the calendar and surface errors to the rider.
+ * success/failure for the calendar and surface errors to the athlete.
  */
 async function wod(oldest = isoDate(), newest = isoDate()) {
     try {

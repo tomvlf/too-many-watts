@@ -1,12 +1,12 @@
 /*
- * In-memory rider and bicycle weights used by Bluetooth trainer settings.
+ * In-memory athlete and bicycle weights used by Bluetooth trainer settings.
  * Stored/read values are kilograms. Weight setters take grams, matching the
  * app's weight input convention, and reject non-numeric inputs.
  */
 
 import { isNumber } from '../functions.js';
 
-// Initial options are kilograms; getters expose them. Only the rider-weight setter is public.
+// Initial options are kilograms; getters expose them. Only the athlete-weight setter is public.
 function UserData(args = {}) {
     const defaults = {
         userWeight: 75,

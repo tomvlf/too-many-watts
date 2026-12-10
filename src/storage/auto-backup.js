@@ -156,7 +156,7 @@ export function writeBeforeRestoreSnapshot(library = []) {
 
 /**
  * List every stored snapshot, newest first, with its verification state. Corrupt records stay in
- * the list so the rider can see that a copy became unreadable.
+ * the list so the athlete can see that a copy became unreadable.
  */
 export async function listAutoBackups() {
     const records = await idb.getAllChecked(AUTO_BACKUP_STORE);
@@ -229,7 +229,7 @@ export function startAutoBackups({getLibrary = () => [], notify = () => {}, debo
         .then(() => createAutoBackupSnapshot({library: getLibrary(), reason}))
         .catch(error => {
             // A fresh profile has no database stores to snapshot yet; that is not an error the
-            // rider needs to act on. Everything else is visible through notify.
+            // athlete needs to act on. Everything else is visible through notify.
             if(quiet && /not ready/i.test(error.message)) return;
             notify(`Automatic snapshot could not be saved: ${error.message}`);
         });

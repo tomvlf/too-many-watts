@@ -172,7 +172,7 @@ class SourceSwitch extends HTMLElement {
 
 customElements.define('source-switch', SourceSwitch);
 
-// Keeps discovered ANT+ device identifiers and lets the rider choose one for pairing.
+// Keeps discovered ANT+ device identifiers and lets the athlete choose one for pairing.
 class ANTDeviceRequest extends HTMLElement {
     constructor() {
         super();

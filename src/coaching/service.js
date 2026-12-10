@@ -97,7 +97,7 @@ export function validateCoachingState(state) {
 /**
  * Stores the athlete profile, training goal, imported activities, and generated plan.
  *
- * This service is the central coaching state container for Too Many Watts. It keeps the rider's
+ * This service is the central coaching state container for Too Many Watts. It keeps the athlete's
  * profile and plan together in one JSON object so the planner, activity importer, and UI
  * can all read a single consistent state instead of separate fragmented stores.
  */
@@ -152,7 +152,7 @@ export class CoachingService {
     /**
      * Recalculate the heart-rate zones of every sport whose auto-calculation is still enabled
      * (the default) from the current history, storing the estimate as the sport's zone override.
-     * Sports the rider set manually (auto flag false) are never touched here; turning auto back
+     * Sports the athlete set manually (auto flag false) are never touched here; turning auto back
      * on is the only way their zones get overwritten. When the history no longer supports an
      * estimate, the auto-managed override is removed so the built-in defaults apply again.
      *
@@ -243,13 +243,13 @@ export class CoachingService {
             return Boolean(this.replanOn(next, trigger, asOf));
         } catch(error) {
             console.warn('Automatic plan recalculation failed; keeping the adapted plan:', error.message);
-            // Let the UI tell the rider the recalculation was skipped (db.js wires this to coaching:error).
+            // Let the UI tell the athlete the recalculation was skipped (db.js wires this to coaching:error).
             this.onReplanFailure?.(`Automatic plan recalculation failed; keeping the previous plan. ${error.message}`);
             return false;
         }
     }
     /**
-     * Saves the rider profile and dated goal and blocks invalid or mismatched athlete data. When a
+     * Saves the athlete profile and dated goal and blocks invalid or mismatched athlete data. When a
      * plan is active it is recalculated automatically from the new profile and goal instead of
      * requiring a manual archive.
      *
@@ -333,7 +333,7 @@ export class CoachingService {
      * Save or clear the heart-rate zones of one sport on the athlete profile. Unlike configure(),
      * this does not require archiving an active plan: zones only change how history is banded and
      * displayed, never the generated plan itself. Saving zones is a manual entry: automatic
-     * recalculation for that sport stops until the rider turns it back on. Pass null to reset the
+     * recalculation for that sport stops until the athlete turns it back on. Pass null to reset the
      * sport to automatic calculation, which recalculates from the current history immediately.
      *
      * @param {string} sport - 'cycling' or 'running'.
@@ -355,7 +355,7 @@ export class CoachingService {
         } else {
             overrides[sport] = {reference: zones.reference, cuts: [...zones.cuts],
                 ...(positive(zones.referenceValue) ? {referenceValue: zones.referenceValue} : {})};
-            // A rider-entered zone set is never overwritten by automatic recalculation.
+            // A athlete-entered zone set is never overwritten by automatic recalculation.
             auto[sport] = false;
         }
         if(Object.keys(overrides).length) profile.heartRateZones = overrides;
@@ -369,7 +369,7 @@ export class CoachingService {
     /**
      * Turn automatic heart-rate zone calculation for one sport on or off. Turning it on
      * recalculates the zones from the current history right away, which may overwrite zones the
-     * rider entered manually; turning it off keeps the current zones fixed.
+     * athlete entered manually; turning it off keeps the current zones fixed.
      *
      * @param {string} sport - 'cycling' or 'running'.
      * @param {boolean} enabled - Whether zones of this sport are auto-calculated from history.
@@ -596,7 +596,7 @@ export class CoachingService {
                         syncedAt: activity.syncedAt};
                     continue;
                 }
-                // Provider refreshes must not erase the rider's subjective feedback or re-complete a session.
+                // Provider refreshes must not erase the athlete's subjective feedback or re-complete a session.
                 if(activity.source !== 'manual' && previous.source === activity.source &&
                    previous.externalId === activity.externalId) {
                     const updated = normalizeActivity({...activity.original,
@@ -644,7 +644,7 @@ export class CoachingService {
      * @param {object} next - Coaching state being mutated.
      * @param {object} activity - Normalized ride being applied.
      * @param {string} asOf - Date when the ride was considered complete.
-     * @param {string|null} [explicitId=null] - Optional workout ID when the rider explicitly matches a workout.
+     * @param {string|null} [explicitId=null] - Optional workout ID when the athlete explicitly matches a workout.
      */
     applyActivity(next, activity, asOf, explicitId = null) {
         if(activity.sport !== sportOf(next.profile) || activity.day > asOf || activity.day < next.plan.startDate) return;
@@ -663,7 +663,7 @@ export class CoachingService {
      * Records a freshly created ride and tries to map it to the active coaching plan.
      *
      * @param {object} raw - Ride payload from the app or a provider.
-     * @param {string|null} [explicitId=null] - Optional explicit workout ID when the rider matched a planned session.
+     * @param {string|null} [explicitId=null] - Optional explicit workout ID when the athlete matched a planned session.
      * @returns {Promise<object|null>} The active plan after the ride is recorded.
      */
     async recordRide(raw, explicitId = null) {
@@ -710,7 +710,7 @@ export class CoachingService {
         return this.commit(next);
     }
     /**
-     * Apply a rider-confirmed outcome, such as missed or substituted, to the active plan. Check the
+     * Apply a athlete-confirmed outcome, such as missed or substituted, to the active plan. Check the
      * date, sport, evidence and duplicate matches before storing an adapted plan and its revision.
      */
     async resolve({workoutId = null, trigger, activityId = null, feedback = null, asOf}) {
@@ -737,7 +737,7 @@ export class CoachingService {
         const match = activity && workout ? {workoutId, confidence: 1,
             quality: Math.min(activity.duration, workout.duration) / Math.max(activity.duration, workout.duration),
             progressionEligible,
-            reason: `Rider-confirmed substitution; duration quality${FAMILIES[workout.family]?.hard
+            reason: `Athlete-confirmed substitution; duration quality${FAMILIES[workout.family]?.hard
                 ? progressionEligible ? ', interval execution supported by an interval summary or power stream.'
                     : ', interval fidelity unknown.' : '.'}`} : null;
         const state = this.snapshot(next, today, workout

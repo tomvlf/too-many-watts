@@ -2,7 +2,7 @@
  * Creates the app's seven Bluetooth connection slots: trainer, speed/cadence,
  * heart rate, power meter, muscle oxygen, temperature and bike buttons.
  * Importing this file registers each slot's app-event listeners; it does not
- * connect to hardware until the rider uses a connection control.
+ * connect to hardware until the athlete uses a connection control.
  */
 
 import { print, } from '../functions.js';

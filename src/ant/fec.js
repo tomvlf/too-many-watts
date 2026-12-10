@@ -214,7 +214,7 @@ function DataPage51(args = {}) {
 }
 
 /**
- * Rider/bike mass in kg, wheel diameter in metres, its fine adjustment in mm,
+ * Athlete/bike mass in kg, wheel diameter in metres, its fine adjustment in mm,
  * and gear ratio. Bike mass and diameter adjustment share byte 4, four bits each.
  */
 function DataPage55(args = {}) {

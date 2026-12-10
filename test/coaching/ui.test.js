@@ -1,6 +1,6 @@
 /**
  * Connects real Coach forms, service logic, workout conversion and calendar elements inside a
- * simulated browser. Fake IndexedDB keeps the scenario off the rider's real storage. Checks plan
+ * simulated browser. Fake IndexedDB keeps the scenario off the athlete's real storage. Checks plan
  * creation/adaptation, playable exports, start restrictions and running setup; it does not contact
  * a trainer.
  */

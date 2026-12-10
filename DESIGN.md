@@ -81,7 +81,7 @@ components:
 
 **Creative North Star: "The Cleared Road Ahead"**
 
-Too Many Watts is a calm, light workspace where only live data gets color. The rider's training life — plan, library, calendar, history, settings — sits on quiet white and paper surfaces with hairline borders, while the ride itself becomes the loudest thing on screen: big tabular numbers, the workout profile, and zone color marking the current interval. The system feels like a precise instrument rather than a toy, and it is built to be read mid-effort, on a phone or a desktop, without breaking stride. Confirmed anti-reference: never a saturated marketing page — color is earned by state and progress, not decoration.
+Too Many Watts is a calm, light workspace where only live data gets color. The athlete's training life — plan, library, calendar, history, settings — sits on quiet white and paper surfaces with hairline borders, while the ride itself becomes the loudest thing on screen: big tabular numbers, the workout profile, and zone color marking the current interval. The system feels like a precise instrument rather than a toy, and it is built to be read mid-effort, on a phone or a desktop, without breaking stride. Confirmed anti-reference: never a saturated marketing page — color is earned by state and progress, not decoration.
 
 **Key Characteristics:**
 - Light surfaces throughout; deep navy reserved for navigation chrome and primary actions.
@@ -115,7 +115,7 @@ The palette is a small set of brand tokens plus tonal tints; training-zone color
 
 ### Color Schemes (user-selectable)
 
-The default `brand` scheme above is normative. Riders can switch to eight alternates via `data-color-scheme` on `body.platform-app`; each remaps the same token family (`--platform-*`, `--tmw-*`) rather than adding new components. Schemes are defined in `src/css/schemes.css`.
+The default `brand` scheme above is normative. Athletes can switch to eight alternates via `data-color-scheme` on `body.platform-app`; each remaps the same token family (`--platform-*`, `--tmw-*`) rather than adding new components. Schemes are defined in `src/css/schemes.css`.
 
 | Scheme | Character | Background | Accent |
 | --- | --- | --- | --- |

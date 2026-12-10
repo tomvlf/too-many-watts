@@ -21,7 +21,7 @@ import { DB_EVENTS } from '../state/events.js';
 /**
  * Converts a power value to a bar height in the workout graph.
  *
- * The graph is normalized against the session maximum so riders can see the intensity
+ * The graph is normalized against the session maximum so athletes can see the intensity
  * curve without needing to mentally interpret raw power values from a busy interval block.
  *
  * @param {number} power - Current power in watts.

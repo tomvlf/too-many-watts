@@ -242,7 +242,7 @@ adaptation or revision changes.
 
 When Intervals.icu is linked, the athlete profile and activity history are
 refreshed before the selector reads the local coaching state. If a provider
-refresh is already running, Train Now waits for it. If refresh fails, the rider
+refresh is already running, Train Now waits for it. If refresh fails, the athlete
 can cancel or explicitly continue using the last known local Coach data.
 
 Inputs are the athlete profile, goal, completed sessions before today, recent
@@ -413,7 +413,7 @@ declared IANA time zone. Pure calculations take explicit dates and timestamps.
 |---|---|---|
 | Activity Normalizer | Put different activity inputs into one checked format. | [normalizer.js](../src/coaching/normalizer.js): `normalizeActivity`, `fromRecordedRide` |
 | Running rules | Build run/run-walk steps and convert pace guidance. | [running.js](../src/coaching/running.js): `runSteps`, `runWalkStage`, Riegel helpers, `describeRunPaces` |
-| Rider State Estimator | Derive dated estimates from available evidence. | [state.js](../src/coaching/state.js): `estimateState`, `powerDuration`, `estimateCriticalPower`, `intensityDistribution`, `estimateDurability` |
+| Athlete State Estimator | Derive dated estimates from available evidence. | [state.js](../src/coaching/state.js): `estimateState`, `powerDuration`, `estimateCriticalPower`, `intensityDistribution`, `estimateDurability` |
 | Goal Demand Model | Describe the types of ability a goal emphasizes. | [demands.js](../src/coaching/demands.js): `modelGoalDemand` |
 | Gap Analyzer | Compare supported estimates with goal needs, retaining unknowns. | [demands.js](../src/coaching/demands.js): `analyzeGaps` |
 | Periodisation Engine | Divide the plan into phases such as base, build and taper. | [planner.js](../src/coaching/planner.js): `periodise` |
@@ -550,7 +550,7 @@ Profiles and goal inputs are frozen into decision snapshots/plan history.
 
 Heart-rate zones exist per sport (`heartRateZones.cycling` / `.running`, each a
 `reference` plus fraction `cuts`, optionally carrying its own absolute
-`referenceValue` in bpm and an `estimate` provenance record). Unless the rider
+`referenceValue` in bpm and an `estimate` provenance record). Unless the athlete
 overrode them, zones are **auto-calculated from the recorded sessions of that
 sport** (`heartRateZonesAuto` defaults to on for both sports; saving manual
 zones sets it to `false` for that sport, and only turning it back on recalculates
@@ -673,7 +673,7 @@ caution.
 | CP plausibility gate | 50-600 W CP and 1-50 kJ W-prime |
 | Run spike cap (`runSessionSpikeLimit`) | No planned run more than 10% above the longest run of the previous 30 days, measured in **distance** when distances are known (estimated from steps at threshold pace, or recorded kilometres for history) and in duration otherwise; the window is exact, over dated history entries |
 | Grade-adjusted pace (`runGradeAdjustment`) | Running pace load multiplies speed by `1 + gradient x 3` (Minetti 2002 linear approximation, floored at 0); average speed stays measured |
-| Heart-rate zones (`heartRateZonesLthr`) | Per sport: an override (manual or auto-estimated, optionally with its own `referenceValue` bpm) when present; otherwise the profile threshold heart rate when declared (81/89/95/103%, three-zone cuts 85%/100%), else maximum HR (60/70/80/90%, cuts 70%/90%). The used basis is reported as `referenceBasis`; auto-estimated zones recalculate from history on profile setup, imports, recorded and deleted rides unless the rider set that sport manually (`heartRateZonesAuto`) |
+| Heart-rate zones (`heartRateZonesLthr`) | Per sport: an override (manual or auto-estimated, optionally with its own `referenceValue` bpm) when present; otherwise the profile threshold heart rate when declared (81/89/95/103%, three-zone cuts 85%/100%), else maximum HR (60/70/80/90%, cuts 70%/90%). The used basis is reported as `referenceBasis`; auto-estimated zones recalculate from history on profile setup, imports, recorded and deleted rides unless the athlete set that sport manually (`heartRateZonesAuto`) |
 | Heart-rate load (`heartRateTrimp*`) | Banister TRIMP: minutes x HR-reserve x 0.64 x e^(1.92 x HR-reserve) (male coefficients); preferred over session RPE as the snapshot load scale |
 
 Recovery re-entry may return to a previously scheduled envelope, not jump beyond
@@ -731,7 +731,7 @@ Defaults remain engineering heuristics.
 ## Estimation limitations
 
 Monotony, strain, TRIMP and all other load indicators are derived from the
-activities the rider supplies. Riders who record only power or only pace can
+activities the athlete supplies. Athletes who record only power or only pace can
 receive hard sessions once their history is sufficient, but cannot reach data
 level A/B without heart rate and RPE, which keeps the weekly ramp at the
 low-data rate; their monotony and strain signals are computed from whatever
@@ -786,7 +786,7 @@ automatic FTP increases, and missing maximal efforts never earn progression.
 
 ### Continuous recalculation
 
-Any new information — a completed, missed, failed or substituted session, rider
+Any new information — a completed, missed, failed or substituted session, athlete
 feedback, an Intervals.icu sync, an FTP change, or a profile/goal change —
 recalculates the remaining plan automatically: the planner regenerates every
 session from the current state (settings, goal, history, resolved outcomes) and
@@ -896,10 +896,10 @@ References consulted:
 * [TrainerRoad sweet spot training overview](https://www.trainerroad.com/blog/sweet-spot-training-everything-you-need-to-know/)
   (practical context for sweet-spot intensity).
 
-The Coach still selects and fits templates against each rider's available
+The Coach still selects and fits templates against each athlete's available
 time, family, progression level, safety limits and load budget. A listed
 2-hour-or-longer template is not automatically prescribed at full length; the
-planned dose and the rider's current constraints take priority.
+planned dose and the athlete's current constraints take priority.
 
 ### Cadence practice
 
@@ -909,7 +909,7 @@ cool-down. They are inspired by the general practice of varying cadence on easy
 rides, not copies of a specific workout. [TrainerRoad's cadence overview](https://www.trainerroad.com/blog/whats-the-most-efficient-cycling-cadence-and-how-cadence-drills-can-make-you-faster/)
 discusses individual and situational variation; its benefit claims should not be
 interpreted as proof that any particular drill is necessary or effective for a
-given rider.
+given athlete.
 
 The Coach explicitly opts in only those three built-in templates, never the
 older, more demanding Cadence Drills. They are eligible only in endurance slots
@@ -923,7 +923,7 @@ but does not introduce new technique sessions, and forced-easy adaptations do
 not use them. The cadence-targeted intervals, including recoveries, are never
 trimmed or removed; if they do not fit, another session is chosen.
 
-This is optional practice, not evidence that the rider has a cadence deficiency
+This is optional practice, not evidence that the athlete has a cadence deficiency
 or a prescribed optimal cadence. Library cards show the target range and
 whether other parts are self-selected; details show each target. Keep the pedal
 stroke relaxed, choose a comfortable cadence if bouncing or uncomfortable, and
@@ -990,13 +990,13 @@ legacy cycling plans without a stored longest-session reference.
 The figures below are previously recorded development checks, not a fresh
 measurement from this documentation update or a guarantee for another setup.
 
-The defaults were exercised with synthetic rider archetypes (beginner with RPE
+The defaults were exercised with synthetic athlete archetypes (beginner with RPE
 only, intermediate, advanced, time-crunched, returning, no history) across all
 goal types and lead times: 162 plans, all valid and non-empty. Readiness was
 simulated over 26 weeks for normal, hard-block, life-stress and fatigued
-riders; after comparing high RPE with the planned effort, false caution rates
+athletes; after comparing high RPE with the planned effort, false caution rates
 fell (normal 13% to 10%, hard block 38% to 31%, life stress 35% to 28%) while
-the fatigued rider was still flagged on 82% of days. A single caution used to
+the fatigued athlete was still flagged on 82% of days. A single caution used to
 keep only about 68% of the remaining planned volume because every future
 session was downgraded. Across 90 adaptation dates of a 26-week plan, a
 caution now keeps 97.1% of the remaining planned volume (69% inside the 7-day
@@ -1050,12 +1050,12 @@ plausibility; they are **not** physiological validation of the thresholds.
 
 `src/coaching/type-levels.js` (design ported from Cyclotron's
 `reco/levels.ts`, E11-3/E11-7/E11-14) calibrates one progression level 1-10
-per workout family by replaying the rider's session history each time it is
+per workout family by replaying the athlete's session history each time it is
 computed, so there is nothing to store or migrate when the rules change:
 
 * Every family starts at a level keyed to its intensity (recovery and
   endurance 5, durability 4, threshold/aerobic/sprint 3), lifted by up to
-  3 levels by fitness above CTL 30, so a fit rider new to the app is not
+  3 levels by fitness above CTL 30, so a fit athlete new to the app is not
   offered beginner work.
 * A completed session moves its family's level toward the difficulty
   actually ridden: all the way for the first three sessions of a family
@@ -1063,12 +1063,12 @@ computed, so there is nothing to store or migrate when the rules change:
 * Session feedback adjusts the target: "easy" adds 1 level, "right" 0.2,
   "hard" subtracts 0.2, and a session without feedback still drifts +0.1 —
   completing work at a level means that level is sustainable. An "easy"
-  session at the level itself counts from the level, so riders who find
+  session at the level itself counts from the level, so athletes who find
   the picks easy still progress.
 * A failed session lowers the level (0.5 when the session was within
   reach, 0.3 when it was clearly too hard), and a family left untrained
   decays 0.02 levels per day after a 14-day grace period, capped at 2
-  levels and never below where a new rider starts.
+  levels and never below where a new athlete starts.
 
 Status: the calibration module is implemented and tested, but it is not
 yet wired into the planner. Feeding history-calibrated levels into
