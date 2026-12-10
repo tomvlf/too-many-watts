@@ -129,6 +129,34 @@ test('simplifyRouteLine drops invalid points, caps the count, keeps the finish a
     expect(simplifyRouteLine(null)).toEqual([]);
 });
 
+test('simplifyRouteLine removes GPS spikes and straight-line jitter', () => {
+    const spike = simplifyRouteLine([
+        [52.3700, 4.8900],
+        [52.5000, 4.5000],
+        [52.3701, 4.8901],
+        [52.3702, 4.8902],
+    ]);
+    expect(spike).not.toContainEqual([52.5, 4.5]);
+    expect(spike[0]).toEqual([52.37, 4.89]);
+    expect(spike.at(-1)[0]).toBeGreaterThan(52.37);
+    expect(spike.at(-1)[1]).toBeGreaterThan(4.89);
+
+    const jitter = simplifyRouteLine(Array.from({length: 21}, (_, i) => [
+        52.37 + i * 0.0001 + (i % 2 ? 0.000025 : -0.000025),
+        4.89 + i * 0.0001,
+    ]));
+    expect(jitter.length).toBeLessThan(21);
+    expect(jitter[0]).toEqual([52.36998, 4.89]);
+    expect(jitter.at(-1)).toEqual([52.37198, 4.892]);
+
+    const turn = simplifyRouteLine([
+        [52.37, 4.89],
+        [52.375, 4.895],
+        [52.38, 4.89],
+    ]);
+    expect(turn).toEqual([[52.37, 4.89], [52.375, 4.895], [52.38, 4.89]]);
+});
+
 test('encodeRouteLine and decodeRouteLine round-trip the delta encoding and reject malformed input', () => {
     const line = simplifyRouteLine([[52.37, 4.89], [52.375, 4.895], [52.38, 4.90]]);
     expect(decodeRouteLine(encodeRouteLine(line))).toEqual(line);
@@ -136,7 +164,7 @@ test('encodeRouteLine and decodeRouteLine round-trip the delta encoding and reje
     const flat = encodeRouteLine(line);
     expect(flat.every(Number.isInteger)).toBe(true);
     expect(flat[0]).toBe(5_237_000);
-    expect(flat.slice(2).every(delta => Math.abs(delta) < 1000)).toBe(true);
+    expect(flat.slice(2).every(delta => Math.abs(delta) < 2000)).toBe(true);
     expect(encodeRouteLine([[52.37, 4.89]])).toBeNull(); // a single point cannot encode
     expect(encodeRouteLine([[52.37, NaN]])).toBeNull();
     expect(encodeRouteLine(null)).toBeNull();
