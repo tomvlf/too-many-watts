@@ -129,7 +129,7 @@ describe('activity normalization', () => {
         expect(activity.hasHeartRate).toBe(false);
         expect(activity.loadMetrics.power.value).toBeNull();
     });
-    test('connected zero-watt samples remain valid, while a sensor interruption invalidates continuous streams', () => {
+    test('connected zero-watt samples remain valid measurements, never fabricated data', () => {
         const records = Array.from({length: 60}, (_, i) => ({
             timestamp: Date.parse('2026-01-01T09:00:00Z') + i * 1000,
             power: 0, heart_rate: 140, powerValid: true, heartRateValid: true,
@@ -139,10 +139,54 @@ describe('activity normalization', () => {
         expect(complete.averagePower).toBe(0);
         expect(complete.normalizedPower).toBe(0);
         expect(complete.hasPower).toBe(true);
-        records[30].powerValid = false;
-        const interrupted = normalizeActivity(fromRecordedRide(db, 'ride', records[0].timestamp), profile);
-        expect(interrupted.hasPower).toBe(false);
-        expect(interrupted.hasHeartRate).toBe(true);
+        expect(complete.hasHeartRate).toBe(true);
+    });
+    test('a brief sensor dropout keeps the measured seconds and their load instead of erasing the ride', () => {
+        const records = Array.from({length: 1800}, (_, i) => ({
+            timestamp: Date.parse('2026-01-01T09:00:00Z') + i * 1000,
+            power: 200, heart_rate: 140, powerValid: true, heartRateValid: true,
+        }));
+        records[900].powerValid = false;
+        records[901].power = NaN;
+        const raw = fromRecordedRide({elapsed: 1800, records, powerAvg: 199, ftp: 250},
+            'ride', records[0].timestamp);
+        expect(raw.streams.power).toHaveLength(1798);
+        expect(raw.averagePower).toBeNull();
+        const activity = normalizeActivity(raw, profile);
+        expect(activity.averagePower).toBe(200);
+        expect(activity.averagePowerCalculation.source).toBe('derived-stream-mean');
+        expect(activity.normalizedPower).toBe(200);
+        expect(activity.loadMetrics.power.value).toBeCloseTo(32);
+        expect(activity.hasPower).toBe(true);
+        expect(activity.hasHeartRate).toBe(true);
+    });
+    test('a sustained sensor dropout still leaves load unavailable instead of passing off partial data', () => {
+        const records = Array.from({length: 60}, (_, i) => ({
+            timestamp: Date.parse('2026-01-01T09:00:00Z') + i * 1000,
+            power: i < 30 ? 200 : 0, heart_rate: 140, powerValid: i < 30, heartRateValid: true,
+        }));
+        const raw = fromRecordedRide({elapsed: 60, records, powerAvg: 100, ftp: 250},
+            'ride', records[0].timestamp);
+        expect(raw.streams.power).toBeUndefined();
+        expect(raw.averagePower).toBeNull();
+        const activity = normalizeActivity(raw, profile);
+        expect(activity.hasPower).toBe(false);
+        expect(activity.loadMetrics.power.value).toBeNull();
+    });
+    test('interleaved RR-interval payloads do not break stream contiguity', () => {
+        const records = [];
+        for(let i = 0; i < 60; i++) {
+            records.push({timestamp: Date.parse('2026-01-01T09:00:00Z') + i * 1000,
+                power: 200, heart_rate: 140, powerValid: true, heartRateValid: true});
+            records.push({time: [900, 500]});
+        }
+        const raw = fromRecordedRide({elapsed: 60, records, powerAvg: 200, ftp: 250},
+            'ride', records[0].timestamp);
+        expect(raw.streams.power).toHaveLength(60);
+        expect(raw.streams.heartRate).toHaveLength(60);
+        const activity = normalizeActivity(raw, profile);
+        expect(activity.normalizedPower).toBe(200);
+        expect(activity.loadMetrics.power.value).not.toBeNull();
     });
     test('uses the athlete time zone at midnight and DST boundaries', () => {
         expect(localDay('2026-01-01T23:30:00Z', 'Europe/Paris')).toBe('2026-01-02');

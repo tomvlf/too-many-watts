@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "taskId": "ride-load-dropout-tolerance",
+  "title": "Tolerate brief sensor dropouts and RR interleaving in ride load streams",
+  "routeIds": [
+    "activity-save-discard"
+  ],
+  "agent": "app-engineer",
+  "base": "4cccaf3cdc008d345e8cf29624dd05c715b98fca",
+  "branch": "fix/ride-load-dropout-tolerance",
+  "worktree": "../too-many-watts-worktrees/ride-load-dropout-tolerance",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T13:10:44.114Z",
+  "ownedPaths": [
+    "src/coaching/normalizer.js",
+    "test/coaching/metrics.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "A brief power/HR dropout no longer erases the ride power/HR stream or load; RR-interval records no longer break stream contiguity; focused tests cover both"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/coaching/normalizer.js test/coaching/metrics.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/coaching/ test/coaching/metrics.test.js test/coaching/microcycle.test.js test/coaching/planning.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
