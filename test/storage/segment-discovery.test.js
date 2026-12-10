@@ -35,7 +35,7 @@ const activities = count => Array.from({length: count}, (_, index) => ({
 }));
 
 beforeAll(async () => {
-    await idb.start('segment-discovery-test', 5, ['session', 'workouts', 'activity']);
+    await idb.start('segment-discovery-test', 7, ['session', 'workouts', 'activity']);
 });
 
 beforeEach(async () => {
@@ -43,6 +43,7 @@ beforeEach(async () => {
     await idb.clear('activity-data');
     await idb.clear('segments');
     await idb.clear('activity');
+    await idb.clear('segment-efforts');
 });
 
 async function storeActivities(count) {
@@ -92,7 +93,7 @@ test('manual discovery persists automatic segments idempotently', async () => {
     expect(await getAllSegments()).toMatchObject([{enabled: false}]);
 });
 
-test('low-memory devices bound repeated-route history without skipping one-off climb scans', async () => {
+test('low-memory devices compare the whole history without skipping one-off climb scans', async () => {
     const originalMemory = Object.getOwnPropertyDescriptor(navigator, 'deviceMemory');
     Object.defineProperty(navigator, 'deviceMemory',
         {value: 2, configurable: true});
@@ -116,10 +117,11 @@ test('low-memory devices bound repeated-route history without skipping one-off c
             }));
         }
         const result = await runAutomaticSegmentDiscovery(rides);
+        // No device-based cap: even low-memory devices compare the whole history; the
+        // device class only paces the work (proposals/segment-discovery-no-limits/).
         expect(result).toMatchObject({
             activitiesScanned: 101,
-            repeatedActivitiesCompared: 100,
-            repeatedHistoryLimit: 100,
+            repeatedActivitiesCompared: 101,
         });
     } finally {
         if(originalMemory) Object.defineProperty(navigator, 'deviceMemory', originalMemory);
@@ -627,4 +629,76 @@ test('a checkpoint for another discovery version is ignored and rescanned', asyn
     const [climb] = await climbSegments();
     expect(climb.evidenceCount).toBe(1);
     expect(segmentDiscoveryState().climbScan).toBeUndefined();
+});
+
+test('discovery disables stored duplicate climbs and keeps the evidence-densest one', async () => {
+    // Two stored auto climbs over the same hill: same start, the shorter fully inside the
+    // longer (the shape earlier strict gates stored as two records).
+    const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
+    const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    await putSegment({
+        id: 'auto-dup-short', name: 'Dup short', source: 'auto', sport: 'cycling',
+        classification: 'climb', directional: true, enabled: true,
+        latlngs: climbRoute.slice(0, 62), fingerprint: 'dup-short',
+        evidenceCount: 1, activityIds: ['ride-x'],
+    });
+    await putSegment({
+        id: 'auto-dup-full', name: 'Dup full', source: 'auto', sport: 'cycling',
+        classification: 'climb', directional: true, enabled: true,
+        latlngs: climbRoute, fingerprint: 'dup-full',
+        evidenceCount: 2, activityIds: ['ride-x', 'ride-y'],
+    });
+    const result = await runAutomaticSegmentDiscovery([]);
+    expect(result.duplicateClimbsDisabled).toBe(1);
+    const climbs = (await getAllSegments())
+        .filter(segment => segment.classification === 'climb')
+        .map(segment => ({id: segment.id, enabled: segment.enabled}));
+    expect(climbs).toEqual(expect.arrayContaining([
+        {id: 'auto-dup-full', enabled: true},
+        {id: 'auto-dup-short', enabled: false},
+    ]));
+});
+
+test('two extents of one hill store one climb whose ledger counts efforts', async () => {
+    // Ride A covers the whole hill; ride B shares the start but turns off early.
+    // The same-start extents must reconcile into one stored climb (previously the
+    // strict sameClimb gates stored both), and the effort ledger must count rides.
+    const hillRide = (id, day, lastPoint, jitter) => {
+        const altitude = Array.from({length: lastPoint + 1}, (_, index) => 100 + index * 1.5);
+        return {altitude, activity: {
+            id, day, start: `${day}T08:00:00Z`, sport: 'cycling', indoor: false,
+            latlngs: altitude.map((_, index) => [
+                52 + Math.sin(index * 7 + jitter) * 0.00001, 4 + index * 0.0004]),
+            routeAltitudes: altitude,
+        }};
+    };
+    const a = hillRide('dup-ride-a', '2026-11-01', 79, 1);
+    const b = hillRide('dup-ride-b', '2026-11-02', 64, 2);
+    for(const {activity} of [a, b]) {
+        await putActivityData(encodeActivityData({
+            id: activity.id,
+            start: activity.start,
+            day: activity.day,
+            sport: activity.sport,
+            streams: {time: activity.routeAltitudes.map((_, index) => index * 5),
+                altitude: activity.routeAltitudes,
+                watts: activity.routeAltitudes.map(() => 200)},
+            altitudeSource: 'intervals-altitude',
+            advertisedStreamTypes: ['time', 'altitude', 'latlng', 'watts'],
+            route: {latlngs: activity.latlngs},
+        }));
+    }
+    await runAutomaticSegmentDiscovery([a.activity, b.activity]);
+    const climbs = (await getAllSegments())
+        .filter(segment => segment.classification === 'climb' && segment.enabled !== false);
+    expect(climbs).toHaveLength(1);
+    expect(climbs[0].evidenceCount).toBe(2);
+
+    // The effort ledger records the ride that covers the stored extent.
+    const {refreshSegmentEfforts} = await import('../../src/storage/segment-efforts.js');
+    const {getAllSegmentEfforts} = await import('../../src/storage/segment-efforts.js');
+    await refreshSegmentEfforts();
+    const [efforts] = await getAllSegmentEfforts();
+    expect(efforts.efforts.length).toBeGreaterThanOrEqual(1);
+    expect(efforts.efforts[0].activityId).toBe('dup-ride-a');
 });

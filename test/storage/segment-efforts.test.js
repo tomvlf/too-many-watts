@@ -226,3 +226,31 @@ test('an activity evicted from activity-data keeps its derived efforts and is no
     const s1 = (await getAllSegmentEfforts()).find(record => record.segmentId === 's1');
     expect(s1.efforts).toHaveLength(1);
 });
+
+test('an interrupted group rematch resumes instead of restarting or duplicating', async () => {
+    await seedSegment('resume-1', 'one');
+    await seedSegment('resume-2', 'two');
+    await seedSegment('resume-3', 'three');
+    await storeActivity(mkActivity('resume-ride', '2026-01-01', 60));
+
+    // Three stale segments, one group each; the refresh is abandoned when group two starts.
+    let calls = 0;
+    const changed = await refreshSegmentEfforts({
+        rematchGroupSize: 1,
+        isCurrent: () => ++calls <= 2,
+    });
+    expect(changed).toBe(false);
+    const afterAbort = await getAllSegmentEfforts();
+    expect(afterAbort.map(record => record.segmentId)).toEqual(['resume-1']);
+    expect(afterAbort[0].efforts).toHaveLength(1);
+
+    // The next visit completes the remaining groups without duplicating efforts.
+    await refreshSegmentEfforts();
+    const records = await getAllSegmentEfforts();
+    expect(records.map(record => record.segmentId).sort())
+        .toEqual(['resume-1', 'resume-2', 'resume-3']);
+    for(const record of records) {
+        expect(record.efforts).toHaveLength(1);
+        expect(record.efforts[0].activityId).toBe('resume-ride');
+    }
+});

@@ -13,7 +13,8 @@ import {getAllActivityDataKeys, getActivityData, decodeActivityData, drainStored
     from './activity-data.js';
 import {getAllSegments} from './segments.js';
 import {withSegmentLock} from './segment-discovery.js';
-import {createSegmentEffortMatcher, sortSegmentEfforts} from '../analysis/segments.js';
+import {createSegmentEffortMatcher, sortSegmentEfforts, routeBBox} from '../analysis/segments.js';
+import {sanitize} from '../activity/route-signature.js';
 
 export const SEGMENT_EFFORTS_STORE = 'segment-efforts';
 export const SEGMENT_EFFORTS_META_ID = '_ledger-meta';
@@ -133,23 +134,36 @@ async function loadLedger() {
 
 /**
  * Decode the packed records of one id batch into matcher inputs (GPS route plus time/power
- * streams only), the same narrowed decode the pages used before the ledger.
+ * streams only), the same narrowed decode the pages used before the ledger. One undecodable
+ * record is skipped (logged) instead of failing the batch: a deterministic decode failure
+ * would otherwise abort every refresh and leave the whole ledger stale forever.
  */
 async function routeBatch(ids) {
     const records = await Promise.all(ids.map(id => getActivityData(id)));
     return records.flatMap(record => {
         if(!record) return [];
-        const decoded = decodeActivityData(record, {
-            streams: ['time', 'watts'], includeSignature: false,
-        });
+        let decoded = null;
+        try {
+            decoded = decodeActivityData(record, {
+                streams: ['time', 'watts'], includeSignature: false,
+            });
+        } catch(error) {
+            console.error(`:segment-efforts :undecodable-activity '${record.id}'`, error);
+            return [];
+        }
         const latlngs = decoded?.map?.latlngs;
         if(!Array.isArray(latlngs) || latlngs.length < 2) return [];
+        const route = sanitize(latlngs);
+        if(route.length < 2) return [];
         return [{
             id: String(record.id),
             day: decoded.day ?? null,
             sport: decoded.sport ?? null,
             start: decoded.start ?? null,
-            latlngs,
+            latlngs: route,
+            // Precomputed route box: the matcher's cheapest reject becomes O(1) per
+            // segment-route pair instead of rescanning the whole route each time.
+            bbox: routeBBox(route),
             streamIndexes: decoded.map.indexes,
             streams: decoded.streams,
         }];
@@ -211,13 +225,24 @@ export function segmentEffortLedgerPlan(segments, records, keys, extraActivityId
 
 let refreshInFlight = null;
 
+/** Segments per full-rematch group: each group's records and meta write before the next, so
+ * an interrupted refresh (navigation closes the page) keeps its completed groups and the
+ * next visit resumes with the remaining ones. With ~1000 segments a single-pass rematch
+ * spans minutes of matching; a discarded run then restarted from zero on every visit. */
+const REMATCH_GROUP_SIZE = 40;
+
 /**
  * Bring the ledger up to date with the stored segments and activity routes, taking the matching
  * hit here instead of on the segments and climbs pages. Single-flight and lock-serialized with
  * segment discovery. Returns true when the ledger changed (callers re-read and repaint).
+ *
+ * Resumable: stale segments are rematched group by group, and each group's records plus its
+ * meta signatures are persisted before the next group starts. An interrupted refresh leaves
+ * the earlier groups durable; the next visit's plan no longer lists them as stale.
  */
 export function refreshSegmentEfforts({
     onProgress = () => {}, isCurrent = () => true,
+    rematchGroupSize = REMATCH_GROUP_SIZE,
 } = {}) {
     if(refreshInFlight) return refreshInFlight;
     refreshInFlight = withSegmentLock(async () => {
@@ -235,7 +260,6 @@ export function refreshSegmentEfforts({
                     activityIds: meta.activityIds, signatures: meta.signatures}],
                 keys, extraActivityIds);
             if(!plan.stale) return false;
-            const results = new Map();
             const existing = new Map(records.map(record => [record.segmentId, record.efforts]));
             for(const segmentId of plan.pruneSegmentIds) {
                 await idb.removeChecked(SEGMENT_EFFORTS_STORE, segmentId);
@@ -247,56 +271,79 @@ export function refreshSegmentEfforts({
                 done.value += 1;
                 onProgress(Math.min(1, done.value / Math.max(1, total)));
             };
-            // A rematched segment always ends up with a ledger record, even an empty one: a
+            const staleSet = new Set(plan.staleSegmentIds);
+            const keyStrings = keys.map(String);
+            const staleSegments = (Array.isArray(segments) ? segments : [])
+                .filter(segment => segment.enabled !== false && staleSet.has(segment.id));
+            const signatures = {...meta.signatures};
+            // Pass 1, group by group: a full rematch replaces the stored efforts outright. A
+            // rematched segment always ends up with a ledger record, even an empty one: a
             // recorded zero ("no ride covers it") is different from "not calculated yet".
-            // full: the rematch replaces the stored efforts outright instead of merging.
-            for(const segmentId of plan.staleSegmentIds) {
-                if(!results.has(segmentId)) {
-                    results.set(segmentId, {efforts: [], replace: new Set(), full: true});
+            for(let groupStart = 0; groupStart < staleSegments.length;
+                groupStart += rematchGroupSize) {
+                const group = staleSegments.slice(groupStart, groupStart + rematchGroupSize);
+                const matchers = new Map(group.map(segment =>
+                    [segment.id, createSegmentEffortMatcher(segment)]));
+                const found = new Map(group.map(segment => [segment.id, []]));
+                for(let start = 0; start < keys.length; start += BATCH_SIZE) {
+                    if(!isCurrent()) return false;
+                    const routes = await routeBatch(keyStrings.slice(start, start + BATCH_SIZE));
+                    for(const [segmentId, matcher] of matchers) {
+                        found.get(segmentId).push(...matcher(routes));
+                    }
+                    track();
+                    await yieldToUi();
                 }
+                // Persist the group's records and its meta signatures before the next group.
+                for(const segment of group) {
+                    await putSegmentEffortsRecord({
+                        segmentId: segment.id, efforts: found.get(segment.id),
+                    });
+                }
+                for(const segment of group) signatures[segment.id] = segmentSignature(segment);
+                await idb.putChecked(SEGMENT_EFFORTS_STORE, encodeMeta({
+                    activityIds: meta.activityIds, signatures,
+                }));
+                revision++;
             }
-            // Pass 1: full rematch of changed segments across every stored route.
-            const rematchMatchers = new Map((Array.isArray(segments) ? segments : [])
-                .filter(segment => segment.enabled !== false
-                    && plan.staleSegmentIds.includes(segment.id))
-                .map(segment => [segment.id, createSegmentEffortMatcher(segment)]));
-            for(let start = 0; start < keys.length && rematchMatchers.size; start += BATCH_SIZE) {
-                if(!isCurrent()) return false;
-                const routes = await routeBatch(keys.slice(start, start + BATCH_SIZE));
-                mergeBatchResults(results, rematchMatchers, routes, new Set());
-                track();
-                await yieldToUi();
+            // Every segment's matching inputs are now reflected in the signatures.
+            for(const segment of (Array.isArray(segments) ? segments : [])) {
+                signatures[segment.id] = segmentSignature(segment);
             }
             // Pass 2: only the newly stored or re-stored activities, against every unchanged
             // active segment.
             const steadyMatchers = new Map((Array.isArray(segments) ? segments : [])
-                .filter(segment => segment.enabled !== false
-                    && !plan.staleSegmentIds.includes(segment.id))
+                .filter(segment => segment.enabled !== false && !staleSet.has(segment.id))
                 .map(segment => [segment.id, createSegmentEffortMatcher(segment)]));
             const forceIds = new Set(extraActivityIds.filter(id =>
                 plan.pendingActivityIds.includes(id)));
+            const claimedActivityIds = new Set(meta.activityIds);
             for(let index = 0; index < plan.pendingActivityIds.length; index += BATCH_SIZE) {
                 if(!isCurrent()) return false;
                 const batch = plan.pendingActivityIds.slice(index, index + BATCH_SIZE);
                 const routes = await routeBatch(batch);
+                const results = new Map();
                 mergeBatchResults(results, steadyMatchers, routes, forceIds);
+                for(const [segmentId, bucket] of results) {
+                    const kept = existing.get(segmentId)
+                        ?.filter(effort => !bucket.replace.has(effort.activityId)) ?? [];
+                    // An interrupted group rematch can already have stored an effort for one
+                    // of these activities in a steady segment; keep one effort per activity.
+                    const knownIds = new Set(kept.map(effort => effort.activityId));
+                    const fresh = bucket.efforts.filter(effort =>
+                        !knownIds.has(effort.activityId));
+                    await putSegmentEffortsRecord({
+                        segmentId, efforts: [...kept, ...fresh],
+                    });
+                }
+                for(const id of batch) claimedActivityIds.add(id);
+                await idb.putChecked(SEGMENT_EFFORTS_STORE, encodeMeta({
+                    activityIds: [...claimedActivityIds], signatures,
+                }));
+                revision++;
                 track();
                 await yieldToUi();
             }
-            // Rewrite the affected ledger entries; untouched segments keep their stored record.
-            for(const [segmentId, bucket] of results) {
-                const kept = bucket.full ? [] : existing.get(segmentId)
-                    ?.filter(effort => !bucket.replace.has(effort.activityId)) ?? [];
-                await putSegmentEffortsRecord({
-                    segmentId, efforts: [...kept, ...bucket.efforts],
-                });
-            }
-            await idb.putChecked(SEGMENT_EFFORTS_STORE, encodeMeta({
-                activityIds: [...new Set([...(meta?.activityIds ?? []), ...keys.map(String)])],
-                signatures: Object.fromEntries((Array.isArray(segments) ? segments : [])
-                    .map(segment => [segment.id, segmentSignature(segment)])),
-            }));
-            revision++;
             return true;
         } finally {
             refreshInFlight = null;
