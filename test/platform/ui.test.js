@@ -21,6 +21,7 @@ import { idb } from '../../src/storage/idb.js';
 import { listAutoBackups, readAutoBackup, writeBeforeRestoreSnapshot } from '../../src/storage/auto-backup.js';
 import { prepareBackupRestore, commitBackupRestore } from '../../src/storage/backup.js';
 import { getAllSegments, removeSegment, updateSegment } from '../../src/storage/segments.js';
+import { heatmapCacheReset } from '../../src/storage/heatmap-cache.js';
 import { runAutomaticSegmentDiscovery,
     setAutomaticSegmentDiscovery } from '../../src/storage/segment-discovery.js';
 import { profile as coachingProfile } from '../coaching/fixtures.js';
@@ -54,7 +55,9 @@ jest.mock('../../src/models/intervals.js', () => ({__esModule: true, default: {
 jest.mock('../../src/coaching/service.js', () => ({
     coachingData: jest.fn(), coachingService: jest.fn(() => ({data: {}, revision: 1})),
 }));
-jest.mock('../../src/storage/idb.js', () => ({idb: {getChecked: jest.fn(), removeChecked: jest.fn()}}));
+jest.mock('../../src/storage/idb.js', () => ({idb: {
+    getChecked: jest.fn(), getAllChecked: jest.fn(), removeChecked: jest.fn(),
+}}));
 // Incrementing per call keeps the segments-page overview cache (keyed on these revisions)
 // from serving rows cached under an earlier test's storage doubles.
 let mockSegmentRevisionSeq = 0;
@@ -826,6 +829,9 @@ test('segment delete asks for confirmation and never reports a failed delete as 
 });
 
 test('heatmap route renders the page shell and surfaces a storage failure as an alert', async () => {
+    window.localStorage.clear();
+    heatmapCacheReset();
+    idb.getAllChecked.mockRejectedValue(new Error('heatmap storage unavailable'));
     window.innerWidth = 1024;
     window.history.replaceState({}, '', '/mobile');
     coachingData.mockReturnValue({activities: [], plan: null, profile: null});
@@ -844,10 +850,10 @@ test('heatmap route renders the page shell and surfaces a storage failure as an 
     await settle();
     expect(root.querySelector('nav a[href="#/heatmap"]')).not.toBeNull();
     await go('heatmap');
-    await settle();
+    await frames();
     expect(document.body.dataset.route).toBe('heatmap');
     expect(root.querySelector('#route-title').textContent).toBe('Route heatmap');
-    // The idb double has no getAllChecked, so the rebuild rejects: the page must surface the
+    // The idb double rejects getAllChecked, so the rebuild fails: the page must surface the
     // failure as an alert, never silently show an empty heatmap that looks like "no routes".
     const panel = root.querySelector('#heatmap-panel');
     expect(panel.querySelector('[role="alert"]')).not.toBeNull();
@@ -858,7 +864,7 @@ test('heatmap route renders the page shell and surfaces a storage failure as an 
     select.value = 'all';
     panel.append(select);
     select.dispatchEvent(new Event('change', {bubbles: true}));
-    await settle();
+    await frames();
     expect(panel.textContent).toContain('Heatmap could not be loaded');
 });
 

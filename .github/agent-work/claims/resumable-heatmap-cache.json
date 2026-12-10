@@ -15,7 +15,8 @@
     "src/analysis/heatmap.js",
     "src/storage/activity-data.js",
     "src/storage/heatmap-cache.js",
-    "test/storage/heatmap-cache.test.js"
+    "test/storage/heatmap-cache.test.js",
+    "test/platform/ui.test.js"
   ],
   "readOnlyPaths": [],
   "dependencies": [],

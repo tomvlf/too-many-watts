@@ -28,6 +28,7 @@ let persistTimer = null;
 let pageHideHooked = false;
 let rebuildComplete = true;
 const rebuildProcessedIds = new Set();
+let cacheGeneration = 0;
 
 /** Parse a persisted cache document; null when absent, malformed or from another version. */
 function parseCache(text) {
@@ -108,14 +109,14 @@ function schedulePersist() {
  * decode no longer suffices): the rebuild is the one place that pays for reading the packed
  * routes, and every visit after it aggregates the small cached lines instead.
  */
-async function buildFromStore(initialMap = new Map(), processedIds = new Set()) {
+async function buildFromStore(initialMap = new Map(), processedIds = new Set(), generation = cacheGeneration) {
     const map = initialMap;
-    records = map;
     rebuildComplete = false;
     rebuildProcessedIds.clear();
     processedIds.forEach(id => rebuildProcessedIds.add(id));
     // Checked read: a storage failure must propagate, never rebuild as an empty cache.
     const stored = await getAllActivityDataChecked();
+    if(generation !== cacheGeneration) return map;
     const storedIds = new Set(stored.map(record => String(record.id)));
     for(const id of [...map.keys()]) {
         if(!storedIds.has(id)) map.delete(id);
@@ -141,11 +142,15 @@ async function buildFromStore(initialMap = new Map(), processedIds = new Set()) 
         if(rebuildProcessedIds.size % 25 === 0) {
             persistNow();
             await new Promise(resolve => setTimeout(resolve, 0));
+            if(generation !== cacheGeneration) return map;
         }
     }
-    rebuildComplete = true;
-    rebuildProcessedIds.clear();
-    persistNow();
+    if(generation === cacheGeneration) {
+        records = map;
+        rebuildComplete = true;
+        rebuildProcessedIds.clear();
+        persistNow();
+    }
     return map;
 }
 
@@ -153,25 +158,41 @@ async function buildFromStore(initialMap = new Map(), processedIds = new Set()) 
 async function ensureLoaded() {
     if(records) return records;
     if(!loadingPromise) {
-        loadingPromise = (async () => {
-            const persisted = parseCache(accountStorage.getItem(HEATMAP_CACHE_KEY));
-            if(persisted) {
-                records = persisted.map;
-                if(!persisted.complete) {
-                    // Resume a rebuild that was interrupted by navigation, reload or tab close.
-                    // Already-processed ids stay in the checkpoint; unfinished records are retried.
-                    records = await buildFromStore(records, new Set(persisted.processedIds));
+        const generation = cacheGeneration;
+        const promise = (async () => {
+            try {
+                const persisted = parseCache(accountStorage.getItem(HEATMAP_CACHE_KEY));
+                if(persisted) {
+                    records = persisted.map;
+                    if(!persisted.complete) {
+                        // Resume a rebuild that was interrupted by navigation, reload or tab close.
+                        // Already-processed ids stay in the checkpoint; unfinished records are retried.
+                        records = await buildFromStore(records, new Set(persisted.processedIds), generation);
+                    } else {
+                        rebuildComplete = true;
+                        rebuildProcessedIds.clear();
+                    }
                 } else {
+                    // A failed rebuild propagates with records still null: nothing is persisted,
+                    // and the next access retries the rebuild instead of reusing an empty cache.
+                    records = await buildFromStore(new Map(), new Set(), generation);
+                }
+                if(generation !== cacheGeneration) return null;
+                return records;
+            } catch(error) {
+                if(generation === cacheGeneration) {
+                    records = null;
                     rebuildComplete = true;
                     rebuildProcessedIds.clear();
                 }
-            } else {
-                // A failed rebuild propagates with records still null: nothing is persisted,
-                // and the next access retries the rebuild instead of reusing an empty cache.
-                records = await buildFromStore();
+                throw error;
             }
-            return records;
-        })().finally(() => { loadingPromise = null; });
+        })();
+        loadingPromise = promise;
+        void promise.then(
+            () => { if(loadingPromise === promise) loadingPromise = null; },
+            () => { if(loadingPromise === promise) loadingPromise = null; },
+        );
     }
     return loadingPromise;
 }
@@ -215,7 +236,9 @@ export function heatmapCacheRemove(id) {
 
 /** Forget everything, in memory and in storage (erase-all, tests). */
 export function heatmapCacheReset() {
+    cacheGeneration++;
     records = null;
+    loadingPromise = null;
     rebuildComplete = true;
     rebuildProcessedIds.clear();
     if(persistTimer) {
