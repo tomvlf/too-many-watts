@@ -1,0 +1,41 @@
+#!/bin/sh
+
+# After a merge, delete every local branch that is now fully merged, together
+# with its worktree, as long as that worktree has no uncommitted changes.
+
+set -eu
+
+current=$(git rev-parse --abbrev-ref HEAD)
+deleted=""
+
+while IFS= read -r branch; do
+    [ "$branch" = "$current" ] && continue
+    git merge-base --is-ancestor "$branch" HEAD || continue
+
+    path=$(git worktree list --porcelain | awk -F'\t' -v b="refs/heads/$branch" '
+        /^worktree / {path = substr($0, 10)}
+        /^branch / {if (substr($0, 8) == b) print path}
+    ')
+    if [ -n "$path" ]; then
+        if [ -n "$(git -C "$path" status --porcelain)" ]; then
+            echo "post-merge: keeping $branch (worktree has uncommitted changes)."
+            continue
+        fi
+        git worktree remove "$path" || {
+            echo "post-merge: keeping $branch (could not remove worktree $path)."
+            continue
+        }
+    fi
+
+    if git branch -d "$branch" 2>/dev/null; then
+        deleted="$deleted $branch"
+    else
+        echo "post-merge: could not delete $branch."
+    fi
+done <<EOF
+$(git for-each-ref --format='%(refname:short)' refs/heads/)
+EOF
+
+if [ -n "$deleted" ]; then
+    echo "post-merge: deleted merged branch(es):$deleted"
+fi

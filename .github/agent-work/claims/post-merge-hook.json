@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "taskId": "post-merge-hook",
+  "title": "Post-merge branch cleanup hook",
+  "routeIds": [
+    "agent-workflow"
+  ],
+  "agent": "app-engineer",
+  "base": "5782378",
+  "branch": "chore/post-merge-hook",
+  "worktree": ".",
+  "status": "claimed",
+  "ownedPaths": [
+    ".githooks/post-merge",
+    "scripts/install-git-hooks.mjs",
+    "working/coach.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [],
+  "handoff": {
+    "requires": [],
+    "finalGate": "integration-only"
+  }
+}
