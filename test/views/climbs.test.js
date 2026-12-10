@@ -185,8 +185,8 @@ test('climbs table renders sortable headers and map marker colors on category ba
     expect(host.textContent).toContain('Showing 1 of 1 climb');
     const badge = host.querySelector('.climb-category-badge');
     expect(badge.textContent).toContain('Category 4');
-    expect(badge.querySelector('.climb-category-marker').getAttribute('style'))
-        .toContain('--climb-marker:#fc6719');
+    expect(badge.querySelector('.climb-category-marker')).toBeNull();
+    expect(badge.getAttribute('style')).toContain('--climb-marker:#fc6719');
     expect(host.querySelector('#climb-category')).not.toBeNull();
     expect(host.querySelector('#climb-search')).not.toBeNull();
 

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "taskId": "climbs-badge",
+  "title": "Climbs list category badge color without icon",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "4cccaf3cdc008d345e8cf29624dd05c715b98fca",
+  "branch": "feat/climbs-badge",
+  "worktree": "../too-many-watts-worktrees/climbs-badge",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T14:06:37.767Z",
+  "ownedPaths": [
+    "src/css/platform.css",
+    "src/views/climbs.js",
+    "test/platform/ui.test.js",
+    "test/views/climbs.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 3 changed JavaScript module(s).",
+      "command": "npx eslint src/views/climbs.js test/platform/ui.test.js test/views/climbs.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/router.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/views/climbs.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

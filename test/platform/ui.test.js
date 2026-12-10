@@ -1013,8 +1013,9 @@ test('climbs route applies and resets filters and supports sortable columns', as
     // Store order: higher categories first (HC before Category 4), then longest distance.
     expect(climbNames()).toEqual(['Alpha hill', 'Zulu hill']);
     expect(root.textContent).toContain('Showing 2 of 2 climbs');
-    // The category badge reuses the exact climb map marker color.
-    expect(root.querySelector('.climb-category-badge .climb-category-marker')
+    // The category badge carries the exact climb map marker color without the icon.
+    expect(root.querySelector('.climb-category-badge .climb-category-marker')).toBeNull();
+    expect(root.querySelector('.climb-category-badge')
         .getAttribute('style')).toContain('--climb-marker:#f7d046');
 
     const search = root.querySelector('#climb-search');

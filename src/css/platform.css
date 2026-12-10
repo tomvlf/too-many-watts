@@ -1284,7 +1284,7 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 #platform .climb-map-legend { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 14px 0 0; padding: 0; list-style: none; }
 #platform .climb-map-legend li { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
 #platform .climb-category-marker { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 2px solid #101820; border-radius: 50%; background: var(--climb-marker); color: #101820; font-size: 11px; font-weight: 800; }
-#platform .climb-category-badge { display: inline-block; padding: 4px 8px; border: 1px solid var(--platform-border); border-radius: 999px; background: var(--platform-panel); font-weight: 650; white-space: nowrap; }
+#platform .climb-category-badge { display: inline-block; padding: 4px 10px; border: 1px solid #101820; border-radius: 999px; background: var(--climb-marker, var(--platform-panel)); color: #101820; font-weight: 650; white-space: nowrap; }
 #platform .climbs-table th, #platform .climbs-table td { white-space: nowrap; }
 #platform .climbs-table th:first-child, #platform .climbs-table td:first-child { min-width: 240px; white-space: normal; }
 #platform .climb-detail .stats { margin-bottom: 20px; }

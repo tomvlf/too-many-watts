@@ -221,12 +221,12 @@ const climbTableRow = row => html`<tr data-climb-id="${row.segment.id}">
     <td data-cell="climb-best">${row.best ? time(row.best.duration) : '--'}</td>
 </tr>`;
 
-/** Category pill reusing the exact map marker color and label for the same category. */
+/** Category pill carrying the exact map marker color for the same category, without the icon. */
 const categoryBadge = segment => {
     const marker = CLIMB_CATEGORY_MARKERS[segment.climbCategory ?? 'unclassified'] ??
         CLIMB_CATEGORY_MARKERS.unclassified;
-    return html`<span class="climb-category-badge"><span class="climb-category-marker"
-        style="--climb-marker:${marker.color}">${marker.label}</span>${categoryName(segment)}</span>`;
+    return html`<span class="climb-category-badge"
+        style="--climb-marker:${marker.color}">${categoryName(segment)}</span>`;
 };
 
 const climbSortHeader = (key, label, filters) => {
