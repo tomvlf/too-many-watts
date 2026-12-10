@@ -10,6 +10,7 @@ import { sum } from '../coaching/domain.js';
 import { card, stat } from './markup.js';
 import { number, time, today } from './format.js';
 import { getAllActivityData, decodeActivityData } from '../storage/activity-data.js';
+import { powerBestEffort } from '../storage/activity-data-codec.js';
 import { BEST_EFFORT_PERIODS, bestEfforts, periodSince } from '../analysis/best-efforts.js';
 import { eddington } from '../analysis/eddington.js';
 import { pmcSeries, projectPmc, restDays } from '../analysis/load-chart.js';
@@ -36,13 +37,29 @@ export function distancePerDay(activities) {
  */
 export async function activityRoutes(decodeOptions = undefined) {
     const records = await getAllActivityData();
-    return records.map(record => ({
-        id: String(record.id),
-        packedBytes: Number.isFinite(record.bytes) ? record.bytes : 0,
-        recordStart: typeof record.start === 'string' ? record.start : '',
-        signatureChecksum: record.signature?.checksum ?? '',
-        ...decodeActivityData(record, decodeOptions),
-    }));
+    const wattsOnly = Array.isArray(decodeOptions?.streams) &&
+        decodeOptions.streams.length === 1 && decodeOptions.streams[0] === 'watts';
+    return records.map(record => {
+        if(wattsOnly) {
+            const watts = powerBestEffort(record);
+            return {
+                id: String(record.id),
+                packedBytes: Number.isFinite(record.bytes) ? record.bytes : 0,
+                recordStart: typeof record.start === 'string' ? record.start : '',
+                signatureChecksum: record.signature?.checksum ?? '',
+                powerBestEffort: Number.isFinite(watts) && watts > 0
+                    ? {seconds: 1200, watts}
+                    : null,
+            };
+        }
+        return {
+            id: String(record.id),
+            packedBytes: Number.isFinite(record.bytes) ? record.bytes : 0,
+            recordStart: typeof record.start === 'string' ? record.start : '',
+            signatureChecksum: record.signature?.checksum ?? '',
+            ...decodeActivityData(record, decodeOptions),
+        };
+    });
 }
 
 /**
@@ -55,9 +72,17 @@ export function withPowerStreams(activities, records) {
     const byId = new Map((Array.isArray(records) ? records : []).map(record => [String(record.id), record]));
     return (Array.isArray(activities) ? activities : []).map(activity => {
         if(Array.isArray(activity.streams?.power)) return activity;
-        const stream = byId.get(String(activity.id))?.streams;
+        const record = byId.get(String(activity.id));
+        const stream = record?.streams;
         const watts = stream?.watts ?? stream?.power;
-        return Array.isArray(watts) ? {...activity, streams: {...activity.streams, power: watts}} : activity;
+        if(Array.isArray(watts)) return {...activity, streams: {...activity.streams, power: watts}};
+        if(record?.powerBestEffort?.watts != null) {
+            return {...activity, bestEfforts: [
+                ...(Array.isArray(activity.bestEfforts) ? activity.bestEfforts : []),
+                {seconds: record.powerBestEffort.seconds, watts: record.powerBestEffort.watts, maximal: false},
+            ]};
+        }
+        return activity;
     });
 }
 
