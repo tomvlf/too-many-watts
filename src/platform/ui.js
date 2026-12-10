@@ -417,16 +417,12 @@ export async function launchPlatform(root) {
             `${result?.skippedWithoutRoute ?? 0} records lacked GPS, ${result?.routesWithoutAltitude ?? 0} lacked an altitude stream, ` +
             `${result?.skippedAltitudeCoverage ?? 0} had incomplete altitude coverage for climbs, ` +
             `${result?.skippedUnsupported ?? 0} were unsupported, ` +
-            `${result?.terrainAtomsSkipped ?? 0} terrain candidates and ` +
-            `${result?.terrainClustersSkipped ?? 0} route clusters hit the work limit, ` +
             `and ${result?.supersededLegacy ?? 0} legacy automatic flat segments were disabled; ` +
             `climbs are ${climbConfidence.provisional ?? 0} provisional, ` +
             `${climbConfidence.suggested ?? 0} suggested and ` +
             `${climbConfidence.automatic ?? 0} automatic.` +
-            (result?.matchingPairLimitReached
-                ? ` Repeated-route matching stopped at its safety budget after ` +
-                    `${result.matchingPairEvaluations} comparisons; one-off climbs were still scanned, ` +
-                    `but some repeated routes may be omitted.`
+            (result?.duplicateClimbsDisabled
+                ? ` ${result.duplicateClimbsDisabled} duplicate climbs were disabled.`
                 : '') +
             (result?.storageSkipped
                 ? ` ${result.storageSkipped} segments could not be saved because browser storage is full; free up space and run discovery again.`

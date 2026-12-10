@@ -263,10 +263,8 @@ test('discovery rejects reverse, different-sport and insufficient-altitude evide
 });
 
 // 200-point straight roads (~5.5 km at 0.0004 deg spacing) with deterministic per-ride
-// start/end offsets and micro-jitter, as a scale regression for the pairing budget: before
-// star pairing with the covered-range memo, a 60-ride road alone demanded more corridor
-// walks than the whole maxPairEvaluations budget, so only the newest activities' routes
-// were ever compared and older repeated roads went undetected.
+// start/end offsets and micro-jitter, as a scale regression for unbounded matching: no
+// budget cuts the matching, so every repeated road is detected regardless of history size.
 const roadRide = ({id, day, lat, altitude, drop, jitter}) => ({
     id, day, start: `${day}T08:00:00Z`, sport: 'cycling', indoor: false,
     latlngs: altitude.slice(drop).map((_, index) =>
@@ -274,7 +272,7 @@ const roadRide = ({id, day, lat, altitude, drop, jitter}) => ({
     routeAltitudes: altitude.slice(drop),
 });
 
-test('discovery keeps detecting older roads when a newer road saturates the pairing budget', () => {
+test('discovery keeps detecting older roads when a newer road saturates the matching load', () => {
     const flat = Array.from({length: 200}, (_, index) => 10);
     const climb = Array.from({length: 200}, (_, index) => 10 + index * 1.2);
     const olderRoad = Array.from({length: 60}, (_, index) => roadRide({
@@ -337,4 +335,34 @@ test('terrain splitting extracts a climb from an otherwise repeated straight rou
     expect(climb.elevation.gain).toBeGreaterThanOrEqual(30);
     expect(climb.elevation.netGrade).toBeGreaterThanOrEqual(0.03);
     expect(found.filter(candidate => candidate.classification === 'sprint')).not.toHaveLength(0);
+});
+
+test('the matching worker protocol echoes the id and returns plain candidates', async () => {
+    const {handleMatchingRequest} = await import(
+        '../../src/analysis/segment-matching-worker.js');
+    const altitude = Array.from({length: 220}, (_, index) => {
+        if(index < 70) return 10;
+        if(index < 130) return 10 + (index - 70) * 1.2;
+        if(index < 150) return 82 - (index - 130);
+        return 62;
+    });
+    const activities = [0, 1].map(index => ({
+        id: `match-${index}`,
+        day: `2026-11-0${index + 1}`,
+        start: `2026-11-0${index + 1}T08:00:00Z`,
+        sport: 'cycling',
+        indoor: false,
+        latlngs: altitude.map((_, pointIndex) => [52, 4 + pointIndex * 0.0004]),
+        routeAltitudes: altitude,
+    }));
+    const response = await handleMatchingRequest({id: 9, activities});
+    expect(response.id).toBe(9);
+    expect(Array.isArray(response.candidates)).toBe(true);
+    expect(response.candidates.length).toBeGreaterThan(0);
+    expect(response.candidates.some(candidate => candidate.classification === 'climb'))
+        .toBe(true);
+    expect(typeof response.matchingPairEvaluations).toBe('number');
+    // Evidence travels as Maps: postMessage's structured clone preserves them, so the
+    // protocol boundary keeps attribution intact without flattening to JSON.
+    expect(response.candidates[0].evidence).toBeInstanceOf(Map);
 });

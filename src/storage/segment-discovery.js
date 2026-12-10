@@ -1,4 +1,4 @@
-import { discoverSegmentsAsync, DISCOVERY_LIMITS, prepareRouteForDiscovery,
+import { discoverSegmentsAsync, prepareRouteForDiscovery,
     SEGMENT_DISCOVERY_VERSION }
     from '../analysis/segment-discovery.js';
 import { scanClimbsBatch } from '../analysis/climb-scan.js';
@@ -181,18 +181,8 @@ function prepareStoredRoute(activity, record, upgrades) {
     return {hasRoute: true, prepared};
 }
 
-const repeatedHistoryLimit = () => {
-    const memory = Number(globalThis.navigator?.deviceMemory);
-    const cores = Number(globalThis.navigator?.hardwareConcurrency);
-    if(memory > 0 && memory <= 2) return 100;
-    if(memory > 0 && memory <= 4) return 250;
-    if(!(memory > 0) && cores > 0 && cores <= 2) return 100;
-    if(!(memory > 0) && cores > 0 && cores <= 4) return 250;
-    return DISCOVERY_LIMITS.maxActivities;
-};
-
 async function compactActivitiesWithRoutes(activities, savedActivities = [], {
-    onBatch = async () => {}, repeatedLimit = repeatedHistoryLimit(),
+    onBatch = async () => {},
 } = {}) {
     const byId = new Map((Array.isArray(activities) ? activities : [])
         .map(activity => [String(activity.id), activity]));
@@ -238,10 +228,6 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
         });
         if(!compact) return;
         repeated.push(compact);
-        if(repeated.length > repeatedLimit + 20) {
-            repeated.sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')));
-            repeated.length = repeatedLimit;
-        }
     };
     const consume = async record => {
         records++;
@@ -299,7 +285,6 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
     }
     if(batch.length) await onBatch(batch);
     repeated.sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')));
-    if(repeated.length > repeatedLimit) repeated.length = repeatedLimit;
     return {
         prepared: repeated,
         records,
@@ -307,7 +292,6 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
         eligible,
         withoutAltitude,
         skippedAltitudeCoverage,
-        repeatedLimit,
     }
 }
 
@@ -324,6 +308,18 @@ async function resolveClimbScanner() {
             .then(module => module.scanClimbs, () => null)
         : null;
     return climbScanner;
+}
+
+/** Resolved repeated-route matcher; null means scan inline. Loaded once per page. */
+let segmentMatcher = null;
+
+async function resolveSegmentMatcher() {
+    if(segmentMatcher !== null) return segmentMatcher;
+    segmentMatcher = typeof Worker === 'function'
+        ? await import('./segment-matching.js')
+            .then(module => module.matchRepeatedRoutes, () => null)
+        : null;
+    return segmentMatcher;
 }
 
 /**
@@ -509,6 +505,58 @@ const climbConfidenceFor = (count, days) =>
     count >= 3 && days >= 2 ? 'automatic' : count >= 2 ? 'suggested' : 'provisional';
 
 /**
+ * Disable redundant stored auto climbs: extents of the same climb that earlier scans stored
+ * separately (the same start, both endpoints then beyond the old strict gates) collapse onto
+ * the evidence-densest record. User-created and manual segments are never touched. Returns
+ * how many records were disabled.
+ */
+async function disableDuplicateClimbs() {
+    const climbs = (await getAllSegments()).filter(segment =>
+        segment.source === 'auto' && segment.classification === 'climb' &&
+        segment.enabled !== false && Array.isArray(segment.latlngs) &&
+        segment.latlngs.length >= 2);
+    // Bucket by the start point's 50 m cell so sameClimb only runs on start-neighbours:
+    // linear on realistic stores instead of O(n²) over every stored climb.
+    const cellOf = point =>
+        `${Math.floor(point[0] * 100000 / 50)}:${Math.floor(point[1] * 100000 / 50)}`;
+    const byCell = new Map();
+    for(const climb of climbs) {
+        const key = cellOf(climb.latlngs[0]);
+        const bucket = byCell.get(key) ?? [];
+        bucket.push(climb);
+        byCell.set(key, bucket);
+    }
+    const disabled = new Set();
+    const climbOf = segment => ({
+        sport: segment.sport, classification: 'climb',
+        points: segment.latlngs, activityIds: segment.activityIds,
+    });
+    for(const [key, bucket] of byCell) {
+        const [latCell, lonCell] = key.split(':').map(Number);
+        for(const a of bucket) {
+            if(disabled.has(a.id)) continue;
+            for(let dLat = -1; dLat <= 1; dLat++) {
+                for(let dLon = -1; dLon <= 1; dLon++) {
+                    for(const b of byCell.get(`${latCell + dLat}:${lonCell + dLon}`) ?? []) {
+                        if(b.id === a.id || disabled.has(b.id) ||
+                            disabled.has(a.id)) continue;
+                        if(!sameClimb(climbOf(a), climbOf(b))) continue;
+                        // Weaker record loses: fewer evidence rides, then the larger id so
+                        // the tie-break stays deterministic.
+                        const loser = a.evidenceCount < b.evidenceCount ||
+                                (a.evidenceCount === b.evidenceCount &&
+                                    String(a.id) > String(b.id)) ? a : b;
+                        await putSegment({...loser, enabled: false});
+                        disabled.add(loser.id);
+                    }
+                }
+            }
+        }
+    }
+    return disabled.size;
+}
+
+/**
  * The stored segment a candidate reconciles with: by fingerprint first, then, for climbs,
  * by geometry, so chunk persistence and resumed scans merge into one segment instead of
  * leaving a near-duplicate behind. `includePersisted` keeps the run-start view for counting
@@ -681,9 +729,12 @@ async function runDiscovery(activities, {
     const eligible = compacted.prepared;
     onProgress({phase: 'preparing', activities: eligible.length});
     // The direct worker scan and repeated-route matcher run sequentially. During the first
-    // phase only four compact routes are alive at a time; only the device-sized repeated-route
-    // subset is retained for the second phase.
-    const candidates = await discoverSegmentsAsync(eligible, {signal, onProgress});
+    // phase only four compact routes are alive at a time; the repeated-route matcher then
+    // runs in its own worker (inline cooperative fallback when Workers are unavailable) over
+    // the whole compacted history, with no work budget (proposals/segment-discovery-no-limits/).
+    const match = await resolveSegmentMatcher()
+        ?? ((activities, options) => discoverSegmentsAsync(activities, options));
+    const candidates = await match(eligible, {signal, onProgress});
     const climbs = mergeSimilarClimbs([...directClimbs, ...repeatedClimbs(candidates)]);
     const allCandidates = [...candidates.filter(candidate => candidate.classification !== 'climb'),
         ...climbs];
@@ -713,6 +764,7 @@ async function runDiscovery(activities, {
         }
         await yieldToBrowser();
     }
+    const duplicateClimbsDisabled = await disableDuplicateClimbs();
     state.suggestions = suggestions.slice(0, 200);
     delete state.climbScan;
     state.discoveryVersion = SEGMENT_DISCOVERY_VERSION;
@@ -723,9 +775,9 @@ async function runDiscovery(activities, {
     // from a resumed scan survive even when the rest of the history yields nothing new.
     const storedSegments = await getAllSegments();
     const result = {
+        duplicateClimbsDisabled,
         activitiesScanned: compacted.eligible,
         repeatedActivitiesCompared: eligible.length,
-        repeatedHistoryLimit: compacted.repeatedLimit,
         segmentsTotal: storedSegments.length,
         climbsTotal: storedSegments.filter(segment => segment.classification === 'climb').length,
         created, updated, suggestions: suggestions.length,
@@ -739,10 +791,7 @@ async function runDiscovery(activities, {
         skippedAltitudeCoverage: compacted.skippedAltitudeCoverage,
         skippedWithoutRoute: compacted.records - compacted.withRoute,
         skippedUnsupported: compacted.withRoute - compacted.eligible,
-        terrainAtomsSkipped: candidates.terrainAtomsSkipped ?? 0,
-        terrainClustersSkipped: candidates.terrainClustersSkipped ?? 0,
         matchingPairEvaluations: candidates.matchingPairEvaluations ?? 0,
-        matchingPairLimitReached: candidates.matchingPairLimitReached === true,
     };
     onProgress({phase: 'done', result});
     return result;

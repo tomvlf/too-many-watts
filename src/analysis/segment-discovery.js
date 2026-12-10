@@ -1,8 +1,10 @@
 import { haversineDistance, sanitize } from '../activity/route-signature.js';
 
 export const SEGMENT_DISCOVERY_VERSION = 4;
+// Pacing and geometry constants only: nothing here cuts completeness. Matching runs in a
+// dedicated worker (see proposals/segment-discovery-no-limits/), so no work budget may
+// silently omit seed keys, clusters, atoms or candidates on large or slow-device histories.
 export const DISCOVERY_LIMITS = Object.freeze({
-    maxActivities: 500,
     sampleMeters: 20,
     cellMeters: 100,
     seedCells: 3,
@@ -10,11 +12,6 @@ export const DISCOVERY_LIMITS = Object.freeze({
     corridorMeters: 30,
     endpointMeters: 50,
     minAltitudeCoverage: 0.95,
-    maxSeedOccurrences: 25,   // cap per seed window; bounds the pairing work per window
-    maxPairEvaluations: 3000, // hard budget on corridor walks, in sorted seed order
-    maxTerrainClusters: 750,
-    maxTerrainAtoms: 5000,
-    maxCandidates: 200,
     prepareYieldEvery: 10,
     matchingYieldEvery: 10,
     finalizeYieldEvery: 5,
@@ -346,18 +343,16 @@ function seedsCompatible(left, right) {
  * Star pairing with a covered-range memo, shared by the sync and async discovery paths.
  *
  * Each seed window's occurrences are paired against the window's anchor (its first
- * occurrence) instead of against each other: a 25-activity window costs 24 corridor walks
- * instead of 300. The memo then skips pairCandidate calls for an activity pair whose
+ * occurrence) instead of against each other: an n-activity window costs n-1 corridor walks
+ * instead of C(n,2). The memo then skips pairCandidate calls for an activity pair whose
  * corridor around this window was already walked from an earlier window of the same shared
  * corridor, so a popular road costs one walk per anchor-partner pair instead of one walk per
- * window per pair. Without both, a 200-ride history demands ~O(activities^2) walks and the
- * maxPairEvaluations budget starves after a small prefix of seed keys, which is how repeated
- * routes went undetected.
+ * window per pair. Together this bounds demand by unique repeated corridors rather than by
+ * activities x windows, so the whole history matches without a work budget.
  *
- * Seed keys are visited in sorted (roughly geographic) order so a budget cut still spreads
- * over the whole area instead of only the newest activities' routes. Iteration is
- * deterministic either way. The generator yields bounded progress after each key and returns
- * clusters plus the matching work counters.
+ * Seed keys are visited in sorted (roughly geographic) order for deterministic, spread-out
+ * progress. The generator yields bounded progress after each key and returns clusters plus
+ * the matching work counters.
  */
 function* pairingSteps(seeds) {
     const clusters = [];
@@ -370,15 +365,6 @@ function* pairingSteps(seeds) {
         const occurrences = seeds.get(keys[seedNumber]);
         const anchor = occurrences[0];
         for(let b = 1; b < occurrences.length; b++) {
-            if(walks >= DISCOVERY_LIMITS.maxPairEvaluations) {
-                return {
-                    clusters,
-                    seedsProcessed: seedNumber,
-                    seedsTotal: keys.length,
-                    pairEvaluations: walks,
-                    pairLimitReached: true,
-                };
-            }
             const left = anchor;
             const right = occurrences[b];
             if(left.activity.id === right.activity.id ||
@@ -410,7 +396,6 @@ function* pairingSteps(seeds) {
         seedsProcessed: seedNumber,
         seedsTotal: keys.length,
         pairEvaluations: walks,
-        pairLimitReached: false,
     };
 }
 
@@ -646,10 +631,10 @@ function fingerprint(candidate) {
  * samples. It is deterministic and pure; callers decide whether to persist candidates.
  */
 function prepareDiscovery(activities) {
-    const selected = (Array.isArray(activities) ? activities : [])
+    // The whole history participates; no activity-count cap. Callers pace the work.
+    return (Array.isArray(activities) ? activities : [])
         .sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')))
-        .slice(0, DISCOVERY_LIMITS.maxActivities);
-    return selected.map(prepareRouteForDiscovery).filter(Boolean);
+        .map(prepareRouteForDiscovery).filter(Boolean);
 }
 
 function addSeeds(prepared) {
@@ -659,8 +644,9 @@ function addSeeds(prepared) {
             const key = activity.cells.slice(index, index + DISCOVERY_LIMITS.seedCells)
                 .map(cell => cell.key).join('|');
             const occurrences = seeds.get(key) ?? [];
+            // One occurrence per activity per window: the anchor pairing only needs the
+            // pair once, and the covered memo removes the redundant repeats.
             if(!occurrences.some(entry => entry.activity.id === activity.id)) {
-                if(occurrences.length >= DISCOVERY_LIMITS.maxSeedOccurrences) continue;
                 occurrences.push({activity, index});
                 seeds.set(key, occurrences);
             }
@@ -708,6 +694,12 @@ function duplicateGeometry(a, b) {
     const bLength = b.geometry.distance;
     const shorter = aLength <= bLength ? a : b;
     const longer = shorter === a ? b : a;
+    // The same climb legitimately comes in different extents (rides turn off at different
+    // points), so a same-start climb whose shorter route lies fully inside the longer one is
+    // a duplicate even when the length ratio misses the 0.8 gate.
+    if(a.classification === 'climb' &&
+        haversineDistance(...a.points[0], ...b.points[0]) <= 50 &&
+        corridorCoverage(shorter.points, longer.points) >= 0.9) return true;
     return shorter.geometry.distance / longer.geometry.distance >= 0.8 &&
         corridorCoverage(shorter.points, longer.points) >= 0.85;
 }
@@ -716,36 +708,16 @@ function prioritizeAtoms(atoms) {
     return [...atoms].sort((a, b) => b.evidence.size - a.evidence.size ||
         (a.classification === 'climb' ? -1 : 0) - (b.classification === 'climb' ? -1 : 0) ||
         b.geometry.distance - a.geometry.distance ||
-        String(a.points[0]).localeCompare(String(b.points[0])))
-        .slice(0, DISCOVERY_LIMITS.maxTerrainAtoms);
+        String(a.points[0]).localeCompare(String(b.points[0])));
 }
 
 function prioritizeClusters(clusters) {
-    const sorted = [...clusters].sort((a, b) =>
+    // No cluster cap: every cluster materializes, then is released by the caller. The sort
+    // keeps the order deterministic (and longest/evidence-densest first) only.
+    return [...clusters].sort((a, b) =>
         b.evidence.size - a.evidence.size ||
         b.geometry.distance - a.geometry.distance ||
         String(a.points[0]).localeCompare(String(b.points[0])));
-    const selected = sorted.slice(0, DISCOVERY_LIMITS.maxTerrainClusters);
-    for(const skipped of sorted.slice(DISCOVERY_LIMITS.maxTerrainClusters)) releaseCluster(skipped);
-    return selected;
-}
-
-function withTerrainBudget(result, atomCount, clusterCount) {
-    const skipped = Math.max(0, atomCount -
-        Math.min(atomCount, DISCOVERY_LIMITS.maxTerrainAtoms));
-    if(skipped) result.terrainAtomsSkipped = skipped;
-    const clustersSkipped = Math.max(0, clusterCount -
-        Math.min(clusterCount, DISCOVERY_LIMITS.maxTerrainClusters));
-    if(clustersSkipped) result.terrainClustersSkipped = clustersSkipped;
-    return result;
-}
-
-function withMatchingBudget(result, matching) {
-    if(matching.pairLimitReached) {
-        result.matchingPairEvaluations = matching.pairEvaluations;
-        result.matchingPairLimitReached = true;
-    }
-    return result;
 }
 
 function nearestDistanceIndex(points, target) {
@@ -868,7 +840,6 @@ function selectCandidates(materialized) {
             continue;
         }
         selected.push(candidate);
-        if(selected.length >= DISCOVERY_LIMITS.maxCandidates) break;
     }
     return selected.sort((a, b) => b.evidenceCount - a.evidenceCount ||
         a.fingerprint.localeCompare(b.fingerprint));
@@ -885,10 +856,7 @@ async function selectCandidatesAsync(materialized, {
         const candidate = sorted[index];
         const duplicate = selected.find(existing => duplicateGeometry(candidate, existing));
         if(duplicate) mergeEvidence(duplicate, candidate);
-        else {
-            selected.push(candidate);
-            if(selected.length >= DISCOVERY_LIMITS.maxCandidates) break;
-        }
+        else selected.push(candidate);
         if(index % DISCOVERY_LIMITS.finalizeYieldEvery === DISCOVERY_LIMITS.finalizeYieldEvery - 1) {
             onProgress({phase: 'deduplicating', total: sorted.length, processed: index + 1});
             await yieldControl();
@@ -900,20 +868,18 @@ async function selectCandidatesAsync(materialized, {
 }
 
 function finalizeCandidates(clusters) {
-    const clusterCount = clusters.length;
     const selectedClusters = prioritizeClusters(clusters);
     const atoms = [];
     for(const cluster of selectedClusters) {
         atoms.push(...materializeCandidates(cluster));
         releaseCluster(cluster);
     }
-    return withTerrainBudget(selectCandidates(prioritizeAtoms(atoms)), atoms.length, clusterCount);
+    return selectCandidates(prioritizeAtoms(atoms));
 }
 
 async function finalizeCandidatesAsync(clusters, {
     yieldControl, checkCancelled, onProgress,
 } = {}) {
-    const clusterCount = clusters.length;
     const selectedClusters = prioritizeClusters(clusters);
     const candidates = [];
     for(let index = 0; index < selectedClusters.length; index++) {
@@ -925,20 +891,26 @@ async function finalizeCandidatesAsync(clusters, {
             await yieldControl();
         }
     }
-    const selected = await selectCandidatesAsync(prioritizeAtoms(candidates),
+    return await selectCandidatesAsync(prioritizeAtoms(candidates),
         {yieldControl, checkCancelled, onProgress});
-    return withTerrainBudget(selected, candidates.length, clusterCount);
 }
 
 export function discoverSegments(activities) {
     const prepared = prepareDiscovery(activities);
     const matching = clustersFromSeeds(addSeeds(prepared));
-    return withMatchingBudget(finalizeCandidates(matching.clusters), matching);
+    return finalizeCandidates(matching.clusters);
+}
+
+/** Informational matching counters; no budget cuts the result (proposals/segment-discovery-no-limits/). */
+function withMatchingStats(result, matching) {
+    result.matchingPairEvaluations = matching.pairEvaluations;
+    return result;
 }
 
 /**
- * Cooperative version of discovery for the UI. It yields between bounded seed-index and
- * comparison chunks, so cancellation and progress can be processed before persistence begins.
+ * Cooperative version of discovery for the UI and the inline fallback when no Worker is
+ * available. It yields between bounded seed-index and comparison chunks, so cancellation and
+ * progress can be processed before persistence begins.
  */
 export async function discoverSegmentsAsync(activities, {
     signal = null, onProgress = () => {},
@@ -947,9 +919,9 @@ export async function discoverSegmentsAsync(activities, {
     const checkCancelled = () => {
         if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
     };
+    // The whole history participates; no activity-count cap.
     const pending = (Array.isArray(activities) ? activities : [])
-        .sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')))
-        .slice(0, DISCOVERY_LIMITS.maxActivities);
+        .sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')));
     const prepared = [];
     for(let index = 0; index < pending.length; index++) {
         checkCancelled();
@@ -970,8 +942,9 @@ export async function discoverSegmentsAsync(activities, {
             const key = activity.cells.slice(index, index + DISCOVERY_LIMITS.seedCells)
                 .map(cell => cell.key).join('|');
             const occurrences = seeds.get(key) ?? [];
-            if(!occurrences.some(entry => entry.activity.id === activity.id) &&
-                occurrences.length < DISCOVERY_LIMITS.maxSeedOccurrences) {
+            // One occurrence per activity per window: the anchor pairing only needs the
+            // pair once, and the covered memo removes the redundant repeats.
+            if(!occurrences.some(entry => entry.activity.id === activity.id)) {
                 occurrences.push({activity, index});
                 seeds.set(key, occurrences);
             }
@@ -992,5 +965,5 @@ export async function discoverSegmentsAsync(activities, {
     const result = await finalizeCandidatesAsync(matching.clusters, {
         yieldControl, checkCancelled, onProgress,
     });
-    return withMatchingBudget(result, matching);
+    return withMatchingStats(result, matching);
 }

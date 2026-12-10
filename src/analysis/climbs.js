@@ -289,6 +289,11 @@ export function sameClimb(a, b) {
     const sharedEvidence = (a.activityIds ?? []).some(id =>
         (b.activityIds ?? []).includes(id));
     if(sharedEvidence && corridorCoverage(shorter, longer) >= 0.9) return true;
+    // Rides of one hill end where that ride turned off, so the same climb legitimately
+    // comes in different extents: the same start with the shorter route fully inside the
+    // longer one is the same climb, even when the length ratio misses the 0.8 gate.
+    if(haversineDistance(...a.points[0], ...b.points[0]) <= 50 &&
+        corridorCoverage(shorter, longer) >= 0.9) return true;
     if(haversineDistance(...a.points[0], ...b.points[0]) > 50 ||
         haversineDistance(...a.points.at(-1), ...b.points.at(-1)) > 50) return false;
     return Math.min(aDistance, bDistance) / Math.max(aDistance, bDistance) >= 0.8 &&

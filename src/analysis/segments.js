@@ -133,7 +133,7 @@ function distancesToSegment(geometry, routePoints) {
 }
 
 /** Bounding box of a route; used to skip activities whose route cannot reach the segment. */
-function routeBBox(routePoints) {
+export function routeBBox(routePoints) {
     let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
     for(const p of routePoints) {
         if(p[0] < minLat) minLat = p[0];
@@ -186,9 +186,8 @@ export function segmentMetrics(segment) {
  * segment geometry from prepareSegmentGeometry, so matching many routes against one segment
  * densifies and projects the segment only once.
  */
-function findWindowInRoute(geometry, segmentMeters, route) {
+function findWindowInRoute(geometry, segmentMeters, route, routeBox = routeBBox(route)) {
     if(segmentMeters <= 0 || route.length < 2) return null;
-    const routeBox = routeBBox(route);
     if(routeBox.maxLat < geometry.bbox.minLat || routeBox.minLat > geometry.bbox.maxLat ||
         routeBox.maxLon < geometry.bbox.minLon || routeBox.minLon > geometry.bbox.maxLon) return null;
     const distances = distancesToSegment(geometry, route);
@@ -244,11 +243,14 @@ export function createSegmentEffortMatcher(segment) {
             if(segment?.sport && activity.sport !== segment.sport) continue;
             const latlngs = activity.latlngs || activity.map?.latlngs;
             if(!Array.isArray(latlngs) || latlngs.length < 2) continue;
-            const window = findWindowInRoute(geometry, segmentMeters, sanitize(latlngs));
+            // A precomputed bbox (ledger batches) skips the per-pair O(route) bbox scan.
+            const route = sanitize(latlngs);
+            const window = findWindowInRoute(geometry, segmentMeters, route,
+                activity.bbox ?? routeBBox(route));
             if(!window) continue;
             if(segment.directional) {
-                const routeStart = latlngs[window.startIndex];
-                const routeEnd = latlngs[window.endIndex];
+                const routeStart = route[window.startIndex];
+                const routeEnd = route[window.endIndex];
                 const segmentStart = segmentLatlngs[0];
                 const segmentEnd = segmentLatlngs.at(-1);
                 if(!routeStart || !routeEnd ||

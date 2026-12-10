@@ -137,3 +137,24 @@ test('similar one-ride climbs merge while reverse geometry remains separate', ()
         altitude: [...one.altitude].reverse(), activityIds: ['reverse']};
     expect(mergeSimilarClimbs([one, reverse])).toHaveLength(2);
 });
+
+test('a shorter extent of the same climb merges even below the length-ratio gate', () => {
+    // Same hill, one ride turned off before the top: 630 m vs 490 m (ratio 0.78)
+    // with the same start point and the shorter route fully inside the longer one.
+    const full = detectClimbs(sampled(630, Array.from({length: 32}, (_, index) =>
+        100 + index * 3)), 'cycling')[0];
+    const prefix = detectClimbs(sampled(490, Array.from({length: 25}, (_, index) =>
+        100 + index * 3)), 'cycling')[0];
+    full.activityIds = ['full-ride'];
+    prefix.activityIds = ['prefix-ride'];
+    const merged = mergeSimilarClimbs([full, prefix]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].activityIds).toEqual(['full-ride', 'prefix-ride']);
+
+    // A different start remains a different climb even on the same road.
+    const otherStart = detectClimbs(sampled(490, Array.from({length: 25}, (_, index) =>
+        100 + index * 3)), 'cycling')[0];
+    otherStart.points = otherStart.points.map(([lat, lon]) => [lat + 0.002, lon]);
+    otherStart.activityIds = ['other-start'];
+    expect(mergeSimilarClimbs([full, otherStart])).toHaveLength(2);
+});

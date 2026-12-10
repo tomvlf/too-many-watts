@@ -1,8 +1,10 @@
 # Segment discovery: pairing budget starvation on large histories
 
 **Status: accepted** (implemented in `src/analysis/segment-discovery.js`: star pairing with a
-covered-range memo, sorted seed order, a 30,000-walk budget, and evidence consolidation in the
-finalize dedup)
+covered-range memo, sorted seed order, and evidence consolidation in the finalize dedup. The
+landed pairing budget was 3,000 walks, not the 30,000 proposed here; the budget and all other
+completeness caps were later removed entirely by
+`proposals/segment-discovery-no-limits/`.)
 
 ## Context
 
@@ -52,7 +54,8 @@ decisive piece: it removes the per-window redundancy that made demand grow with
    window already lies inside a walked range of both activities is skipped. One popular road
    costs one walk per anchor-partner pair.
 3. **Sorted seed keys** — deterministic geographic spread if the budget ever cuts.
-4. **`maxPairEvaluations`: 6,000 -> 30,000**, now counting actual corridor walks.
+4. **A bounded `maxPairEvaluations` budget** counting actual corridor walks (landed at 3,000,
+   later removed entirely by `proposals/segment-discovery-no-limits/`).
 5. **Evidence consolidation** — when the finalize dedup drops a duplicate candidate
    (`duplicateGeometry`), its evidence joins the kept candidate and
    evidenceCount/evidenceDays/confidence are recomputed, so popular roads reach `automatic`
