@@ -16,11 +16,14 @@ import intervals from '../models/intervals.js';
 import { coachingService, coachingData } from '../coaching/service.js';
 import { GOALS, RUN_GOALS, DEFAULTS, localDay, addDays, sportOf, sportForGoalType, goalRegistry } from '../coaching/domain.js';
 import { parsePace, thresholdPaceFromRace, thresholdPaceFromHistory, formatPace } from '../coaching/running.js';
+import { estimateFtp } from '../analysis/ftp.js';
 import { planCsv, planIcs, printablePlan } from '../coaching/plan-export.js';
 import { todayRecommendation } from '../coaching/microcycle-summary.js';
 import { fileHandler, safeDownloadName } from '../file.js';
 import { html, raw, setHTML } from '../html.js';
 import { COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS } from '../state/events.js';
+import { getAllActivityData } from '../storage/activity-data.js';
+import { withPowerStreams } from '../platform/progress-analysis.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
     ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -303,6 +306,7 @@ class CoachingPanel extends HTMLElement {
             <div class="coach-ftp--row">
                 <input id="coach-ftp-value" name="ftp" type="number" value="${escape(value)}" placeholder="e.g. 250" ${locked ? 'disabled' : ''}>
                 <button type="button" data-coach="ftp" ${locked ? 'disabled' : ''}>${value ? 'Update FTP' : 'Set FTP'}</button>
+                <button type="button" class="secondary" data-coach="ftp-history">Estimate from history</button>
             </div>
             <p class="muted">${locked
                 ? 'FTP is managed by Intervals.icu. Change it there, or disconnect to edit locally.'
@@ -899,8 +903,19 @@ class CoachingPanel extends HTMLElement {
                 fileHandler.download()(JSON.stringify(service.data, null, 2), 'too-many-watts-coaching-history.json', 'application/json');
                 return;
             }
-            if(action === 'pace' || action === 'pace-history') {
-                if(action === 'pace') {
+            if(action === 'pace' || action === 'pace-history' || action === 'ftp-history') {
+                if(action === 'ftp-history') {
+                    // The best-effort curve needs the stored one-second streams; the Coach
+                    // activities alone may not carry them.
+                    const records = await getAllActivityData();
+                    const estimate = estimateFtp(withPowerStreams(
+                        [...db.activity, ...(service.data.activities || [])], records));
+                    if(!estimate) {
+                        throw new Error('Not enough recorded rides with power to estimate an FTP: record a ride with a power meter first, or set FTP directly.');
+                    }
+                    xf.dispatch(UI_EVENTS.ftpSet, Math.round(estimate.watts));
+                    this.notice = `FTP set to ${Math.round(estimate.watts)} W from your best 20-minute effort.`;
+                } else if(action === 'pace') {
                     const input = button.closest('[data-coach-pace]')?.querySelector('input[name="thresholdPace"]');
                     const parsed = parsePace(String(input?.value ?? '').trim());
                     if(parsed == null) throw new Error('Enter threshold pace as minutes:seconds, e.g. 5:00.');

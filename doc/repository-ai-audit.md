@@ -169,6 +169,7 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
+| `feat/auto-detect-ftp-pace` | Coach profile, sessions or feedback; Settings, profile, backup; Styles and themes | Auto-detect FTP (95% of best 20-min power) and threshold pace (Riegel median) from recorded activities, offered as manual detect actions in Coach and Settings and applied automatically when a new activity improves on the known value; applying replans the active bike or run plan | merged |
 | `chore/remove-proposal-folders` | Proposals record | Remove every proposal topic folder under `proposals/` at the user's request, keep the folder with its `README.md` convention, and relocate the `!important` inventory script to `scripts/inventory-important.mjs` | merged |
 | `feat/no-limits` | Analysis of recorded rides (segments) | Remove every discovery work budget (pairing budget, terrain cluster/atom, candidates, device history cap), move repeated-route matching into a dedicated worker, merge same-start climb extents that stored as duplicates, and make the effort ledger resumable with per-route bbox rejects, per segment-discovery-no-limits | in progress |
 | `feat/european-climbs-catalogue-import` | Analysis of recorded rides (climbs) | Import 1976 manually curated climbs (BE/FR/IT/CH/ES, 2701 sides) into the vendored European climbs dataset with climb-window track extraction, three-tier deduplication against the pinned revision, summit-priority and nearest-summit matcher tie-breaks | merged |

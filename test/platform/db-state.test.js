@@ -38,8 +38,7 @@ test('ui:lock-set and ui:lock-toggle flip db.lock and announce db:lock', () => {
     expect(locks).toEqual([true, false]);
 });
 
-test('ui:mode-set is ignored while locked and resends the matching target when unlocked', () => {
-    const powerTargets = record('ui:power-target-set');
+test('ui:mode-set is ignored while locked and resends the matching target when unlocked', () => {    const powerTargets = record('ui:power-target-set');
     const resistanceTargets = record('ui:resistance-target-set');
     const slopeTargets = record('ui:slope-target-set');
     xf.dispatch('ui:lock-set');
@@ -200,3 +199,46 @@ test('course:position with a GPS fix records the position and keeps only finite 
     expect(db.gpsAltitudeAccuracy).toBe(null);
 });
 
+
+test('a new activity auto-detects FTP and threshold pace, applying only improvements', async () => {
+    const {initializeCoaching, coachingService} = require('../../src/coaching/service.js');
+    const service = await initializeCoaching(new (require('fake-indexeddb').IDBFactory)());
+    // Let the fire-and-forget device-FTP follow finish before asserting the coach profile.
+    const settle = async () => { for(let i = 0; i < 30; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
+    const now = Date.now();
+    const power = new Array(1200).fill(400);
+    // Cycling profile first: the 20-minute estimate must reach the device profile.
+    service.data.profile = {id: 'athlete', sport: 'cycling', ftp: 250, weight: 70,
+        experience: 'intermediate', typicalWeeklyHours: 6, maxWeeklyHours: 10,
+        timeZone: 'UTC', availableDays: [1, 2, 3], maxSessionMinutes: {1: 60, 2: 60, 3: 60}};
+    service.data.activities = [{id: 'ride-1', sport: 'cycling', start: new Date(now - 86400000).toISOString(),
+        day: '2026-12-01', duration: 3600, streams: {power}}];
+    xf.dispatch('coaching:changed');
+    await settle();
+    expect(db.ftp).toBe(380);
+    expect(service.data.profile.ftp).toBe(380);
+    // A weaker ride keeps the detected FTP.
+    service.data.activities.push({id: 'ride-2', sport: 'cycling', start: new Date(now).toISOString(),
+        day: '2026-12-02', duration: 3600, streams: {power: new Array(1200).fill(300)}});
+    xf.dispatch('coaching:changed');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(db.ftp).toBe(380);
+    expect(service.data.profile.ftp).toBe(380);
+    // A stronger ride replaces it and replans the active plan.
+    service.data.activities.push({id: 'ride-3', sport: 'cycling', start: new Date(now + 86400000).toISOString(),
+        day: '2026-12-03', duration: 3600, streams: {power: new Array(1200).fill(450)}});
+    xf.dispatch('coaching:changed');
+    await settle();
+    expect(db.ftp).toBe(428);
+    expect(service.data.profile.ftp).toBe(428);
+    // Running: switching the profile sport and adding runs detects the faster pace.
+    service.data.profile = {...service.data.profile, sport: 'running', thresholdPace: 400};
+    service.data.activities.push(...[1, 2, 3].map(i => ({id: `run-${i}`, sport: 'running',
+        start: new Date(now - i * 86400000).toISOString(), day: '2026-12-01',
+        duration: 3000, distance: 10000})));
+    xf.dispatch('coaching:changed');
+    await settle();
+    expect(service.data.profile.thresholdPace).toBeGreaterThan(300);
+    expect(service.data.profile.thresholdPace).toBeLessThan(400);
+    expect(service.data.profile.thresholdPaceSource).toBe('history-estimate');
+}, 20000);

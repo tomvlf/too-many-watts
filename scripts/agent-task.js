@@ -53,7 +53,8 @@ export function findClaimOverlaps(candidate, claims) {
     const overlaps = [];
     if (candidate.status === 'completed') return overlaps;
     for (const existing of claims) {
-        if (existing.status === 'completed' || existing.taskId === candidate.taskId) continue;
+        if (existing.status === 'completed' || existing.released
+            || existing.taskId === candidate.taskId) continue;
         for (const ownedPath of candidate.ownedPaths) {
             for (const existingPath of existing.ownedPaths) {
                 if (scopesOverlap(ownedPath, existingPath)) {
@@ -67,6 +68,30 @@ export function findClaimOverlaps(candidate, claims) {
         }
     }
     return overlaps;
+}
+
+/**
+ * A claim whose branch is already merged into the base branch is always released,
+ * whatever its recorded status: merged work can never block new claims, even when
+ * `agent:task complete` was never run before the merge.
+ */
+export function markReleasedClaims(claims, {
+    base = 'master',
+    cwd = root,
+    isMerged,
+} = {}) {
+    const mergedBranches = new Map();
+    const merged = isMerged || ((branch) => {
+        if (!mergedBranches.has(branch)) {
+            mergedBranches.set(branch, isAncestor(branch, base, cwd));
+        }
+        return mergedBranches.get(branch);
+    });
+    for (const claim of claims) {
+        if (claim.released || !claim.branch) continue;
+        if (merged(claim.branch)) claim.released = true;
+    }
+    return claims;
 }
 
 export function worktrees(cwd = root) {
@@ -120,7 +145,8 @@ export function readClaims(cwd = root) {
             seen.add(key);
         }
     }
-    return deduplicateClaims(claims).sort((left, right) => left.taskId.localeCompare(right.taskId));
+    return deduplicateClaims(markReleasedClaims(claims))
+        .sort((left, right) => left.taskId.localeCompare(right.taskId));
 }
 
 export function deduplicateClaims(claims) {

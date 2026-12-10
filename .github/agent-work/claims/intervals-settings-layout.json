@@ -10,7 +10,7 @@
   "base": "5bf9a0fe5e2d899016b32b0a550d95ed3b473026",
   "branch": "feat/intervals-settings-layout",
   "worktree": "../too-many-watts-worktrees/intervals-settings-layout",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-06T19:57:08.468Z",
   "ownedPaths": [
     "proposals/intervals-settings-layout",
@@ -44,5 +44,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-10T19:59:27.028Z"
 }

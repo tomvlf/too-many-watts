@@ -949,7 +949,7 @@ coaching-panel .coach-wizard-bar span {
     background: var(--tmw-blue);
 }
 
-coaching-panel .coach-choice {
+#platform .coach-choice {
     display: block;
     min-height: 0;
     padding: 13px 15px;
@@ -961,22 +961,22 @@ coaching-panel .coach-choice {
     transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
 }
 
-coaching-panel .coach-choice:hover {
+#platform .coach-choice:hover {
     border-color: var(--tmw-blue);
 }
 
-coaching-panel .coach-choice strong {
+#platform .coach-choice strong {
     font-size: 14px;
     font-weight: 720;
 }
 
-coaching-panel .coach-choice small {
+#platform .coach-choice small {
     color: var(--tmw-slate);
     font-size: 12px;
     font-weight: 500;
 }
 
-coaching-panel .coach-choice[aria-pressed="true"] {
+#platform .coach-choice[aria-pressed="true"] {
     border-color: var(--tmw-blue);
     background: var(--tmw-tint);
     box-shadow: 0 0 0 1px var(--tmw-blue);
