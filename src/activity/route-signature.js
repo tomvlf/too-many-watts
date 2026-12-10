@@ -22,6 +22,9 @@ export const GRID = Object.freeze({
     MAX_WAYPOINT_DRIFT_IN_METER: 2000, // ... but never more than 2 km
 });
 
+/** Discard an implausible jump instead of drawing or densifying a chord across distant places. */
+export const ROUTE_SEGMENT_MAX_JUMP_METRES = 10_000;
+
 const LAT_OFFSET = 9_000_000;
 const LNG_OFFSET = 18_000_000;
 const LNG_CELL_COUNT = Math.floor(36_000_000 / GRID.GRID_SIZE) + 1;
@@ -29,7 +32,10 @@ const EARTH_RADIUS_IN_METERS = 6371000;
 
 /** Great-circle distance in metres between two lat/lng points (Dreeve's GeoMath::haversineDistance). */
 export function haversineDistance(lat1, lon1, lat2, lon2) {
-    const dLat = lat2 - lat1, dLon = lon2 - lon1;
+    const dLat = lat2 - lat1;
+    let dLon = lon2 - lon1;
+    if(dLon > 180) dLon -= 360;
+    if(dLon < -180) dLon += 360;
     const a = Math.sin(dLat * Math.PI / 360) ** 2 +
         Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
         Math.sin(dLon * Math.PI / 360) ** 2;
@@ -47,6 +53,69 @@ export function sanitize(latlngs) {
         out.push([lat, wrapped]);
     }
     return out;
+}
+
+/** Split valid route points at disjoint jumps and reject the common [0, 0] null fix. */
+export function sanitizeRouteSegments(latlngs) {
+    const valid = [];
+    for(const [lat, lon] of Array.isArray(latlngs) ? latlngs : []) {
+        if(!Number.isFinite(lat) || !Number.isFinite(lon) ||
+            Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+        if(lat === 0 && lon === 0) continue;
+        let wrapped = lon;
+        if(Math.abs(wrapped) > 180) wrapped = ((wrapped + 180) % 360 + 360) % 360 - 180;
+        valid.push([lat, wrapped]);
+    }
+    const filtered = [];
+    for(let index = 0; index < valid.length; index++) {
+        const point = valid[index];
+        if(index > 0 && index + 1 < valid.length) {
+            const previous = valid[index - 1];
+            const next = valid[index + 1];
+            const previousDistance = haversineDistance(previous[0], previous[1], point[0], point[1]);
+            const nextDistance = haversineDistance(point[0], point[1], next[0], next[1]);
+            const neighbourDistance = haversineDistance(previous[0], previous[1], next[0], next[1]);
+            if(previousDistance > ROUTE_SEGMENT_MAX_JUMP_METRES &&
+                nextDistance > ROUTE_SEGMENT_MAX_JUMP_METRES &&
+                neighbourDistance < ROUTE_SEGMENT_MAX_JUMP_METRES) continue;
+        }
+        filtered.push(point);
+    }
+    const segments = [];
+    let segment = [];
+    for(let index = 0; index < filtered.length; index++) {
+        const point = filtered[index];
+        if(segment.length) {
+            const previous = segment[segment.length - 1];
+            if(haversineDistance(previous[0], previous[1], point[0], point[1]) >
+                ROUTE_SEGMENT_MAX_JUMP_METRES) {
+                if(segment.length) segments.push(segment);
+                segment = [];
+            }
+        }
+        segment.push(point);
+    }
+    if(segment.length) segments.push(segment);
+    return segments;
+}
+
+/** Return the longest continuous GPS segment; disjoint travel never becomes a heatmap chord. */
+export function sanitizeRoute(latlngs) {
+    let longest = [];
+    let longestLength = -1;
+    for(const segment of sanitizeRouteSegments(latlngs)) {
+        let length = 0;
+        for(let index = 1; index < segment.length; index++) {
+            length += haversineDistance(
+                segment[index - 1][0], segment[index - 1][1],
+                segment[index][0], segment[index][1]);
+        }
+        if(length > longestLength) {
+            longest = segment;
+            longestLength = length;
+        }
+    }
+    return longest;
 }
 
 function shortestLongitudeDelta(from, to) {
@@ -83,7 +152,7 @@ export function densify(latlngs, maxStepInDegrees = 0.002, maxCoordinates = 2500
 /** Sorted integer cell keys covering the densified route (Dreeve's RouteGrid::cellsFor). */
 export function cellsFor(latlngs) {
     const cells = new Set();
-    for(const [lat, lon] of densify(sanitize(latlngs), GRID.DENSIFY_STEP_IN_DEGREES, GRID.DENSIFY_MAX_COORDINATES)) {
+    for(const [lat, lon] of densify(sanitizeRoute(latlngs), GRID.DENSIFY_STEP_IN_DEGREES, GRID.DENSIFY_MAX_COORDINATES)) {
         const latE5 = Math.round(lat * 100_000);
         const lonE5 = Math.round(lon * 100_000);
         cells.add(Math.floor((latE5 + LAT_OFFSET) / GRID.GRID_SIZE) * LNG_CELL_COUNT +
@@ -94,7 +163,7 @@ export function cellsFor(latlngs) {
 
 /** WAYPOINT_COUNT points at equal arc-length fractions, as interleaved E5 ints (lat, lon, ...). */
 export function waypointsFor(latlngs) {
-    const coords = densify(sanitize(latlngs), GRID.DENSIFY_STEP_IN_DEGREES, GRID.DENSIFY_MAX_COORDINATES);
+    const coords = densify(sanitizeRoute(latlngs), GRID.DENSIFY_STEP_IN_DEGREES, GRID.DENSIFY_MAX_COORDINATES);
     if(coords.length < 2) return [];
     const cumulative = [0];
     for(let i = 1; i < coords.length; i++) {
@@ -130,8 +199,9 @@ export function checksumFor(latlngs) {
 
 /** Full signature for a latlng route: checksum, sorted cell keys and equidistant waypoints. */
 export function signatureFor(latlngs) {
-    const cells = cellsFor(latlngs);
-    return {checksum: checksumFor(sanitize(latlngs)), cellCount: cells.length, cells, waypoints: waypointsFor(latlngs)};
+    const route = sanitizeRoute(latlngs);
+    const cells = cellsFor(route);
+    return {checksum: checksumFor(route), cellCount: cells.length, cells, waypoints: waypointsFor(route)};
 }
 
 /** Max pairwise haversine distance (metres) between two waypoint sets; Infinity when shapes differ. */

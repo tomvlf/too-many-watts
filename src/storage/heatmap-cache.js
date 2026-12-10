@@ -13,6 +13,7 @@ import { accountStorage } from './account.js';
 import { getAllActivityDataChecked, decodeActivityData } from './activity-data-codec.js';
 import { decodeRouteLine, encodeRouteLine, simplifyRouteLine,
          MAX_ROUTE_LINE_POINTS } from '../analysis/heatmap.js';
+import { signatureFor } from '../activity/route-signature.js';
 
 export const HEATMAP_CACHE_KEY = 'route-heatmap-cache';
 const CACHE_VERSION = 5;
@@ -125,7 +126,10 @@ async function buildFromStore(initialMap = new Map(), processedIds = new Set()) 
         if(rebuildProcessedIds.has(id)) continue;
         // Signature plus route: the streams stay packed, the route is needed for the track line.
         const decoded = decodeActivityData(record, {streams: [], includeRoute: true});
-        const cells = decoded?.signature?.cells;
+        const routeCells = Array.isArray(decoded?.map?.latlngs)
+            ? signatureFor(decoded.map.latlngs).cells
+            : null;
+        const cells = routeCells?.length ? routeCells : decoded?.signature?.cells;
         if(Array.isArray(cells) && cells.length && cells.every(Number.isInteger)) {
             const line = encodeRouteLine(simplifyRouteLine(
                 decoded?.map?.latlngs ?? [], MAX_ROUTE_LINE_POINTS)) ?? [];

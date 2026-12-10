@@ -6,6 +6,7 @@
  * thin heat-colored polylines) with their compact encoding, heat-bucket splitting and SVG
  * projection. Pure functions.
  */
+import { sanitizeRoute } from '../activity/route-signature.js';
 
 // Must mirror the offsets in src/activity/route-signature.js.
 const LAT_OFFSET = 9_000_000;
@@ -218,7 +219,7 @@ function simplifyInMetres(points, tolerance) {
  */
 export function simplifyRouteLine(latlngs, maxPoints = MAX_ROUTE_LINE_POINTS) {
     let points = [];
-    for(const [lat, lng] of Array.isArray(latlngs) ? latlngs : []) {
+    for(const [lat, lng] of sanitizeRoute(latlngs)) {
         if(!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
         points.push([lat, lng]);
     }

@@ -20,6 +20,8 @@ export const TOTAL_BUDGET_BYTES = 100 * 1024 * 1024;
 export const MAX_ROUTE_POINTS = 50_000;
 
 const MAX_STREAM_SAMPLES = 200_000;
+const FTP_BEST_SECONDS = 1200;
+const powerBestEffortCache = new Map();
 
 // Sentinel values that decode back to null, so missing samples stay unavailable, never zero.
 
@@ -70,6 +72,93 @@ function unpackStream(encoded, Ctor, nullValue) {
     const values = new Array(packed.length);
     for(let i = 0; i < packed.length; i++) values[i] = packed[i] === nullValue ? null : packed[i];
     return values;
+}
+
+/**
+ * Find the maximum rolling mean in an array-like stream without building a second JavaScript
+ * array. The codec's packed watts use -1 for missing samples. Long gaps remain pause boundaries;
+ * gaps of at most ten samples are bridged with the previous finite reading.
+ */
+function slidingBestValues(values, seconds, nullValue = null) {
+    if(!values || values.length < seconds) return null;
+    let bestTotal = null;
+    let ring = new Array(seconds);
+    let ringCount = 0;
+    let ringIndex = 0;
+    let windowTotal = 0;
+    let missing = 0;
+    let last = null;
+
+    const resetSegment = () => {
+        ring = new Array(seconds);
+        ringCount = 0;
+        ringIndex = 0;
+        windowTotal = 0;
+    };
+    const append = value => {
+        if(ringCount < seconds) {
+            ring[ringCount++] = value;
+            if(ringCount === seconds) {
+                windowTotal = ring.reduce((total, sample) => total + sample, 0);
+                bestTotal = bestTotal == null ? windowTotal : Math.max(bestTotal, windowTotal);
+            }
+            return;
+        }
+        const outgoing = ring[ringIndex];
+        ring[ringIndex] = value;
+        ringIndex = (ringIndex + 1) % seconds;
+        windowTotal += value - outgoing;
+        bestTotal = bestTotal == null ? windowTotal : Math.max(bestTotal, windowTotal);
+    };
+
+    for(let i = 0; i < values.length; i++) {
+        const value = values[i];
+        if(value === nullValue || value == null || (typeof value === 'number' && Number.isNaN(value))) {
+            missing++;
+            continue;
+        }
+        if(!Number.isFinite(value) || value < 0) return null;
+        if(missing > 10) resetSegment();
+        else if(missing > 0 && ringCount > 0) {
+            for(let bridged = 0; bridged < missing; bridged++) append(last);
+        }
+        missing = 0;
+        last = value;
+        append(value);
+    }
+    return bestTotal == null ? null : bestTotal / seconds;
+}
+
+/**
+ * Return a ride's cached or directly calculated 20-minute best average without unpacking its full
+ * watt stream into a JavaScript array. Existing records are decoded once and then reused via a
+ * bounded id/key cache.
+ */
+export function powerBestEffort(record, seconds = FTP_BEST_SECONDS) {
+    if(!record || !positiveSeconds(seconds)) return null;
+    if(record.powerBestEffort?.seconds === seconds &&
+       Number.isFinite(record.powerBestEffort.watts) && record.powerBestEffort.watts > 0) {
+        return record.powerBestEffort.watts;
+    }
+    if(!record.streams?.watts) return null;
+    const key = `${String(record.id ?? '')}:${String(record.bytes ?? '')}:${String(record.formatVersion ?? '')}:${record.streams.watts.length}`;
+    const cached = powerBestEffortCache.get(key);
+    if(cached?.seconds === seconds) return cached.watts;
+    let packed;
+    try {
+        packed = unpackTypedArray(record.streams.watts, Int16Array);
+    } catch {
+        return null;
+    }
+    const watts = slidingBestValues(packed, seconds, NULL_INT);
+    if(watts == null) return null;
+    powerBestEffortCache.set(key, {seconds, watts});
+    if(powerBestEffortCache.size > 1000) powerBestEffortCache.delete(powerBestEffortCache.keys().next().value);
+    return watts;
+}
+
+function positiveSeconds(seconds) {
+    return Number.isInteger(seconds) && seconds > 0;
 }
 
 const FLOAT_NULL = Number.NaN;
@@ -182,6 +271,11 @@ export function encodeActivityData(raw) {
         bytes += raw.signature.cells.length * 8 + (raw.signature.waypoints?.length ?? 0) * 4;
     }
 
+    const powerBestEffortWatts = slidingBestValues(
+        Array.isArray(raw.streams?.watts) ? raw.streams.watts : null,
+        FTP_BEST_SECONDS,
+        null,
+    );
     const record = {
         formatVersion: ACTIVITY_DATA_FORMAT_VERSION,
         id: raw.id,
@@ -203,6 +297,9 @@ export function encodeActivityData(raw) {
             ? raw.altitudeSource : null,
         unavailableResources: Array.isArray(raw.unavailableResources)
             ? raw.unavailableResources.map(String).slice(0, 100) : [],
+        ...(Number.isFinite(powerBestEffortWatts) && powerBestEffortWatts > 0
+            ? {powerBestEffort: {seconds: FTP_BEST_SECONDS, watts: powerBestEffortWatts}}
+            : {}),
         ...(route ? {route} : {}),
         ...(signature ? {signature} : {}),
     };

@@ -21,6 +21,8 @@ description: Too Many Watts product, domain, accessibility, and brand standards
 ## Browser and UX
 
 - The desktop/mobile boundary is 700 px.
+- The app must remain usable on low-power devices with limited CPU and memory; avoid avoidable startup work, continuous background work, large retained datasets, and unbounded caches.
+- Every page must load quickly. Precompute derived values whenever they can be determined ahead of time, store them with the owning data, and refresh or invalidate them when that data changes instead of recalculating on the fly.
 - Ride controls and metrics must remain usable while resizing or navigating.
 - Use visible focus, keyboard-operable controls, and status announcements.
 - Preserve existing brand, the light ride cockpit, and mobile ride-first layout.

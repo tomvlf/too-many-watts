@@ -127,9 +127,18 @@ test('simplifyRouteLine drops invalid points, caps the count, keeps the finish a
         .toEqual([[52.37, 4.89], [52.38, 4.9]]);
     expect(simplifyRouteLine([[52.37, 4.89]])).toEqual([]); // a single point is no route
     expect(simplifyRouteLine(null)).toEqual([]);
+    const longRoute = Array.from({length: 5000}, (_, i) => [52.37 + i * 0.00001, 4.89 + i * 0.00001]);
+    expect(simplifyRouteLine(longRoute, 50).length).toBeLessThanOrEqual(51);
 });
 
 test('simplifyRouteLine removes GPS spikes and straight-line jitter', () => {
+    const closeSpike = simplifyRouteLine([
+        [52.3700, 4.8900],
+        [52.3750, 4.8950],
+        [52.3701, 4.8901],
+    ]);
+    expect(closeSpike).not.toContainEqual([52.375, 4.895]);
+
     const spike = simplifyRouteLine([
         [52.3700, 4.8900],
         [52.5000, 4.5000],
@@ -155,6 +164,20 @@ test('simplifyRouteLine removes GPS spikes and straight-line jitter', () => {
         [52.38, 4.89],
     ]);
     expect(turn).toEqual([[52.37, 4.89], [52.375, 4.895], [52.38, 4.89]]);
+});
+
+test('simplifyRouteLine keeps the real route segment and drops disjoint GPS jumps', () => {
+    const line = simplifyRouteLine([
+        [52.3700, 4.8900],
+        [52.3750, 4.8950],
+        [52.3800, 4.9000],
+        [35.0000, -5.0000],
+        [34.9995, -5.0005],
+        [34.9990, -5.0010],
+        [0, 0],
+    ]);
+    expect(line.every(([lat]) => lat > 40)).toBe(true);
+    expect(line.at(-1)).toEqual([52.38, 4.9]);
 });
 
 test('encodeRouteLine and decodeRouteLine round-trip the delta encoding and reject malformed input', () => {
