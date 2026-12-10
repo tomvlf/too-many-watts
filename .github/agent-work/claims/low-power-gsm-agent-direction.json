@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "taskId": "low-power-gsm-agent-direction",
+  "title": "Low-power-directions",
+  "routeIds": [
+    "documentation"
+  ],
+  "agent": "architect",
+  "base": "d812d8b3c501960a005918c92d1d9a7d573d663b",
+  "branch": "docs/low-power-gsm-agent-direction",
+  "worktree": "../too-many-watts-worktrees/low-power-gsm-agent-direction",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T21:36:57.971Z",
+  "ownedPaths": [
+    ".github/agents/app-engineer.agent.md",
+    ".github/instructions/too-many-watts-product.instructions.md",
+    ".github/instructions/too-many-watts-standards.instructions.md",
+    "AGENTS.md"
+  ],
+  "readOnlyPaths": [
+    ".github/agents/routing.json",
+    "test/agentic/routing.test.js"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/agentic/routing.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 4 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

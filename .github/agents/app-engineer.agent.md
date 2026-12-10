@@ -44,6 +44,8 @@ tools: ['read', 'search', 'edit', 'execute']
 ## Responsibilities
 
 - Implement UI, ride engine, Coach, storage, Bluetooth/ANT, FIT, workout, PWA, and provider integration changes.
+- Keep changes suitable for low-power GSM/mobile devices with limited CPU and memory: minimize startup and hot-path work, bound data retention and caches, and avoid unnecessary polling or expensive dependency growth.
+- Make every page load fast: precompute and persist derived data at its write, import, build, or update boundary instead of recalculating it on page load or in a render loop.
 - Maintain the `xf` event system, live `db` state, IndexedDB transactions, and existing module boundaries.
 - Add or update focused Jest tests and directly related documentation.
 - Debug reproducible failures using source, tests, and runtime evidence.

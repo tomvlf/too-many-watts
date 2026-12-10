@@ -19,6 +19,8 @@ This file centralizes repository-specific conventions. Prefer it over generic fr
 ## Implementation Patterns
 
 - Use ES-module JavaScript. Do not introduce a framework or TypeScript unless the user explicitly approves a migration.
+- Design for low-power, low-memory GSM/mobile devices. Keep startup and hot paths lean, bound caches and queues, avoid continuous polling or high-frequency work without a measured need, dispose timers/subscriptions/workers, and prefer lazy or incremental processing.
+- Optimize page loads and render paths. Precompute and persist derived data where it can be determined before page load or interaction, at the owning write, import, build, or update boundary. Do not repeat expensive derivation while loading or rendering a page.
 - Preserve existing event names and module responsibilities. Use `xf` rather than inventing a second app event system.
 - Top-level state assignments notify screens; nested mutations do not.
 - Await checked storage writes and transactions when callers must distinguish success from failure.
