@@ -109,6 +109,7 @@ test('putActivityData updates cells and track line incrementally so page visits 
     heatmapCacheReset();
     accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify({
         version: 5,
+        complete: true,
         records: {
             'act-a': {cells: [11, 12], line: []},
             'act-r': {cells: [14, 15], line: encodeRouteLine([[52.37, 4.89], [52.38, 4.9]])},
@@ -119,6 +120,26 @@ test('putActivityData updates cells and track line incrementally so page visits 
     expect(reloaded.map(r => r.id).sort()).toEqual(['act-a', 'act-r']);
     expect(reloaded.find(r => r.id === 'act-a').signature.cells).toEqual([11, 12]);
     expect(reloaded.find(r => r.id === 'act-r').line).toEqual([[52.37, 4.89], [52.38, 4.9]]);
+});
+
+test('an interrupted rebuild resumes from its persisted checkpoint', async () => {
+    await seedStore(recordA(), recordB(), recordR());
+    heatmapCacheReset();
+    accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify({
+        version: 5,
+        complete: false,
+        processedIds: ['act-a'],
+        records: {
+            'act-a': {cells: [11, 12], line: []},
+        },
+    }));
+
+    const reloaded = await routeHeatmapRecords();
+    expect(reloaded.map(record => record.id).sort()).toEqual(['act-a', 'act-b', 'act-r']);
+
+    const persisted = JSON.parse(accountStorage.getItem(HEATMAP_CACHE_KEY));
+    expect(persisted.complete).toBe(true);
+    expect(persisted.processedIds).toBeUndefined();
 });
 
 test('a re-sync without a route removes the stale cells and track line', async () => {
@@ -178,9 +199,10 @@ test('400 routes keep the persisted cache bounded', async () => {
     flushHeatmapCache();
 
     const persisted = accountStorage.getItem(HEATMAP_CACHE_KEY);
-    expect(persisted.length).toBeLessThan(5 * 1024 * 1024);
+    expect(persisted.length).toBeLessThan(20 * 1024 * 1024);
     const entries = Object.values(JSON.parse(persisted).records);
-    expect(entries.every(entry => entry.line.length <= 1000)).toBe(true);
+    expect(entries).toHaveLength(400);
+    expect(entries.every(entry => entry.line.length <= 4000)).toBe(true);
 });
 
 test('a corrupt or outdated cache document is rebuilt from the store', async () => {

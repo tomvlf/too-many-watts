@@ -140,7 +140,6 @@ export function blockBounds(key, factor = 1) {
  * screen pixels, so lines never need the zoom-dependent merging the cells use.
  */
 export const MAX_ROUTE_LINE_POINTS = 2000;
-export const MAX_CACHE_ROUTE_LINE_POINTS = 500;
 const MAX_ROUTE_RDP_INPUT_POINTS = 4000;
 
 const ROUTE_LINE_MAX_JUMP_METRES = 250;

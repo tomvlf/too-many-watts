@@ -12,7 +12,7 @@
 import { accountStorage } from './account.js';
 import { getAllActivityDataChecked, decodeActivityData } from './activity-data-codec.js';
 import { decodeRouteLine, encodeRouteLine, simplifyRouteLine,
-         MAX_CACHE_ROUTE_LINE_POINTS } from '../analysis/heatmap.js';
+         MAX_ROUTE_LINE_POINTS } from '../analysis/heatmap.js';
 import { signatureFor } from '../activity/route-signature.js';
 
 export const HEATMAP_CACHE_KEY = 'route-heatmap-cache';
@@ -26,6 +26,8 @@ let records = null;
 let loadingPromise = null;
 let persistTimer = null;
 let pageHideHooked = false;
+let rebuildComplete = true;
+const rebuildProcessedIds = new Set();
 
 /** Parse a persisted cache document; null when absent, malformed or from another version. */
 function parseCache(text) {
@@ -33,6 +35,10 @@ function parseCache(text) {
     try {
         const parsed = JSON.parse(text);
         if(parsed?.version !== CACHE_VERSION || !parsed.records || typeof parsed.records !== 'object') return null;
+        if(typeof parsed.complete !== 'boolean') return null;
+        if(parsed.complete === false &&
+            (!Array.isArray(parsed.processedIds) ||
+             parsed.processedIds.some(id => typeof id !== 'string'))) return null;
         const map = new Map();
         for(const [id, entry] of Object.entries(parsed.records)) {
             if(!id || !entry || typeof entry !== 'object') return null;
@@ -40,7 +46,11 @@ function parseCache(text) {
             if(!Array.isArray(entry.line) || entry.line.some(delta => !Number.isInteger(delta))) return null;
             if(entry.cells.length) map.set(id, {cells: entry.cells, line: entry.line});
         }
-        return map;
+        return {
+            map,
+            complete: parsed.complete,
+            processedIds: parsed.complete ? [] : parsed.processedIds,
+        };
     } catch {
         return null;
     }
@@ -51,7 +61,12 @@ function persistNow() {
     if(!records) return;
     try {
         accountStorage.setItem(HEATMAP_CACHE_KEY,
-            JSON.stringify({version: CACHE_VERSION, records: Object.fromEntries(records)}));
+            JSON.stringify({
+                version: CACHE_VERSION,
+                complete: rebuildComplete,
+                ...(rebuildComplete ? {} : {processedIds: [...rebuildProcessedIds]}),
+                records: Object.fromEntries(records),
+            }));
     } catch {
         console.warn('Route heatmap cache could not be persisted; it will rebuild from stored activity data.');
     }
@@ -60,8 +75,15 @@ function persistNow() {
 /** Bound every cache entry even if a caller supplies a larger already-decoded line. */
 function boundCacheLine(flat) {
     const points = decodeRouteLine(flat);
-    if(!points) return [];
-    return encodeRouteLine(simplifyRouteLine(points, MAX_CACHE_ROUTE_LINE_POINTS)) ?? [];
+    if(!points || points.length <= MAX_ROUTE_LINE_POINTS) {
+        return encodeRouteLine(points) ?? [];
+    }
+    const lastIndex = points.length - 1;
+    const kept = [];
+    for(let index = 0; index < MAX_ROUTE_LINE_POINTS; index++) {
+        kept.push(points[Math.round(index * lastIndex / (MAX_ROUTE_LINE_POINTS - 1))]);
+    }
+    return encodeRouteLine(kept) ?? [];
 }
 
 /** Coalesce bursts of writes (a sync adds many records) into one localStorage write. */
@@ -86,24 +108,44 @@ function schedulePersist() {
  * decode no longer suffices): the rebuild is the one place that pays for reading the packed
  * routes, and every visit after it aggregates the small cached lines instead.
  */
-async function buildFromStore() {
-    const map = new Map();
+async function buildFromStore(initialMap = new Map(), processedIds = new Set()) {
+    const map = initialMap;
+    records = map;
+    rebuildComplete = false;
+    rebuildProcessedIds.clear();
+    processedIds.forEach(id => rebuildProcessedIds.add(id));
     // Checked read: a storage failure must propagate, never rebuild as an empty cache.
     const stored = await getAllActivityDataChecked();
+    const storedIds = new Set(stored.map(record => String(record.id)));
+    for(const id of [...map.keys()]) {
+        if(!storedIds.has(id)) map.delete(id);
+    }
     for(let index = 0; index < stored.length; index++) {
         const record = stored[index];
+        const id = String(record.id);
+        if(rebuildProcessedIds.has(id)) continue;
         // Signature plus route: the streams stay packed, the route is needed for the track line.
         const decoded = decodeActivityData(record, {streams: [], includeRoute: true});
         const routeCells = Array.isArray(decoded?.map?.latlngs)
             ? signatureFor(decoded.map.latlngs).cells
             : null;
         const cells = routeCells?.length ? routeCells : decoded?.signature?.cells;
-        if(!Array.isArray(cells) || !cells.length || !cells.every(Number.isInteger)) continue;
-        const line = encodeRouteLine(simplifyRouteLine(
-            decoded?.map?.latlngs ?? [], MAX_CACHE_ROUTE_LINE_POINTS)) ?? [];
-        map.set(String(record.id), {cells, line});
-        if(index % 25 === 24) await new Promise(resolve => setTimeout(resolve, 0));
+        if(Array.isArray(cells) && cells.length && cells.every(Number.isInteger)) {
+            const line = encodeRouteLine(simplifyRouteLine(
+                decoded?.map?.latlngs ?? [], MAX_ROUTE_LINE_POINTS)) ?? [];
+            map.set(id, {cells, line});
+        } else {
+            map.delete(id);
+        }
+        rebuildProcessedIds.add(id);
+        if(rebuildProcessedIds.size % 25 === 0) {
+            persistNow();
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
     }
+    rebuildComplete = true;
+    rebuildProcessedIds.clear();
+    persistNow();
     return map;
 }
 
@@ -114,12 +156,19 @@ async function ensureLoaded() {
         loadingPromise = (async () => {
             const persisted = parseCache(accountStorage.getItem(HEATMAP_CACHE_KEY));
             if(persisted) {
-                records = persisted;
+                records = persisted.map;
+                if(!persisted.complete) {
+                    // Resume a rebuild that was interrupted by navigation, reload or tab close.
+                    // Already-processed ids stay in the checkpoint; unfinished records are retried.
+                    records = await buildFromStore(records, new Set(persisted.processedIds));
+                } else {
+                    rebuildComplete = true;
+                    rebuildProcessedIds.clear();
+                }
             } else {
                 // A failed rebuild propagates with records still null: nothing is persisted,
                 // and the next access retries the rebuild instead of reusing an empty cache.
                 records = await buildFromStore();
-                persistNow();
             }
             return records;
         })().finally(() => { loadingPromise = null; });
@@ -167,6 +216,8 @@ export function heatmapCacheRemove(id) {
 /** Forget everything, in memory and in storage (erase-all, tests). */
 export function heatmapCacheReset() {
     records = null;
+    rebuildComplete = true;
+    rebuildProcessedIds.clear();
     if(persistTimer) {
         clearTimeout(persistTimer);
         persistTimer = null;
