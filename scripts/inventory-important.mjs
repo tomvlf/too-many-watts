@@ -4,7 +4,7 @@
  *
  * Re-runnable from the repo root:
  *
- *     node proposals/css-cascade-cleanup/inventory-important.mjs
+ *     node scripts/inventory-important.mjs
  *
  * Prints one line per declaration as `file:line  selector { property: value !important }`
  * and exits 1 when the total is non-zero, so it can double as a ratchet once the
@@ -14,7 +14,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dirname, join} from 'node:path';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const files = ['base.css', 'platform.css', 'cyberpunk.css', 'schemes.css'];
 
 let total = 0;

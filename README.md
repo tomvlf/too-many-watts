@@ -64,8 +64,7 @@ the power curve, the heatmap and your segment records.
 
 ## How it compares
 
-Checked against each vendor's own pricing page in December 2026. The full research
-lives in [proposals/competitor-positioning](proposals/competitor-positioning/README.md).
+Checked against each vendor's own pricing page in December 2026.
 
 | App | Browser tab | Account | Price | Trainer control | Built-in coach | Data |
 |---|---|---|---|---|---|---|
@@ -290,7 +289,6 @@ do not rely on it as a backup.
 | Know where data lives, back it up, or host it | [Deployment, storage and migration](doc/backend.md) |
 | Connect Intervals.icu | [Intervals.icu guide](doc/intervals-guide.md) |
 | Understand planning, feedback and its limits | [Coach guide](doc/coaching.md) |
-| See the full competitor research | [Competitor positioning](proposals/competitor-positioning/README.md) |
 | Work in this repository with an AI coding agent | [Agent repository guide](AGENTS.md) |
 
 ## Credits and license
