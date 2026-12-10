@@ -9,7 +9,7 @@
   "base": "0dad0663f807fe982248a0cbcaa3824939b0b459",
   "branch": "fix/rename-rider-to-athlete",
   "worktree": "../too-many-watts-worktrees/rename-rider-to-athlete",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-10T20:54:40.454Z",
   "ownedPaths": [
     ".github/instructions/too-many-watts-testing.instructions.md",
@@ -126,5 +126,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-10T21:11:29.502Z"
 }
