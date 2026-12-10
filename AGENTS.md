@@ -6,6 +6,10 @@ Read this file first, then load only the shared or agent-specific instructions n
 
 Too Many Watts is a browser-only indoor training application. It is Parcel-bundled ES-module JavaScript, with no TypeScript or application backend. Training logic, Coach plans, rides, IndexedDB data, and settings execute in the browser. Intervals.icu is an optional direct browser integration.
 
+The application must also run well on low-power GSM/mobile devices with limited CPU and memory. Keep implementation choices, startup work, hot loops, caches, timers, polling, and dependencies lightweight and bounded; prefer lazy work, early exits, and disposal over sustained resource use.
+
+Every page must load quickly. Do not calculate data on page load or in a hot render path when it can be determined ahead of time. Precompute and persist derived values at the owning write, import, build, or update boundary, invalidate or refresh them on relevant changes, and reuse the stored result.
+
 ## Required Reading
 
 - For project conventions: `.github/instructions/too-many-watts-standards.instructions.md`
