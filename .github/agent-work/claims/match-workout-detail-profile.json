@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "taskId": "match-workout-detail-profile",
+  "title": "Match workout detail profile visualization",
+  "routeIds": [
+    "workout-library"
+  ],
+  "agent": "app-engineer",
+  "base": "49011bc5428f4169d57afeb8c20ffba8533489f9",
+  "branch": "feat/match-workout-detail-profile",
+  "worktree": "../too-many-watts-worktrees/match-workout-detail-profile",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T21:11:57.681Z",
+  "ownedPaths": [
+    "src/platform/ui.js",
+    "test/platform/ui.test.js"
+  ],
+  "readOnlyPaths": [
+    "src/platform/format.js",
+    "test/platform/format.test.js",
+    "test/platform/library.test.js"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/platform/ui.js test/platform/ui.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/models/api.test.js test/models/intervals.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/router.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js Screenshot-baseline specs excluded.",
+      "command": "npm run test:e2e -- test/e2e/accessibility.spec.js test/e2e/app.spec.js test/e2e/critical-journeys.spec.js test/e2e/journeys.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

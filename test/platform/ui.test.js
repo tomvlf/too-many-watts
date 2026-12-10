@@ -300,6 +300,8 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(root.textContent).toContain('<script>not executable</script>');
     expect(root.querySelector('script')).toBeNull();
     expect(root.textContent).toContain('200 W');
+    expect(root.querySelector('.workout-detail--profile .profile-graph')).not.toBeNull();
+    expect(root.querySelector('.workout-detail--profile .metric-chart')).toBeNull();
     expect(root.querySelector('.workout-detail--blocks').textContent).toContain('Self-selected');
     db.workouts[0].intervals[0].steps[0].cadence = 95;
     await go('workout/ride');

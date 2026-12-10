@@ -29,7 +29,7 @@ import { estimateFtp } from '../analysis/ftp.js';
 import { thresholdPaceFromHistory, describeRunPaces, formatPace, isRunWorkout, paceForIntensity, runEffortZone } from '../coaching/running.js';
 import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-summary.js';
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
-import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, workoutMetricCharts, mobileDetails,
+import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, mobileDetails,
     activityStreaks, weeklyLoadChart } from './format.js';
 import { pmcSeries } from '../analysis/load-chart.js';
 import { pmcSvg } from '../views/analysis.js';
@@ -932,12 +932,7 @@ export async function launchPlatform(root) {
                 <div class="workout-detail--section-head"><div><p class="eyebrow">Session shape</p>
                     <h3 id="workout-detail-profile-title">${run ? 'Pace profile' : 'Power profile'}</h3></div>
                     <span>${run ? 'Pace / effort prescription' : 'FTP-relative targets'}</span></div>
-                ${(() => {
-                    const charts = run ? [] : workoutMetricCharts(workout, db.ftp);
-                    return charts.length
-                        ? html`<div class="workout-detail--charts">${charts}</div>`
-                        : profileGraph(workout);
-                })()}
+                ${profileGraph(workout)}
                 ${run ? html`<p class="workout-detail--pace">${paces ? `Pace guide: ${paces}.` : 'Set a threshold pace in Coach to see pace targets; run by effort (RPE) until then.'}</p>` : ''}
             </section>
             <div class="workout-detail--grid">
