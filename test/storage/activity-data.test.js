@@ -15,6 +15,7 @@ import { mainDatabaseMigrations } from '../../src/storage/migrations.js';
 import { ACTIVITY_DATA_FORMAT_VERSION, ACTIVITY_DATA_STORE, MAX_RECORD_BYTES, TOTAL_BUDGET_BYTES,
          packTypedArray, unpackTypedArray, encodeActivityData, decodeActivityData,
          getActivityData, getAllActivityData, putActivityData, evictActivityData } from '../../src/storage/activity-data.js';
+import { powerBestEffort } from '../../src/storage/activity-data-codec.js';
 
 window.indexedDB = indexedDB;
 if(!globalThis.structuredClone) {
@@ -43,6 +44,18 @@ test('version-4 migration creates the activity-data store', () => {
 test('typed-array packing round-trips through base64', () => {
     const values = Int32Array.from([-1_800_000_000, -5, 0, 900_000_000, 2_147_483_647]);
     expect([...unpackTypedArray(packTypedArray(values), Int32Array)]).toEqual([...values]);
+});
+
+test('encoded records cache the 20-minute power effort and legacy records derive it once', () => {
+    const watts = new Array(1201).fill(250);
+    watts[1200] = 300;
+    const record = encodeActivityData({id: 'ftp-cache', streams: {watts}});
+    expect(record.powerBestEffort).toEqual({seconds: 1200, watts: 250 + 50 / 1200});
+    expect(powerBestEffort(record)).toBe(record.powerBestEffort.watts);
+
+    delete record.powerBestEffort;
+    expect(powerBestEffort(record)).toBeCloseTo(250 + 50 / 1200);
+    expect(powerBestEffort(record)).toBeCloseTo(250 + 50 / 1200);
 });
 
 test('encode/decode round-trips streams with null sentinels and the route', () => {

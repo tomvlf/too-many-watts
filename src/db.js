@@ -17,7 +17,8 @@ import { localDay, sportOf } from './coaching/domain.js';
 import { toAppWorkout } from './coaching/workouts.js';
 import { estimateFtp } from './analysis/ftp.js';
 import { thresholdPaceFromHistory } from './coaching/running.js';
-import { getAllActivityData, decodeActivityData } from './storage/activity-data.js';
+import { getAllActivityData } from './storage/activity-data.js';
+import { powerBestEffort } from './storage/activity-data-codec.js';
 import { accountDatabase } from './storage/account.js';
 import { refreshSegmentEfforts } from './storage/segment-efforts.js';
 import intervals from './models/intervals.js';
@@ -400,9 +401,11 @@ async function autoDetectReferences() {
             if(Array.isArray(activity.streams?.power)) return activity;
             const record = byId.get(String(activity.id));
             if(!record) return activity;
-            const watts = decodeActivityData(record, {streams: ['watts'], includeRoute: false,
-                includeSignature: false})?.streams?.watts;
-            return Array.isArray(watts) ? {...activity, streams: {...activity.streams, power: watts}} : activity;
+            const watts = powerBestEffort(record);
+            return watts != null ? {...activity, bestEfforts: [
+                ...(Array.isArray(activity.bestEfforts) ? activity.bestEfforts : []),
+                {seconds: 1200, watts, maximal: false},
+            ]} : activity;
         });
         // Cycling: a higher 20-minute estimate replaces the known FTP. The ui:ftp-set handler
         // updates the device profile, backs it up and follows it into the Coach (which
