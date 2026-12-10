@@ -120,6 +120,17 @@ describe('routing manifest structure', () => {
             }
         }
     });
+
+    test('all task claims reference known routing routes', () => {
+        const routeIds = new Set(routes.map(route => route.id));
+        const claimsDir = join(root, '.github', 'agent-work', 'claims');
+        for (const name of readdirSync(claimsDir).filter(file => file.endsWith('.json'))) {
+            const claim = JSON.parse(readFileSync(join(claimsDir, name), 'utf8'));
+            for (const routeId of claim.routeIds || []) {
+                expect(routeIds.has(routeId)).toBe(true);
+            }
+        }
+    });
 });
 
 describe('dispatcher and entry-point docs', () => {
@@ -145,6 +156,12 @@ describe('dispatcher and entry-point docs', () => {
 });
 
 describe('agent-route scoring', () => {
+    test('an agent workflow task routes to app-engineer', () => {
+        const result = runRoute('fix post merge git hook and task claim worktree cleanup');
+        expect(result.recommended.route).toBe('agent-workflow');
+        expect(result.recommended.agent).toBe('app-engineer');
+    });
+
     test('a BLE trainer task routes to app-engineer with device-connectivity', () => {
         const result = runRoute('fix bluetooth FTMS trainer not connecting over BLE');
         expect(result.recommended.route).toBe('ble-devices');

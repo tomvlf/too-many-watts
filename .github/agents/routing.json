@@ -1038,6 +1038,48 @@
             "branchPrefix": "docs"
         },
         {
+            "id": "agent-workflow",
+            "area": "Agent task claims, worktrees, Git hooks, and repository automation",
+            "agent": "app-engineer",
+            "skills": [
+                "feature-implementation",
+                "bug-fixing",
+                "test-generation"
+            ],
+            "instructions": [
+                "too-many-watts-standards"
+            ],
+            "docs": [
+                ".github/agent-work/README.md",
+                "AGENTS.md"
+            ],
+            "paths": [
+                ".github/agent-work/",
+                ".githooks/",
+                "scripts/agent-task.js",
+                "scripts/agent-task.mjs",
+                "scripts/agent-guard.js",
+                "scripts/agent-guard.mjs",
+                "scripts/affected-checks.js",
+                "scripts/affected-checks.mjs"
+            ],
+            "signals": [
+                "agent workflow",
+                "task claim",
+                "claims",
+                "worktree",
+                "git hook",
+                "post merge",
+                "post-merge"
+            ],
+            "tests": [
+                "test/agentic/agent-task.test.js",
+                "test/agentic/agent-guard.test.js",
+                "test/agentic/affected-checks.test.js"
+            ],
+            "branchPrefix": "chore"
+        },
+        {
             "id": "general",
             "area": "Fallback when no route scores above zero",
             "agent": "app-engineer",

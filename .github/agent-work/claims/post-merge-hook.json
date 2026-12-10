@@ -9,7 +9,8 @@
   "base": "5782378",
   "branch": "chore/post-merge-hook",
   "worktree": ".",
-  "status": "claimed",
+  "status": "completed",
+  "completedAt": "2026-12-10T20:41:06.693Z",
   "ownedPaths": [
     ".githooks/post-merge",
     "scripts/install-git-hooks.mjs",
