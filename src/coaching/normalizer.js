@@ -204,19 +204,33 @@ export function normalizeActivity(raw, profile = {timeZone: 'UTC'}) {
 }
 
 /**
- * Prepare a finished in-app ride for normalization. Only contiguous one-second records with valid
- * sensor flags become streams; gaps and disconnected sensors must not look like complete
- * measurements.
+ * Prepare a finished in-app ride for normalization. Streams are built from contiguous one-second
+ * records; RR-interval payloads interleaved for the FIT encoder are not per-second samples and
+ * never break contiguity. A brief sensor dropout marks only those seconds missing: the measured
+ * samples are kept while they cover at least the same 90% share the normalizer requires before
+ * deriving metrics from a stream. Sustained dropouts and recording gaps leave the stream
+ * unavailable rather than passing disconnected sensors off as complete measurements.
  */
+
+/** Minimum share of measured one-second samples for a stream to survive a dropout. */
+const MEASURED_COVERAGE = 0.9;
+
 export function fromRecordedRide(db, id, timestamp) {
     const records = db.records || [];
-    const start = db.events?.[0]?.timestamp ?? records[0]?.timestamp ?? timestamp - db.elapsed * 1000;
+    const samples = records.filter(record => Number.isFinite(record?.timestamp));
+    const start = db.events?.[0]?.timestamp ?? samples[0]?.timestamp ?? timestamp - db.elapsed * 1000;
     // Recorded timestamps are milliseconds. Gaps invalidate a continuous stream.
-    const contiguous = records.length > 1 && records.every((r, i) =>
-        i === 0 || Math.abs(r.timestamp - records[i - 1].timestamp - 1000) <= 100);
-    const valid = key => records.every(record =>
-        record[key === 'power' ? 'powerValid' : 'heartRateValid'] !== false);
-    const complete = key => contiguous && valid(key) && records.every(r => Number.isFinite(r[key]));
+    const contiguous = samples.length > 1 && samples.every((r, i) =>
+        i === 0 || Math.abs(r.timestamp - samples[i - 1].timestamp - 1000) <= 100);
+    const sensor = (key, flag, keep = () => true) => {
+        const measured = samples.filter(record =>
+            Number.isFinite(record[key]) && record[flag] !== false);
+        const stream = contiguous && measured.length >= samples.length * MEASURED_COVERAGE
+            ? measured.filter(keep).map(record => record[key]) : null;
+        return {stream, dropped: samples.length - measured.length};
+    };
+    const power = sensor('power', 'powerValid');
+    const heartRate = sensor('heart_rate', 'heartRateValid', record => record.heart_rate > 0);
     const positioned = records.flatMap(record => {
         const positionLat = Number.isFinite(record?.gps_position_lat)
             ? record.gps_position_lat : record?.position_lat;
@@ -264,14 +278,15 @@ export function fromRecordedRide(db, id, timestamp) {
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         start: new Date(start).toISOString(),
         duration: db.elapsed, ftp: db.ftp, indoor: !outdoor,
-        averagePower: valid('power') ? db.powerAvg : null,
-        averageHeartRate: valid('heart_rate') ? db.heartRateAvg || null : null,
-        maximumHeartRate: valid('heart_rate') ? db.heartRateMax || null : null,
+        // Ride summaries stay trustworthy only without a dropout; with one, the normalizer
+        // derives the averages from the surviving measured samples instead.
+        averagePower: power.dropped ? null : db.powerAvg ?? null,
+        averageHeartRate: heartRate.dropped ? null : db.heartRateAvg || null,
+        maximumHeartRate: heartRate.dropped ? null : db.heartRateMax || null,
         averageCadence: db.cadenceAvg || null, distance: db.distance || null,
         streams: {
-            power: complete('power') ? records.map(r => r.power) : undefined,
-            heartRate: complete('heart_rate') && records.every(r => r.heart_rate > 0)
-                ? records.map(r => r.heart_rate) : undefined,
+            power: power.stream ?? undefined,
+            heartRate: heartRate.stream ?? undefined,
         },
         route,
         routeStreams,
