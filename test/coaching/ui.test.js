@@ -461,3 +461,37 @@ test('active running plan offers an inline threshold-pace editor with a history 
         panel.remove();
     }
 });
+
+test('the FTP editor estimates FTP from recorded power and follows into the profile', async () => {
+    const service = await initializeCoaching(new IDBFactory());
+    service.data.profile = {...profile, sport: 'cycling', ftp: 250};
+    const panel = new CoachingPanel();
+    document.body.append(panel);
+    const originalActivity = db.activity;
+    db.activity = [{id: 'ride-1', day: '2026-12-01', sport: 'cycling', duration: 3600,
+        streams: {power: new Array(1200).fill(400)}}];
+    try {
+        panel.render();
+        const editor = panel.querySelector('[data-coach-ftp]');
+        expect(editor.querySelector('[data-coach="ftp-history"]')).not.toBeNull();
+
+        // The estimate reads the recorded rides and saves through the same path as Settings,
+        // so the Coach profile follows and the active plan recalculates automatically.
+        await panel.click({target: editor.querySelector('[data-coach="ftp-history"]')});
+        await settle();
+        expect(db.ftp).toBe(380);
+        expect(service.data.profile.ftp).toBe(380);
+        expect(panel.querySelector('.coach-notice').textContent).toContain('380 W');
+
+        // Fewer recorded rides than the estimate needs keep the current FTP untouched.
+        panel.querySelector('[data-coach-ftp]')?.remove();
+        db.activity = [];
+        panel.render();
+        await panel.click({target: panel.querySelector('[data-coach-ftp] [data-coach="ftp-history"]')});
+        expect(db.ftp).toBe(380);
+        expect(panel.querySelector('[role=alert]').textContent).toContain('power');
+    } finally {
+        db.activity = originalActivity;
+        panel.remove();
+    }
+});

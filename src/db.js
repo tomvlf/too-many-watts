@@ -13,8 +13,11 @@ import { MAIN_DB_VERSION } from './storage/migrations.js';
 import { ControlMode, } from './ble/enums.js';
 import { TimerStatus, } from './activity/enums.js';
 import { coachingService, initializeCoaching } from './coaching/service.js';
-import { localDay } from './coaching/domain.js';
+import { localDay, sportOf } from './coaching/domain.js';
 import { toAppWorkout } from './coaching/workouts.js';
+import { estimateFtp } from './analysis/ftp.js';
+import { thresholdPaceFromHistory } from './coaching/running.js';
+import { getAllActivityData, decodeActivityData } from './storage/activity-data.js';
 import { accountDatabase } from './storage/account.js';
 import { refreshSegmentEfforts } from './storage/segment-efforts.js';
 import intervals from './models/intervals.js';
@@ -369,6 +372,62 @@ function followDeviceFtp(ftp) {
         // Coaching storage not initialized yet; the next sync picks the device FTP up anyway.
     }
 }
+
+/**
+ * Auto-detect FTP and threshold pace from the recorded activity history, then apply improvements.
+ * A cycling activity offers 95% of its best 20-minute power as the FTP candidate (the classic
+ * estimate); running activities offer the Riegel 60-minute median as the pace candidate. Only an
+ * improvement over the currently known value is applied: a higher FTP updates the device profile
+ * through the usual ui:ftp-set path (which recalculates an active bike plan), a faster pace saves
+ * through the Coach service (which recalculates an active run plan). Detection runs when the
+ * coaching history gains activities, never on ordinary plan updates.
+ */
+const referenceDetection = {activityCount: null};
+
+async function autoDetectReferences() {
+    let service;
+    try { service = coachingService(); } catch { return; }
+    if(!service?.data?.profile) return;
+    const activities = service.data.activities || [];
+    if(referenceDetection.activityCount != null && activities.length <= referenceDetection.activityCount) return;
+    referenceDetection.activityCount = activities.length;
+    try {
+        // Stored one-second streams live outside the coach summaries; join them in so rides
+        // recorded or imported without inline streams still feed the best-effort curve.
+        const records = await getAllActivityData();
+        const byId = new Map(records.map(record => [String(record.id), record]));
+        const considered = activities.map(activity => {
+            if(Array.isArray(activity.streams?.power)) return activity;
+            const record = byId.get(String(activity.id));
+            if(!record) return activity;
+            const watts = decodeActivityData(record, {streams: ['watts'], includeRoute: false,
+                includeSignature: false})?.streams?.watts;
+            return Array.isArray(watts) ? {...activity, streams: {...activity.streams, power: watts}} : activity;
+        });
+        // Cycling: a higher 20-minute estimate replaces the known FTP. The ui:ftp-set handler
+        // updates the device profile, backs it up and follows it into the Coach (which
+        // recalculates an active plan); while Intervals.icu manages the profile it refuses the
+        // change with a readable error, exactly like a manual edit.
+        const ftpEstimate = estimateFtp(considered);
+        if(ftpEstimate && !intervals.status().connected) {
+            const watts = Math.round(ftpEstimate.watts);
+            if(db.ftp == null || watts > db.ftp) {
+                xf.dispatch(UI_EVENTS.ftpSet, watts);
+            }
+        }
+        // Running: a faster threshold-pace estimate replaces the known pace.
+        const paceEstimate = thresholdPaceFromHistory(considered);
+        const profile = coachingService().data.profile;
+        if(paceEstimate && sportOf(profile) === 'running' &&
+           (!(profile.thresholdPace > 0) || paceEstimate.pace < profile.thresholdPace)) {
+            await service.setThresholdPace(paceEstimate.pace, 'history-estimate');
+        }
+    } catch(error) {
+        console.warn('Auto-detecting FTP and threshold pace failed:', error.message);
+    }
+}
+
+xf.sub(COACH_EVENTS.changed, () => { void autoDetectReferences(); });
 xf.reg(UI_EVENTS.themeSwitch, (_, db) => {
     db.theme = models.theme.switch(db.theme);
     models.theme.backup(db.theme);

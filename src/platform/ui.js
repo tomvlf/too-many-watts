@@ -25,7 +25,8 @@ import { toAppWorkout } from '../coaching/workouts.js';
 import { DEFAULTS, SPORTS, HR_ZONE_MODELS, HR_ZONE_REFERENCES,
     addDays, localDay, positive, sportForGoalType, sportOf, heartRateZonesFor,
     zoneReferenceValue, heartRateZonesAutoFor } from '../coaching/domain.js';
-import { describeRunPaces, formatPace, isRunWorkout, paceForIntensity, runEffortZone } from '../coaching/running.js';
+import { estimateFtp } from '../analysis/ftp.js';
+import { thresholdPaceFromHistory, describeRunPaces, formatPace, isRunWorkout, paceForIntensity, runEffortZone } from '../coaching/running.js';
 import { todayRecommendation, visibleCoachText } from '../coaching/microcycle-summary.js';
 import { DAILY_GOAL_LABELS, DAILY_HORIZONS, normalizeQuickGoal, quickProfile, missingQuickProfileFields, quickGoalTypes } from '../coaching/daily-coach.js';
 import { escape, cadenceSummary, minutes, number, time, today, trainingSummary, profileGraph, workoutMetricCharts, mobileDetails,
@@ -41,8 +42,7 @@ import { fillHeatmap } from '../views/heatmap.js';
 import { initialSegmentFilters, fillSegments } from '../views/segments.js';
 import {initialClimbFilters, fillClimbs} from '../views/climbs.js';
 import { loadSimilarEfforts, renderSimilarEfforts } from './similar-activities.js';
-import { fillProgressAnalysis } from './progress-analysis.js';
-import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
+import { fillProgressAnalysis, withPowerStreams, activityRoutes } from './progress-analysis.js';import { getActivityData, decodeActivityData } from '../storage/activity-data.js';
 import { getAllSegments, putSegment, removeSegment, updateSegment } from '../storage/segments.js';
 import { automaticSegmentDiscoveryAvailable, automaticSegmentDiscoveryEnabled,
     discoveryProgressPercent, runAutomaticSegmentDiscovery,
@@ -1464,9 +1464,15 @@ export async function launchPlatform(root) {
                         settingsStepper({field: 'weight', spoken: 'body mass', value: db.weight, min: 1, max: 500, step: 0.5,
                             unit: 'kg', unitName: 'kilograms', helpId: 'settings-weight-help', disabled: locked}),
                         {for: 'settings-weight', helpId: 'settings-weight-help'})}
+                    ${settingsRow(html`Threshold pace <span class="settings-row--unit">min/km</span>`,
+                        'Optional reference for run targets, shown from the Coach. Detect it below or edit it in the Coach view.',
+                        html`<input id="settings-threshold-pace" value="${escape(coachingData()?.profile?.thresholdPace
+                            ? formatPace(coachingData().profile.thresholdPace, db.measurement) : '')}"
+                            placeholder="not set" readonly aria-describedby="settings-threshold-pace-help">`,
+                        {for: 'settings-threshold-pace', helpId: 'settings-threshold-pace-help'})}
                     <div class="settings-foot">
                         <button class="settings-save" ${locked ? 'disabled' : ''}>Save profile</button>
-                        <p class="settings-foot--note">After changing FTP, archive and regenerate an active plan before riding it.</p>
+                        <p class="settings-foot--note">Changing FTP or threshold pace recalculates the active plan automatically.</p>
                     </div>
                     ${locked ? html`<div class="settings-row">
                         <div class="settings-row--text">
@@ -1476,6 +1482,12 @@ export async function launchPlatform(root) {
                         <div class="settings-row--control"><button type="button" class="secondary" data-action="import-profile">Refresh Intervals.icu profile</button></div>
                     </div>` : ''}
                 </form>
+                ${settingsRow('Detect from history',
+                    'Estimates FTP from your best recorded 20-minute power (95%) and threshold pace from recent runs of 1 km or more. Applying a detected value updates the Coach plan targets automatically.',
+                    html`<div class="button-row">
+                        <button type="button" class="secondary" data-action="detect-ftp" ${locked ? 'disabled' : ''}>Detect FTP</button>
+                        <button type="button" class="secondary" data-action="detect-pace">Detect pace</button>
+                    </div>`)}
                 ${hrZonesBlock()}`)}
             ${settingsGroup('settings-appearance', 'Appearance', 'appearance', html`
                 <p class="settings-lede">Colors apply to this browser immediately and stay on this device. The ride cockpit follows the selected color scheme during workouts.</p>
@@ -2930,6 +2942,32 @@ export async function launchPlatform(root) {
                 xf.dispatch(UI_EVENTS.ftpSet, Math.round(watts));
                 report(`FTP set to ${Math.round(watts)} W from the 20-minute estimate.`);
             }
+            return;
+        }
+        if(action === 'detect-ftp' || action === 'detect-pace') {
+            void run(async () => {
+                const records = await activityRoutes({streams: ['watts']});
+                const activities = withPowerStreams([...db.activity, ...(coachingData()?.activities || [])], records);
+                if(action === 'detect-ftp') {
+                    const estimate = estimateFtp(activities);
+                    if(!estimate) {
+                        report('Not enough recorded power to estimate FTP: record a ride with a power meter first.', true);
+                        return;
+                    }
+                    xf.dispatch(UI_EVENTS.ftpSet, Math.round(estimate.watts));
+                    render();
+                    report(`FTP set to ${Math.round(estimate.watts)} W from your best 20-minute effort. An active plan recalculates automatically.`);
+                    return;
+                }
+                const estimate = thresholdPaceFromHistory(activities);
+                if(!estimate) {
+                    report('Not enough recent runs with distance to estimate a pace: record at least 3 runs of 1 km or more in the last 12 weeks.', true);
+                    return;
+                }
+                await coachingService().setThresholdPace(estimate.pace, 'history-estimate');
+                render();
+                report(`Threshold pace set to ${formatPace(estimate.pace, db.measurement)} from ${estimate.sessionsUsed} recent runs. An active plan recalculates automatically.`);
+            });
             return;
         }
         if(action === 'segment-delete') {

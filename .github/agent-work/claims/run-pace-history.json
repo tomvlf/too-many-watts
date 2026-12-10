@@ -10,7 +10,7 @@
   "base": "master",
   "branch": "feat/run-threshold-pace-from-history",
   "worktree": "../too-many-watts-worktrees/run-pace-history",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-09T20:21:01.728Z",
   "ownedPaths": [
     "src/coaching/plan-export.js",
@@ -44,6 +44,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-10T19:59:27.031Z"
 }
-

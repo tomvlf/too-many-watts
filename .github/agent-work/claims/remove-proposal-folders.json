@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "taskId": "remove-proposal-folders",
+  "title": "Remove all proposal folders, keep the proposals record",
+  "routeIds": [
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "c49c2687e0bab960953fcd9c49562980c7768f2a",
+  "branch": "chore/remove-proposal-folders",
+  "worktree": "../too-many-watts-worktrees/remove-proposal-folders",
+  "status": "completed",
+  "claimedAt": "2026-12-10T19:01:48.007Z",
+  "ownedPaths": [
+    "README.md",
+    "doc/repository-ai-audit.md",
+    "package.json",
+    "proposals/README.md",
+    "scripts/gate.js",
+    "scripts/inventory-important.mjs"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint scripts/gate.js scripts/inventory-important.mjs"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/security-headers.test.js test/platform/version-build.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 3 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "build",
+      "reason": "Build because a bundling/runtime path changed: package.json",
+      "command": "npm run build"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  },
+  "completedAt": "2026-12-10T19:04:30.647Z"
+}

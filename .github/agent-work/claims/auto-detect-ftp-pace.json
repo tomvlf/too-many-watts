@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "taskId": "auto-detect-ftp-pace",
+  "title": "Auto-detect FTP and threshold pace from activities in Coach and Settings",
+  "routeIds": [
+    "coach-panel",
+    "settings-backup",
+    "theming-mobile",
+    "training-plan"
+  ],
+  "agent": "app-engineer",
+  "base": "15af8d9",
+  "branch": "feat/auto-detect-ftp-pace",
+  "worktree": ".",
+  "status": "completed",
+  "claimedAt": "2026-12-10T19:40:00.000Z",
+  "ownedPaths": [
+    "src/css/cyberpunk.css",
+    "src/db.js",
+    "src/platform/ui.js",
+    "src/views/coaching-panel.js",
+    "scripts/agent-task.js",
+    "test/coaching/ui.test.js",
+    "test/platform/db-state.test.js",
+    "test/e2e/visual-matrix.spec.js-snapshots/coach-desktop-chromium-linux.png",
+    "test/e2e/visual-matrix.spec.js-snapshots/coach-desktop-print-chromium-linux.png",
+    ".github/agent-work/claims/",
+    "doc/repository-ai-audit.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [],
+  "handoff": {
+    "requires": [],
+    "finalGate": "integration-only"
+  },
+  "released": true,
+  "completedAt": "2026-12-10T20:09:33.574Z"
+}

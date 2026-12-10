@@ -35,7 +35,7 @@ export function stageDefinitions() {
             id: 'important',
             script: ['run', 'check:important'],
             prefixes: ['src/css'],
-            files: ['proposals/css-cascade-cleanup/inventory-important.mjs'],
+            files: ['scripts/inventory-important.mjs'],
         },
         {
             // `npm run test:coverage` runs every Jest suite except test/e2e (ignored by
