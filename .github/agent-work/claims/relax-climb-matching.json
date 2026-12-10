@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "taskId": "relax-climb-matching",
+  "title": "Relax-climb-matching",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "c49c2687e0bab960953fcd9c49562980c7768f2a",
+  "branch": "feat/relax-climb-matching",
+  "worktree": "../too-many-watts-worktrees/relax-climb-matching",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T20:14:35.321Z",
+  "ownedPaths": [
+    "src/analysis/climbs.js",
+    "src/analysis/european-climbs.js",
+    "src/analysis/segment-discovery.js",
+    "src/analysis/segments.js",
+    "test/analysis/climbs.test.js",
+    "test/analysis/european-climbs.test.js",
+    "test/analysis/segments.test.js",
+    "test/storage/segment-efforts.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 7 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/climbs.js src/analysis/european-climbs.js src/analysis/segments.js test/analysis/climbs.test.js test/analysis/european-climbs.test.js test/analysis/segments.test.js test/storage/segment-efforts.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/climbs.test.js test/analysis/european-climbs.test.js test/analysis/segments.test.js test/platform/profile-sync.test.js test/platform/progress-analysis.test.js test/server/backup.test.js test/storage/ test/storage/segment-efforts.test.js test/storage/segments.test.js test/views/analysis.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

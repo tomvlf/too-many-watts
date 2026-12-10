@@ -8,7 +8,7 @@
 
 import { haversineDistance, densify, sanitize } from '../activity/route-signature.js';
 
-export const SEGMENT_MATCH_THRESHOLD_METERS = 60;
+export const SEGMENT_MATCH_THRESHOLD_METERS = 90;
 export const SEGMENT_MIN_COVERAGE = 0.6;
 
 /** Cross-track distance in metres from point p to the segment a→b (local equirectangular approximation around p). */

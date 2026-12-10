@@ -9,8 +9,8 @@ export const DISCOVERY_LIMITS = Object.freeze({
     cellMeters: 100,
     seedCells: 3,
     smoothSamples: 10, // altitude moving-average half-window in samples; ~200 m at 20 m sampling
-    corridorMeters: 30,
-    endpointMeters: 50,
+    corridorMeters: 90,
+    endpointMeters: 90,
     minAltitudeCoverage: 0.95,
     prepareYieldEvery: 10,
     matchingYieldEvery: 10,

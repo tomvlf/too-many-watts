@@ -264,7 +264,7 @@ function corridorCoverage(shorter, longer) {
             for(let lonOffset = -1; lonOffset <= 1; lonOffset++) {
                 const points = byCell.get(
                     `${latCell + latOffset}:${lonCell + lonOffset}`) ?? [];
-                if(points.some(other => haversineDistance(...point, ...other) <= 30)) return true;
+                if(points.some(other => haversineDistance(...point, ...other) <= 90)) return true;
             }
         }
         return false;
@@ -288,16 +288,16 @@ export function sameClimb(a, b) {
     const longer = shorter === a.points ? b.points : a.points;
     const sharedEvidence = (a.activityIds ?? []).some(id =>
         (b.activityIds ?? []).includes(id));
-    if(sharedEvidence && corridorCoverage(shorter, longer) >= 0.9) return true;
+    if(sharedEvidence && corridorCoverage(shorter, longer) >= 0.85) return true;
     // Rides of one hill end where that ride turned off, so the same climb legitimately
     // comes in different extents: the same start with the shorter route fully inside the
-    // longer one is the same climb, even when the length ratio misses the 0.8 gate.
+    // longer one is the same climb, even when the length ratio misses the 0.75 gate.
     if(haversineDistance(...a.points[0], ...b.points[0]) <= 50 &&
-        corridorCoverage(shorter, longer) >= 0.9) return true;
-    if(haversineDistance(...a.points[0], ...b.points[0]) > 50 ||
-        haversineDistance(...a.points.at(-1), ...b.points.at(-1)) > 50) return false;
-    return Math.min(aDistance, bDistance) / Math.max(aDistance, bDistance) >= 0.8 &&
-        corridorCoverage(shorter, longer) >= 0.85;
+        corridorCoverage(shorter, longer) >= 0.85) return true;
+    if(haversineDistance(...a.points[0], ...b.points[0]) > 90 ||
+        haversineDistance(...a.points.at(-1), ...b.points.at(-1)) > 90) return false;
+    return Math.min(aDistance, bDistance) / Math.max(aDistance, bDistance) >= 0.75 &&
+        corridorCoverage(shorter, longer) >= 0.80;
 }
 
 /** Deterministically consolidate same-direction climb atoms and their activity evidence. */

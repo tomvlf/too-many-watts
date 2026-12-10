@@ -35,6 +35,16 @@ test('findSegmentWindow finds the covered stretch and rejects short coverage', (
     expect(findSegmentWindow(segment, [[52.0, 4.0]])).toBeNull();
 });
 
+test('small GPS offset still matches the same segment', () => {
+    const offsetRoute = segment.map(([lat, lon]) => [lat + 0.000675, lon]);
+    expect(findSegmentWindow(segment, offsetRoute)).not.toBeNull();
+});
+
+test('a road far outside the matching corridor remains unmatched', () => {
+    const separateRoute = segment.map(([lat, lon]) => [lat + 0.001, lon]);
+    expect(findSegmentWindow(segment, separateRoute)).toBeNull();
+});
+
 test('segmentEfforts pairs the matched window with power and sorts fastest first', () => {
     const latlngs = [];
     for(let i = 0; i <= 20; i++) latlngs.push([52.000 + i * 0.0005, 4.000]);
