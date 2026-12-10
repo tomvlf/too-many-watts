@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "taskId": "clean-heatmap-traces",
+  "title": "Clean-heatmap-traces",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "0dad0663f807fe982248a0cbcaa3824939b0b459",
+  "branch": "feat/clean-heatmap-traces",
+  "worktree": "../too-many-watts-worktrees/clean-heatmap-traces",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T20:50:37.762Z",
+  "ownedPaths": [
+    "src/analysis/heatmap.js",
+    "src/storage/heatmap-cache.js",
+    "src/views/heatmap.js",
+    "test/analysis/heatmap-milestones.test.js",
+    "test/storage/heatmap-cache.test.js",
+    "test/views/heatmap.test.js"
+  ],
+  "readOnlyPaths": [
+    "src/storage/activity-data.js"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 4 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/heatmap.js src/views/heatmap.js test/analysis/heatmap-milestones.test.js test/views/heatmap.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/heatmap-milestones.test.js test/platform/progress-analysis.test.js test/storage/segments.test.js test/views/analysis.test.js test/views/heatmap.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
