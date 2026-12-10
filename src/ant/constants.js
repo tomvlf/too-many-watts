@@ -2,7 +2,7 @@
  * The ANT protocol's number dictionary: a protocol is an agreed set of rules for
  * exchanging messages. Commands, replies and radio-channel modes use these
  * numbers rather than names. Values beginning with 0x are written in base 16.
- * The standard network keys identify compatible ANT networks, not rider accounts.
+ * The standard network keys identify compatible ANT networks, not athlete accounts.
  */
 
 const ids = {

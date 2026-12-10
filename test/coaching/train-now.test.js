@@ -60,7 +60,7 @@ test('chooses recovery when subjective readiness reaches caution', () => {
     expect(result.workout.trainNow.reasoning).toMatch(/caution threshold|recent load/);
 });
 
-test('chooses recovery when the rider opts in from a planned rest day', () => {
+test('chooses recovery when the athlete opts in from a planned rest day', () => {
     const result = trainNowWorkout({data: data(), asOf: start, restDay: true});
     expect(result.workout.family).toBe('recovery');
     expect(result.signals.restDay).toBe(true);

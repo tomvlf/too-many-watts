@@ -56,7 +56,7 @@ class Watch {
         this.init();
     }
     /**
-     * Subscribe to live-state changes, worker ticks and rider controls. Only one stop
+     * Subscribe to live-state changes, worker ticks and athlete controls. Only one stop
      * confirmation/save decision can run at once.
      */
     init() {
@@ -612,7 +612,7 @@ xf.reg(WATCH_EVENTS.started,   (x, db) => {
         db.lapStartTime = Date.now(); // if first lap
     }
     // A guided test ride gets its failure detector: the ramp tests end themselves
-    // when the rider can no longer hold the target. The all-out tests ride free-ride
+    // when the athlete can no longer hold the target. The all-out tests ride free-ride
     // efforts without ERG targets, so a detector could only misfire on their easy
     // segments; they end by workout completion instead.
     const kind = ftpTestKind(db.workout?.meta);
@@ -632,8 +632,8 @@ xf.reg(WATCH_EVENTS.lap, models.session.lap);
 xf.reg(WATCH_EVENTS.event, models.session.event);
 
 /**
- * Feed a guided ramp test's failure detector once per second. When the rider can no
- * longer hold the target the workout ends itself, exactly like a rider-driven
+ * Feed a guided ramp test's failure detector once per second. When the athlete can no
+ * longer hold the target the workout ends itself, exactly like a athlete-driven
  * completion. Tests without a detector (the all-out kinds) skip this path.
  */
 xf.reg(WATCH_EVENTS.elapsed, (_, db) => {
@@ -651,7 +651,7 @@ xf.reg(WATCH_EVENTS.elapsed, (_, db) => {
 
 /**
  * Append the next escalated step to a ramp test whose scripted steps have run out, so the ride
- * continues until failure detection, the trainer power cap or the rider's stop. The live workout
+ * continues until failure detection, the trainer power cap or the athlete's stop. The live workout
  * is replaced with a copy so the scripted library entry stays untouched, and playback resumes
  * through the player's own interval and step paths. Returns false when the ramp cannot escalate
  * further and the test should finish instead.
@@ -673,11 +673,11 @@ function extendRampTest(db) {
 
 /**
  * A finished workout announces the guided test's result on the ride's message line and as an
- * event for later UI; setting the profile FTP stays the rider's own decision.
+ * event for later UI; setting the profile FTP stays the athlete's own decision.
  */
 xf.reg(MODEL_EVENTS.done, (x, db) => {
     // A ramp test runs until failure: when its last scripted step ends without one, append the
-    // next escalated step instead of finishing. Rider-driven completions (a lap skip, failure
+    // next escalated step instead of finishing. Athlete-driven completions (a lap skip, failure
     // detection) and a ramp at the trainer cap fall through and finalize below.
     if(x?.stepsExhausted && ftpTest?.kind === 'ramp' && extendRampTest(db)) return;
 

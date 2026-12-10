@@ -88,8 +88,8 @@ function Sound(args) {
             interval(type);
         }, signal);
 
-        // Spoken cues follow the step the rider just entered and each GPS kilometre split; both
-        // stay silent unless the rider turned voice cues on, and browsers without speech
+        // Spoken cues follow the step the athlete just entered and each GPS kilometre split; both
+        // stay silent unless the athlete turned voice cues on, and browsers without speech
         // synthesis simply skip them.
         xf.sub(WATCH_EVENTS.step, () => {
             if(!voiceEnabled || db.workoutStatus !== 'started') return;

@@ -2,7 +2,7 @@
  * Builds the timed power profile shown while riding, plus the pace profile used for run
  * workouts. Convert workout-relative intensities to watts (cycling) or keep them as fractions of
  * threshold speed (running), then use actual interval position rather than elapsed ride time,
- * because riders can skip intervals or free-ride. These helpers do not control the trainer.
+ * because athletes can skip intervals or free-ride. These helpers do not control the trainer.
  */
 import { time, number } from './format.js';
 import { html } from '../html.js';
@@ -63,7 +63,7 @@ export function sessionStatus({run, gpsStatus, watchStatus, workoutStatus}) {
 
 /**
  * Describe the next interval once for either sport: its duration plus the pace or power target
- * the rider will face, with the cadence prescription when one exists. Pure so the cockpit only
+ * the athlete will face, with the cadence prescription when one exists. Pure so the cockpit only
  * decides which sport it is riding.
  */
 export function describeNextStep({run, nextStep, nextDuration, thresholdPace,

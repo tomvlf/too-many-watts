@@ -38,7 +38,7 @@ describe('persistent coaching loop', () => {
         expect(new CoachingService(storage, clock).data.activities.some(item => item.id === 'app-ride')).toBe(false);
         expect(service.data.activities.some(item => item.id === 'external')).toBe(true);
     });
-    test('ride history is persisted before opting into Coach and provider refreshes retain rider feedback', async () => {
+    test('ride history is persisted before opting into Coach and provider refreshes retain athlete feedback', async () => {
         const service = new CoachingService(memoryStorage(), () => timestamp);
         const raw = {id: 'intervals:one', source: 'intervals', externalId: 'one',
             start: timestamp, duration: 1800, averagePower: 150};

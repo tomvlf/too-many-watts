@@ -1,7 +1,7 @@
 /*
  * Calculates rotation speed from a sensor's running revolution and time counters.
  * Counters eventually wrap to zero, and sensors can repeat the same reading while
- * a rider slows down. These helpers account for both and learn how many repeated
+ * a athlete slows down. These helpers account for both and learn how many repeated
  * messages to tolerate before displaying zero.
  */
 

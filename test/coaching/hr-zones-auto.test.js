@@ -57,7 +57,7 @@ describe('automatic heart-rate zone calculation', () => {
         await service.setHeartRateZones('running', manual);
         expect(service.data.profile.heartRateZones.running.cuts).toEqual([0.6, 0.7, 0.8, 0.9]);
         expect(heartRateZonesAutoFor(service.data.profile, 'running')).toBe(false);
-        // New history must not overwrite the rider's own zones.
+        // New history must not overwrite the athlete's own zones.
         await service.recordRide(runRaw('r4', 180, 205));
         expect(service.data.profile.heartRateZones.running.cuts).toEqual([0.6, 0.7, 0.8, 0.9]);
         expect(service.data.profile.heartRateZones.running.referenceValue).toBeUndefined();

@@ -56,7 +56,7 @@ test.describe('Too Many Watts headless smoke journeys (no paired devices)', () =
         await page.goto('/#/settings');
         await expect(page.locator('#route-title')).toContainText('Settings');
 
-        // Rider group: profile form with FTP and body-mass inputs.
+        // Athlete group: profile form with FTP and body-mass inputs.
         await expect(page.locator('#profile-form')).toBeVisible();
         await expect(page.locator('#settings-ftp')).toBeVisible();
         await expect(page.locator('#settings-weight')).toBeVisible();

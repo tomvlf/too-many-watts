@@ -1,6 +1,6 @@
 /*
  * Displays the workout library with expandable descriptions and graph previews.
- * WorkoutList receives workouts and FTP (the rider's reference power); each
+ * WorkoutList receives workouts and FTP (the athlete's reference power); each
  * WorkoutListItem sends selection/deletion requests and shows graph hover details.
  *
  * Constructors prepare state, connectedCallback attaches listeners on page entry,

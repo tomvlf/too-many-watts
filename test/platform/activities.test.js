@@ -92,7 +92,7 @@ test('uses available local measurements to fill missing values in the matching h
     expect(lists.cached).toHaveLength(0);
 });
 
-test('uses the rider timezone for device recordings at a month boundary', () => {
+test('uses the athlete timezone for device recordings at a month boundary', () => {
     const local = [{id: 'local', timestamp: Date.parse('2026-03-01T00:30:00Z'), duration: 600}];
     const lists = activityLists(data([]), local, false);
     const totals = summarizeActivityPeriods(lists, {day: '2026-03-01', timeZone: 'America/Los_Angeles'});

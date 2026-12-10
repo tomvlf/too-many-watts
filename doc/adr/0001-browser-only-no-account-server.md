@@ -22,7 +22,7 @@ behaviour that used to have a server counterpart.
 
 Too Many Watts is a browser-only application. A web host serves static files
 and receives no application training-state uploads. There is no account
-backend, login, registration, server-side Coach, or server backup API. Rider
+backend, login, registration, server-side Coach, or server backup API. Athlete
 data lives in per-origin browser storage (IndexedDB `store`,
 IndexedDB `too-many-watts-coaching`, and local storage), and the downloaded
 backup file is the portable copy that survives browser storage being cleared.
@@ -30,7 +30,7 @@ Intervals.icu is an optional integration called directly from the browser.
 
 ## Consequences
 
-- Rider training data stays on the rider's device by default; there is no
+- Athlete training data stays on the athlete's device by default; there is no
   account to protect, breach, or delete.
 - Hosting stays a static file server; the Docker/Nginx/Caddy work is asset
   delivery, not application state.
@@ -53,7 +53,7 @@ Intervals.icu is an optional integration called directly from the browser.
 - **A synchronising backend without accounts (device-pairing or sync tokens).**
   Rejected for now: it reintroduces server-side training state and its backup
   duties. The versioned backup file already covers deliberate migration, so
-  silent sync would add the risk without adding a capability riders asked for.
+  silent sync would add the risk without adding a capability athletes asked for.
 - **A desktop application with a local database (for example Electron with
   SQLite).** Rejected: larger install surface, a second platform to maintain,
   and no reach in a browser link; the browser already provides the storage

@@ -1,5 +1,5 @@
 /*
- * strava.js: offline import of the Strava archive the rider downloads from their own Strava
+ * strava.js: offline import of the Strava archive the athlete downloads from their own Strava
  * account ("Download your data", the export_*.zip file). No Strava account is connected and no
  * network request is made: activity summaries come from the archive's activities.csv, and the
  * GPS route, per-second sensor samples and (for FIT/TCX archives) the authoritative start time

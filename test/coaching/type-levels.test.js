@@ -1,5 +1,5 @@
 /*
- * Per-family progression calibration from history: starts for a new rider and for
+ * Per-family progression calibration from history: starts for a new athlete and for
  * fitness, full steps for the first sessions of a family, moves toward the
  * difficulty actually ridden, failures lower the level, and untrained families
  * decay toward their starting level.
@@ -23,7 +23,7 @@ const session = (family, difficulty, n, extra = {}) =>
     ({day: day(n), family, difficulty, seconds: 3600, ...extra});
 
 describe('startLevel', () => {
-    test('a new rider starts by family intensity', () => {
+    test('a new athlete starts by family intensity', () => {
         expect(startLevel('recovery', 0)).toBe(5);
         expect(startLevel('endurance', 0)).toBe(5);
         expect(startLevel('durability', 0)).toBe(4);

@@ -69,7 +69,7 @@ test('the Similar efforts button loads the section into its panel and the sort c
     const root = document.querySelector('#platform');
     coachingData.mockReturnValue({activities: [], plan: null, profile: coachingProfile});
     coachingService.mockReturnValue({data: {profile: coachingProfile, activities: [], plan: null}, revision: 1});
-    await launchPlatform(root, {email: 'rider@example.com'});
+    await launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     const host = document.createElement('table');
     host.innerHTML = `<tbody><tr><td><button type="button" class="secondary" data-load-similar="intervals:x"

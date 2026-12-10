@@ -1,5 +1,5 @@
 /**
- * Combines saved ride history, library workouts scheduled by the rider,
+ * Combines saved ride history, library workouts scheduled by the athlete,
  * Intervals.icu plans, and coached sessions in a week/month calendar, with a
  * List view carrying the full activity history and ride file actions. Only
  * locally scheduled entries are saved here; provider and coaching data remain
@@ -127,10 +127,10 @@ function parseEntries(value) {
 }
 
 /**
- * Displays the rider's personal calendar, imported planned workouts, and coaching events.
+ * Displays the athlete's personal calendar, imported planned workouts, and coaching events.
  *
  * This component keeps a browser-local training log and merges it with imported provider
- * workouts such as Intervals.icu so the rider sees both their stored sessions and future
+ * workouts such as Intervals.icu so the athlete sees both their stored sessions and future
  * planned work in one place.
  */
 class TrainingCalendar extends HTMLElement {
@@ -261,7 +261,7 @@ class TrainingCalendar extends HTMLElement {
     /**
      * Saves calendar changes in this browser under the current account.
      *
-     * @param {Array<object>} entries - Calendar event list for the rider's account.
+     * @param {Array<object>} entries - Calendar event list for the athlete's account.
      * @returns {boolean} True when the calendar persisted successfully.
      */
     save(entries) {
@@ -424,7 +424,7 @@ class TrainingCalendar extends HTMLElement {
     /**
      * Loads planned workouts for the visible week or month from the Intervals integration.
      * Cache by date range. A late result may fill the cache, but must not replace the
-     * visible workouts after the rider has navigated to a different range.
+     * visible workouts after the athlete has navigated to a different range.
      *
      * @returns {Promise<void>} Resolves after the visible range cache is updated or the request fails.
      */
@@ -1388,7 +1388,7 @@ class TrainingCalendar extends HTMLElement {
     }
 
     // Scroll the year heatmap so the selected day's week is in view (prototype 17 reveals the
-    // current period instead of leaving the rider at the start of the year).
+    // current period instead of leaving the athlete at the start of the year).
     revealYearSelection() {
         const scroll = this.querySelector('.training-calendar--year-scroll');
         const cell = scroll?.querySelector(`.year-cell[data-date="${this.selectedDate}"]`);

@@ -40,7 +40,7 @@ function renderPowerGradient(id, maxWatts, threshold, top, bottom) {
 
 /**
  * Prefer planned interval targets; otherwise draw recorded watt samples.
- * FTP is the rider's reference power in watts. Targets use 200 W if it is absent.
+ * FTP is the athlete's reference power in watts. Targets use 200 W if it is absent.
  * Return an empty string when neither usable intervals nor enough samples exist.
  */
 function renderPowerProfile({intervals = [], samples = [], ftp, label = 'Power profile'} = {}) {

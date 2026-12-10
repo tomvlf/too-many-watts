@@ -107,7 +107,7 @@ async function close() {
     else xf.dispatch(ANT_EVENTS.driverClosed);
 }
 
-// Translate the rider's adapter switch into open/close, keeping failures in the event flow.
+// Translate the athlete's adapter switch into open/close, keeping failures in the event flow.
 async function onSwitch() {
     try {
         if(_driver?.isOpen()) await close();

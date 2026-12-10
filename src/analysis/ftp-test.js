@@ -1,9 +1,9 @@
 /*
  * Guided FTP-test logic, in the spirit of Cyclotron's ftp-tests.ts: a ramp test
- * ends itself when the rider can no longer hold the target, and the ride's
+ * ends itself when the athlete can no longer hold the target, and the ride's
  * samples yield the result — 75% of the best rolling minute for a ramp, 95% of
  * the best rolling 20 minutes for the classic test. A ramp whose scripted steps
- * run out without a failure escalates through nextRampStep until the rider, or
+ * run out without a failure escalates through nextRampStep until the athlete, or
  * the trainer power cap, ends it. Pure functions; setting the profile FTP stays
  * a separate explicit user action, as with analysis/ftp.js.
  */
@@ -46,7 +46,7 @@ export function ftpTestKind(meta) {
 }
 
 /**
- * Watches a guided ramp test each second and reports when the rider has failed:
+ * Watches a guided ramp test each second and reports when the athlete has failed:
  * power below 80% of the target for 10 seconds, or cadence below 40 rpm for
  * 5 seconds. Missing power or cadence counts as unknown, never as low — a
  * trainer or strap without cadence must not end the test by itself.
@@ -127,7 +127,7 @@ export function analyzeFtpTest(kind, records) {
  * the ramp rather than silently clamping it.
  *
  * @param {Array<{steps?: Array<{duration?: number, power?: number}>}>} intervals the workout's plan
- * @param {{ftp?: number, bias?: number}} args rider FTP in watts and session-wide target bias in percent
+ * @param {{ftp?: number, bias?: number}} args athlete FTP in watts and session-wide target bias in percent
  * @returns {{duration: number, power: number}|null} null when the ramp cannot escalate: no FTP
  *   to verify the cap against, no final power target to escalate from, or the cap is reached
  */

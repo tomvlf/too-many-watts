@@ -10,7 +10,7 @@
 // Training Controls
 //
 // Most workout buttons are digital: 0x00 released, 0x01 pressed.
-// Cruise control is a dial. 0x01 toggles it at the rider's current power.
+// Cruise control is a dial. 0x01 toggles it at the athlete's current power.
 // 0x0A and above is an absolute watt target: the byte times 5.
 
 import { equals } from '../../functions.js';

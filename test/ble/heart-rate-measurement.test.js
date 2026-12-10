@@ -2,7 +2,7 @@
  * Checks Bluetooth heart-rate layouts with one/two-byte heart rate, energy and
  * multiple R–R intervals (seconds between heartbeats). Presence flags must move
  * later fields to the correct byte positions. Separate cases distinguish a
- * sensor that supports contact detection from one actually touching the rider.
+ * sensor that supports contact detection from one actually touching the athlete.
  */
 
 import { heartRateMeasurement } from '../../src/ble/hrs/heart-rate-measurement.js';

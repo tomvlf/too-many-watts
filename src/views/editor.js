@@ -74,7 +74,7 @@ function Duration() {
 }
 
 // Convert between a fraction of FTP (0.8) and displayed percentage (80%).
-// FTP is the rider's reference power; missing values use the configured placeholder.
+// FTP is the athlete's reference power; missing values use the configured placeholder.
 function Power(args = {}) {
     const _defaults = {
         encode: '-',
@@ -286,7 +286,7 @@ function Row(args = {}) {
         return steps;
     }
 
-    // Build the player's step record, omitting targets the rider did not supply.
+    // Build the player's step record, omitting targets the athlete did not supply.
     function toStep(row) {
         const step = {
             duration: row.duration,

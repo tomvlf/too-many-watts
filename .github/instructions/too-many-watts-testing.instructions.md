@@ -16,7 +16,7 @@ description: Too Many Watts test strategy and assertion standards
 ## Assertions
 
 - Assert observable outcomes and state transitions, not implementation-only calls.
-- Use fake timers and fake IndexedDB instead of real waits or a rider's browser profile.
+- Use fake timers and fake IndexedDB instead of real waits or a athlete's browser profile.
 - Explicitly test unavailable versus zero values.
 - Test save failure, partial restore, retry, discard, and provider-sync consequences.
 - Preserve transaction and recovery semantics.

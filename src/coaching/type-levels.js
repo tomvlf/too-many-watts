@@ -1,5 +1,5 @@
 /*
- * Per-family progression levels calibrated from the rider's own history — the
+ * Per-family progression levels calibrated from the athlete's own history — the
  * Cyclotron levels.ts idea in TMW's Coach vocabulary. One level 1..10 per workout
  * family is replayed from completed sessions every time (nothing to store or
  * migrate), including rides outside any plan: a family's level moves toward the
@@ -14,7 +14,7 @@
 import { FAMILIES, } from './workouts.js';
 import { RUN_FAMILIES, } from './running.js';
 
-/** A new rider's starting level per family, keyed like FAMILIES. */
+/** A new athlete's starting level per family, keyed like FAMILIES. */
 const START_CYCLING = {
     endurance: 5,
     recovery: 5,
@@ -45,7 +45,7 @@ export const DECAY_PER_DAY = 0.02;
 export const DECAY_MAX = 2;
 export const LEVEL_MAX = 10;
 
-/** Feedback bonus on a session's difficulty: easy means the rider can go higher. */
+/** Feedback bonus on a session's difficulty: easy means the athlete can go higher. */
 const FEEDBACK_BONUS = {easy: 1, right: 0.2, hard: -0.2, none: 0.1};
 /** "Easy" on a session near the level counts from the level, so easy picks still move it. */
 const EASY_NEAR = 1;
@@ -54,8 +54,8 @@ const daysBetween = (from, to) =>
     Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
 
 /**
- * Where a new rider starts in a family. Fitness (CTL) above 30 lifts every start by
- * up to 3 levels (CTL 75), so a fit rider new to the app is not offered beginner work.
+ * Where a new athlete starts in a family. Fitness (CTL) above 30 lifts every start by
+ * up to 3 levels (CTL 75), so a fit athlete new to the app is not offered beginner work.
  */
 export function startLevel(family, ctl = 0, sport = 'cycling') {
     const starts = sport === 'running' ? START_RUNNING : START_CYCLING;
@@ -90,7 +90,7 @@ export function progressionLevels(sessions, {asOf, ctl = 0, sport = 'cycling'} =
         if(from == null) return;
         const idle = daysBetween(from, to) - DECAY_AFTER_DAYS;
         if(idle <= 0) return;
-        // Never below where a new rider starts: a long break makes the rider new to the
+        // Never below where a new athlete starts: a long break makes the athlete new to the
         // family, not worse than new.
         const floor = Math.min(levels[family], startLevel(family, ctl, sport));
         levels[family] = Math.max(floor, levels[family] - Math.min(DECAY_MAX, idle * DECAY_PER_DAY));

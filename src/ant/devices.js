@@ -1,7 +1,7 @@
 /*
  * Turns ANT+ radio messages into connected trainers and heart-rate sensors.
  * A channel is one conversation managed by the USB adapter. Device first
- * searches for compatible sensors, then tracks the rider's selection.
+ * searches for compatible sensors, then tracks the athlete's selection.
  * The trainer and heart-rate wrappers publish measurements as app events and
  * translate training targets into outgoing control messages.
  */
@@ -87,7 +87,7 @@ function Device(args = {}) {
         }
     }
 
-    // Ignore selections for other sensor types; show a pairing error to the rider if needed.
+    // Ignore selections for other sensor types; show a pairing error to the athlete if needed.
     async function onPair(channelId) {
         if(channelId && equals(channelId.deviceType, deviceType)) {
             try {

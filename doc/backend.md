@@ -127,7 +127,7 @@ do not assume either that everything was restored or that nothing changed.
 
 ## Running or hosting your own copy
 
-Ordinary riders can skip this section if the app is already hosted for them.
+Ordinary athletes can skip this section if the app is already hosted for them.
 **Development** means running editable source; **production build** means
 preparing files to serve to browsers. Neither requires an Too Many Watts database server.
 
@@ -179,7 +179,7 @@ enforces a read-only filesystem, drops all capabilities, prevents privilege
 escalation and mounts only bounded temporary storage. In plain language, the
 server runs as a restricted user, cannot rewrite the app files and has only a
 small temporary working area. These restrictions do not store or back up a
-rider's browser data.
+athlete's browser data.
 
 The build uses a lockfile
 and digest-pinned base images; update these deliberately for upstream patches.

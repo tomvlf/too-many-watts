@@ -2,7 +2,7 @@
  * Starts and stops ANT+ support with the app. ANT+ is the shared set of radio
  * communication rules used by some trainers and heart-rate sensors. These two
  * device handlers share one USB adapter; opening that adapter still requires
- * the rider to choose it through the browser.
+ * the athlete to choose it through the browser.
  */
 
 import { xf } from '../functions.js';

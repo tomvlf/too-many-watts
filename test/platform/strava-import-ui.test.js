@@ -106,7 +106,7 @@ beforeEach(() => {
 });
 
 test('settings offers the Strava archive import and guards it with size, ride and confirmation checks', async () => {
-    await launchPlatform(root, {email: 'rider@example.com'});
+    await launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     await go('settings');
     const group = root.querySelector('#settings-strava');
@@ -165,7 +165,7 @@ test('settings offers the Strava archive import and guards it with size, ride an
 
 test('a running import shows a progress bar with the processed count and ARIA values', async () => {
     // The index.js mock fired app:ready once for the first test in this file; fire it again.
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
@@ -206,7 +206,7 @@ test('a running import shows a progress bar with the processed count and ARIA va
 });
 
 test('a Strava import discovers climbs before archive route compaction', async () => {
-    const launched = launchPlatform(root, {email: 'rider@example.com'});
+    const launched = launchPlatform(root, {email: 'athlete@example.com'});
     await settle();
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;

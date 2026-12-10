@@ -1,6 +1,6 @@
 /*
  * activity-report.js: first-wave activity detail regions from proposals/activity-detail-redesign.
- * The ride verdict (option 10), splits (option 2), rider report (option 5), zone histograms
+ * The ride verdict (option 10), splits (option 2), athlete report (option 5), zone histograms
  * (option 9) and training impact (option 8) as pure helpers plus renderers.
  *
  * Every function takes plain normalized data and returns display text or markup. Missing inputs
@@ -268,7 +268,7 @@ export function bestEffortRows(streams) {
 }
 
 /**
- * Rider report: this ride's best efforts as horizontal bars with the FTP mark, plus the imported
+ * Athlete report: this ride's best efforts as horizontal bars with the FTP mark, plus the imported
  * headline ratios as chips. Shown when the stream supports at least one duration or any ratio chip
  * is available.
  */
@@ -338,7 +338,7 @@ export function powerZoneSeconds(streams, ftp) {
 
 /**
  * Zone distribution histograms: power and heart-rate time-in-zone bars. Intervals.icu zone times
- * win over stream-derived power zones; heart-rate zones need the rider profile. Each group names
+ * win over stream-derived power zones; heart-rate zones need the athlete profile. Each group names
  * its anchor; missing zones are omitted, not zeroed.
  */
 export function renderZoneHistograms(activity, {streams = null, ftp = null, profile = null} = {}) {
@@ -356,7 +356,7 @@ export function renderZoneHistograms(activity, {streams = null, ftp = null, prof
     if(hrTimes.length) {
         groups.push({title: 'Heart-rate zones', zones: hrTimes, basis: 'the imported heart-rate zones'});
     } else {
-        // Stream-derived heart-rate zones need the rider profile; combine any streams already
+        // Stream-derived heart-rate zones need the athlete profile; combine any streams already
         // carried on the activity with the freshly loaded ones.
         const distribution = profile
             ? hrZoneDistribution({...activity, streams: {...(activity.streams || {}), ...(streams || {})}}, profile)
@@ -466,7 +466,7 @@ export function renderTrainingImpact(impact) {
 }
 
 /**
- * Compose the on-demand analysis panel filled once the recorded streams are loaded: rider report,
+ * Compose the on-demand analysis panel filled once the recorded streams are loaded: athlete report,
  * zone histograms and splits. Regions whose inputs are missing omit themselves.
  */
 export function renderActivityAnalysisPanel(activity, {streams = null, map = null} = {}, {ftp = null, profile = null} = {}) {

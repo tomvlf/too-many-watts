@@ -22,7 +22,7 @@ import { ACTION_EVENTS, DB_EVENTS, UI_EVENTS } from '../state/events.js';
 //   and potentially share it
 // - use directly the Model to that view, not just the data through sub
 // - maybe no need to have list data in db, just the shared session data
-// Builds dated workout rows from the provider model and the rider's reference power.
+// Builds dated workout rows from the provider model and the athlete's reference power.
 class PlannedList extends HTMLElement {
     constructor() {
         super();

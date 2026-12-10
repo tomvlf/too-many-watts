@@ -130,7 +130,7 @@ courses, or build cycling and running sessions in the workout editor.
 
 ### Settings: profile, integrations, backups
 
-![Settings page with the rider profile, Intervals.icu connection, Strava archive import, local backup and storage status](doc/images/screenshots/settings.webp)
+![Settings page with the athlete profile, Intervals.icu connection, Strava archive import, local backup and storage status](doc/images/screenshots/settings.webp)
 
 ## Your pocket cockpit
 
@@ -207,7 +207,7 @@ Edge/Opera equivalent).
 
 ## Run your own copy
 
-Host it once and riders only need the address. The app ships as static files: drop
+Host it once and athletes only need the address. The app ships as static files: drop
 them on any web server and that server is the whole stack. Node.js 22.18.0 or newer
 with npm is enough to develop locally.
 

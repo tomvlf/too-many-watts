@@ -4,7 +4,7 @@ Status: Accepted (retroactive record of an already-settled decision)
 
 ## Context
 
-In a browser-only application (ADR 0001) the rider's browser storage is the
+In a browser-only application (ADR 0001) the athlete's browser storage is the
 only home for training data. The app needs durable records of rides,
 workouts, full activity streams and Coach history; it needs schema changes to
 be reviewable; and it needs a portable copy because the browser may evict
@@ -67,7 +67,7 @@ converting a failed system into an empty success.
   stores).** Rejected: no in-browser relational need justifies the
   complexity, and ADR 0001 already rules out the desktop shell; IndexedDB
   with explicit stores covers the access patterns the app actually has.
-- **Opaque or binary backups.** Rejected: JSON is inspectable by the rider
+- **Opaque or binary backups.** Rejected: JSON is inspectable by the athlete
   and diffable by tooling; a binary format would obscure what the backup
   contains without improving the size problem the byte budgets already
   bound.

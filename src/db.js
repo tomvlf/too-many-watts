@@ -660,7 +660,7 @@ xf.reg(APP_EVENTS.start, async function(_, db) {
     db.activity = await models.activity.restore();
     try {
         await initializeCoaching();
-        // Surface an automatic-replan failure to the rider instead of only logging it.
+        // Surface an automatic-replan failure to the athlete instead of only logging it.
         coachingService().onReplanFailure = message => xf.dispatch(COACH_EVENTS.error, message);
         // A device/provider FTP restored from settings must reach the Coach profile even when no
         // FTP change event fired this session; the removed mismatch guard relied on this sync.

@@ -6,7 +6,7 @@
 
 import { Model } from '../src/physics.js';
 
-// rider: 75, bike: 10, A: 0.4, Cd: 1.0, dtLoss: 2, crr: 0.004, rho: 1.275,
+// athlete: 75, bike: 10, A: 0.4, Cd: 1.0, dtLoss: 2, crr: 0.004, rho: 1.275,
 const dataGribble = [
     [
         {power: 100, slope: 0, speed: 24.02},
@@ -297,7 +297,7 @@ describe('Model advanced paths', () => {
         expect(descent.ascent).toBe(20);
     });
 
-    test('virtualSpeed keeps a stopped rider at zero and clamps altitude at zero on descents', () => {
+    test('virtualSpeed keeps a stopped athlete at zero and clamps altitude at zero on descents', () => {
         const stopped = model.virtualSpeed({power: 0, slope: 0, dt: 1, speed: 0, distance: 0, altitude: 0});
         expect(stopped.speed).toBe(0);
         expect(stopped.acceleration).toBe(0);

@@ -15,7 +15,7 @@
  *   L276    class SmO2 - muscle-oxygen percentage reading and display thresholds
  *   L296    class THb - total-haemoglobin reading from the muscle-oxygen sensor
  *   L311    class Sources - device source per measurement plus ride display preferences
- *   L387    class Target - base rider-adjustable target with bounded inc/dec steps
+ *   L387    class Target - base athlete-adjustable target with bounded inc/dec steps
  *   L427    class Volume - beep volume 0-100 with mute at minimum
  *   L451    class PowerTarget - requested trainer power in watts
  *   L460    class ResistanceTarget - requested trainer resistance level
@@ -388,7 +388,7 @@ class Sources extends Model {
 }
 
 /**
- * Base model for a rider-adjustable target. Subclasses choose limits, step size and parsing;
+ * Base model for a athlete-adjustable target. Subclasses choose limits, step size and parsing;
  * inc/dec move by one step through the same bounded setter.
  */
 class Target extends Model {
@@ -530,7 +530,7 @@ class Page extends Model {
 
 /**
  * Store functional threshold power, the reference in watts used to scale cycling workouts. The
- * initial value is a software default, not an assessment of the rider. Zone helpers label intensity
+ * initial value is a software default, not an assessment of the athlete. Zone helpers label intensity
  * bands for displays.
  */
 class FTP extends Model {
@@ -831,7 +831,7 @@ export const DEFAULT_TILE_LAYER_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y
 /**
  * Persist the opt-in interactive-map preference as one JSON string in local storage:
  * {interactive: boolean, tileLayerUrl: string}. Interactive defaults to off: no Leaflet code is
- * loaded and no tile request is made unless the rider enables it. The tile URL defaults to the
+ * loaded and no tile request is made unless the athlete enables it. The tile URL defaults to the
  * OpenStreetMap standard layer; it only loads when it is a valid https URL (checked at the
  * network boundary in src/views/interactive-map.js, not here, so a stored value can never
  * trigger a request), and an empty URL draws routes without tiles and without any request.
@@ -1537,7 +1537,7 @@ function Session(args = {}) {
     }
 
     /**
-     * Clear the finished/discarded ride's samples, counters and targets while retaining the rider's
+     * Clear the finished/discarded ride's samples, counters and targets while retaining the athlete's
      * persistent settings and workout library.
      */
     function reset(db) {

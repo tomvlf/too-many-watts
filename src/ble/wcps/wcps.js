@@ -1,7 +1,7 @@
 /*
  * Controls Wahoo trainers using their vendor-specific Bluetooth commands while
  * reading standard Cycling Power measurements. Startup unlocks control and sends
- * rider/bike settings. Changing from power mode to simulated road grade needs
+ * athlete/bike settings. Changing from power mode to simulated road grade needs
  * two commands in order, so the requested grade waits for a mode-change reply.
  */
 
@@ -137,7 +137,7 @@ function WCPS(args = {}) {
         // control.block();
     }
 
-    // Enter road simulation with combined rider/bike kilograms and optional tyre/air-drag factors.
+    // Enter road simulation with combined athlete/bike kilograms and optional tyre/air-drag factors.
     function setSimMode(args = {}) {
         const control = service.characteristics.control;
         const weight = userData.userWeight() + userData.bikeWeight();
@@ -149,7 +149,7 @@ function WCPS(args = {}) {
         controlMode = ControlMode.sim;
     }
 
-    // Refresh the simulation settings using the current in-memory rider and bicycle weights.
+    // Refresh the simulation settings using the current in-memory athlete and bicycle weights.
     function setUser() {
         setSimMode();
     }

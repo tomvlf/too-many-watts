@@ -175,7 +175,7 @@ function explain({family, minutes, level, state, sessions, lastHard,
 /**
  * Generate the most suitable ad-hoc cycling session for the current moment.
  *
- * @param {{data: object, asOf: string, restDay?: boolean}} args - Coach data and the rider's local day (YYYY-MM-DD).
+ * @param {{data: object, asOf: string, restDay?: boolean}} args - Coach data and the athlete's local day (YYYY-MM-DD).
  * @returns {{workout: object, reasoning: string, signals: object}} The session and its explanation.
  */
 export function trainNowWorkout({data, asOf, restDay = false} = {}) {

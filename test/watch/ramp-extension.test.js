@@ -3,7 +3,7 @@
  * scripted steps end. When the last scripted step completes without a failure, the watch
  * appends the next escalated step (the workout's own progression, capped at the trainer power
  * limit) and playback continues, so the end-of-test estimate covers the extended steps too.
- * Every other workout, and every rider-driven completion, finishes unchanged. The worker is
+ * Every other workout, and every athlete-driven completion, finishes unchanged. The worker is
  * replaced by a fake that emits ticks with chosen timestamps; IndexedDB is mocked because the
  * checkpoint backup is not under test here.
  *
@@ -43,7 +43,7 @@ function freshDb(workout) {
         workout,
         records: [], lap: [], laps: [], events: [],
         sources: {virtualState: 'speed'}, connectedDevices: {},
-        // A strong rider: 200 W against every target, pedalling at 90 rpm.
+        // A strong athlete: 200 W against every target, pedalling at 90 rpm.
         power1s: 200, cadence: 90, powerTarget: 100, workoutBias: 0,
         speed: 0, speedVirtual: 0, heartRate: 0,
         distance: 0, slopeTarget: 0, altitude: 0, position_lat: 0, position_long: 0,
@@ -135,7 +135,7 @@ test('failure during an extended step ends the test with an estimate over the ex
     worker().tick(T0 + 90000);
     expect(db.workout.intervals).toHaveLength(4);
 
-    // The rider collapses: ten seconds below 80% of the target fails the test.
+    // The athlete collapses: ten seconds below 80% of the target fails the test.
     db.power1s = 0;
     worker().tick(T0 + 100000);
 
@@ -145,7 +145,7 @@ test('failure during an extended step ends the test with an estimate over the ex
     expect(results).toEqual([{ftp: 150, share: 0.75, window: 60, kind: 'ramp'}]);
 });
 
-test('a rider-driven lap skip ends a ramp test without extending it', () => {
+test('a athlete-driven lap skip ends a ramp test without extending it', () => {
     xf.dispatch('db:workout', db);
     startRide();
     worker().tick(T0 + 35000);
@@ -153,7 +153,7 @@ test('a rider-driven lap skip ends a ramp test without extending it', () => {
     xf.dispatch('ui:watchLap'); // skip into the last interval
     expect(db.workoutStatus).toBe('started');
 
-    xf.dispatch('ui:watchLap'); // skip again on the last interval: the rider ends the test
+    xf.dispatch('ui:watchLap'); // skip again on the last interval: the athlete ends the test
     expect(db.workoutStatus).toBe('done');
     expect(db.workout.intervals).toHaveLength(3);
 });
