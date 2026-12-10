@@ -83,7 +83,7 @@ test('putActivityData updates cells and track line incrementally so page visits 
     // Simulate a reload: memory is gone, the persisted document remains, the store is emptied.
     heatmapCacheReset();
     accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify({
-        version: 2,
+        version: 3,
         records: {
             'act-a': {cells: [11, 12], line: []},
             'act-r': {cells: [14, 15], line: encodeRouteLine([[52.37, 4.89], [52.38, 4.9]])},
@@ -170,6 +170,12 @@ test('a corrupt or outdated cache document is rebuilt from the store', async () 
     heatmapCacheReset();
     accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify(
         {version: 1, records: {'act-a': [11, 12]}}));
+    records = await routeHeatmapRecords();
+    expect(records.map(r => r.id)).toEqual(['act-a']);
+    // cache v2 contained stride-only lines, so smoothing changes force a v3 rebuild
+    heatmapCacheReset();
+    accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify(
+        {version: 2, records: {'act-a': {cells: [11, 12], line: []}}}));
     records = await routeHeatmapRecords();
     expect(records.map(r => r.id)).toEqual(['act-a']);
 });

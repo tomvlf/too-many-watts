@@ -140,18 +140,90 @@ export function blockBounds(key, factor = 1) {
  */
 export const MAX_ROUTE_LINE_POINTS = 2000;
 
+const ROUTE_LINE_MAX_JUMP_METRES = 250;
+const ROUTE_LINE_SMOOTH_TOLERANCE_METRES = 18;
+
+function pointDistanceMetres(a, b) {
+    const meanLat = (a[0] + b[0]) / 2 * Math.PI / 180;
+    const latMetres = (b[0] - a[0]) * 111_320;
+    const lngMetres = (b[1] - a[1]) * 111_320 * Math.cos(meanLat);
+    return Math.hypot(latMetres, lngMetres);
+}
+
+/** Drop a point that jumps away and back between two otherwise nearby neighbours. */
+function removeGpsSpikes(points) {
+    if(points.length < 3) return points;
+    const kept = [points[0]];
+    for(let i = 1; i < points.length - 1; i++) {
+        const previous = kept[kept.length - 1];
+        const point = points[i];
+        const next = points[i + 1];
+        const previousDistance = pointDistanceMetres(previous, point);
+        const nextDistance = pointDistanceMetres(point, next);
+        const neighbourDistance = pointDistanceMetres(previous, next);
+        if(previousDistance > ROUTE_LINE_MAX_JUMP_METRES &&
+            nextDistance > ROUTE_LINE_MAX_JUMP_METRES &&
+            neighbourDistance < ROUTE_LINE_MAX_JUMP_METRES) continue;
+        kept.push(point);
+    }
+    kept.push(points[points.length - 1]);
+    return kept;
+}
+
+function pointToSegmentDistanceMetres(point, start, end) {
+    const meanLat = (start[0] + end[0]) / 2 * Math.PI / 180;
+    const toPlane = ([lat, lng]) => [
+        lat * 111_320,
+        lng * 111_320 * Math.cos(meanLat),
+    ];
+    const p = toPlane(point), a = toPlane(start), b = toPlane(end);
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    if(dx === 0 && dy === 0) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+    const t = Math.max(0, Math.min(1,
+        ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+
+/** Ramer-Douglas-Peucker simplification in a local metre plane. */
+function simplifyInMetres(points, tolerance) {
+    if(points.length < 3) return points;
+    const keep = new Array(points.length).fill(false);
+    keep[0] = keep[points.length - 1] = true;
+    const stack = [[0, points.length - 1]];
+    while(stack.length) {
+        const [startIndex, endIndex] = stack.pop();
+        let maxDistance = 0, splitIndex = -1;
+        for(let i = startIndex + 1; i < endIndex; i++) {
+            const distance = pointToSegmentDistanceMetres(points[i], points[startIndex], points[endIndex]);
+            if(distance > maxDistance) {
+                maxDistance = distance;
+                splitIndex = i;
+            }
+        }
+        if(maxDistance > tolerance && splitIndex >= 0) {
+            keep[splitIndex] = true;
+            stack.push([startIndex, splitIndex], [splitIndex, endIndex]);
+        }
+    }
+    return points.filter((_, index) => keep[index]);
+}
+
 /**
- * Simplify a raw GPS route into a heatmap track line: drop invalid points, stride down to
+ * Simplify a raw GPS route into a heatmap track line: drop invalid points and GPS spikes,
+ * reduce straight-line and small GPS jitter with Ramer-Douglas-Peucker, stride down to
  * maxPoints (keeping the last point so the route always reaches its finish), quantize to E5
  * and collapse consecutive duplicates. Returns [] for routes that do not span two distinct
  * points; the output is exactly representable in the E5 line encoding.
  */
 export function simplifyRouteLine(latlngs, maxPoints = MAX_ROUTE_LINE_POINTS) {
-    const points = [];
+    let points = [];
     for(const [lat, lng] of Array.isArray(latlngs) ? latlngs : []) {
         if(!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
         points.push([lat, lng]);
     }
+    if(points.length < 2) return [];
+    points = removeGpsSpikes(points);
+    points = simplifyInMetres(points, ROUTE_LINE_SMOOTH_TOLERANCE_METRES);
     if(points.length < 2) return [];
     const stride = Math.max(1, Math.ceil(points.length / Math.max(1, maxPoints)));
     const kept = points.filter((_, index) => index % stride === 0);

@@ -14,7 +14,7 @@ import { getAllActivityDataChecked, decodeActivityData } from './activity-data-c
 import { decodeRouteLine, encodeRouteLine, simplifyRouteLine } from '../analysis/heatmap.js';
 
 export const HEATMAP_CACHE_KEY = 'route-heatmap-cache';
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 const PERSIST_DEBOUNCE_MS = 400;
 
 // In-memory id -> {cells: number[], line: number[] (delta-encoded, possibly empty)}. null means
