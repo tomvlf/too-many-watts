@@ -15,7 +15,7 @@ import { idb } from './idb.js';
 import { heatmapCacheAdd, heatmapCacheRemove } from './heatmap-cache.js';
 import { ACTIVITY_DATA_STORE, TOTAL_BUDGET_BYTES, unpackTypedArray,
     getActivityData, getAllActivityData } from './activity-data-codec.js';
-import { encodeRouteLine, simplifyRouteLine } from '../analysis/heatmap.js';
+import { encodeRouteLine, simplifyRouteLine, MAX_ROUTE_LINE_POINTS } from '../analysis/heatmap.js';
 
 export { ACTIVITY_DATA_STORE, ACTIVITY_DATA_FORMAT_VERSION, MAX_RECORD_BYTES, TOTAL_BUDGET_BYTES,
     MAX_ROUTE_POINTS, packTypedArray, unpackTypedArray, encodeActivityData, decodeActivityData,
@@ -103,7 +103,7 @@ function routeLineOf(record) {
         const packed = unpackTypedArray(record.route.latlngs, Int32Array);
         const latlngs = [];
         for(let i = 0; i + 1 < packed.length; i += 2) latlngs.push([packed[i] / 1e7, packed[i + 1] / 1e7]);
-        return encodeRouteLine(simplifyRouteLine(latlngs));
+        return encodeRouteLine(simplifyRouteLine(latlngs, MAX_ROUTE_LINE_POINTS));
     } catch {
         return null;
     }

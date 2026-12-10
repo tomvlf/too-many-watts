@@ -139,6 +139,7 @@ export function blockBounds(key, factor = 1) {
  * screen pixels, so lines never need the zoom-dependent merging the cells use.
  */
 export const MAX_ROUTE_LINE_POINTS = 2000;
+const MAX_ROUTE_RDP_INPUT_POINTS = 4000;
 
 const ROUTE_LINE_MAX_JUMP_METRES = 250;
 const ROUTE_LINE_SMOOTH_TOLERANCE_METRES = 18;
@@ -222,6 +223,14 @@ export function simplifyRouteLine(latlngs, maxPoints = MAX_ROUTE_LINE_POINTS) {
         points.push([lat, lng]);
     }
     if(points.length < 2) return [];
+    const rdpInputLimit = Math.max(1000, Math.min(MAX_ROUTE_RDP_INPUT_POINTS,
+        Math.max(1, maxPoints) * 4));
+    if(points.length > rdpInputLimit) {
+        const last = points.at(-1);
+        const stride = Math.max(1, Math.ceil(points.length / rdpInputLimit));
+        points = points.filter((_, index) => index % stride === 0);
+        if(points.at(-1) !== last) points.push(last);
+    }
     points = removeGpsSpikes(points);
     points = simplifyInMetres(points, ROUTE_LINE_SMOOTH_TOLERANCE_METRES);
     if(points.length < 2) return [];

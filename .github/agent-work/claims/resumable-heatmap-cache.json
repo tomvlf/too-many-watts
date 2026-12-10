@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "taskId": "resumable-heatmap-cache",
+  "title": "ResumableHeatmapCache",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "cd27370",
+  "branch": "fix/resumable-heatmap-cache",
+  "worktree": "../too-many-watts-worktrees/resumable-heatmap-cache",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T21:53:48.415Z",
+  "ownedPaths": [
+    "src/analysis/heatmap.js",
+    "src/storage/activity-data.js",
+    "src/storage/heatmap-cache.js",
+    "test/storage/heatmap-cache.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Interrupted heatmap rebuilds resume from a persisted checkpoint"
+  ],
+  "developmentChecks": [],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
