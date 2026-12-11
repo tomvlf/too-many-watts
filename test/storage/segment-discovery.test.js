@@ -3,7 +3,8 @@
 import indexedDB from 'fake-indexeddb';
 import { serialize, deserialize } from 'node:v8';
 import { idb } from '../../src/storage/idb.js';
-import { encodeActivityData, putActivityData, decodeActivityData } from '../../src/storage/activity-data.js';
+import { encodeActivityData, putActivityData, getActivityData, decodeActivityData }
+    from '../../src/storage/activity-data.js';
 import { getAllSegments, putSegment } from '../../src/storage/segments.js';
 import {buildEuropeanClimbIndex, matchEuropeanClimb}
     from '../../src/analysis/european-climbs.js';
@@ -679,7 +680,6 @@ test('two extents of one hill store one climb whose ledger counts efforts', asyn
             id: activity.id,
             start: activity.start,
             day: activity.day,
-            sport: activity.sport,
             streams: {time: activity.routeAltitudes.map((_, index) => index * 5),
                 altitude: activity.routeAltitudes,
                 watts: activity.routeAltitudes.map(() => 200)},
@@ -694,11 +694,15 @@ test('two extents of one hill store one climb whose ledger counts efforts', asyn
     expect(climbs).toHaveLength(1);
     expect(climbs[0].evidenceCount).toBe(2);
 
-    // The effort ledger records the ride that covers the stored extent.
-    const {refreshSegmentEfforts} = await import('../../src/storage/segment-efforts.js');
-    const {getAllSegmentEfforts} = await import('../../src/storage/segment-efforts.js');
-    await refreshSegmentEfforts();
-    const [efforts] = await getAllSegmentEfforts();
-    expect(efforts.efforts.length).toBeGreaterThanOrEqual(1);
-    expect(efforts.efforts[0].activityId).toBe('dup-ride-a');
+    // Discovery backfills the missing sport from the imported activity and refreshes the
+    // effort ledger before returning, so both existing rides count without a page reload.
+    for(const id of ['dup-ride-a', 'dup-ride-b']) {
+        const decoded = decodeActivityData(await getActivityData(id));
+        expect(decoded.sport).toBe('cycling');
+        expect(decoded.map.altitudes).toHaveLength(decoded.map.latlngs.length);
+    }
+    const {getSegmentEfforts} = await import('../../src/storage/segment-efforts.js');
+    const efforts = await getSegmentEfforts(climbs[0].id);
+    expect(efforts.length).toBeGreaterThanOrEqual(1);
+    expect(efforts.map(effort => effort.activityId)).toContain('dup-ride-a');
 });

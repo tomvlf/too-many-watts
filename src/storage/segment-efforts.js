@@ -224,6 +224,8 @@ export function segmentEffortLedgerPlan(segments, records, keys, extraActivityId
 }
 
 let refreshInFlight = null;
+let refreshQueued = false;
+let queuedRefreshPromise = null;
 
 /** Segments per full-rematch group: each group's records and meta write before the next, so
  * an interrupted refresh (navigation closes the page) keeps its completed groups and the
@@ -240,13 +242,11 @@ const REMATCH_GROUP_SIZE = 40;
  * meta signatures are persisted before the next group starts. An interrupted refresh leaves
  * the earlier groups durable; the next visit's plan no longer lists them as stale.
  */
-export function refreshSegmentEfforts({
+function startSegmentEffortRefresh({
     onProgress = () => {}, isCurrent = () => true,
     rematchGroupSize = REMATCH_GROUP_SIZE,
 } = {}) {
-    if(refreshInFlight) return refreshInFlight;
-    refreshInFlight = withSegmentLock(async () => {
-        try {
+    const run = withSegmentLock(async () => {
             const [segments, {meta, records}, keys] = await Promise.all([
                 getAllSegments(), loadLedger(), getAllActivityDataKeys(),
             ]);
@@ -345,9 +345,32 @@ export function refreshSegmentEfforts({
                 await yieldToUi();
             }
             return true;
-        } finally {
-            refreshInFlight = null;
-        }
     });
+    refreshInFlight = run.finally(() => { refreshInFlight = null; });
     return refreshInFlight;
+}
+
+export function refreshSegmentEfforts(options = {}) {
+    if(refreshInFlight || queuedRefreshPromise) {
+        refreshQueued = true;
+        if(!queuedRefreshPromise) {
+            queuedRefreshPromise = (async () => {
+                let active = refreshInFlight;
+                let result = false;
+                while(active) {
+                    try {
+                        result = await active;
+                    } catch(error) {
+                        if(!refreshQueued) throw error;
+                    }
+                    if(!refreshQueued) return result;
+                    refreshQueued = false;
+                    active = startSegmentEffortRefresh();
+                }
+                return result;
+            })().finally(() => { queuedRefreshPromise = null; });
+        }
+        return queuedRefreshPromise;
+    }
+    return startSegmentEffortRefresh(options);
 }

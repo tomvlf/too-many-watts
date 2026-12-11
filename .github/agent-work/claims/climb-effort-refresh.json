@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "taskId": "climb-effort-refresh",
+  "title": "climb-effort-refresh",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "1d0bdf5fed05a30582a26d0e51dd7477bc0f7131",
+  "branch": "feat/climb-effort-refresh",
+  "worktree": "../too-many-watts-worktrees/climb-effort-refresh",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T07:11:23.685Z",
+  "ownedPaths": [
+    "src/models/strava.js",
+    "src/storage/activity-data.js",
+    "src/storage/segment-discovery.js",
+    "src/storage/segment-efforts.js",
+    "test/models/strava.test.js",
+    "test/storage/segment-efforts.test.js",
+    "test/storage/segment-discovery.test.js",
+    "test/storage/segment-efforts.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 6 changed JavaScript module(s).",
+      "command": "npx eslint src/models/strava.js src/storage/segment-discovery.js src/storage/segment-efforts.js test/models/strava.test.js test/storage/segment-discovery.test.js test/storage/segment-efforts.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/models/strava.test.js test/platform/profile-sync.test.js test/server/backup.test.js test/storage/ test/storage/segment-discovery.test.js test/storage/segment-efforts.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

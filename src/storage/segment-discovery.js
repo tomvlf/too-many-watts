@@ -208,7 +208,7 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
         const pending = upgrades.splice(0);
         for(const record of pending) {
             try {
-                await putActivityData(record, {evict: false});
+                await putActivityData(record, {evict: false, refreshEfforts: false});
             } catch {
                 // The in-memory scan remains valid; a later run retries the compact backfill.
             }
@@ -233,7 +233,12 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
         records++;
         storedIds.add(String(record.id));
         const activity = byId.get(String(record.id));
-        const route = prepareStoredRoute(activity, record, upgrades);
+        const upgradeCount = upgrades.length;
+        const storedRecord = ['cycling', 'running'].includes(activity?.sport) &&
+                record.sport !== activity.sport
+            ? {...record, sport: activity.sport} : record;
+        const route = prepareStoredRoute(activity, storedRecord, upgrades);
+        if(storedRecord !== record && upgrades.length === upgradeCount) upgrades.push(storedRecord);
         if(route.hasRoute) withRoute++;
         if(route.prepared) {
             eligible++;
@@ -277,7 +282,7 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
             signature: signatureFor(ride.route.latlngs),
         });
         try {
-            await putActivityData(packed, {evict: false});
+            await putActivityData(packed, {evict: false, refreshEfforts: false});
         } catch {
             // The in-memory route is still usable; a later run retries the upgrade.
         }
@@ -831,9 +836,13 @@ export async function runAutomaticSegmentDiscovery(activities, options = {}) {
     const run = () => runDiscovery(activities, options);
     const guarded = withSegmentLock(run);
     discoveryInFlight = guarded;
+    let result;
     try {
-        return await guarded;
+        result = await guarded;
     } finally {
         discoveryInFlight = null;
     }
+    const {refreshSegmentEfforts} = await import('./segment-efforts.js');
+    await refreshSegmentEfforts();
+    return result;
 }

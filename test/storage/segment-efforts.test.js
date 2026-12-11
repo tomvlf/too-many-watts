@@ -41,7 +41,8 @@ const mkActivity = (id, day, secondsPerPoint, offset = 0) => encodeActivityData(
 });
 
 const seedSegment = async (id, name, offset = 0) => putSegment(mkSegment(id, name, offset));
-const storeActivity = async record => putActivityData(record, {evict: false});
+const storeActivity = async record =>
+    putActivityData(record, {evict: false, refreshEfforts: false});
 
 beforeAll(async () => {
     await idb.start('segment-efforts-test', 7, ['session', 'workouts', 'activity']);
@@ -105,6 +106,15 @@ test('the first ledger pass matches every segment against every stored route', a
     expect(getSegmentEffortsRevision()).toBe(revision);
 });
 
+test('adding a route calculates climb count and best time before storage resolves', async () => {
+    await seedSegment('s1', 'River loop');
+    await putActivityData(mkActivity('a1', '2026-11-01', 10), {evict: false});
+
+    const s1 = (await getAllSegmentEfforts()).find(record => record.segmentId === 's1');
+    expect(s1.efforts).toHaveLength(1);
+    expect(s1.efforts[0]).toMatchObject({activityId: 'a1', duration: 200});
+});
+
 test('a newly stored activity is matched incrementally', async () => {
     await seedSegment('s1', 'River loop');
     await storeActivity(mkActivity('a1', '2026-11-01', 10));
@@ -116,6 +126,24 @@ test('a newly stored activity is matched incrementally', async () => {
     expect(s1.efforts).toHaveLength(2);
     expect(s1.efforts[0].activityId).toBe('a3');
     expect(s1.efforts[0].day).toBe('2026-11-25');
+});
+
+test('storing a route refreshes climb efforts and queues writes during an active refresh', async () => {
+    await seedSegment('s1', 'River loop');
+    await storeActivity(mkActivity('a1', '2026-11-01', 10));
+
+    let secondWrite;
+    const firstRefresh = refreshSegmentEfforts({
+        onProgress: () => {
+            secondWrite ??= putActivityData(mkActivity('a2', '2026-11-20', 8), {evict: false});
+        },
+    });
+    await firstRefresh;
+    await secondWrite;
+
+    const s1 = (await getAllSegmentEfforts()).find(record => record.segmentId === 's1');
+    expect(s1.efforts.map(effort => effort.activityId)).toEqual(['a2', 'a1']);
+    expect(s1.efforts[0].duration).toBe(160);
 });
 
 test('a re-stored activity is force-rematched, not double-counted', async () => {

@@ -440,7 +440,8 @@ export async function importArchive(service, file, onProgress = () => {}, {
                 try {
                     const packed = encodeActivityData({
                         id: activity.id, externalId: activity.externalId, analyzed: null,
-                        start, streams: fileData.streams,
+                        start, day: normalizedActivity.day, sport: activity.sport,
+                        indoor: activity.indoor === true, streams: fileData.streams,
                         advertisedStreamTypes: Object.keys(fileData.streams ?? {}),
                         altitudeSource: fileData.streams?.altitude?.some(value => value != null)
                             ? 'gpx-altitude' : null,

@@ -121,11 +121,12 @@ function routeLineOf(record) {
 
 /**
  * Store one packed record, update the route-heatmap cache incrementally (so heatmap pages never
- * have to re-read the store), then evict if the budget was exceeded.
+ * have to re-read the store), then evict if the budget was exceeded. Stored routes also refresh
+ * climb efforts unless the caller is already inside the discovery lock.
  */
 
 export async function putActivityData(record, {
-    evict = true, budgetBytes = TOTAL_BUDGET_BYTES,
+    evict = true, budgetBytes = TOTAL_BUDGET_BYTES, refreshEfforts = true,
 } = {}) {
     if(record?.retained === true) {
         const existing = await idb.getAllChecked(ACTIVITY_DATA_STORE);
@@ -140,5 +141,15 @@ export async function putActivityData(record, {
     await heatmapCacheAdd(String(record.id), signatureCellsOf(record), routeLineOf(record));
     storedActivityDataIds.add(String(record.id));
     revision++;
-    return evict || record?.retained === true ? evictActivityData(budgetBytes) : 0;
+    const evicted = evict || record?.retained === true
+        ? await evictActivityData(budgetBytes) : 0;
+    if(refreshEfforts && record?.route?.latlngs) {
+        try {
+            const {refreshSegmentEfforts} = await import('./segment-efforts.js');
+            await refreshSegmentEfforts();
+        } catch(error) {
+            console.error('Activity route stored, but climb effort refresh failed:', error);
+        }
+    }
+    return evicted;
 }

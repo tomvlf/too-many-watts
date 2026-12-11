@@ -321,6 +321,7 @@ test('importArchive imports the English bulk generation: summaries, routes and s
         averagePower: 210, maximumPower: 450, distance: 25347.5, day: '2024-02-18',
         start: '2024-02-18T14:32:11.000Z', hasPower: true, hasHeartRate: true}));
     const stored = decodeActivityData(await getActivityData('strava:7000001'));
+    expect(stored.sport).toBe('cycling');
     expect(stored.map.latlngs).toHaveLength(4);
     expect(stored.map.altitudes).toEqual([11, 12, 13, 14]);
     expect(stored.streams.watts).toEqual([210, 220, 230, 240]);
