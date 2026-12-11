@@ -9,7 +9,7 @@
   "base": "1d0bdf5fed05a30582a26d0e51dd7477bc0f7131",
   "branch": "feat/coaching-save-replan",
   "worktree": "../too-many-watts-worktrees/coaching-save-replan",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-11T06:34:55.733Z",
   "ownedPaths": [
     "doc/coaching.md",
@@ -47,5 +47,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-11T07:07:57.279Z"
 }
