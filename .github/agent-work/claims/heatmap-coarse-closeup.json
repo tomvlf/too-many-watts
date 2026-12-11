@@ -9,7 +9,7 @@
   "base": "5b31997a6f0ab25c2addcf00a2d95e0d01e3c83e",
   "branch": "feat/heatmap-coarse-closeup",
   "worktree": "../too-many-watts-worktrees/heatmap-coarse-closeup",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-11T23:39:14.669Z",
   "ownedPaths": [
     "src/analysis/heatmap.js",
@@ -42,5 +42,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-11T23:51:48.976Z"
 }
