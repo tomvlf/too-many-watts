@@ -25,7 +25,6 @@ const WEEK_KEEP = 12;
 const MONTH_KEEP = 12;
 const BEFORE_RESTORE_KEEP = 5;
 const DEBOUNCE_MS = 15000;
-const DAILY_MS = 24 * 60 * 60 * 1000;
 
 /** Run bytes through a web TransformStream and collect the output as one Uint8Array. */
 async function pipeBytes(bytes, transform) {
@@ -220,13 +219,22 @@ export async function pruneAutoBackups() {
 
 /**
  * Start the automatic snapshot triggers: a debounced snapshot after activity, workout or coaching
- * saves, and one snapshot at open when the newest verified copy is older than a day. The debounce
- * window is configurable for tests; the listeners stay registered for the page's lifetime and the
- * returned function removes them again.
+ * saves, plus one snapshot at open. Ordinary snapshots are capped at one per UTC day; the debounce
+ * and app-open paths share that guard. The debounce window is configurable for tests; listeners stay
+ * registered for the page's lifetime and the returned function removes them again.
  */
 export function startAutoBackups({getLibrary = () => [], notify = () => {}, debounceMs = DEBOUNCE_MS} = {}) {
+    const ordinarySnapshotExistsToday = async () => {
+        const today = new Date().toISOString().slice(0, 10);
+        const snapshots = await listAutoBackups();
+        return snapshots.some(snapshot => !snapshot.corrupt &&
+            snapshot.reason !== 'before-restore' && snapshot.at?.slice(0, 10) === today);
+    };
     const write = (reason, quiet = false) => Promise.resolve()
-        .then(() => createAutoBackupSnapshot({library: getLibrary(), reason}))
+        .then(async () => {
+            if(reason !== 'before-restore' && await ordinarySnapshotExistsToday()) return;
+            await createAutoBackupSnapshot({library: getLibrary(), reason});
+        })
         .catch(error => {
             // A fresh profile has no database stores to snapshot yet; that is not an error the
             // athlete needs to act on. Everything else is visible through notify.
@@ -238,14 +246,11 @@ export function startAutoBackups({getLibrary = () => [], notify = () => {}, debo
         ACTIVITY_EVENTS.saveSuccess, ACTIVITY_EVENTS.add, COACH_EVENTS.changed,
         DB_EVENTS.field('workouts'),
     ].map(event => [event, xf.sub(event, debounced)]);
-    // The daily check runs once per app open, not on a timer: a page held open for days keeps
-    // snapshotting after saves anyway.
-    void listAutoBackups()
-        .then(snapshots => {
-            const newest = snapshots.find(snapshot => !snapshot.corrupt);
-            if(!newest || Date.now() - Date.parse(newest.at) >= DAILY_MS) {
-                return write('daily', true);
-            }
+    // The daily check runs once per app open, not on a timer. Save-triggered checks also share
+    // the same-calendar-day guard so save bursts cannot create several ordinary copies.
+    void ordinarySnapshotExistsToday()
+        .then(existsToday => {
+            if(!existsToday) return write('daily', true);
         })
         .catch(() => {
             // Without a readable snapshot store no daily copy can be written either; the next
