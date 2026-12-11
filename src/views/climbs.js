@@ -236,7 +236,7 @@ const climbSortHeader = (key, label, filters) => {
 };
 
 export function renderClimbsPage(rows, {
-    maps = null, discovery = {}, filters = initialClimbFilters(),
+    maps = null, filters = initialClimbFilters(),
 } = {}) {
     const climbs = (Array.isArray(rows) ? rows : []).filter(Boolean);
     const filtered = sortClimbRows(filterClimbRows(climbs, filters), filters.sort, filters.sortDir);
@@ -257,14 +257,6 @@ export function renderClimbsPage(rows, {
                 <h2>Climbs</h2>
                 <p class="muted">Repeated and one-off climbs are merged by their route, with effort history from your local activity data.</p>
             </div>
-            <div class="button-row"><button type="button" data-action="segment-discover"
-                ${discovery.running ? 'disabled' : ''}>${discovery.running ? 'Discovering climbs…' : 'Discover climbs now'}</button></div>
-            ${discovery.running && discovery.progress != null ? html`
-            <div class="discovery-progress" role="progressbar" aria-label="Discovery progress"
-                aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(discovery.progress)}">
-                <i style="width: ${Math.round(discovery.progress)}%"></i>
-            </div>` : ''}
-            ${discovery.message ? html`<p class="muted" role="${discovery.error ? 'alert' : 'status'}" data-discovery-message>${discovery.message}</p>` : ''}
         </div>
         ${!climbs.length ? html`<div class="panel climbs-empty"><h3>No climbs found yet</h3>
                 <p class="muted">Record or import an outdoor activity with GPS and altitude. A reliable 200 m ascent at 4% or more becomes a provisional climb after the first ride.</p>
@@ -396,7 +388,7 @@ let fillToken = 0;
  * never paints out of order.
  */
 export async function fillClimbs(container, data, {
-    selectedId = '', maps = null, discovery = {}, filters = initialClimbFilters(),
+    selectedId = '', maps = null, filters = initialClimbFilters(),
 } = {}) {
     if(!container) return;
     const token = ++fillToken;
@@ -409,7 +401,7 @@ export async function fillClimbs(container, data, {
         if(token !== fillToken || !container.isConnected) return;
         const repaint = () => {
             if(token === fillToken && container.isConnected) {
-                void fillClimbs(container, data, {selectedId, maps, discovery, filters});
+                void fillClimbs(container, data, {selectedId, maps, filters});
             }
         };
         const refresh = () => {
@@ -433,7 +425,7 @@ export async function fillClimbs(container, data, {
         const effortRecords = await getAllSegmentEfforts();
         if(token !== fillToken || !container.isConnected) return;
         const rows = climbRows(climbs, effortRecords);
-        setHTML(container, renderClimbsPage(rows, {maps, discovery, filters}));
+        setHTML(container, renderClimbsPage(rows, {maps, filters}));
         if(maps?.interactive) initClimbMaps(container);
         refresh();
     } catch(error) {

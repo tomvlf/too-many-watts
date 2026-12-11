@@ -31,16 +31,17 @@ test('keeps the platform route and mobile navigation catalog together', () => {
     expect(mobileTabs.map(([route]) => route)).toEqual(['dashboard', 'calendar', 'player', 'progress']);
     expect(moreRoutes).not.toContain('progress');
     expect(moreRoutes).toContain('heatmap');
-    expect(moreRoutes).toContain('segments');
+    expect(moreRoutes).not.toContain('segments');
     expect(moreRoutes).toContain('climbs');
     expect(moreRoutes).toContain('settings');
     expect(moreRoutes).not.toContain('devices');
 });
 
-test('routes the segments page and its per-segment detail addresses', () => {
-    expect(routes.segments).toEqual(['Segments', 'Your segments, your records']);
-    expect(parsePlatformRoute('#/segments')).toEqual({route: 'segments', selectedId: ''});
-    expect(parsePlatformRoute('#/segments/seg-1')).toEqual({route: 'segments', selectedId: 'seg-1'});
+test('sends the retired segments route to the climbs page', () => {
+    expect(parsePlatformRoute('#/segments')).toEqual({route: 'climbs', selectedId: ''});
+    expect(parsePlatformRoute('#/segments/seg-1')).toEqual({route: 'climbs', selectedId: 'seg-1'});
+    expect(routes.segments).toBeUndefined();
+    expect(moreRoutes).not.toContain('segments');
 });
 
 test('sends the retired devices route to settings', () => {

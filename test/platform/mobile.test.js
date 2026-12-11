@@ -73,7 +73,7 @@ test('mobile has a dedicated ride-first navigation, recovered ride controls, gla
     expect(tabLabels()).toEqual(['Today', 'Calendar', 'Train now', 'Progress', 'More']);
     expect(moreMenu().hidden).toBe(true);
     expect([...moreMenu().querySelectorAll('a')].map(a => a.getAttribute('href')))
-        .toEqual(['#/coach', '#/library', '#/heatmap', '#/segments', '#/climbs', '#/settings']);
+        .toEqual(['#/coach', '#/library', '#/heatmap', '#/climbs', '#/settings']);
     expect(document.body.dataset.route).toBe('player');
     expect(activeTab()).toBe('Train now');
     expect(root.querySelector('nav [aria-current="page"]').textContent.trim()).toBe('Train now');

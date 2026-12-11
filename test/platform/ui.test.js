@@ -103,7 +103,7 @@ jest.mock('../../src/storage/segment-discovery.js', () => ({
     runAutomaticSegmentDiscovery: jest.fn().mockResolvedValue({
         activitiesScanned: 3, created: 1, updated: 0, suggestions: 0, skippedWithoutRoute: 0,
         segmentsTotal: 5, climbsTotal: 2,
-        createdByClassification: {sprint: 1, climb: 0},
+        createdByClassification: {sprint: 0, climb: 1},
         updatedByClassification: {sprint: 0, climb: 0},
         suggestionsByClassification: {sprint: 0, climb: 0},
     }),
@@ -764,83 +764,6 @@ test('progress route renders analysis cards without a segments card', async () =
     expect(container.querySelector('[data-action="segment-delete"]')).toBeNull();
 });
 
-test('segments route renders the page shell and surfaces a storage failure as an alert', async () => {
-    window.innerWidth = 1024;
-    window.history.replaceState({}, '', '/mobile');
-    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
-    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
-        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
-    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
-    const calendar = document.querySelector('training-calendar');
-    calendar.entriesForDate = () => [];
-    calendar.plannedWorkouts = [];
-    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
-    const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'athlete@example.com'});
-    await settle();
-    window.dispatchEvent(new CustomEvent('app:ready'));
-    await launched;
-    await settle();
-    expect(root.querySelector('nav a[href="#/segments"]')).not.toBeNull();
-    await go('segments');
-    await settle();
-    expect(document.body.dataset.route).toBe('segments');
-    expect(root.querySelector('#route-title').textContent).toBe('Segments');
-    // The idb double has no getAllChecked, so the load rejects: the page must say so, not show an
-    // empty "No segments yet" list.
-    const panel = root.querySelector('#segments-panel');
-    expect(panel.querySelector('[role="alert"]')).not.toBeNull();
-    expect(panel.textContent).toContain('Segments could not be loaded');
-    // Detail addresses parse to the same route with a selected id.
-    await go('segments/seg-1');
-    await settle();
-    expect(document.body.dataset.route).toBe('segments');
-    expect(root.querySelector('#segments-panel [role="alert"]')).not.toBeNull();
-});
-
-test('segment delete asks for confirmation and never reports a failed delete as success', async () => {
-    window.innerWidth = 1024;
-    window.history.replaceState({}, '', '/mobile');
-    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
-    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
-        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
-    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
-    const calendar = document.querySelector('training-calendar');
-    calendar.entriesForDate = () => [];
-    calendar.plannedWorkouts = [];
-    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
-    const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'athlete@example.com'});
-    await settle();
-    window.dispatchEvent(new CustomEvent('app:ready'));
-    await launched;
-    await settle();
-    getAllSegments.mockResolvedValue([{id: 'seg-1', name: 'Loop', latlngs: [[52, 4], [52.01, 4]], createdAt: null}]);
-    await go('segments');
-    await settle();
-    const button = root.querySelector('#segments-panel [data-action="segment-delete"]');
-    expect(button).not.toBeNull();
-    // Cancelled confirmation: no storage call at all.
-    window.confirm = jest.fn(() => false);
-    button.click();
-    await settle();
-    expect(window.confirm).toHaveBeenCalled();
-    expect(removeSegment).not.toHaveBeenCalled();
-    // Confirmed but the delete fails: the error is reported, not "Segment deleted."
-    window.confirm = jest.fn(() => true);
-    removeSegment.mockRejectedValueOnce(new Error('delete failed'));
-    button.click();
-    await settle();
-    expect(removeSegment).toHaveBeenCalledWith('seg-1');
-    expect(root.querySelector('#platform-message').textContent).toContain('delete failed');
-    expect(root.querySelector('#platform-message').textContent).not.toContain('Segment deleted');
-    // Confirmed and committed: success is reported.
-    removeSegment.mockResolvedValueOnce(undefined);
-    button.click();
-    await settle();
-    expect(root.querySelector('#platform-message').textContent).toContain('Segment deleted.');
-});
-
 test('heatmap route renders the page shell and surfaces a storage failure as an alert', async () => {
     window.localStorage.clear();
     heatmapCacheReset();
@@ -879,124 +802,6 @@ test('heatmap route renders the page shell and surfaces a storage failure as an 
     select.dispatchEvent(new Event('change', {bubbles: true}));
     await frames();
     expect(panel.textContent).toContain('Heatmap could not be loaded');
-});
-
-test('segments route applies and resets filters and supports keyboard-focusable sorting', async () => {
-    window.innerWidth = 1024;
-    window.history.replaceState({}, '', '/mobile');
-    coachingData.mockReturnValue({activities: [], plan: null, profile: null});
-    coachingService.mockReturnValue({data: {activities: [], plan: {workouts: []},
-        profile: {timeZone: 'UTC', adultAthleteConfirmed: true}}, revision: 1});
-    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar><connection-switch></connection-switch></div>';
-    const calendar = document.querySelector('training-calendar');
-    calendar.entriesForDate = () => [];
-    calendar.plannedWorkouts = [];
-    calendar.loadPlannedMonth = jest.fn().mockResolvedValue();
-    getAllSegments.mockResolvedValue([
-        {id: 'zulu', name: 'Zulu loop', latlngs: [[52, 4], [52.001, 4]]},
-        {id: 'alpha', name: 'Alpha climb', latlngs: [[52, 4], [52.002, 4]]},
-    ]);
-    const root = document.querySelector('#platform');
-    const launched = launchPlatform(root, {email: 'athlete@example.com'});
-    await settle();
-    window.dispatchEvent(new CustomEvent('app:ready'));
-    await launched;
-    await settle();
-    await go('segments');
-    await settle();
-    const segmentNames = () => [...root.querySelectorAll('.segments-table tbody a')]
-        .map(link => link.textContent.trim());
-    expect(segmentNames()).toEqual(['Alpha climb', 'Zulu loop']);
-    root.querySelector('[data-action="segment-toggle"]').click();
-    await settle();
-    expect(updateSegment).toHaveBeenCalledWith('alpha', {enabled: false});
-    root.querySelector('[data-action="segment-discover"]').click();
-    await settle();
-    expect(runAutomaticSegmentDiscovery).toHaveBeenCalledWith([], expect.objectContaining({
-        onProgress: expect.any(Function),
-    }));
-    expect(root.querySelector('#platform-message').textContent)
-        .toContain('Scanned 3 activities: 1 segments created (1 sprint, 0 climb)');
-    expect(root.querySelector('#platform-message').textContent)
-        .toContain('Your lists now hold 5 segments, 2 of them climbs');
-
-    runAutomaticSegmentDiscovery.mockRejectedValueOnce(new Error('Automatic segment scan failed.'));
-    root.querySelector('[data-action="segment-discover"]').click();
-    await settle();
-    expect(root.querySelector('#platform-message').getAttribute('role')).toBe('alert');
-    expect(root.querySelector('#platform-message').textContent).toContain('Automatic segment scan failed');
-
-    let discoverySignal;
-    let cancelDiscovery;
-    runAutomaticSegmentDiscovery.mockImplementationOnce((_, options) => {
-        discoverySignal = options.signal;
-        options.onProgress({phase: 'matching', activities: 2});
-        return new Promise((resolve, reject) => { cancelDiscovery = reject; });
-    });
-    root.querySelector('[data-action="segment-discover"]').click();
-    await settle();
-    // The matching phase event repaints the panel with a progress bar and its message.
-    const discoveryBar = root.querySelector('#segments-panel [role="progressbar"]');
-    expect(discoveryBar).not.toBeNull();
-    expect(discoveryBar.getAttribute('aria-valuenow')).toBe('17');
-    expect(root.querySelector('.segments-discovery').textContent)
-        .toContain('Comparing 2 eligible GPS routes…');
-    root.querySelector('[data-action="segment-discover-cancel"]').click();
-    expect(discoverySignal.aborted).toBe(true);
-    cancelDiscovery(new Error('Discovery cancelled.'));
-    await settle();
-    expect(root.querySelector('#platform-message').getAttribute('role')).toBe('alert');
-
-    const search = root.querySelector('#segment-search');
-    search.value = 'Zulu';
-    search.dispatchEvent(new Event('input', {bubbles: true}));
-    await settle();
-    expect(segmentNames()).toEqual(['Zulu loop']);
-    expect(document.activeElement.id).toBe('segment-search');
-
-    const reset = root.querySelector('[data-segment-reset]');
-    reset.click();
-    await settle();
-    expect(segmentNames()).toEqual(['Alpha climb', 'Zulu loop']);
-    expect(document.activeElement.id).toBe('segment-search');
-
-    const minDistance = root.querySelector('#segment-min-distance');
-    minDistance.value = '2';
-    minDistance.dispatchEvent(new Event('input', {bubbles: true}));
-    await settle();
-    expect(root.textContent).toContain('No segments match your filters');
-    expect(document.activeElement.id).toBe('segment-min-distance');
-    root.querySelector('[data-segment-reset]').click();
-    await settle();
-
-    const from = root.querySelector('#segment-last-from');
-    from.value = '2026-01-01';
-    from.dispatchEvent(new Event('change', {bubbles: true}));
-    await settle();
-    expect(root.textContent).toContain('No segments match your filters');
-    expect(document.activeElement.id).toBe('segment-last-from');
-    root.querySelector('[data-segment-reset]').click();
-    await settle();
-
-    const effortsOnly = root.querySelector('#segment-efforts-only');
-    effortsOnly.checked = true;
-    effortsOnly.dispatchEvent(new Event('change', {bubbles: true}));
-    await settle();
-    expect(root.textContent).toContain('No segments match your filters');
-    expect(document.activeElement.id).toBe('segment-efforts-only');
-    root.querySelector('[data-segment-reset]').click();
-    await settle();
-
-    const titleSort = root.querySelector('[data-segment-sort="name"]');
-    titleSort.click();
-    await settle();
-    expect(segmentNames()).toEqual(['Zulu loop', 'Alpha climb']);
-    expect(document.activeElement.dataset.segmentSort).toBe('name');
-
-    root.querySelector('[data-segment-sort="distance"]').click();
-    await settle();
-    expect(segmentNames()).toEqual(['Zulu loop', 'Alpha climb']);
-    expect(document.activeElement.dataset.segmentSort).toBe('distance');
 });
 
 test('climbs route applies and resets filters and supports sortable columns', async () => {
@@ -1091,7 +896,7 @@ test('climbs route applies and resets filters and supports sortable columns', as
         .getAttribute('aria-sort')).toBe('descending');
 });
 
-test('discovery progress events move the segments progress bar in place without reloading the panel', async () => {
+test('discovery progress events move the settings progress bar in place without reloading the page', async () => {
     window.innerWidth = 1024;
     window.history.replaceState({}, '', '/mobile');
     coachingData.mockReturnValue({activities: [], plan: null, profile: null});
@@ -1111,7 +916,7 @@ test('discovery progress events move the segments progress bar in place without 
     window.dispatchEvent(new CustomEvent('app:ready'));
     await launched;
     await settle();
-    await go('segments');
+    await go('settings');
     await settle();
 
     let emit;
@@ -1121,7 +926,7 @@ test('discovery progress events move the segments progress bar in place without 
     });
     root.querySelector('[data-action="segment-discover"]').click();
     await settle();
-    const panel = root.querySelector('#segments-panel');
+    const panel = root.querySelector('#settings-climbs');
     const bar = panel.querySelector('[role="progressbar"]');
     expect(bar).not.toBeNull();
     expect(bar.getAttribute('aria-valuenow')).toBe('0');
@@ -1133,7 +938,7 @@ test('discovery progress events move the segments progress bar in place without 
     expect(panel.querySelector('[role="progressbar"]')).toBe(bar);
     expect(bar.getAttribute('aria-valuenow')).toBe('75');
     expect(bar.querySelector('i').style.width).toBe('75%');
-    expect(panel.textContent).not.toContain('Loading segments');
+    expect(panel.textContent).not.toContain('Loading climbs');
     expect(panel.querySelector('[data-discovery-message]').textContent)
         .toBe('Splitting and classifying terrain 5 of 10…');
 });

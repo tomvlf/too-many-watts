@@ -61,26 +61,12 @@ test('climb detail shows category, completion count and effort history', () => {
     expect(host.textContent).toContain('2026-12-01');
 });
 
-test('a running climb discovery shows an accessible progress bar and no bar when idle', () => {
+test('the climbs page no longer hosts discovery controls', () => {
     const host = document.createElement('div');
-    host.innerHTML = renderClimbsPage(climbRows(segments, effortRecords), {
-        discovery: {running: true, progress: 58, message: 'Splitting and classifying terrain 3 of 5…'},
-    });
-    const bar = host.querySelector('.climbs-intro [role="progressbar"]');
-    expect(bar).not.toBeNull();
-    expect(bar.getAttribute('aria-valuemin')).toBe('0');
-    expect(bar.getAttribute('aria-valuemax')).toBe('100');
-    expect(bar.getAttribute('aria-valuenow')).toBe('58');
-    expect(bar.querySelector('i').style.width).toBe('58%');
-    expect(host.querySelector('[data-action="segment-discover"]').disabled).toBe(true);
-    expect(host.textContent).toContain('Splitting and classifying terrain 3 of 5…');
-
-    // Without a running discovery there is no progress bar, only the discover button.
-    host.innerHTML = renderClimbsPage(climbRows(segments, effortRecords), {
-        discovery: {running: false, message: 'Automatic segments: 2 created'},
-    });
+    host.innerHTML = renderClimbsPage(climbRows(segments, effortRecords));
+    expect(host.querySelector('[data-action="segment-discover"]')).toBeNull();
     expect(host.querySelector('[role="progressbar"]')).toBeNull();
-    expect(host.querySelector('[data-action="segment-discover"]').disabled).toBe(false);
+    expect(host.querySelector('.climbs-intro')).not.toBeNull();
 });
 
 test('empty climbs state explains the required route data', () => {
