@@ -31,9 +31,13 @@ npm run agent:task -- check
 
 Owned paths are intentionally restricted to literal files or directories in claim version 1.
 Globs are not accepted because overlap must be deterministic. A completed claim remains as a
-branch-local audit record and no longer blocks another task. Completion is a hard gate: the
-worktree must be clean, contain a commit after the recorded base, include the current `master`,
-and pass `npm run check:prepush`. The final completion commit may change only the claim file.
+branch-local audit record and no longer blocks another task. Completion is a hard gate: the worktree must be clean, contain a commit after the recorded base,
+include the current `master`, and have a valid `npm run check:prepush` receipt for the current
+inputs and toolchain. The command restores matching shared artifacts or reruns only missing
+stages. The final completion commit may change only the claim file.
+
+Use `npm run agent:task -- doctor` to inspect active, completed, released and overlapping claims.
+Released claims are diagnostic records and never participate as active conflict candidates.
 
 Install the repository hooks after cloning:
 

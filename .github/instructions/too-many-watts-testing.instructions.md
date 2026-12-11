@@ -29,12 +29,18 @@ description: Too Many Watts test strategy and assertion standards
 - Name filter: `npm test -- --runInBand test/platform/ride.test.js -t "test name"`
 - Related area: `npm test -- --runInBand test/coaching test/platform`
 - Full suite: `npm test -- --runInBand` (diagnostic only; not a task-completion step)
-- Coverage: `npm run test:coverage`
+- Focused tests, full coverage, build integration tests, Parcel builds and Playwright run through a
+  common heavy-validation lease. Concurrent worktrees wait instead of multiplying memory use.
+- Coverage: `npm run test:coverage` runs ordinary suites serially.
+- Build integration: `npm run test:build` runs the build-emitting Jest suites separately and
+  serially, before the normal Parcel build.
 - Integration gate: `npm run check:prepush` (stage-cached; `npm run check:prepush:fresh` forces a
-  full run). This is the standard task-completion check: it runs every Jest suite under coverage,
-  and its cached passes are reused by the completion and pre-push gates over unchanged inputs.
-- Browser: `npm run test:e2e`
+  full run). This is the standard task-completion check: it combines ordinary coverage, serialized
+  build tests, the coverage ratchet, build and links. Receipts are stored in the common Git
+  directory and reused across worktrees only when inputs, toolchain and output artifacts match.
+- Browser: `npm run test:e2e` uses one worker and a worktree-specific port.
 - Build: `npm run build`
+- Optional container validation: `npm run check:container` (CI remains the uncached release gate).
 
 ## Quality Gates
 

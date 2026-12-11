@@ -80,6 +80,7 @@ test('active claims block owned path overlap while completed claims do not', () 
         },
     ]);
     expect(findClaimOverlaps(candidate, [{...other, status: 'completed'}])).toEqual([]);
+    expect(findClaimOverlaps({...candidate, released: true}, [other])).toEqual([]);
 });
 
 test('claim discovery deduplicates the same task branch while preferring active state', () => {

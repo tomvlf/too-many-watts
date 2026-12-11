@@ -33,6 +33,11 @@ agents are the root `llms.txt`, [AGENTS.md](../AGENTS.md), and the generated
   (`scripts/agent-route.mjs`), 11 domain skills under `.github/skills/` whose frontmatter
   descriptions double as auto-pick triggers, and the `test/agentic/routing.test.js` contract
   test that keeps the manifest, dispatcher, and entry-point docs in sync.
+- Resource-safe agent validation: the common heavy-validation lease serializes coverage, Parcel
+  builds, Playwright and Docker across worktrees; build-emitting Jest suites run in a separate
+  serialized stage; Playwright ports are worktree-specific; the gate shares verified receipts and
+  output artifacts from the common Git directory. This prevents parallel agents from repeating or
+  multiplying memory-heavy work.
 
 ## Current Inventory
 
@@ -175,6 +180,7 @@ dirty master.
 | `feat/european-climbs-catalogue-import` | Analysis of recorded rides (climbs) | Import 1976 manually curated climbs (BE/FR/IT/CH/ES, 2701 sides) into the vendored European climbs dataset with climb-window track extraction, three-tier deduplication against the pinned revision, summit-priority and nearest-summit matcher tie-breaks | merged |
 | `agents/how-to-fix-and-make-sure-climbs-are` | Analysis of recorded rides (segments) | Implement terrain-atom splitting for automatic sprint and climb candidates, with supplied-export evidence in segment-terrain-splitting | in progress |
 | `chore/agent-gate-overhead` | Agent workflow / shared commands (`AGENTS.md`, `scripts/`, `package.json`) | Cut verification overhead per agent-gate-overhead: parallel coverage in `check:prepush`, stage-cached gate (`scripts/gate.mjs`), eslint cache, tiered policy (`check:affected` at commit, full gate at push and completion) | merged (claim record retired 2026-12-05; work already on master) |
+| `docs/agent-validation-throughput` | Agent workflow, browser E2E, and integration gate | Serialize heavy validation across worktrees, split build-emitting Jest suites from coverage, share gate receipts/artifacts, isolate Playwright ports, remove implicit pre-push Docker work, and fix released-claim conflicts | in progress |
 | `chore/ci-e2e-font-pinning` | Docker, CI/CD, browser E2E (`publish-image.yml`, visual snapshots) | Fix the failing `browser-e2e` CI runs (since the coach-page baseline recapture): the runner's Chromium is pinned to Liberation Sans with `fonts-liberation` plus a fontconfig override, and after CI runs proved the pinning insufficient (same ~9% diff persisted), the text-dense `dashboard-mobile` and `resize-to-mobile` snapshots compare with a wider `maxDiffPixelRatio` (0.12) for the runner's freetype rasterization noise | merged |
 | `chore/ci-tz-jest-flake` | Docker, CI/CD, browser E2E (`publish-image.yml`, storage tests) | Deflake the `quality (tz)` CI jobs: the auto-backup daily-snapshot test settles fake-indexeddb work with fixed setImmediate counts that truncate the snapshot pipeline on loaded runners, so it polls the observable outcome with a round budget and guards the "saves only schedule" assertion behind a debounce window no settle loop can outlast; the tz job's Jest run is serialized (`--runInBand`) | merged |
 | `docs/parallel-agent-development` | Proposals / agent ecosystem | Define isolated worktrees, ownership claims, an affected-check planner and a serialized integration gate for safe multi-agent development; see parallel-agent-development | merged |

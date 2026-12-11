@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "taskId": "agent-validation-throughput",
+  "title": "Streamline-agent-validation-and-claims",
+  "routeIds": [
+    "agent-workflow",
+    "browser-e2e",
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "f40890578a678e9c6e4b94de3eb1639168fb3e46",
+  "branch": "docs/agent-validation-throughput",
+  "worktree": "../too-many-watts-worktrees/agent-validation-throughput",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T23:09:37.081Z",
+  "ownedPaths": [
+    ".github/agent-work/README.md",
+    ".github/instructions/too-many-watts-standards.instructions.md",
+    ".github/instructions/too-many-watts-testing.instructions.md",
+    ".github/workflows/publish-image.yml",
+    ".githooks/pre-push",
+    "AGENTS.md",
+    "doc/repository-ai-audit.md",
+    "package.json",
+    "package-lock.json",
+    "playwright.config.js",
+    "playwright.production.config.js",
+    "proposals/agent-validation-throughput",
+    "scripts/affected-checks.js",
+    "scripts/agent-task.js",
+    "scripts/gate.js",
+    "scripts/heavy-job.js",
+    "scripts/run-heavy.mjs",
+    "test/agentic/affected-checks.test.js",
+    "test/agentic/agent-task.test.js",
+    "test/agentic/gate.test.js",
+    "test/agentic/heavy-job.test.js",
+    "test/platform/sw.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

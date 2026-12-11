@@ -1,4 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
+import {createHash} from 'node:crypto';
+
+const worktreePort = 4200 + createHash('sha256').update(process.cwd()).digest().readUInt16BE(0) % 1000;
+const requestedPort = Number.parseInt(process.env.TMW_PLAYWRIGHT_PORT || '', 10);
+const port = Number.isInteger(requestedPort) ? requestedPort : worktreePort;
+const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
     testDir: './test/e2e',
@@ -10,7 +16,7 @@ export default defineConfig({
     workers: 1,
     reporter: process.env.CI ? [['github'], ['html', {open: 'never'}]] : [['list']],
     use: {
-        baseURL: 'http://127.0.0.1:4174',
+        baseURL,
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },
@@ -21,9 +27,9 @@ export default defineConfig({
         },
     ],
     webServer: {
-        command: 'npm start -- --port 4174',
-        url: 'http://127.0.0.1:4174',
-        reuseExistingServer: !process.env.CI,
+        command: `npm start -- --port ${port}`,
+        url: baseURL,
+        reuseExistingServer: false,
         timeout: 120_000,
     },
 });

@@ -39,7 +39,7 @@ test('directory patterns match descendants but not sibling prefixes', () => {
     expect(pathMatches('src/analysis.js', 'src/analysis/')).toBe(false);
 });
 
-test('source changes select related and route tests without a build', () => {
+test('source changes prefer related tests over broad route fallbacks', () => {
     const plan = planAffectedChecks(['src/analysis/eddington.js'], manifest, {
         relatedTestsProvider: files => files.length > 0
             ? ['test/analysis/eddington.test.js']
@@ -48,7 +48,6 @@ test('source changes select related and route tests without a build', () => {
 
     expect(plan.matchedRoutes).toEqual(['analysis-reports']);
     expect(plan.tests).toEqual([
-        'test/analysis/',
         'test/analysis/eddington.test.js',
     ]);
     expect(plan.commands.map(step => step.id)).toEqual(['lint', 'jest']);
@@ -56,7 +55,6 @@ test('source changes select related and route tests without a build', () => {
         'test',
         '--',
         '--runInBand',
-        'test/analysis/',
         'test/analysis/eddington.test.js',
     ]);
 });
@@ -79,6 +77,18 @@ test('documentation changes only select the link check', () => {
     expect(plan.matchedRoutes).toEqual([]);
     expect(plan.tests).toEqual([]);
     expect(plan.commands.map(step => step.id)).toEqual(['links']);
+});
+
+test('proposal scripts do not require Jest relationship discovery', () => {
+    const plan = planAffectedChecks(['proposals/topic/probe.mjs'], manifest, {
+        relatedTestsProvider: () => {
+            throw new Error('proposal probes are not part of the Jest graph');
+        },
+        assumeFilesExist: true,
+    });
+
+    expect(plan.tests).toEqual([]);
+    expect(plan.commands).toEqual([]);
 });
 
 test('deleted source paths broaden to route tests without linting a missing file', () => {

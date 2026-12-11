@@ -1,6 +1,6 @@
 /** @jest-environment node */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -39,6 +39,7 @@ test('gate stages mirror the pre-push chain in order', () => {
         'lint',
         'important',
         'coverage',
+        'build-tests',
         'ratchet',
         'build',
         'links',
@@ -47,6 +48,7 @@ test('gate stages mirror the pre-push chain in order', () => {
         'run lint',
         'run check:important',
         'run test:coverage',
+        'run test:build',
         'run check:ratchet',
         'run build',
         'run check:links',
@@ -63,6 +65,8 @@ test('coverage inputs include src and jest config but exclude test/e2e', () => {
     expect(coverage.files).toContain('.babelrc');
     expect(coverage.files).toContain('jest.config.js');
     expect(coverage.files).toContain('package-lock.json');
+    expect(stageInputMatches(coverage, 'test/platform/sw-build-output.test.js')).toBe(false);
+    expect(stageInputMatches(coverage, 'test/platform/version-build.test.js')).toBe(false);
 });
 
 test('lint inputs cover linted directories and configs but not documentation', () => {
@@ -127,13 +131,22 @@ test('runGate runs every stage once, then skips all stages on an unchanged tree'
     const options = {listRepositoryFiles: () => ['src/app.js', 'test/app.test.js']};
     try {
         expect(runGate({cwd, runStage: recordingRunner(firstRun, {}), ...options})).toBe(0);
-        expect(firstRun).toEqual(['lint', 'important', 'coverage', 'ratchet', 'build', 'links']);
+        expect(firstRun).toEqual([
+            'lint',
+            'important',
+            'coverage',
+            'build-tests',
+            'ratchet',
+            'build',
+            'links',
+        ]);
         expect(runGate({cwd, runStage: recordingRunner(secondRun, {}), ...options})).toBe(0);
         expect(secondRun).toEqual([]);
         expect(Object.keys(readGateCache(cwd).stages)).toEqual([
             'lint',
             'important',
             'coverage',
+            'build-tests',
             'ratchet',
             'build',
             'links',
@@ -159,7 +172,32 @@ test('a changed input re-runs only the stages that consume it', () => {
         files['src/app.js'] = 'export const answer = 2;\n';
         writeFileSync(path.join(cwd, 'src', 'app.js'), files['src/app.js']);
         runGate({cwd, runStage: recordingRunner(secondRun, {}), ...options});
-        expect(secondRun).toEqual(['lint', 'coverage', 'build']);
+        expect(secondRun).toEqual(['lint', 'coverage', 'build-tests', 'build']);
+    } finally {
+        disposeRepository(cwd);
+    }
+});
+
+test('cached output artifacts are restored without rerunning the stage', () => {
+    const cwd = temporaryRepository({
+        'src/app.js': 'export const answer = 1;\n',
+        'coverage/lcov.info': 'SF:src/app.js\n',
+        'dist/index.html': '<!doctype html>\n',
+    });
+    const firstRun = [];
+    const secondRun = [];
+    const options = {listRepositoryFiles: () => ['src/app.js']};
+    try {
+        runGate({cwd, runStage: recordingRunner(firstRun, {}), ...options});
+        rmSync(path.join(cwd, 'coverage'), {recursive: true});
+        rmSync(path.join(cwd, 'dist'), {recursive: true});
+
+        expect(runGate({cwd, runStage: recordingRunner(secondRun, {}), ...options})).toBe(0);
+        expect(secondRun).toEqual([]);
+        expect(readFileSync(path.join(cwd, 'coverage', 'lcov.info'), 'utf8'))
+            .toBe('SF:src/app.js\n');
+        expect(readFileSync(path.join(cwd, 'dist', 'index.html'), 'utf8'))
+            .toBe('<!doctype html>\n');
     } finally {
         disposeRepository(cwd);
     }
@@ -183,13 +221,13 @@ test('a failed stage stops the gate and keeps earlier passes cached', () => {
         expect(firstRun).toEqual(['lint', 'important', 'coverage']);
         expect(Object.keys(readGateCache(cwd).stages)).toEqual(['lint', 'important']);
         expect(runGate({cwd, runStage: recordingRunner(secondRun, {}), ...options})).toBe(0);
-        expect(secondRun).toEqual(['coverage', 'ratchet', 'build', 'links']);
+        expect(secondRun).toEqual(['coverage', 'build-tests', 'ratchet', 'build', 'links']);
     } finally {
         disposeRepository(cwd);
     }
 });
 
-test('a missing stage output invalidates the cached pass and dependent keys', () => {
+test('a missing stage output is restored from the cached artifact', () => {
     const cwd = temporaryRepository({
         'src/app.js': 'export const answer = 1;\n',
         'coverage/lcov.info': 'SF:src/app.js\n',
@@ -202,7 +240,9 @@ test('a missing stage output invalidates the cached pass and dependent keys', ()
         runGate({cwd, runStage: recordingRunner(firstRun, {}), ...options});
         rmSync(path.join(cwd, 'coverage', 'lcov.info'));
         runGate({cwd, runStage: recordingRunner(secondRun, {}), ...options});
-        expect(secondRun).toEqual(['coverage', 'ratchet']);
+        expect(secondRun).toEqual([]);
+        expect(readFileSync(path.join(cwd, 'coverage', 'lcov.info'), 'utf8'))
+            .toBe('SF:src/app.js\n');
     } finally {
         disposeRepository(cwd);
     }
@@ -220,7 +260,15 @@ test('fresh mode ignores cached results and repopulates them', () => {
     try {
         runGate({cwd, runStage: recordingRunner(firstRun, {}), ...options});
         runGate({cwd, fresh: true, runStage: recordingRunner(secondRun, {}), ...options});
-        expect(secondRun).toEqual(['lint', 'important', 'coverage', 'ratchet', 'build', 'links']);
+        expect(secondRun).toEqual([
+            'lint',
+            'important',
+            'coverage',
+            'build-tests',
+            'ratchet',
+            'build',
+            'links',
+        ]);
     } finally {
         disposeRepository(cwd);
     }

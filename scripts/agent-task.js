@@ -51,7 +51,7 @@ export function scopesOverlap(left, right) {
 
 export function findClaimOverlaps(candidate, claims) {
     const overlaps = [];
-    if (candidate.status === 'completed') return overlaps;
+    if (candidate.status === 'completed' || candidate.released) return overlaps;
     for (const existing of claims) {
         if (existing.status === 'completed' || existing.released
             || existing.taskId === candidate.taskId) continue;
@@ -455,6 +455,22 @@ export function runAgentTaskCli(rawArgs = process.argv.slice(2)) {
         for (const claim of claims) assertNoConflicts(claim, claims);
         console.log(`Agent task claims are valid (${claims.length} claim(s), no active overlap).`);
         printClaims(claims);
+    } else if (command === 'doctor') {
+        const claims = readClaims();
+        const active = claims.filter(claim =>
+            claim.status === 'claimed' && !claim.released);
+        const overlaps = active.flatMap(claim => findClaimOverlaps(claim, active));
+        const released = claims.length - active.length;
+        console.log(`Agent task doctor: ${active.length} active, ${released} completed/released.`);
+        if (overlaps.length === 0) {
+            console.log('No active claim overlaps.');
+        } else {
+            console.log('Active claim overlaps:');
+            for (const overlap of overlaps) {
+                console.log(`  ${overlap.taskId}: ${overlap.existingPath} overlaps ${overlap.ownedPath}`);
+            }
+        }
+        console.log('Diagnostic only; create/check continue to enforce active ownership.');
     } else if (command === 'complete') {
         const taskId = parseId(args);
         if (!taskId) throw new Error('--id is required.');
@@ -462,7 +478,7 @@ export function runAgentTaskCli(rawArgs = process.argv.slice(2)) {
         console.log(`Completed task claim ${claim.taskId} at ${claim.completedAt}`);
     } else {
         throw new Error(
-            'Usage: node scripts/agent-task.mjs plan|create|list|check|complete ...',
+            'Usage: node scripts/agent-task.mjs plan|create|list|check|doctor|complete ...',
         );
     }
 }

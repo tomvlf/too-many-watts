@@ -114,7 +114,10 @@ export function planAffectedChecks(files, manifest, options = {}) {
         || existsSync(path.join(options.root || root, file));
     const directTests = changedFiles.filter(file =>
         /^test\/.*\.test\.js$/.test(file) && pathExists(file));
-    const sourceFiles = changedFiles.filter(file => /\.m?js$/.test(file) && pathExists(file));
+    const sourceFiles = changedFiles.filter(file =>
+        (/^(?:src|scripts|test)\/.+\.m?js$/.test(file)
+            || /^(?:eslint|jest|playwright)\.config\.js$/.test(file))
+        && pathExists(file));
     const lintFiles = sourceFiles.filter(file =>
         /^(src|test|scripts)\//.test(file) || /^(eslint|jest|playwright)\.config\.js$/.test(file));
     const relatedTests = sourceFiles.length === 0
@@ -125,7 +128,10 @@ export function planAffectedChecks(files, manifest, options = {}) {
     const contracts = (planning.contracts || []).filter(rule =>
         changedFiles.some(file => rule.paths.some(pattern => pathMatches(file, pattern))));
     const contractTests = contracts.flatMap(rule => rule.tests || []);
-    const tests = unique([...routeTests, ...directTests, ...relatedTests, ...contractTests]);
+    const routeFallbackTests = directTests.length > 0 || relatedTests.length > 0
+        ? []
+        : routeTests;
+    const tests = unique([...routeFallbackTests, ...directTests, ...relatedTests, ...contractTests]);
     const buildMatches = (planning.buildPaths || []).filter(pattern =>
         changedFiles.some(file => pathMatches(file, pattern)));
     const isDisabledE2eSpec = file => DISABLED_E2E_SPECS.includes(normalizePath(file));

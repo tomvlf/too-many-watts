@@ -182,8 +182,8 @@ describe('service worker deployment', () => {
 
     test('npm run build publishes the worker before writing the offline manifest', () => {
         const {scripts} = JSON.parse(readFileSync('package.json', 'utf8'));
-        const copy = scripts.build.indexOf('copy-service-worker.mjs');
-        const manifest = scripts.build.indexOf('write-offline-manifest.mjs');
+        const copy = scripts['build:raw'].indexOf('copy-service-worker.mjs');
+        const manifest = scripts['build:raw'].indexOf('write-offline-manifest.mjs');
         expect(copy).toBeGreaterThanOrEqual(0);
         expect(manifest).toBeGreaterThan(copy);
     });

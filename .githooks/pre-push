@@ -4,10 +4,3 @@ set -eu
 
 echo "Running Too Many Watts pre-push checks..."
 npm run check:prepush
-
-if command -v docker >/dev/null 2>&1; then
-    echo "Docker is available. Building the release image for a local container check..."
-    docker build --tag too-many-watts:pre-push .
-else
-    echo "Docker is not available; container build and Trivy validation remain CI-only."
-fi

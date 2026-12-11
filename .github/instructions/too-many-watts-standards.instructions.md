@@ -80,5 +80,10 @@ This file centralizes repository-specific conventions. Prefer it over generic fr
 - The final verification of a task is one `npm run check:prepush`. A bare full-suite run
   (`npm test -- --runInBand`) is a debugging tool, not a completion step: its result is invisible
   to the gate cache, so the gate would repeat the whole Jest suite over identical inputs.
+- Full coverage, build-emitting Jest suites, Parcel builds, Playwright, container checks and the
+  integration gate use the common heavy-validation lease. Do not bypass it with a parallel ad hoc
+  command when another worktree is validating.
+- `npm run check:prepush` restores matching output receipts across worktrees. Completion must consume
+  those receipts; do not rerun the same gate to manufacture a separate pass.
 - Do not publish or alter GitHub settings unless explicitly requested.
 

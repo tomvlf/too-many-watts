@@ -98,6 +98,8 @@ jobs:
         run: npm run lint
       - name: Run Jest coverage gate
         run: npm run test:coverage
+      - name: Run serialized build integration tests
+        run: npm run test:build
       - name: Check per-file coverage ratchet
         run: npm run check:ratchet
       - name: Build Parcel assets
@@ -125,7 +127,11 @@ jobs:
         # Serial execution keeps the shared runner's CPU contention out of
         # timing-sensitive tests; the date-boundary signal this job exists for
         # comes from the timezone, not from parallel-load scheduling jitter.
-        run: npx jest --silent --runInBand
+        run: >-
+          npx jest --silent --runInBand
+          --testPathIgnorePatterns
+          test/platform/sw-build-output.test.js
+          test/platform/version-build.test.js
 
   e2e:
     name: browser-e2e

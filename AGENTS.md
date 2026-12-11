@@ -106,8 +106,10 @@ panel (plan dashboard and setup wizard) as its own menu item.
   focused feedback. This development loop does not replace the complete `check:prepush`
   integration gate.
 - Conclude a task with a single `npm run check:prepush` (not a bare full-suite `npm test`
-  run): the gate is stage-cached, so the completion and pre-push gates reuse its passes over
-  unchanged inputs instead of repeating the whole Jest suite. A `check:affected` run before a
+  run): the gate is stage-cached in the common Git directory, so worktrees, completion and
+  pre-push reuse verified passes and output artifacts over unchanged inputs. Heavy validation
+  commands share a repository-wide lease. Build-emitting Jest suites run serially after ordinary
+  coverage, and Playwright uses a worktree-specific port. A `check:affected` run before a
   requested commit is sufficient when the gate already passed over the same content.
 - Install the shared repository hooks with `npm run hooks:install`. The pre-commit hook blocks
   direct commits on `master`/`main`, files outside the active claim, and visual snapshot-only
@@ -115,6 +117,7 @@ panel (plan dashboard and setup wizard) as its own menu item.
 - Keep a claim active until its branch is complete, then mark it with
   `npm run agent:task -- complete --id <task-id>`. Completion requires a clean committed
   worktree, a branch based on current `master`, and a successful `npm run check:prepush`.
+  Use `npm run agent:task -- doctor` when claim state or overlap needs diagnosis.
   Commit and push the resulting claim-only change with the task so other coordinators can
   discover it through remote branch refs.
 - If a `proposals/`
@@ -173,7 +176,9 @@ panel (plan dashboard and setup wizard) as its own menu item.
 - Focused test: `npm test -- --runInBand test/platform/ride.test.js`
 - Test by name: `npm test -- --runInBand test/platform/ride.test.js -t "test name"`
 - Full tests: `npm test -- --runInBand`
+- Serialized build integration tests: `npm run test:build`
 - Production build: `npm run build`
+- Optional local container check: `npm run check:container`
 - Container build: `podman build -t too-many-watts:local .` or `docker build -t too-many-watts:local .`
 
 ## Local Test Hosting (workspace `coding.vanliefde.eu` only)
