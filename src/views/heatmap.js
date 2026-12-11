@@ -3,19 +3,20 @@
  * geography view. All recorded GPS routes are aggregated into route-grid cells and simplified
  * track lines (src/analysis/heatmap.js); with the opt-in interactive-map setting enabled the
  * routes render on a pannable Leaflet map as thin heat-colored consensus edges — all rides of
- * the same stretch of road merge into one line, like Strava's and Komoot's heatmaps, fine
- * grained at every zoom — otherwise as the inline SVG sketch (which also serves as the offline
- * fallback when the Leaflet chunk cannot load). Records whose signature has no cached track
- * line keep the cell rectangles, merged into power-of-two blocks when zoomed out so their heat
- * also stays visible (blockFactor/aggregateBlocks in src/analysis/heatmap.js). Pure
- * aggregation stays in src/analysis/heatmap.js; this module owns DOM and the Leaflet mount.
+ * the same stretch of road merge into one line, like Strava's and Komoot's heatmaps. Close
+ * zooms use a coarser consensus grid so GPS jitter does not fan out into spaghetti. Otherwise
+ * routes render as the inline SVG sketch (which also serves as the offline fallback when the
+ * Leaflet chunk cannot load). Records whose signature has no cached track line keep the cell
+ * rectangles, merged into power-of-two blocks when zoomed out so their heat also stays visible
+ * (blockFactor/aggregateBlocks in src/analysis/heatmap.js). Pure aggregation stays in
+ * src/analysis/heatmap.js; this module owns DOM and the Leaflet mount.
  */
 import { html, setHTML } from '../html.js';
 import { card, stat } from '../platform/markup.js';
 import { number } from '../platform/format.js';
 import { aggregateCells, aggregateBlocks, blockBounds, blockFactor, cellBounds, heatmapView,
-    heatmapLinesView, mergedHeatEdges, summarizeCells, heatColor, heatOpacity, heatRampColor,
-    HEAT_MIN_OPACITY } from '../analysis/heatmap.js';
+    heatmapLineFactor, heatmapLinesView, mergedHeatEdges, summarizeCells, heatColor, heatOpacity,
+    heatRampColor, HEAT_MIN_OPACITY, HEAT_STEPS } from '../analysis/heatmap.js';
 import { heatmapSvg } from './analysis.js';
 import { routeHeatmapRecords } from '../storage/heatmap-cache.js';
 import { loadLeaflet, mapInitOptions, isValidTileLayerUrl, addMapChrome } from './interactive-map.js';
@@ -150,11 +151,12 @@ export function renderHeatmapFallback(container, model) {
  * and chain into continuous lines (mergedHeatEdges in src/analysis/heatmap.js), so a road
  * ridden many times draws as one crisp unbroken line, not a bundle of jittered traces. The
  * chained runs group by heat bucket into at most one multipolyline per ramp color, colored on
- * the shared log-scaled ramp by the visit count of the underlying cell. Line width is in
- * screen pixels, so the lines stay fine grained at every zoom without the cells' block
- * merging. Records without a cached track line fall back to the per-cell rectangles, merged
- * into power-of-two blocks when zoomed out (blockFactor), redrawn on zoom. Throws when Leaflet
- * or the route data is unavailable so the caller can fall back to the SVG sketch.
+ * the shared log-scaled ramp by the visit count of the underlying cell. Close zooms merge the
+ * native 111 m cells into 2×2 and 4×4 consensus grids, redrawn only when the tier changes, so
+ * GPS noise cannot turn into a fine-grained fan. Records without a cached track line fall back
+ * to the per-cell rectangles, merged into power-of-two blocks when zoomed out (blockFactor),
+ * redrawn on zoom. Throws when Leaflet or the route data is unavailable so the caller can fall
+ * back to the SVG sketch.
  */
 export async function mountHeatmapMap(container, model, tileLayerUrl) {
     const L = await loadLeaflet();
@@ -167,20 +169,27 @@ export async function mountHeatmapMap(container, model, tileLayerUrl) {
     const map = L.map(container, mapInitOptions());
     const rectangles = [];
     const polylines = [];
+    let drawnLineFactor = 0;
     let drawnFactor = 0;
     const max = model?.stats?.max || 0;
-    // One multipolyline per heat bucket: every chained road run of that heat in a single
-    // layer, zoom independent, so the merged track draws exactly once.
-    for(const group of mergedHeatEdges(lines, model?.counts, max)) {
-        polylines.push(L.polyline(group.paths, {
-            color: heatRampColor(group.t),
-            opacity: HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * group.t,
-            weight: 3,
-            lineCap: 'round',
-            lineJoin: 'round',
-            interactive: false,
-        }).addTo(map));
-    }
+    const drawLines = () => {
+        const factor = heatmapLineFactor(map.getZoom());
+        if(factor === drawnLineFactor || !lines.length) return;
+        drawnLineFactor = factor;
+        while(polylines.length) polylines.pop().remove();
+        // One multipolyline per heat bucket: every chained road run of that heat in a single
+        // layer. Coarser close-up tiers reduce both GPS wobble and parallel route fan-out.
+        for(const group of mergedHeatEdges(lines, model?.counts, max, HEAT_STEPS, factor)) {
+            polylines.push(L.polyline(group.paths, {
+                color: heatRampColor(group.t),
+                opacity: HEAT_MIN_OPACITY + (1 - HEAT_MIN_OPACITY) * group.t,
+                weight: 3,
+                lineCap: 'round',
+                lineJoin: 'round',
+                interactive: false,
+            }).addTo(map));
+        }
+    };
     const drawCells = () => {
         // Only the records without a cached track line still draw cells; theirs merge into
         // aligned power-of-two blocks so a zoomed-out cell never fades to nothing.
@@ -213,8 +222,12 @@ export async function mountHeatmapMap(container, model, tileLayerUrl) {
         ? lines.flat()
         : entries.map(([cell]) => cellBounds(cell)).flat();
     map.fitBounds(L.latLngBounds(bounds), {padding: [20, 20]});
-    map.on('zoomend', drawCells);
-    drawCells();
+    const redraw = () => {
+        drawLines();
+        drawCells();
+    };
+    map.on('zoomend', redraw);
+    redraw();
     addMapChrome(container, map, tileUrl);
     return map;
 }

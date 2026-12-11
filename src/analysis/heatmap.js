@@ -136,8 +136,9 @@ export function blockBounds(key, factor = 1) {
  * blockFactor merges them into fat blocks. Each recorded GPS route is therefore also kept as a
  * simplified polyline (E5-quantized, capped to MAX_ROUTE_LINE_POINTS), and at render time the
  * segments of all routes merge into one consensus edge per stretch of road
- * (mergedHeatEdges) — drawn as thin heat-colored lines at every zoom level. Line width is in
- * screen pixels, so lines never need the zoom-dependent merging the cells use.
+ * (mergedHeatEdges) — drawn as thin heat-colored lines. The interactive map switches to
+ * increasingly coarse grid tiers at close zoom so GPS wobble and nearby parallel traces do
+ * not resolve into a fan of "spaghetti" strokes.
  */
 export const MAX_ROUTE_LINE_POINTS = 2000;
 const MAX_ROUTE_RDP_INPUT_POINTS = 4000;
@@ -282,16 +283,30 @@ export function decodeRouteLine(flat) {
 /** Heat ramp steps: how many distinct colors the merged edges are grouped into. */
 export const HEAT_STEPS = 16;
 
+/**
+ * Larger consensus-grid factors for close-up views. A native cell is ~111 m: street-level
+ * zoom uses the native grid, then combines 2×2 and 4×4 cells as GPS jitter becomes more
+ * visible. The power-of-two tiers also avoid rerendering on fractional zoom steps.
+ */
+export function heatmapLineFactor(zoom) {
+    if(!Number.isFinite(zoom)) return 1;
+    if(zoom >= 17) return 4;
+    if(zoom >= 15) return 2;
+    return 1;
+}
+
 // Segment-merge tolerances, in scaled E5 plane units (~meters) and radians.
 export const MERGE_ANGLE = Math.PI / 6;   // curve chords of one road merge, crossings stay apart
 export const MERGE_LATERAL = 40;         // same road across rides and directions; parallel roads stay apart
 export const CHAIN_GAP = 50;             // bridges the fit gap between consensus edges of adjacent cells
 export const CHAIN_ANGLE = Math.PI / 6;  // chained edges keep the road's direction
 
-/** Grid cell key of an E5 point, the same key space as the signature cells. */
-function cellKeyOfE5(latE5, lngE5) {
-    return Math.floor((latE5 + LAT_OFFSET) / CELL_SIZE) * LNG_CELL_COUNT +
-        Math.floor((lngE5 + LNG_OFFSET) / CELL_SIZE);
+/** Native signature-cell key, or the aligned aggregateBlocks key for a coarser grid tier. */
+function cellKeyOfE5(latE5, lngE5, factor = 1) {
+    const latIndex = Math.floor((latE5 + LAT_OFFSET) / CELL_SIZE);
+    const lngIndex = Math.floor((lngE5 + LNG_OFFSET) / CELL_SIZE);
+    if(factor === 1) return latIndex * LNG_CELL_COUNT + lngIndex;
+    return Math.floor(latIndex / factor) * 1_000_000 + Math.floor(lngIndex / factor);
 }
 
 /**
@@ -301,14 +316,15 @@ function cellKeyOfE5(latE5, lngE5) {
  * The cut points are the chord's endpoints plus every grid line strictly between them, so
  * consecutive pieces share their exact endpoints and the walk cannot drift past the end.
  */
-function rasterChord(aLatE5, aLngE5, bLatE5, bLngE5, emit) {
+function rasterChord(aLatE5, aLngE5, bLatE5, bLngE5, emit, factor = 1) {
     const dLat = bLatE5 - aLatE5, dLng = bLngE5 - aLngE5;
+    const gridSize = CELL_SIZE * factor;
     const cutParams = (from, to) => {
         const cuts = [];
         if(from === to) return cuts;
-        const step = to > from ? CELL_SIZE : -CELL_SIZE;
-        let line = step > 0 ? (Math.floor(from / CELL_SIZE) + 1) * CELL_SIZE
-            : Math.floor(from / CELL_SIZE) * CELL_SIZE;
+        const step = to > from ? gridSize : -gridSize;
+        let line = step > 0 ? (Math.floor(from / gridSize) + 1) * gridSize
+            : Math.floor(from / gridSize) * gridSize;
         while(step > 0 ? line < to : line > to) {
             cuts.push((line - from) / (to - from));
             line += step;
@@ -333,9 +349,9 @@ function rasterChord(aLatE5, aLngE5, bLatE5, bLngE5, emit) {
  * like Strava's heatmap. Tracing each recorded activity separately fans a repeatedly-ridden
  * road out into a bundle of jittered strokes, and fixed bearing buckets redraw the same road
  * whenever a ride's GPS noise crosses a sector line. Instead:
- * 1. every route chord is rastered into per-cell pieces (rasterChord), so each cell along a
- *    ridden road holds its own samples;
- * 2. within a cell, pieces cluster by similarity — bearing within MERGE_ANGLE of the seed and
+ * 1. every route chord is rastered into pieces for the selected grid tier (rasterChord), so
+ *    each cell or coarse block along a ridden road holds its own samples;
+ * 2. within a cell/block, pieces cluster by similarity — bearing within MERGE_ANGLE of the seed and
  *    midpoint within MERGE_LATERAL of the seed's line — merging both directions of the same
  *    road while crossing roads stay separate;
  * 3. each cluster collapses into one consensus edge: the mean direction through the averaged
@@ -343,24 +359,40 @@ function rasterChord(aLatE5, aLngE5, bLatE5, bLngE5, emit) {
  * 4. edges whose endpoints meet within CHAIN_GAP with matching direction (CHAIN_ANGLE, and the
  *    joint may not run backwards along the road) chain into continuous polylines, so the
  *    merged road is one unbroken line instead of per-cell dashes.
- * An edge's heat is the visit count of its cell on the shared log-scaled ramp. Chains split
+ * An edge's heat is the visit count of its cell/block on the shared log-scaled ramp. Chains split
  * into runs wherever the heat bucket changes. Returns the runs grouped by heat bucket as
  * [{t, paths: [[[lat, lng], ...], ...]}], cold bucket first; each paths array maps straight
  * onto one Leaflet multipolyline or one SVG subpath set.
  */
-export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS) {
+export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS, factor = 1) {
+    const gridFactor = factor === 2 || factor === 4 ? factor : 1;
+    const heatCounts = gridFactor === 1 ? counts : aggregateBlocks(counts, gridFactor);
+    let heatMax = max;
+    if(gridFactor > 1) {
+        heatMax = 0;
+        for(const count of heatCounts?.values?.() ?? []) {
+            if(count > heatMax) heatMax = count;
+        }
+    }
     // 1. Raster every chord into per-cell pieces, kept as scaled-plane vectors: y is lat E5,
     //    x is lng E5 scaled by cos(lat) so both axes are ~meters. Directions are normalized to
     //    the upper half-plane, so opposite directions of the same road land in one cluster.
     const cells = new Map();
     const emit = (aLatE5, aLngE5, bLatE5, bLngE5) => {
         if(aLatE5 === bLatE5 && aLngE5 === bLngE5) return;
-        const cell = cellKeyOfE5(Math.round((aLatE5 + bLatE5) / 2), Math.round((aLngE5 + bLngE5) / 2));
+        const cell = cellKeyOfE5(
+            Math.round((aLatE5 + bLatE5) / 2),
+            Math.round((aLngE5 + bLngE5) / 2),
+            gridFactor,
+        );
         let entry = cells.get(cell);
         if(!entry) {
-            const latIndex = Math.floor(cell / LNG_CELL_COUNT);
+            const latIndex = gridFactor === 1
+                ? Math.floor(cell / LNG_CELL_COUNT)
+                : Math.floor(cell / 1_000_000);
             entry = {
-                cos: Math.cos((latIndex * CELL_SIZE + CELL_SIZE / 2 - LAT_OFFSET) / 100_000 * Math.PI / 180),
+                cos: Math.cos((latIndex * CELL_SIZE * gridFactor +
+                    CELL_SIZE * gridFactor / 2 - LAT_OFFSET) / 100_000 * Math.PI / 180),
                 pieces: [],
             };
             cells.set(cell, entry);
@@ -384,7 +416,7 @@ export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS) {
             const aLatE5 = Math.round(aLat * 100_000), aLngE5 = Math.round(aLng * 100_000);
             const bLatE5 = Math.round(bLat * 100_000), bLngE5 = Math.round(bLng * 100_000);
             if(aLatE5 === bLatE5 && aLngE5 === bLngE5) continue;
-            rasterChord(aLatE5, aLngE5, bLatE5, bLngE5, emit);
+            rasterChord(aLatE5, aLngE5, bLatE5, bLngE5, emit, gridFactor);
         }
     }
     // 2. + 3. Per-cell similarity clusters, each collapsing into one consensus edge.
@@ -403,7 +435,8 @@ export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS) {
                 // Lateral distance of the piece's midpoint from the seed's line.
                 const midX = (piece.ax + piece.bx) / 2 - (seed.ax + seed.bx) / 2;
                 const midY = (piece.ay + piece.by) / 2 - (seed.ay + seed.by) / 2;
-                if(Math.abs(midX * seed.uy - midY * seed.ux) > MERGE_LATERAL) continue;
+                if(Math.abs(midX * seed.uy - midY * seed.ux) >
+                    MERGE_LATERAL * gridFactor) continue;
                 used[j] = true;
                 members.push(piece);
             }
@@ -428,12 +461,12 @@ export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS) {
                     if(t > tMax) tMax = t;
                 }
             }
-            const count = counts?.get?.(cell) ?? 0;
+            const count = heatCounts?.get?.(cell) ?? 0;
             edges.push({
                 ax: cx + dx * tMin, ay: cy + dy * tMin,
                 bx: cx + dx * tMax, by: cy + dy * tMax,
                 dx, dy, cos, cell,
-                bucket: Math.max(0, Math.min(steps, Math.round(heatScale(count, max) * steps))),
+                bucket: Math.max(0, Math.min(steps, Math.round(heatScale(count, heatMax) * steps))),
             });
         }
     }
@@ -452,10 +485,11 @@ export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS) {
     const links = [];
     for(let i = 0; i < edges.length; i++) {
         const edge = edges[i];
-        const latIndex = Math.floor(edge.cell / LNG_CELL_COUNT);
-        const lngIndex = edge.cell % LNG_CELL_COUNT;
+        const cellColumnCount = gridFactor === 1 ? LNG_CELL_COUNT : 1_000_000;
+        const latIndex = Math.floor(edge.cell / cellColumnCount);
+        const lngIndex = edge.cell % cellColumnCount;
         for(let dLat = -1; dLat <= 1; dLat++) for(let dLng = -1; dLng <= 1; dLng++) {
-            const neighbor = edgesByCell.get((latIndex + dLat) * LNG_CELL_COUNT + lngIndex + dLng);
+            const neighbor = edgesByCell.get((latIndex + dLat) * cellColumnCount + lngIndex + dLng);
             if(!neighbor) continue;
             for(const j of neighbor) {
                 if(j <= i) continue;

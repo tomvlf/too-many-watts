@@ -244,6 +244,31 @@ test('mountHeatmapMap draws merged heat-colored chained road lines and only a va
     container.remove();
 });
 
+test('mountHeatmapMap rebuilds route lines only when close zoom enters a coarser tier', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    await mountHeatmapMap(container, heatmapModel(records, activities), '');
+    const vertices = lines => lines.reduce((sum, line) =>
+        sum + line.points.reduce((points, path) => points + path.length, 0), 0);
+    const native = [...drawnPolylines];
+    mockZoom = 15;
+    zoomHandlers.zoomend();
+    const twoByTwo = [...drawnPolylines];
+    expect(twoByTwo).not.toEqual(native);
+    expect(native.every(line => !drawnPolylines.includes(line))).toBe(true);
+    expect(vertices(twoByTwo)).toBeLessThan(vertices(native));
+
+    mockZoom = 16.5;
+    zoomHandlers.zoomend();
+    expect(drawnPolylines).toEqual(twoByTwo); // fractional zooms inside the same tier reuse layers
+
+    mockZoom = 17;
+    zoomHandlers.zoomend();
+    expect(drawnPolylines).not.toEqual(twoByTwo);
+    expect(vertices(drawnPolylines)).toBeLessThanOrEqual(vertices(twoByTwo));
+    container.remove();
+});
+
 test('mountHeatmapMap merges lineless records into screen-sized blocks when zoomed out', async () => {
     const container = document.createElement('div');
     document.body.append(container);

@@ -3,8 +3,8 @@
  */
 
 import { aggregateBlocks, aggregateCells, blockBounds, blockFactor, cellBounds, cellCenter,
-    cellPixelSize, decodeRouteLine, encodeRouteLine, heatmapLinesView, heatmapView,
-    mergedHeatEdges, simplifyRouteLine, summarizeCells } from '../../src/analysis/heatmap.js';
+    cellPixelSize, decodeRouteLine, encodeRouteLine, heatmapLineFactor, heatmapLinesView,
+    heatmapView, mergedHeatEdges, simplifyRouteLine, summarizeCells } from '../../src/analysis/heatmap.js';
 import { milestones } from '../../src/analysis/milestones.js';
 import { cellsFor } from '../../src/activity/route-signature.js';
 
@@ -54,6 +54,14 @@ test('cellPixelSize measures one cell on screen and blockFactor keeps blocks vis
         expect(factor).toBeGreaterThanOrEqual(previous); // zooming out never un-merges blocks
         previous = factor;
     }
+});
+
+test('heatmapLineFactor only coarsens the consensus grid at close zoom tiers', () => {
+    expect(heatmapLineFactor(14.5)).toBe(1);
+    expect(heatmapLineFactor(15)).toBe(2);
+    expect(heatmapLineFactor(16.5)).toBe(2);
+    expect(heatmapLineFactor(17)).toBe(4);
+    expect(heatmapLineFactor(NaN)).toBe(1);
 });
 
 test('aggregateBlocks merges aligned blocks, sums visits and round-trips through blockBounds', () => {
@@ -253,6 +261,28 @@ test('mergedHeatEdges merges GPS traces offset by a wider lateral tolerance', ()
     const groups = mergedHeatEdges([horizontal(), offsetTrace], new Map([[west, 2]]), 2);
     expect(groups).toHaveLength(1);
     expect(groups[0].paths).toHaveLength(1); // nearby parallel GPS noise becomes one consensus road
+});
+
+test('mergedHeatEdges uses larger close-up cells to collapse parallel GPS traces', () => {
+    const {west} = cellFixtures();
+    const [block] = aggregateBlocks(new Map([[west, 1]]), 4).keys();
+    const [[south, westCorner], [north, east]] = blockBounds(block, 4);
+    const lat = (south + north) / 2, lng = (westCorner + east) / 2;
+    const lower = [[lat - 0.0006, lng - 0.0003], [lat - 0.0006, lng + 0.0003]];
+    const upper = [[lat + 0.0006, lng - 0.0003], [lat + 0.0006, lng + 0.0003]];
+    const counts = new Map();
+    for(const line of [lower, upper]) {
+        for(const cell of cellsFor(line)) counts.set(cell, 1);
+    }
+    const native = mergedHeatEdges([lower, upper], counts, 1);
+    const coarse = mergedHeatEdges([lower, upper], counts, 1, 16, 4);
+    expect(native.reduce((total, group) => total + group.paths.length, 0)).toBeGreaterThan(1);
+    expect(coarse.reduce((total, group) => total + group.paths.length, 0)).toBe(1);
+
+    const farLower = [[lat - 0.0011, lng - 0.0003], [lat - 0.0011, lng + 0.0003]];
+    const farUpper = [[lat + 0.0011, lng - 0.0003], [lat + 0.0011, lng + 0.0003]];
+    const separated = mergedHeatEdges([farLower, farUpper], counts, 1, 16, 4);
+    expect(separated.reduce((total, group) => total + group.paths.length, 0)).toBe(2);
 });
 
 test('mergedHeatEdges chains the consensus edges of adjacent cells into one continuous line', () => {
