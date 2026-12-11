@@ -25,11 +25,14 @@ test('falls back safely for malformed route IDs', () => {
 
 test('keeps the platform route and mobile navigation catalog together', () => {
     expect(routes.player).toEqual(['Train now', 'One interval at a time']);
+    expect(routes.outdoor).toEqual(['Start outdoor activity', 'Choose a sport and begin tracking']);
+    expect(parsePlatformRoute('#/outdoor')).toEqual({route: 'outdoor', selectedId: ''});
     expect(parsePlatformRoute('#/pace-guide')).toEqual({route: 'pace-guide', selectedId: ''});
     expect(parsePlatformRoute('#/heatmap')).toEqual({route: 'heatmap', selectedId: ''});
     expect(routes.heatmap[0]).toBe('Route heatmap');
     expect(mobileTabs.map(([route]) => route)).toEqual(['dashboard', 'calendar', 'player', 'progress']);
     expect(moreRoutes).not.toContain('progress');
+    expect(moreRoutes).toContain('outdoor');
     expect(moreRoutes).toContain('heatmap');
     expect(moreRoutes).not.toContain('segments');
     expect(moreRoutes).toContain('climbs');

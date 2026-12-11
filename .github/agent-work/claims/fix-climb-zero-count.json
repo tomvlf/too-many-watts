@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "taskId": "fix-climb-zero-count",
+  "title": "Fix-climb-count-mismatch",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "f40890578a678e9c6e4b94de3eb1639168fb3e46",
+  "branch": "feat/fix-climb-zero-count",
+  "worktree": "../too-many-watts-worktrees/fix-climb-zero-count",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T22:25:02.960Z",
+  "ownedPaths": [
+    "src/analysis/climb-evidence.js",
+    "src/analysis/climbs.js",
+    "src/analysis/route-corridor.js",
+    "src/analysis/segment-discovery.js",
+    "src/analysis/segments.js",
+    "src/storage/segment-discovery.js",
+    "src/storage/segment-efforts.js",
+    "src/storage/segments.js",
+    "src/views/climbs.js",
+    "test/analysis/climb-evidence.test.js",
+    "test/analysis/climbs.test.js",
+    "test/analysis/segments-hr-zones.test.js",
+    "test/storage/segment-discovery.test.js",
+    "test/storage/segments.test.js",
+    "test/views/climbs-loading.test.js",
+    "test/views/climbs.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Unique discovery ride IDs are the authoritative climb count",
+    "Effort records enrich timing without reducing a known climb count",
+    "Discovery and matching share climb evidence and route corridor rules",
+    "Route matching reports explicit unavailable and rejection states"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 3 changed JavaScript module(s).",
+      "command": "npx eslint src/views/climbs.js test/views/climbs-loading.test.js test/views/climbs.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/views/climbs-loading.test.js test/views/climbs.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

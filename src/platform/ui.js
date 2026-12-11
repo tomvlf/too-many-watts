@@ -146,6 +146,47 @@ function workoutBlocks(workout) {
 }
 
 /**
+ * Draw a compact, local-only route sketch from the live GPS point list. It uses one SVG and
+ * never loads map tiles or a third-party map library.
+ */
+function outdoorRouteMap(points) {
+    const route = (Array.isArray(points) ? points : []).filter(point =>
+        Array.isArray(point) && point.length >= 2 &&
+        Number.isFinite(point[0]) && Number.isFinite(point[1]));
+    if(route.length < 2) {
+        return html`<div class="ride-route-map--empty">
+            <svg viewBox="0 0 320 140" role="img" aria-label="Waiting for the current GPS route">
+                <path d="M20 70h280" class="ride-route-grid"/>
+                <path d="M160 20v100" class="ride-route-grid"/>
+            </svg>
+            <span>Waiting for GPS</span>
+        </div>`;
+    }
+    const lats = route.map(point => point[0]);
+    const lngs = route.map(point => point[1]);
+    const north = Math.max(...lats);
+    const south = Math.min(...lats);
+    const east = Math.max(...lngs);
+    const west = Math.min(...lngs);
+    const latSpan = north - south;
+    const lngSpan = east - west;
+    const projected = route.map(([lat, lng]) => {
+        const x = lngSpan === 0 ? 160 : 18 + ((lng - west) / lngSpan) * 284;
+        const y = latSpan === 0 ? 70 : 18 + ((north - lat) / latSpan) * 104;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const start = projected[0].split(',');
+    const finish = projected.at(-1).split(',');
+    return html`<svg viewBox="0 0 320 140" role="img"
+        aria-label="Current GPS route, ${route.length} points">
+        <path d="M18 18h284v104H18z" class="ride-route-grid"/>
+        <polyline points="${projected.join(' ')}" class="ride-route-line"/>
+        <circle cx="${start[0]}" cy="${start[1]}" r="4" class="ride-route-start"/>
+        <circle cx="${finish[0]}" cy="${finish[1]}" r="5" class="ride-route-current"/>
+    </svg>`;
+}
+
+/**
  * Applies a stored color scheme to the shell. Besides the body attribute that drives the
  * schemes.css rules, dark schemes also flip the root color-scheme and the theme-color meta
  * so browser chrome (scrollbars, toolbar) matches the page instead of staying light.
@@ -280,6 +321,7 @@ export async function launchPlatform(root) {
     let integrationSync = null;
     let stravaImport = null;
     const activityDataCache = new Map();
+    let outdoorSport = null;
     let busy = false;
     let ready = false;
     const mobileSections = new Map();
@@ -1033,6 +1075,34 @@ export async function launchPlatform(root) {
     function climbs() {
         return html`<div id="climbs-panel"></div>`;
     }
+    function outdoor() {
+        const active = db.watchStatus !== 'stopped' || db.elapsed > 0;
+        return html`<section class="outdoor-start panel" aria-labelledby="outdoor-start-title">
+            <p class="eyebrow">Start an activity</p>
+            <h2 id="outdoor-start-title">Choose a sport</h2>
+            <p class="muted">Location access is required. Starting a session opens the live cockpit and begins GPS tracking.</p>
+            <div class="outdoor-choice-grid" role="group" aria-label="Sport">
+                <button type="button" class="outdoor-choice" data-action="outdoor-sport"
+                    data-sport="cycling" aria-pressed="${outdoorSport === 'cycling'}">
+                    <strong>Cycling</strong>
+                    <small>Outdoor ride</small>
+                </button>
+                <button type="button" class="outdoor-choice" data-action="outdoor-sport"
+                    data-sport="running" aria-pressed="${outdoorSport === 'running'}">
+                    <strong>Running</strong>
+                    <small>Road or trail</small>
+                </button>
+            </div>
+            <p id="outdoor-start-status" class="outdoor-start-status" role="status">
+                ${active ? 'Finish and save your current activity before starting another.' :
+                    outdoorSport ? `${outdoorSport === 'running' ? 'Running' : 'Cycling'} selected` :
+                        'Choose cycling or running to begin.'}
+            </p>
+            <button type="button" data-action="outdoor-start"
+                ${outdoorSport && !active ? '' : 'disabled'}>Start outdoor activity</button>
+        </section>`;
+    }
+
     /**
      * Build the full-screen ride cockpit (proposal 21: cinematic delta): a slim top bar, an
      * interval bar with the big countdown, a next-interval strip, a TARGET/REMAINING row, the
@@ -1092,6 +1162,10 @@ export async function launchPlatform(root) {
                     <div class="ride-target-cell" id="ride-split-cell" hidden><span class="ride-cell-label">Last split</span>
                         <div class="ride-cell-value"><b id="ride-split">--</b><small id="ride-split-unit">/km</small></div></div>
                 </div>
+                ${run || db.workout?.meta?.outdoor === true ? html`<section id="ride-route" class="ride-route" aria-label="Current GPS route">
+                    <div class="ride-route-head"><span>Current route</span><strong id="ride-route-status" role="status">Waiting for GPS</strong></div>
+                    <div id="ride-route-map" class="ride-route-map">${outdoorRouteMap(db.gpsRoute)}</div>
+                </section>` : ''}
                 <div class="ride-center">
                     <span id="ride-zone-chip" class="ride-zone-chip" hidden></span>
                     <div class="ride-metric primary"><span class="ride-metric-label">${run ? 'Live pace' : 'Live power'}</span>
@@ -1941,6 +2015,7 @@ export async function launchPlatform(root) {
         // One renderer per route; unknown routes render nothing.
         const routeRenderers = {
             player: () => player(),
+            outdoor: () => outdoor(),
             dashboard: () => dashboard(data),
             coach: () => coachPage(),
             library: () => renderLibrary(db.workouts, libraryFilters,
@@ -2036,6 +2111,9 @@ export async function launchPlatform(root) {
                 gradeCell: root.querySelector('#ride-grade-cell'),
                 splitCell: root.querySelector('#ride-split-cell'),
                 unsaved: root.querySelector('#ride-unsaved'),
+                routeMap: root.querySelector('#ride-route-map'),
+                routeStatus: root.querySelector('#ride-route-status'),
+                routeSignature: '',
             };
         }
         const intervals = db.workout?.intervals || [];
@@ -2083,7 +2161,8 @@ export async function launchPlatform(root) {
         // when their source is missing.
         const imperial = unitSystem === 'imperial';
         const sessionActive = db.elapsed > 0 || db.watchStatus !== 'stopped' || db.workoutStatus !== 'stopped';
-        const speedMps = db.sources?.virtualState === 'speed' ? db.speed : db.speedVirtual;
+        const outdoor = run || db.workout?.meta?.outdoor === true;
+        const speedMps = outdoor ? db.speed : db.sources?.virtualState === 'speed' ? db.speed : db.speedVirtual;
         const distanceAvailable = db.distance > 0 || (run ? connected('speed') : sessionActive);
         const speedAvailable = run ? connected('speed') : sessionActive;
         const energyAvailable = !run && connected('power');
@@ -2142,6 +2221,27 @@ export async function launchPlatform(root) {
         if(rideDom.gradeCell) rideDom.gradeCell.hidden = !gradeShown;
         if(rideDom.splitCell) {
             rideDom.splitCell.hidden = !(run && Number.isFinite(db.lastSplitSeconds) && db.lastSplitSeconds > 0);
+        }
+        if(rideDom.routeMap) {
+            const route = Array.isArray(db.gpsRoute) ? db.gpsRoute : [];
+            const validRoute = route.filter(point => Array.isArray(point) && point.length >= 2 &&
+                Number.isFinite(point[0]) && Number.isFinite(point[1]));
+            const last = validRoute.at(-1);
+            const signature = `${validRoute.length}:${last ? `${last[0]},${last[1]}` : ''}`;
+            if(rideDom.routeSignature !== signature) {
+                rideDom.routeSignature = signature;
+                setHTML(rideDom.routeMap, outdoorRouteMap(validRoute));
+            }
+            if(rideDom.routeStatus) {
+                const routeStatus = validRoute.length >= 2 ? 'GPS route active'
+                    : db.gpsStatus === 'waiting' ? 'Waiting for GPS'
+                    : db.gpsStatus === 'denied' ? 'Location access denied'
+                    : db.gpsStatus === 'unavailable' ? 'GPS unavailable'
+                    : db.gpsStatus === 'weak' ? 'Weak GPS signal'
+                    : db.gpsStatus === 'active' ? 'Waiting for route'
+                    : 'Waiting for GPS';
+                if(rideDom.routeStatus.textContent !== routeStatus) rideDom.routeStatus.textContent = routeStatus;
+            }
         }
         const powerMetric = rideDom.powerMetric;
         const targetState = run
@@ -3087,6 +3187,65 @@ render();
             return;
         }
         void run(async () => {
+            if(action === 'outdoor-sport') {
+                const sport = event.target.closest('[data-action="outdoor-sport"]')?.dataset.sport;
+                if(!['cycling', 'running'].includes(sport)) return;
+                outdoorSport = sport;
+                root.querySelectorAll('[data-action="outdoor-sport"]').forEach(button => {
+                    button.setAttribute('aria-pressed', String(button.dataset.sport === sport));
+                    button.classList.toggle('selected', button.dataset.sport === sport);
+                });
+                const active = db.watchStatus !== 'stopped' || db.elapsed > 0;
+                const start = root.querySelector('[data-action="outdoor-start"]');
+                if(start) start.disabled = active;
+                const status = root.querySelector('#outdoor-start-status');
+                if(status) status.textContent = active
+                    ? 'Finish and save your current activity before starting another.'
+                    : `${sport === 'running' ? 'Running' : 'Cycling'} selected`;
+                return;
+            }
+            if(action === 'outdoor-start') {
+                if(!outdoorSport) throw new Error('Choose cycling or running before starting.');
+                if(db.watchStatus !== 'stopped' || db.elapsed > 0 || savingRide) {
+                    throw new Error('Finish and save your current ride before starting another activity.');
+                }
+                const workout = outdoorSport === 'running'
+                    ? {id: 'outdoor-running',
+                        meta: {name: 'Outdoor run', category: 'Free ride', duration: 0,
+                            sportType: 'run', outdoor: true},
+                        intervals: []}
+                    : {id: 'outdoor-cycling',
+                        meta: {name: 'Outdoor ride', category: 'Free ride', duration: 0,
+                            sportType: 'bike', outdoor: true},
+                        intervals: []};
+                db.elapsed = 0;
+                db.lapTime = 0;
+                db.stepTime = 0;
+                db.intervalIndex = 0;
+                db.stepIndex = 0;
+                db.distance = 0;
+                db.speed = 0;
+                db.speedVirtual = 0;
+                db.kcal = 0;
+                db.records = [];
+                db.laps = [];
+                db.events = [];
+                db.gpsPositionValid = false;
+                db.gpsPositionLat = 0;
+                db.gpsPositionLong = 0;
+                db.gpsAltitude = null;
+                db.gpsAltitudeAccuracy = null;
+                db.gpsRoute = [];
+                db.lastSplitSeconds = 0;
+                db.watchStatus = 'stopped';
+                db.workoutStatus = 'stopped';
+                db.workout = workout;
+                xf.dispatch(MODEL_EVENTS.workout, workout);
+                window.location.hash = '/player';
+                xf.dispatch(WATCH_EVENTS.start);
+                outdoorSport = null;
+                return;
+            }
             if(action === 'hr-zones-reset') {
                 const profile = coachingData()?.profile;
                 if(!profile) throw new Error('Set up the athlete profile in Coach first.');
@@ -3409,7 +3568,7 @@ render();
     xf.sub(ACTION_EVENTS.planned, () => { if(ready && route === 'dashboard') render(); });
     xf.sub(DB_EVENTS.field('workouts'), () => { if(ready && route === 'library') render(); });
     for(const key of ['elapsed', 'lapTime', 'power1s', 'powerTarget', 'cadence', 'cadenceTarget', 'heartRate', 'watchStatus', 'speed',
-        'workoutStatus', 'intervalIndex', 'stepIndex', 'workoutTextEvent', 'mode', 'resistanceTarget', 'slopeTarget', 'sources', 'workoutBias', 'gpsStatus']) xf.sub(`db:${key}`, updateRide);
+        'workoutStatus', 'intervalIndex', 'stepIndex', 'workoutTextEvent', 'mode', 'resistanceTarget', 'slopeTarget', 'sources', 'workoutBias', 'gpsStatus', 'gpsRoute']) xf.sub(`db:${key}`, updateRide);
     // A guided test's result (watch:ftpTestResult) renders its apply card in the cockpit.
     xf.sub(WATCH_EVENTS.ftpTestResult, result => {
         ftpTestResult = result;

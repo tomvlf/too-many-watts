@@ -61,6 +61,7 @@ test('a first fix reports quality and speed but covers no ground', () => {
     expect(live.gpsAccuracy).toBe(10);
     expect(live.speed).toBe(3);
     expect(live.distance).toBe(0);
+    expect(live.gpsRoute).toEqual([[51.5, -0.12]]);
 });
 
 test('distance and position only advance while the watch is started', () => {

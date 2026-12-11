@@ -39,6 +39,43 @@ test('climb rows carry the ledger effort count, best time and unavailable power'
     expect(unmatched.efforts).toBeNull();
 });
 
+test('a calculated empty ledger does not erase automatic climb evidence', () => {
+    const [seenOnce] = climbRows([{
+        ...segments[0], evidenceCount: 1,
+    }], [{segmentId: 'climb-cat4', efforts: []}]);
+    expect(seenOnce.count).toBe(1);
+    expect(seenOnce.efforts).toEqual([]);
+    expect(seenOnce.best).toBeNull();
+
+    const host = document.createElement('div');
+    host.innerHTML = renderClimbDetail(seenOnce, {maps: null});
+    expect(host.textContent).toContain('Times climbed');
+    expect(host.querySelector('.stats').textContent).toContain('1');
+    expect(host.textContent).toContain('Efforts (0)');
+    expect(host.textContent.replace(/\s+/g, ' '))
+        .toContain('1 recorded ride established this climb');
+    expect(host.textContent).not.toContain('No matched ride covers this climb yet.');
+
+    const [suggested] = climbRows([{
+        ...segments[0], evidenceCount: 2,
+    }], [{segmentId: 'climb-cat4', efforts: []}]);
+    expect(suggested.count).toBe(2);
+});
+
+test('ride ids deduplicate discovery and ledger evidence for the climb count', () => {
+    const [row] = climbRows([{
+        ...segments[0], evidenceCount: 2,
+        activityIds: ['ride-a', 'ride-b'],
+    }], [{segmentId: segments[0].id, efforts: [
+        {activityId: 'ride-a', day: '2026-12-01', duration: 120, distance: 500,
+            averagePower: null},
+        {activityId: 'ride-c', day: '2026-12-02', duration: 110, distance: 500,
+            averagePower: null},
+    ]}]);
+    expect(row.count).toBe(3);
+    expect(row.efforts).toHaveLength(2);
+});
+
 test('climbs overview renders category map, confidence and count', () => {
     const host = document.createElement('div');
     host.innerHTML = renderClimbsPage(climbRows(segments, effortRecords), {

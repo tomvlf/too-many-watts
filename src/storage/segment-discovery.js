@@ -4,6 +4,8 @@ import { discoverSegmentsAsync, prepareRouteForDiscovery,
 import { scanClimbsBatch } from '../analysis/climb-scan.js';
 import { CLIMB_CATEGORY_VERSION, classifyClimb, climbFingerprint,
     mergeSimilarClimbs, sameClimb } from '../analysis/climbs.js';
+import {climbConfidenceFor, uniqueClimbActivityIds} from '../analysis/climb-evidence.js';
+import {polylineDistance, routeCorridorCoverage} from '../analysis/route-corridor.js';
 import { yieldToBrowser } from '../scheduler.js';
 import { haversineDistance, signatureFor } from '../activity/route-signature.js';
 import { localDay } from '../coaching/domain.js';
@@ -92,7 +94,7 @@ export function dismissClimb(segment) {
         sport: segment.sport,
         start: segment.latlngs[0],
         finish: segment.latlngs.at(-1),
-        distance: routeDistance(segment.latlngs),
+        distance: polylineDistance(segment.latlngs),
         points: segment.latlngs.filter((_, index, points) =>
             index === 0 || index === points.length - 1 ||
             index % Math.max(1, Math.ceil(points.length / 248)) === 0),
@@ -472,42 +474,31 @@ function repeatedClimbs(candidates) {
     });
 }
 
-const routeDistance = points => points.slice(1).reduce((total, point, index) =>
-    total + haversineDistance(points[index][0], points[index][1], point[0], point[1]), 0);
-
-const corridorCoverage = (shorter, longer) => {
-    if(shorter.length < 2 || longer.length < 2) return 0;
-    return shorter.filter(point => longer.some(other =>
-        haversineDistance(...point, ...other) <= 30)).length / shorter.length;
-};
-
 function legacyAutoCovered(candidate, segment) {
     if(segment.source !== 'auto' || segment.classification !== 'flat' ||
         segment.sport !== candidate.sport || segment.enabled === false ||
         segment.discoveryVersion >= SEGMENT_DISCOVERY_VERSION) return false;
-    const candidateDistance = routeDistance(candidate.latlngs);
-    const segmentDistance = routeDistance(segment.latlngs);
+    const candidateDistance = polylineDistance(candidate.latlngs);
+    const segmentDistance = polylineDistance(segment.latlngs);
     if(haversineDistance(...candidate.latlngs[0], ...segment.latlngs[0]) > 50 ||
         haversineDistance(...candidate.latlngs.at(-1), ...segment.latlngs.at(-1)) > 50) return false;
     const shorter = candidateDistance <= segmentDistance ? candidate : segment;
     const longer = shorter === candidate ? segment : candidate;
     return candidateDistance / segmentDistance >= 0.8 &&
         segmentDistance / candidateDistance >= 0.8 &&
-        corridorCoverage(shorter.latlngs, longer.latlngs) >= 0.85;
+        routeCorridorCoverage(shorter.latlngs, longer.latlngs, {
+            thresholdMeters: 30, sampleLimit: Number.MAX_SAFE_INTEGER,
+        }) >= 0.85;
 }
 
 function candidateActivityIds(candidate) {
-    return [...new Set([...(candidate.activityIds ?? []),
-        ...[...candidate.evidence.keys()]])];
+    return uniqueClimbActivityIds(candidate.activityIds, [...candidate.evidence.keys()]);
 }
 
 function candidateActivityDays(candidate) {
     return [...new Set([...(candidate.activityDays ?? []),
         ...[...candidate.evidence.values()].map(entry => entry.day).filter(Boolean)])];
 }
-
-const climbConfidenceFor = (count, days) =>
-    count >= 3 && days >= 2 ? 'automatic' : count >= 2 ? 'suggested' : 'provisional';
 
 /**
  * Disable redundant stored auto climbs: extents of the same climb that earlier scans stored

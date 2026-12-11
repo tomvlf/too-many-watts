@@ -75,6 +75,9 @@ export function applyFix(liveDb, fix, state, {
     liveDb.gpsStatus = fix.accuracy > WEAK_ACCURACY_METRES ? 'weak' : 'active';
     if(movementAuthoritative && Number.isFinite(state.speed)) liveDb.speed = Math.round(state.speed * 10) / 10;
     if(liveDb.watchStatus !== 'started') return {position: null, split: false};
+    const currentRoute = Array.isArray(liveDb.gpsRoute) ? liveDb.gpsRoute : [];
+    const nextRoute = [...currentRoute, point];
+    liveDb.gpsRoute = nextRoute.length > 6000 ? nextRoute.slice(-6000) : nextRoute;
     if(movementAuthoritative && moved > 0) liveDb.distance = (liveDb.distance ?? 0) + moved;
     const position = {
         position_lat: toSemicircles(fix.latitude),
@@ -104,7 +107,8 @@ function onFix(position) {
         return;
     }
     const result = applyFix(db, {latitude, longitude, accuracy, speed, altitude, altitudeAccuracy},
-        session, {movementAuthoritative: isRunWorkout(db.workout)});
+        session, {movementAuthoritative: isRunWorkout(db.workout) ||
+            db.workout?.meta?.outdoor === true});
     if(result.position) xf.dispatch(MODEL_EVENTS.position, result.position);
     if(result.split) {
         // The lap timer held the seconds of the covered kilometre; keep it as the split pace.
@@ -129,6 +133,7 @@ export function startGps({geolocation = navigator?.geolocation} = {}) {
         return;
     }
     if(session.watchId != null) return;
+    db.gpsRoute = [];
     session.watchId = geolocation.watchPosition(onFix, onGpsError,
         {enableHighAccuracy: true, maximumAge: 1000, timeout: 20000});
     xf.dispatch(GPS_EVENTS.status, 'waiting');

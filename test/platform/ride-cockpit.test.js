@@ -17,7 +17,7 @@ jest.mock('../../src/index.js', () => {
 jest.mock('../../src/db.js', () => ({db: {
     ftp: 250, weight: 75, elapsed: 0, lapTime: 60, power1s: 180, powerTarget: 200,
     cadence: 90, heartRate: 140, mode: 'erg', watchStatus: 'stopped', workoutStatus: 'stopped',
-    intervalIndex: 0, stepIndex: 0, activity: [], workouts: [],
+    intervalIndex: 0, stepIndex: 0, activity: [], workouts: [], gpsRoute: [],
     workout: {id: 'ride', meta: {name: 'Tempo Block', duration: 1200},
         intervals: [{duration: 1200, steps: [{duration: 1200, power: .85}]}]},
 }}));
@@ -108,6 +108,44 @@ test('leaving the cockpit keeps the session running and updates the return banne
     xf.dispatch('db:watchStatus', db);
     await settle();
     expect(root.querySelector('.ride-banner')).toBeNull();
+});
+
+test('outdoor activity menu opens sport selection and starts a live GPS session', async () => {
+    window.innerWidth = 1024;
+    window.history.replaceState({}, '', '/#/outdoor');
+    document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar></div>';
+    const calendar = document.querySelector('training-calendar');
+    calendar.entriesForDate = () => [];
+    calendar.loadPlannedMonth = jest.fn();
+    const root = document.querySelector('#platform');
+
+    const launched = launchPlatform(root);
+    await settle();
+    window.dispatchEvent(new CustomEvent('app:ready'));
+    await launched;
+    await settle();
+
+    expect(document.body.dataset.route).toBe('outdoor');
+    expect(root.textContent).toContain('Choose a sport');
+    const start = root.querySelector('[data-action="outdoor-start"]');
+    expect(start.disabled).toBe(true);
+
+    root.querySelector('[data-action="outdoor-sport"][data-sport="running"]').click();
+    await settle();
+    expect(start.disabled).toBe(false);
+
+    xf.dispatch.mockClear();
+    start.click();
+    await settle();
+    expect(xf.dispatch).toHaveBeenCalledWith('workout', expect.objectContaining({
+        id: 'outdoor-running',
+        meta: expect.objectContaining({sportType: 'run', outdoor: true}),
+    }));
+    expect(xf.dispatch).toHaveBeenCalledWith('ui:watchStart');
+    expect(window.location.hash).toBe('#/player');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await settle();
+    expect(root.querySelector('#ride-route')).not.toBeNull();
 });
 
 test('finish is usable for an accidentally started workout with zero elapsed time', async () => {

@@ -48,6 +48,7 @@ let db = {
     gpsAltitudeAccuracy: null,
     gpsStatus: 'off',
     gpsAccuracy: null,
+    gpsRoute: [],
     lastSplitSeconds: 0,
 
     speedVirtual: models.virtualState.speed,

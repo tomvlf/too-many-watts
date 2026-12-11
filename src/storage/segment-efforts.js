@@ -1,11 +1,10 @@
 /*
- * segment-efforts.js: the persisted effort ledger for user-defined segments and climbs. Every
- * effort shown on the segments and climbs pages (count, best time, last effort, per-activity
- * history) is precalculated here when activities are stored instead of being re-derived by
- * GPS-matching every route on every page show. Derived from src/storage/segments.js and the
- * activity-data store, so it lives in the same database, is rebuildable from scratch, and is
- * deliberately excluded from backups. Writes are validated and reject on failure, so a storage
- * problem never masquerades as an empty ledger.
+ * segment-efforts.js: the persisted effort ledger for user-defined segments and climbs. Segment
+ * counts and every timing/history detail are precalculated here; automatic climb ride counts are
+ * owned by discovery evidence and the ledger can only add another matched ride or timing detail.
+ * Matching runs when activities are stored instead of on page show. The ledger is derived from
+ * src/storage/segments.js and the activity-data store, is rebuildable, and is excluded from
+ * backups. Checked writes reject on failure, so storage errors never masquerade as no efforts.
  */
 
 import {idb} from './idb.js';

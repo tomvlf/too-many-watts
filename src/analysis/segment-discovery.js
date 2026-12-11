@@ -1,4 +1,6 @@
 import { haversineDistance, sanitize } from '../activity/route-signature.js';
+import {climbConfidenceFor} from './climb-evidence.js';
+import {ROUTE_CORRIDOR_METERS, routeCorridorCoverage, sameClimbRoute} from './route-corridor.js';
 
 export const SEGMENT_DISCOVERY_VERSION = 4;
 // Pacing and geometry constants only: nothing here cuts completeness. Matching runs in a
@@ -9,8 +11,8 @@ export const DISCOVERY_LIMITS = Object.freeze({
     cellMeters: 100,
     seedCells: 3,
     smoothSamples: 10, // altitude moving-average half-window in samples; ~200 m at 20 m sampling
-    corridorMeters: 90,
-    endpointMeters: 90,
+    corridorMeters: ROUTE_CORRIDOR_METERS,
+    endpointMeters: ROUTE_CORRIDOR_METERS,
     minAltitudeCoverage: 0.95,
     prepareYieldEvery: 10,
     matchingYieldEvery: 10,
@@ -655,53 +657,13 @@ function addSeeds(prepared) {
     return seeds;
 }
 
-function corridorCoverage(shorter, longer) {
-    if(shorter.length < 2 || longer.length < 2) return 0;
-    const cellSize = 0.001;
-    const byCell = new Map();
-    const key = point => `${Math.floor(point[0] / cellSize)}:${Math.floor(point[1] / cellSize)}`;
-    for(const point of longer) {
-        const cell = key(point);
-        const points = byCell.get(cell) ?? [];
-        points.push(point);
-        byCell.set(cell, points);
-    }
-    const sampled = sampleCoveragePoints(shorter);
-    const covered = sampled.filter(point => {
-        const [latCell, lonCell] = key(point).split(':').map(Number);
-        for(let latOffset = -1; latOffset <= 1; latOffset++) {
-            for(let lonOffset = -1; lonOffset <= 1; lonOffset++) {
-                const points = byCell.get(
-                    `${latCell + latOffset}:${lonCell + lonOffset}`) ?? [];
-                if(points.some(other => haversineDistance(...point, ...other) <=
-                    DISCOVERY_LIMITS.corridorMeters)) return true;
-            }
-        }
-        return false;
-    }).length;
-    return sampled.length ? covered / sampled.length : 0;
-}
-
-const sampleCoveragePoints = points => {
-    if(points.length <= 200) return points;
-    const step = (points.length - 1) / 199;
-    return Array.from({length: 200}, (_, index) => points[Math.round(index * step)]);
-};
-
 function duplicateGeometry(a, b) {
     if(a.sport !== b.sport || a.classification !== b.classification) return false;
-    const aLength = a.geometry.distance;
-    const bLength = b.geometry.distance;
-    const shorter = aLength <= bLength ? a : b;
+    if(a.classification === 'climb') return sameClimbRoute(a, b);
+    const shorter = a.geometry.distance <= b.geometry.distance ? a : b;
     const longer = shorter === a ? b : a;
-    // The same climb legitimately comes in different extents (rides turn off at different
-    // points), so a same-start climb whose shorter route lies fully inside the longer one is
-    // a duplicate even when the length ratio misses the 0.8 gate.
-    if(a.classification === 'climb' &&
-        haversineDistance(...a.points[0], ...b.points[0]) <= 50 &&
-        corridorCoverage(shorter.points, longer.points) >= 0.9) return true;
     return shorter.geometry.distance / longer.geometry.distance >= 0.8 &&
-        corridorCoverage(shorter.points, longer.points) >= 0.85;
+        routeCorridorCoverage(shorter.points, longer.points) >= 0.85;
 }
 
 function prioritizeAtoms(atoms) {
@@ -791,7 +753,9 @@ function materializeAtom(cluster, atom, broadSample) {
         evidenceCount: projected.size,
         evidenceDays,
         activityIds: [...projected.keys()],
-        confidence: projected.size >= 3 && evidenceDays >= 2 ? 'automatic' : 'suggestion',
+        confidence: atom.classification === 'climb'
+            ? climbConfidenceFor(projected.size, evidenceDays)
+            : projected.size >= 3 && evidenceDays >= 2 ? 'automatic' : 'suggestion',
     };
 }
 
@@ -825,8 +789,9 @@ function mergeEvidence(target, source) {
     target.evidenceDays = new Set([...target.evidence.values()]
         .map(support => support.day).filter(Boolean)).size;
     target.activityIds = [...target.evidence.keys()];
-    target.confidence = target.evidenceCount >= 3 && target.evidenceDays >= 2
-        ? 'automatic' : 'suggestion';
+    target.confidence = target.classification === 'climb'
+        ? climbConfidenceFor(target.evidenceCount, target.evidenceDays)
+        : target.evidenceCount >= 3 && target.evidenceDays >= 2 ? 'automatic' : 'suggestion';
 }
 
 function selectCandidates(materialized) {

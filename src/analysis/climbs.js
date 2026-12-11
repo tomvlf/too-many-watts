@@ -1,4 +1,6 @@
 import {haversineDistance, sanitize} from '../activity/route-signature.js';
+import {climbConfidenceFor} from './climb-evidence.js';
+import {sameClimbRoute} from './route-corridor.js';
 
 export const CLIMB_CATEGORY_VERSION = 1;
 
@@ -246,60 +248,7 @@ export function detectClimbs(sampledRoute, sport = 'cycling') {
     });
 }
 
-function corridorCoverage(shorter, longer) {
-    if(shorter.length < 2 || longer.length < 2) return 0;
-    const cellSize = 0.001;
-    const byCell = new Map();
-    const key = point => `${Math.floor(point[0] / cellSize)}:${Math.floor(point[1] / cellSize)}`;
-    for(const point of longer) {
-        const cell = key(point);
-        const points = byCell.get(cell) ?? [];
-        points.push(point);
-        byCell.set(cell, points);
-    }
-    const sampled = sampleCoveragePoints(shorter);
-    const covered = sampled.filter(point => {
-        const [latCell, lonCell] = key(point).split(':').map(Number);
-        for(let latOffset = -1; latOffset <= 1; latOffset++) {
-            for(let lonOffset = -1; lonOffset <= 1; lonOffset++) {
-                const points = byCell.get(
-                    `${latCell + latOffset}:${lonCell + lonOffset}`) ?? [];
-                if(points.some(other => haversineDistance(...point, ...other) <= 90)) return true;
-            }
-        }
-        return false;
-    }).length;
-    return sampled.length ? covered / sampled.length : 0;
-}
-
-const sampleCoveragePoints = points => {
-    if(points.length <= 200) return points;
-    const step = (points.length - 1) / 199;
-    return Array.from({length: 200}, (_, index) => points[Math.round(index * step)]);
-};
-
-export function sameClimb(a, b) {
-    if(a?.sport !== b?.sport || a?.classification !== 'climb' ||
-        b?.classification !== 'climb' || !Array.isArray(a.points) || !Array.isArray(b.points) ||
-        a.points.length < 2 || b.points.length < 2) return false;
-    const aDistance = cumulativePoints(a.points).at(-1);
-    const bDistance = cumulativePoints(b.points).at(-1);
-    const shorter = aDistance <= bDistance ? a.points : b.points;
-    const longer = shorter === a.points ? b.points : a.points;
-    const coverage = corridorCoverage(shorter, longer);
-    const startDistance = haversineDistance(...a.points[0], ...b.points[0]);
-    const endDistance = haversineDistance(...a.points.at(-1), ...b.points.at(-1));
-    const sharedEvidence = (a.activityIds ?? []).some(id =>
-        (b.activityIds ?? []).includes(id));
-    if(sharedEvidence && coverage >= 0.85) return true;
-    // Rides of one hill turn off at different extents, so the same climb can share a
-    // start or summit rather than matching both endpoints. GPS anchors can be offset
-    // by roughly a road width, while corridor coverage proves the detections share it.
-    if((startDistance <= 90 || endDistance <= 90) && coverage >= 0.85) return true;
-    if(startDistance > 90 || endDistance > 90) return false;
-    return Math.min(aDistance, bDistance) / Math.max(aDistance, bDistance) >= 0.75 &&
-        coverage >= 0.80;
-}
+export const sameClimb = sameClimbRoute;
 
 /** Deterministically consolidate same-direction climb atoms and their activity evidence. */
 export function mergeSimilarClimbs(candidates) {
@@ -357,8 +306,7 @@ export function mergeSimilarClimbs(candidates) {
         existing.activityDays = [...new Set([...(existing.activityDays ?? []),
             ...(candidate.activityDays ?? [])])];
         existing.evidenceDays = existing.activityDays.length;
-        existing.confidence = existing.evidenceCount >= 3 && existing.evidenceDays >= 2
-            ? 'automatic' : existing.evidenceCount >= 2 ? 'suggested' : 'provisional';
+        existing.confidence = climbConfidenceFor(existing.evidenceCount, existing.evidenceDays);
         existing.geometry = existing.geometry.distance >= candidate.geometry.distance
             ? existing.geometry : candidate.geometry;
         existing.elevation = existing.geometry === candidate.geometry
