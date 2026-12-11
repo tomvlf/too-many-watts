@@ -16,7 +16,7 @@ import { decodeRouteLine, encodeRouteLine, simplifyRouteLine,
 import { signatureFor } from '../activity/route-signature.js';
 
 export const HEATMAP_CACHE_KEY = 'route-heatmap-cache';
-const CACHE_VERSION = 5;
+const CACHE_VERSION = 6;
 const PERSIST_DEBOUNCE_MS = 400;
 
 // In-memory id -> {cells: number[], line: number[] (delta-encoded, possibly empty)}. null means
