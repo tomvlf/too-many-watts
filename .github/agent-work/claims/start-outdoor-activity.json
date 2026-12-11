@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "taskId": "start-outdoor-activity",
+  "title": "Start-outdoor-activity",
+  "routeIds": [
+    "app-startup-routes",
+    "ride-cockpit"
+  ],
+  "agent": "app-engineer",
+  "base": "f40890578a678e9c6e4b94de3eb1639168fb3e46",
+  "branch": "feat/start-outdoor-activity",
+  "worktree": "../too-many-watts-worktrees/start-outdoor-activity",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T22:43:01.568Z",
+  "ownedPaths": [
+    "src/css/cyberpunk.css",
+    "src/css/platform.css",
+    "src/db.js",
+    "src/gps.js",
+    "src/platform/router.js",
+    "src/platform/ui.js",
+    "test/gps/gps.test.js",
+    "test/platform/mobile.test.js",
+    "test/platform/ride-cockpit.test.js",
+    "test/platform/router.test.js",
+    "test/platform/run-trainer-ui.test.js",
+    "test/platform/ui.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 10 changed JavaScript module(s).",
+      "command": "npx eslint src/db.js src/gps.js src/platform/router.js src/platform/ui.js test/gps/gps.test.js test/platform/mobile.test.js test/platform/ride-cockpit.test.js test/platform/router.test.js test/platform/run-trainer-ui.test.js test/platform/ui.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/gps/gps.test.js test/models/api.test.js test/models/intervals.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/ride-cockpit.test.js test/platform/ride.test.js test/platform/router.test.js test/platform/run-trainer-ui.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/ test/watch/"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/router.js, src/platform/ui.js Screenshot-baseline specs excluded.",
+      "command": "npm run test:e2e -- test/e2e/accessibility.spec.js test/e2e/app.spec.js test/e2e/critical-journeys.spec.js test/e2e/journeys.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
