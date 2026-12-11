@@ -452,9 +452,11 @@ export async function launchPlatform(root) {
      * interested screens of the updated data.
      */
     const refresh = async () => {
-        if(coachingService().syncPending) return;
-        await coachingService().advance();
-        xf.dispatch(COACH_EVENTS.changed);
+        const service = coachingService();
+        if(service.syncPending) return;
+        const previousData = service.data;
+        await service.advance();
+        if(service.data !== previousData) xf.dispatch(COACH_EVENTS.changed);
     };
     const deviceState = id => sensorStatus[id]?.startsWith('Connected') ? 'connected'
         : sensorStatus[id]?.startsWith('Connecting') ? 'connecting' : 'disconnected';

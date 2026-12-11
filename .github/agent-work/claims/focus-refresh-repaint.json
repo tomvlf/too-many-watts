@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "taskId": "focus-refresh-repaint",
+  "title": "focus-refresh-repaint",
+  "routeIds": [
+    "app-startup-routes"
+  ],
+  "agent": "app-engineer",
+  "base": "f40890578a678e9c6e4b94de3eb1639168fb3e46",
+  "branch": "fix/focus-refresh-repaint",
+  "worktree": "../too-many-watts-worktrees/focus-refresh-repaint",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T22:54:52.134Z",
+  "ownedPaths": [
+    "src/platform/ui.js",
+    "test/platform/guest.test.js"
+  ],
+  "readOnlyPaths": [
+    "src/coaching/service.js",
+    "src/views/heatmap.js"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "no-noop-focus-repaint",
+    "changed-focus-repaint"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/platform/ui.js test/platform/guest.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/models/api.test.js test/models/intervals.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/router.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js Screenshot-baseline specs excluded.",
+      "command": "npm run test:e2e -- test/e2e/accessibility.spec.js test/e2e/app.spec.js test/e2e/critical-journeys.spec.js test/e2e/journeys.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

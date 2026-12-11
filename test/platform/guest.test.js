@@ -119,9 +119,23 @@ test('mobile guests can ride and use local features without a backend version di
     expect(root.querySelector('[data-download="original-ride"]')).not.toBeNull();
     expect(root.querySelector('.activity-page .power-profile--recorded')).not.toBeNull();
     await go('dashboard');
+    const overview = root.querySelector('.overview-page');
+    xf.dispatch.mockClear();
     window.dispatchEvent(new Event('focus'));
     await settle();
     expect(coachingService).toHaveBeenCalled();
+    expect(xf.dispatch).not.toHaveBeenCalledWith('coaching:changed');
+    expect(root.querySelector('.overview-page')).toBe(overview);
+    const service = {
+        data: {revision: 1},
+        advance: jest.fn(async () => { service.data = {revision: 2}; }),
+    };
+    coachingService.mockReturnValue(service);
+    window.dispatchEvent(new Event('focus'));
+    await settle();
+    expect(service.advance).toHaveBeenCalledTimes(1);
+    expect(xf.dispatch).toHaveBeenCalledWith('coaching:changed');
+    expect(root.querySelector('.overview-page')).not.toBe(overview);
     expect(fetch).not.toHaveBeenCalled();
     warning.mockRestore();
 });
