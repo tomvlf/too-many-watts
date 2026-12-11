@@ -7,6 +7,7 @@
 
 import { idb } from './idb.js';
 import { packTypedArray, unpackTypedArray } from './activity-data.js';
+import {climbConfidenceFor, uniqueClimbActivityIds} from '../analysis/climb-evidence.js';
 
 export const SEGMENTS_STORE = 'segments';
 export const MAX_SEGMENT_POINTS = 5000;
@@ -44,25 +45,33 @@ export function encodeSegment(raw) {
     const source = raw.source === 'auto' ? 'auto' : 'manual';
     // Auto segments record which activities back them, so a resumed discovery scan can
     // union fresh evidence with already-persisted evidence instead of overwriting it.
-    const activityIds = [...new Set(Array.isArray(raw.activityIds) ? raw.activityIds : [])]
-        .filter(id => typeof id === 'string' && id).slice(0, MAX_SEGMENT_ACTIVITIES);
+    const activityIds = uniqueClimbActivityIds(raw.activityIds)
+        .slice(0, MAX_SEGMENT_ACTIVITIES);
     const activityDays = [...new Set(Array.isArray(raw.activityDays) ? raw.activityDays : [])]
         .filter(day => typeof day === 'string' && day).slice(0, MAX_SEGMENT_ACTIVITIES);
     const sport = ['cycling', 'running'].includes(raw.sport) ? raw.sport : null;
     const classification = ['flat', 'sprint', 'climb'].includes(raw.classification) ? raw.classification : null;
     const climbCategory = CLIMB_CATEGORIES.includes(raw.climbCategory) ? raw.climbCategory : null;
-    const climbConfidence = CLIMB_CONFIDENCE.includes(raw.climbConfidence)
-        ? raw.climbConfidence : null;
+    const storedEvidenceCount = Number.isInteger(raw.evidenceCount) && raw.evidenceCount >= 0
+        ? raw.evidenceCount : 0;
+    const storedEvidenceDays = Number.isInteger(raw.evidenceDays) && raw.evidenceDays >= 0
+        ? raw.evidenceDays : 0;
+    const hasClimbEvidence = source === 'auto' && classification === 'climb' &&
+        activityIds.length > 0;
+    const evidenceCount = hasClimbEvidence ? activityIds.length : storedEvidenceCount;
+    const evidenceDays = hasClimbEvidence && activityDays.length
+        ? activityDays.length : storedEvidenceDays;
+    const climbConfidence = hasClimbEvidence
+        ? climbConfidenceFor(evidenceCount, evidenceDays)
+        : CLIMB_CONFIDENCE.includes(raw.climbConfidence) ? raw.climbConfidence : null;
     return {
         id: raw.id, name: raw.name.trim(), latlngs: packTypedArray(packed), count: latlngs.length,
         createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
         source, sport, classification, directional: source === 'auto' && raw.directional !== false,
         fingerprint: typeof raw.fingerprint === 'string' && raw.fingerprint
             ? raw.fingerprint.slice(0, 100) : null,
-        evidenceCount: Number.isInteger(raw.evidenceCount) && raw.evidenceCount >= 0
-            ? raw.evidenceCount : 0,
-        evidenceDays: Number.isInteger(raw.evidenceDays) && raw.evidenceDays >= 0
-            ? raw.evidenceDays : 0,
+        evidenceCount,
+        evidenceDays,
         discoveryVersion: Number.isInteger(raw.discoveryVersion) ? raw.discoveryVersion : null,
         enabled: raw.enabled !== false,
         climbCategory,
@@ -85,6 +94,17 @@ export function decodeSegment(record) {
     for(let i = 0; i < packed.length; i += 2) latlngs.push([packed[i] / 1e7, packed[i + 1] / 1e7]);
     const altitude = record.altitude
         ? [...unpackTypedArray(record.altitude, Float32Array)] : [];
+    const activityIds = uniqueClimbActivityIds(record.activityIds)
+        .slice(0, MAX_SEGMENT_ACTIVITIES);
+    const activityDays = [...new Set(Array.isArray(record.activityDays)
+        ? record.activityDays : [])].filter(day => typeof day === 'string' && day)
+        .slice(0, MAX_SEGMENT_ACTIVITIES);
+    const hasClimbEvidence = record.source === 'auto' && record.classification === 'climb' &&
+        activityIds.length > 0;
+    const evidenceCount = hasClimbEvidence ? activityIds.length
+        : Number.isInteger(record.evidenceCount) ? record.evidenceCount : 0;
+    const evidenceDays = hasClimbEvidence && activityDays.length ? activityDays.length
+        : Number.isInteger(record.evidenceDays) ? record.evidenceDays : 0;
     return {
         id: record.id, name: record.name, latlngs, altitude, createdAt: record.createdAt ?? null,
         source: record.source === 'auto' ? 'auto' : 'manual',
@@ -93,20 +113,20 @@ export function decodeSegment(record) {
         climbCategory: CLIMB_CATEGORIES.includes(record.climbCategory) ? record.climbCategory : null,
         climbCategoryVersion: Number.isInteger(record.climbCategoryVersion)
             ? record.climbCategoryVersion : null,
-        climbConfidence: CLIMB_CONFIDENCE.includes(record.climbConfidence)
-            ? record.climbConfidence : null,
+        climbConfidence: hasClimbEvidence
+            ? climbConfidenceFor(evidenceCount, evidenceDays)
+            : CLIMB_CONFIDENCE.includes(record.climbConfidence)
+                ? record.climbConfidence : null,
         directional: record.directional === true,
         fingerprint: typeof record.fingerprint === 'string' ? record.fingerprint : null,
-        evidenceCount: Number.isInteger(record.evidenceCount) ? record.evidenceCount : 0,
-        evidenceDays: Number.isInteger(record.evidenceDays) ? record.evidenceDays : 0,
+        evidenceCount,
+        evidenceDays,
         discoveryVersion: Number.isInteger(record.discoveryVersion) ? record.discoveryVersion : null,
         enabled: record.enabled !== false,
         altitudeSource: ['gps-altitude', 'dem-altitude', 'intervals-altitude', 'gpx-altitude']
             .includes(record.altitudeSource) ? record.altitudeSource : null,
-        activityIds: Array.isArray(record.activityIds) && record.activityIds.length
-            ? record.activityIds.filter(id => typeof id === 'string') : null,
-        activityDays: Array.isArray(record.activityDays) && record.activityDays.length
-            ? record.activityDays.filter(day => typeof day === 'string') : null,
+        activityIds: activityIds.length ? activityIds : null,
+        activityDays: activityDays.length ? activityDays : null,
     };
 }
 

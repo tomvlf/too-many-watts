@@ -4,7 +4,8 @@
  */
 
 import { pointToSegmentDistanceMeters, findSegmentWindow, segmentEfforts,
-    SEGMENT_MATCH_THRESHOLD_METERS } from '../../src/analysis/segments.js';
+    createSegmentRouteMatcher, SEGMENT_MATCH_STATUS, SEGMENT_MATCH_THRESHOLD_METERS }
+    from '../../src/analysis/segments.js';
 import { hrZoneDistribution } from '../../src/analysis/hr-zones.js';
 
 const segment = [[52.000, 4.000], [52.010, 4.000]]; // ~1.11 km north
@@ -73,6 +74,33 @@ test('automatic segment matching respects sport and direction', () => {
     expect(segmentEfforts(automatic, [activity('run', 'running', route)])).toEqual([]);
     expect(segmentEfforts(automatic, [activity('reverse', 'cycling', reverse)])).toEqual([]);
     expect(segmentEfforts({...automatic, enabled: false}, [activity('ride', 'cycling', route)])).toEqual([]);
+});
+
+test('route matching reports why a ride cannot produce an effort', () => {
+    const route = Array.from({length: 21}, (_, index) => [52 + index * 0.0005, 4]);
+    const match = createSegmentRouteMatcher({
+        latlngs: route, sport: 'cycling', directional: true,
+    });
+    expect(match({sport: 'cycling', latlngs: route}).status)
+        .toBe(SEGMENT_MATCH_STATUS.matched);
+    expect(match({sport: 'running', latlngs: route}).status)
+        .toBe(SEGMENT_MATCH_STATUS.sportMismatch);
+    expect(match({sport: 'cycling', latlngs: []}).status)
+        .toBe(SEGMENT_MATCH_STATUS.routeUnavailable);
+    expect(match({sport: 'cycling',
+        latlngs: [[null, null], [null, null]]}).status)
+        .toBe(SEGMENT_MATCH_STATUS.routeUnavailable);
+    expect(match({sport: 'cycling', latlngs: [...route].reverse()}).status)
+        .toBe(SEGMENT_MATCH_STATUS.wrongDirection);
+    expect(match({sport: 'cycling',
+        latlngs: [[53, 5], [53.001, 5]]}).status)
+        .toBe(SEGMENT_MATCH_STATUS.outsideCorridor);
+    expect(match({sport: 'cycling', latlngs: route.slice(0, 5)}).status)
+        .toBe(SEGMENT_MATCH_STATUS.insufficientCoverage);
+    expect(createSegmentRouteMatcher({
+        latlngs: [[null, null], [null, null]],
+    })({latlngs: route}).status)
+        .toBe(SEGMENT_MATCH_STATUS.segmentUnavailable);
 });
 
 test('GPS-only climb efforts use elapsed time without a power stream', () => {
