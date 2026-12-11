@@ -121,6 +121,50 @@ describe('persistent coaching loop', () => {
         expect(service.data.plan).toBe(plan);
         expect(persist).not.toHaveBeenCalled();
     });
+    test('unchanged setup and empty imports do not save or recalculate the plan', async () => {
+        const {service, storage} = await setup();
+        const plan = JSON.parse(JSON.stringify(service.data.plan));
+        const persist = jest.spyOn(storage, 'setItem');
+        await service.configure(service.data.profile, service.data.goal);
+        await service.importActivities([]);
+        expect(service.data.plan).toEqual(plan);
+        expect(persist).not.toHaveBeenCalled();
+    });
+    test('presentation-only profile changes are saved without rebuilding the plan', async () => {
+        const {service} = await setup();
+        const plan = JSON.parse(JSON.stringify(service.data.plan));
+        await service.configure({...service.data.profile, unitSystem: 'imperial'}, service.data.goal);
+        expect(service.data.profile.unitSystem).toBe('imperial');
+        expect(service.data.plan).toEqual(plan);
+    });
+    test('a changed goal recalculates the plan using the new goal', async () => {
+        const {service} = await setup();
+        const changed = {...goal, date: addDays(goal.date, 7)};
+        await service.configure(service.data.profile, changed);
+        expect(service.data.plan.goalDefinition.date).toBe(changed.date);
+        expect(service.data.plan.endDate).toBe(changed.date);
+    });
+    test('unrelated activities are saved without recalculation, but recent cross-sport feedback matters', async () => {
+        const {service, setDate} = await setup();
+        setDate('2026-01-03');
+        const revision = service.data.plan.revision;
+        await service.importActivities([{id: 'old', start: '2025-01-01T10:00:00Z', duration: 1800}]);
+        await service.importActivities([{id: 'cross', sport: 'running',
+            start: '2026-01-03T10:00:00Z', duration: 1800, distance: 5000}]);
+        expect(service.data.plan.revision).toBe(revision);
+        expect(service.data.activities.some(activity => activity.id === 'cross')).toBe(true);
+        await service.updateFeedback('cross', {muscleSoreness: 5});
+        expect(service.data.plan.replanTrigger).toBe('feedback');
+        expect(service.data.plan.revision).toBeGreaterThan(revision);
+    });
+    test('a future or out-of-window recorded activity does not recalculate the active plan', async () => {
+        const {service} = await setup();
+        const revision = service.data.plan.revision;
+        await service.recordRide({id: 'future', start: '2026-01-03T10:00:00Z', duration: 1800});
+        await service.recordRide({id: 'old', start: '2025-01-01T10:00:00Z', duration: 1800});
+        expect(service.data.plan.revision).toBe(revision);
+        expect(service.data.activities.some(activity => activity.id === 'future')).toBe(true);
+    });
     test('identical feedback is idempotent and invalid feedback is rejected explicitly', async () => {
         const {service, setDate} = await setup();
         const workout = service.data.plan.workouts[0];
@@ -168,6 +212,16 @@ describe('persistent coaching loop', () => {
         await service.importActivities([{...raw, normalizedPower: 300, syncedAt: `${workout.date}T16:00:00Z`}]);
         expect(service.data.plan.revision).toBe(updatedRevision);
         expect(new CoachingService(storage, clock).data).toEqual(service.data);
+    });
+    test('provider metadata changes are saved without recalculating the plan', async () => {
+        const {service} = await setup();
+        const raw = {id: 'intervals:metadata', externalId: 'metadata', source: 'intervals',
+            start: timestamp, duration: 1800, name: 'Morning ride', syncedAt: timestamp};
+        await service.importActivities([raw]);
+        const revision = service.data.plan.revision;
+        await service.importActivities([{...raw, name: 'Renamed ride', syncedAt: '2026-01-01T12:00:00Z'}]);
+        expect(service.data.activities.find(activity => activity.id === raw.id).name).toBe('Renamed ride');
+        expect(service.data.plan.revision).toBe(revision);
     });
     test('returning after the plan ends still matches imported rides before finishing the plan', async () => {
         const {service, setDate} = await setup();
@@ -498,6 +552,46 @@ describe('guard rails and replan fallbacks', () => {
         expect(service.data.activities.some(a => a.id === 'slow-ride')).toBe(true);
     });
 
+    test('reviewing overdue sessions waits for a concurrent save and uses its updated state', async () => {
+        const {service, storage, setDate} = await setup();
+        const workout = service.data.plan.workouts[0];
+        setDate(addDays(workout.date, 1));
+        const originalSet = storage.setItem.bind(storage);
+        let release;
+        const write = jest.spyOn(storage, 'setItem').mockImplementationOnce((key, value) =>
+            new Promise(resolve => {
+                release = () => { originalSet(key, value); resolve(); };
+            }));
+        const pending = service.recordRide({id: 'slow-ride', start: `${workout.date}T10:00:00Z`,
+            duration: workout.duration}, workout.id);
+        const review = service.advance();
+        release();
+        await pending;
+        await review;
+        expect(service.data.activities.some(a => a.id === 'slow-ride')).toBe(true);
+        expect(service.data.plan.workouts.find(w => w.id === workout.id).status).toBe('completed');
+        write.mockRestore();
+    });
+    test('configuration waits for an in-flight save before deciding whether it changed', async () => {
+        const {service, storage} = await setup();
+        const originalProfile = JSON.parse(JSON.stringify(service.data.profile));
+        const pendingState = JSON.parse(JSON.stringify(service.data));
+        pendingState.profile.ftp = 265;
+        const originalSet = storage.setItem.bind(storage);
+        let release;
+        const write = jest.spyOn(storage, 'setItem').mockImplementationOnce((key, value) =>
+            new Promise(resolve => {
+                release = () => { originalSet(key, value); resolve(); };
+            }));
+        const pending = service.commit(pendingState);
+        const configure = service.configure(originalProfile, service.data.goal);
+        release();
+        await pending;
+        await configure;
+        expect(service.data.profile.ftp).toBe(originalProfile.ftp);
+        write.mockRestore();
+    });
+
     test('auto heart-rate zones fall back to defaults when the history cannot estimate them', async () => {
         const service = new CoachingService(memoryStorage(), () => timestamp);
         await service.configure({...profile,
@@ -515,6 +609,27 @@ describe('running threshold pace updates', () => {
         longRideDay: 6, typicalWeeklyHours: 5, maxWeeklyHours: 6};
     const runGoal = {id: 'run-goal', name: 'Spring 10 km', type: 'run_10k', date: '2026-04-01',
         priority: 'A', active: true, distanceKm: 10};
+    test('a running pace date does not prevent recalculating a cycling plan', async () => {
+        const service = new CoachingService(memoryStorage(), () => timestamp);
+        await service.configure(profile, goal);
+        await service.generate(start);
+        const failures = [];
+        service.onReplanFailure = message => failures.push(message);
+        await service.configure({...profile, typicalWeeklyHours: 5,
+            thresholdPace: 300, thresholdPaceDate: '2026-01-02'}, goal);
+        expect(failures).toEqual([]);
+        expect(service.data.plan.replanTrigger).toBe('configure');
+    });
+    test('a cycling FTP date does not prevent recalculating a running plan', async () => {
+        const service = new CoachingService(memoryStorage(), () => timestamp);
+        await service.configure(runner, runGoal);
+        await service.generate(start);
+        const failures = [];
+        service.onReplanFailure = message => failures.push(message);
+        await service.configure({...runner, typicalWeeklyHours: 4, ftpTestDate: '2026-01-02'}, runGoal);
+        expect(failures).toEqual([]);
+        expect(service.data.plan.replanTrigger).toBe('configure');
+    });
     test('setThresholdPace saves the pace and source, replans the active plan and persists across reload', async () => {
         const storage = memoryStorage();
         const service = new CoachingService(storage, () => timestamp);
@@ -538,6 +653,20 @@ describe('running threshold pace updates', () => {
         await expect(service.setThresholdPace(0, 'declared')).rejects.toThrow(/Invalid threshold pace/);
         await expect(service.setThresholdPace(9999, 'declared')).rejects.toThrow();
         expect(service.data.profile.thresholdPace).toBeUndefined();
+    });
+    test('repeating a pace or changing only its source does not recalculate the plan', async () => {
+        const storage = memoryStorage();
+        const service = new CoachingService(storage, () => timestamp);
+        await service.configure(runner, runGoal);
+        await service.generate(start);
+        await service.setThresholdPace(280, 'declared');
+        const revision = service.data.plan.revision;
+        const persist = jest.spyOn(storage, 'setItem');
+        await service.setThresholdPace(280, 'declared');
+        expect(persist).not.toHaveBeenCalled();
+        await service.setThresholdPace(280, 'history-estimate');
+        expect(service.data.runningThresholdPace.source).toBe('history-estimate');
+        expect(service.data.plan.revision).toBe(revision);
     });
     test.each([false, true])('saves pace without a running Coach profile (cycling: %s)', async cycling => {
         const storage = memoryStorage();

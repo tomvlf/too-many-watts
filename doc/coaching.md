@@ -792,9 +792,9 @@ automatic FTP increases, and missing maximal efforts never earn progression.
 
 ### Continuous recalculation
 
-Any new information — a completed, missed, failed or substituted session, athlete
-feedback, an Intervals.icu sync, an FTP change, or a profile/goal change —
-recalculates the remaining plan automatically: the planner regenerates every
+Plan-relevant changes — a completed, missed, failed or substituted session, relevant
+activity or feedback, an FTP change, or a training profile/goal change —
+recalculate the remaining plan automatically: the planner regenerates every
 session from the current state (settings, goal, history, resolved outcomes) and
 the resolved past sessions are grafted back onto their dates with stable workout
 ids. The previous plan is discarded, not archived. There are no catch-up sessions
@@ -803,6 +803,13 @@ FTP, so a device FTP change re-scales the remaining sessions at the new value.
 `validatePlan` still rejects any recalculation that breaks the safety limits.
 `adaptPlan`'s bounded reductions remain as the fallback when a recalculation
 cannot produce a safe plan, and still resolve the targeted outcome.
+Unchanged inputs and provider-only metadata updates do not rebuild the plan.
+Recent feedback from another sport can still affect readiness and trigger a
+recalculation; activities outside the history window can still resolve a
+matching planned session.
+Only the active sport's measurement date gates its plan: FTP for cycling and
+threshold pace for running. A measurement dated after the recalculation
+reference date is still rejected.
 
 ### Bounded reductions (fallback)
 

@@ -262,3 +262,34 @@ test('a new activity auto-detects FTP and threshold pace, applying only improvem
     expect(service.data.profile.sport).toBe('cycling');
     expect(service.data.runningThresholdPace).toMatchObject({pace: 303, source: 'history-estimate'});
 }, 20000);
+
+test('automatic pace detection waits for an in-flight coaching save', async () => {
+    const {initializeCoaching} = require('../../src/coaching/service.js');
+    const service = await initializeCoaching(new (require('fake-indexeddb').IDBFactory)());
+    service.data.profile = null;
+    await service.setThresholdPace(400, 'declared');
+    service.data.activities.push(...[1, 2, 3].map(i => ({id: `run-during-save-${i}`, sport: 'running',
+        start: new Date().toISOString(), duration: 3000, distance: 10000})));
+    const errors = record('coaching:error');
+    const originalSet = service.storage.setItem.bind(service.storage);
+    let release;
+    const write = jest.spyOn(service.storage, 'setItem').mockImplementationOnce((key, value) =>
+        new Promise((resolve, reject) => {
+            release = () => originalSet(key, value).then(resolve, reject);
+        }));
+    try {
+        const pending = service.commit(JSON.parse(JSON.stringify(service.data)));
+        xf.dispatch('coaching:changed');
+        await Promise.resolve();
+        await Promise.resolve();
+        release();
+        await pending;
+        for(let i = 0; i < 30 && service.data.runningThresholdPace.pace === 400; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        expect(errors).toEqual([]);
+        expect(service.data.runningThresholdPace).toMatchObject({pace: 303, source: 'history-estimate'});
+    } finally {
+        write.mockRestore();
+    }
+}, 20000);

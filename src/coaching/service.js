@@ -5,7 +5,7 @@
  * not a remote AI. Methods that save return Promises and must be awaited before reporting success.
  */
 
-import { VERSION, DEFAULTS, SPORTS, localDay, sportOf, goalRegistry, GOALS, RUN_GOALS, validateProfile,
+import { VERSION, DEFAULTS, SPORTS, addDays, localDay, sportOf, goalRegistry, GOALS, RUN_GOALS, validateProfile,
     validateGoal, validateCoachingConfig, date, positive, heartRateZonesAutoFor } from './domain.js';
 import { normalizeActivity } from './normalizer.js';
 import { estimateHeartRateZones } from './hr-estimate.js';
@@ -22,6 +22,49 @@ const empty = () => ({version: VERSION, profile: null, runningThresholdPace: nul
 
 // A plain object is a data record (not a list or function), the only shape accepted in saved state.
 const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+function sameData(left, right) {
+    if(left === right) return true;
+    if(!left || !right || typeof left !== 'object' || typeof right !== 'object' ||
+       Array.isArray(left) !== Array.isArray(right)) return false;
+    if(Array.isArray(left)) {
+        return left.length === right.length && left.every((value, index) => sameData(value, right[index]));
+    }
+    const keys = Object.keys(left);
+    return keys.length === Object.keys(right).length &&
+        keys.every(key => Object.hasOwn(right, key) && sameData(left[key], right[key]));
+}
+
+function affectsPlan(activity, profile, asOf, rules) {
+    if(activity.day > asOf || activity.day <= addDays(asOf, -rules.longDays)) return false;
+    if(activity.sport === sportOf(profile)) return true;
+    return activity.day > addDays(asOf, -rules.readinessWindowDays) &&
+        (activity.rpe != null || Object.values(activity.feedback).some(value => value != null));
+}
+
+function planningProfile(profile) {
+    if(!profile) return profile;
+    const result = {...profile};
+    delete result.unitSystem;
+    if(sportOf(profile) === 'running') delete result.ftpTestDate;
+    else {
+        delete result.thresholdPace;
+        delete result.thresholdPaceDate;
+        delete result.thresholdPaceSource;
+    }
+    return result;
+}
+
+function planningEvidence(activity, profile) {
+    if(activity.sport !== sportOf(profile)) {
+        const {id, day, sport, rpe, feedback} = activity;
+        return {id, day, sport, rpe, feedback};
+    }
+    const {id, day, start, sport, duration, distance, loadMetrics, bestEfforts, streams, ftp, rpe,
+        feedback, intensityFactor, averageHeartRate, dataLevel, warnings} = activity;
+    return {id, day, start, sport, duration, distance, loadMetrics, bestEfforts, streams, ftp, rpe,
+        feedback, intensityFactor, averageHeartRate, dataLevel, warnings};
+}
 
 /** Plan history is capped so a long-lived install cannot grow its saved state without bound. */
 const MAX_REVISIONS = 50;
@@ -223,7 +266,7 @@ export class CoachingService {
         const plan = next.plan;
         if(!plan || plan.status !== 'active' || !next.profile) return null;
         const today = date(asOf || localDay(this.clock(), next.profile.timeZone));
-        const goal = plan.goalDefinition || next.goal;
+        const goal = trigger === 'configure' ? next.goal : plan.goalDefinition || next.goal;
         if(!goal || today < plan.startDate || today >= plan.endDate) return null;
         // Regenerate the full horizon with the state as of the anchor day, so already-done
         // trainings and current settings/goal are all taken into account, then graft the resolved
@@ -280,6 +323,7 @@ export class CoachingService {
      * @returns {Promise<object>} Updated coaching state with the athlete configuration applied.
      */
     async configure(profile, goal) {
+        while(this.saving) await this.whenIdle();
         validateProfile(profile);
         if(profile.adultAthleteConfirmed !== true) throw new Error('The coaching plan is designed for adults; confirm that the athlete is 18 or older.');
         if(this.data.activities.length && this.data.profile && this.data.profile.id !== profile.id) throw new Error('Existing coaching history belongs to a different athlete.');
@@ -296,6 +340,8 @@ export class CoachingService {
                 if(runningThresholdPace.date != null) profile.thresholdPaceDate = runningThresholdPace.date;
             }
         }
+        if(sameData(profile, this.data.profile) && sameData(goal, this.data.goal) &&
+           sameData(runningThresholdPace, this.data.runningThresholdPace)) return this.data;
         const activities = this.data.activities.map(activity => normalizeActivity({
             ...activity.original, providerIds: activity.providerIds,
             rpe: activity.rpe, feedback: activity.feedback,
@@ -303,7 +349,8 @@ export class CoachingService {
         const next = {...this.data, activities, profile, runningThresholdPace,
             goal: JSON.parse(JSON.stringify(goal))};
         this.applyAutoHeartRateZones(next);
-        this.replanActive(next, 'configure');
+        if(!sameData(planningProfile(next.profile), planningProfile(this.data.profile)) ||
+           !sameData(next.goal, this.data.goal)) this.replanActive(next, 'configure');
         return this.commit(next);
     }
     /**
@@ -324,6 +371,7 @@ export class CoachingService {
         return run;
     }
     async applyDeviceFtp(ftp) {
+        while(this.saving) await this.whenIdle();
         if(!this.data.profile || sportOf(this.data.profile) !== 'cycling') return this.data;
         // A malformed value must be an explicit error, never a silent no-op that looks handled.
         if(!Number.isInteger(ftp) || ftp < 1 || ftp > 1500) throw new Error(`Invalid FTP value: ${ftp}`);
@@ -345,6 +393,7 @@ export class CoachingService {
      * @returns {Promise<object>} Updated coaching state.
      */
     async setThresholdPace(pace, source) {
+        while(this.saving) await this.whenIdle();
         if(pace != null && (!Number.isFinite(pace) || pace < DEFAULTS.runThresholdPaceMinimum ||
             pace > DEFAULTS.runThresholdPaceMaximum)) throw new Error(`Invalid threshold pace: ${pace}`);
         if(source != null && typeof source !== 'string') throw new Error('Invalid threshold pace source.');
@@ -354,7 +403,14 @@ export class CoachingService {
             pace: Math.round(pace), ...(source != null ? {source} : {}),
             date: localDay(this.clock(), profile?.timeZone),
         };
-        if(profile && sportOf(profile) === 'running') {
+        const runningProfile = profile && sportOf(profile) === 'running';
+        const planInputsChanged = runningProfile &&
+            ((profile.thresholdPace ?? null) !== (next.runningThresholdPace?.pace ?? null) ||
+             (profile.thresholdPaceDate ?? null) !== (next.runningThresholdPace?.date ?? null));
+        if(sameData(next.runningThresholdPace, this.data.runningThresholdPace) &&
+           (!runningProfile || (!planInputsChanged &&
+             (profile.thresholdPaceSource ?? null) === (next.runningThresholdPace?.source ?? null)))) return this.data;
+        if(runningProfile) {
             if(pace == null) {
                 delete profile.thresholdPace;
                 delete profile.thresholdPaceSource;
@@ -365,7 +421,7 @@ export class CoachingService {
                 profile.thresholdPaceDate = next.runningThresholdPace.date;
             }
             validateProfile(profile);
-            this.replanOn(next, 'pace-change');
+            if(planInputsChanged) this.replanOn(next, 'pace-change');
         }
         return this.commit(next);
     }
@@ -638,21 +694,26 @@ export class CoachingService {
      * @returns {Promise<object>} Updated coaching state with the imported activities applied.
      */
     async importActivities(rawActivities) {
+        while(this.saving) await this.whenIdle();
         if(!Array.isArray(rawActivities)) throw new Error('Activity import must be a JSON array.');
+        if(!rawActivities.length) return this.data;
         // Validate the entire batch before committing any of it.
         const normalized = rawActivities.map(raw => normalizeActivity(raw, this.data.profile || undefined));
         const next = JSON.parse(JSON.stringify(this.data));
         const added = [];
+        let changed = false;
         let refreshed = false;
-        const evidence = value => JSON.stringify({...value, syncedAt: null,
-            original: {...value.original, syncedAt: null}});
+        const asOf = next.plan?.status === 'active'
+            ? [localDay(this.clock(), next.profile.timeZone), next.plan.endDate].sort()[0] : null;
         for(const activity of normalized) {
             const index = next.activities.findIndex(a => a.id === activity.id);
             if(index !== -1) {
                 const previous = next.activities[index];
                 if(previous.source === 'too-many-watts' && activity.source === 'intervals') {
-                    next.activities[index] = {...previous, providerIds: {...previous.providerIds, ...activity.providerIds},
+                    const updated = {...previous, providerIds: {...previous.providerIds, ...activity.providerIds},
                         syncedAt: activity.syncedAt};
+                    if(!sameData(previous, updated)) changed = true;
+                    next.activities[index] = updated;
                     continue;
                 }
                 // Provider refreshes must not erase the athlete's subjective feedback or re-complete a session.
@@ -663,25 +724,33 @@ export class CoachingService {
                         feedback: Object.fromEntries(Object.keys(previous.feedback).map(key =>
                             [key, previous.feedback[key] ?? activity.feedback[key]]))},
                     next.profile || undefined);
-                    const coached = sportOf(next.profile);
-                    if((previous.sport === coached || updated.sport === coached) &&
-                       evidence(previous) !== evidence(updated)) refreshed = true;
+                    if(!sameData(previous, updated)) {
+                        changed = true;
+                        if(asOf && (affectsPlan(previous, next.profile, asOf, this.rules) ||
+                           affectsPlan(updated, next.profile, asOf, this.rules)) &&
+                           !sameData(planningEvidence(previous, next.profile),
+                               planningEvidence(updated, next.profile))) refreshed = true;
+                    }
                     next.activities[index] = updated;
                 }
                 continue;
             }
             next.activities.push(activity);
             added.push(activity);
+            changed = true;
         }
+        if(!changed) return this.data;
         if(next.plan?.status === 'active') {
-            const today = [localDay(this.clock(), next.profile.timeZone), next.plan.endDate].sort()[0];
+            const today = asOf;
             if(today >= next.plan.startDate) {
                 let touched = false;
-                for(const activity of added.filter(a => a.day <= today && a.day >= next.plan.startDate)) {
+                for(const activity of added.filter(a => a.sport === sportOf(next.profile) &&
+                    a.day <= today && a.day >= next.plan.startDate)) {
                     this.applyActivity(next, activity, today);
                     touched = true;
                 }
-                if(refreshed || added.some(a => a.sport === sportOf(next.profile) && a.day < next.plan.startDate)) {
+                if(refreshed || added.some(a => affectsPlan(a, next.profile, today, this.rules) &&
+                    (a.sport !== sportOf(next.profile) || a.day < next.plan.startDate))) {
                     const state = this.snapshot(next, today);
                     next.plan = adaptPlan({plan: next.plan, profile: next.profile, state,
                         trigger: 'feedback', date: today, timestamp: this.clock()});
@@ -744,7 +813,12 @@ export class CoachingService {
         // reschedule or adapt the active plan.
         if(next.plan?.status === 'active' && raw.trainNow !== true) {
             const asOf = localDay(this.clock(), next.profile.timeZone);
-            if(asOf >= next.plan.startDate && asOf <= next.plan.endDate) {
+            const mayResolveWorkout = activity.sport === sportOf(next.profile) &&
+                activity.day >= next.plan.startDate && activity.day <= asOf &&
+                (explicitId != null || next.plan.workouts.some(workout => workout.date === activity.day &&
+                    ['scheduled', 'missed'].includes(workout.status)));
+            if(asOf >= next.plan.startDate && asOf <= next.plan.endDate &&
+               (mayResolveWorkout || affectsPlan(activity, next.profile, asOf, this.rules))) {
                 this.applyActivity(next, activity, asOf, explicitId);
                 if(!this.replanActive(next, 'activity', asOf)) {
                     pushRevision(next, next.plan);
@@ -829,11 +903,13 @@ export class CoachingService {
         Object.assign(activity, updated);
         if(next.plan?.status === 'active') {
             const today = date(asOf || localDay(this.clock(), next.profile.timeZone));
-            const state = this.snapshot(next, today);
-            next.plan = adaptPlan({plan: next.plan, profile: next.profile, state, trigger: 'feedback',
-                date: today, timestamp: this.clock(), activity});
-            if(!this.replanActive(next, 'feedback', today)) {
-                pushRevision(next, next.plan);
+            if(affectsPlan(activity, next.profile, today, this.rules)) {
+                const state = this.snapshot(next, today);
+                next.plan = adaptPlan({plan: next.plan, profile: next.profile, state, trigger: 'feedback',
+                    date: today, timestamp: this.clock(), activity});
+                if(!this.replanActive(next, 'feedback', today)) {
+                    pushRevision(next, next.plan);
+                }
             }
         }
         return this.commit(next);
@@ -843,6 +919,7 @@ export class CoachingService {
      * saving once. A plan at its end date is marked finished.
      */
     async advance(asOf) {
+        while(this.saving) await this.whenIdle();
         if(this.data.plan?.status !== 'active') return this.data.plan;
         const today = date(asOf || localDay(this.clock(), this.data.profile.timeZone));
         const due = this.data.plan.workouts.filter(w => w.status === 'scheduled' && w.date < today);

@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "taskId": "coaching-save-replan",
+  "title": "CoachingSaveReplan",
+  "routeIds": [
+    "training-plan"
+  ],
+  "agent": "app-engineer",
+  "base": "1d0bdf5fed05a30582a26d0e51dd7477bc0f7131",
+  "branch": "feat/coaching-save-replan",
+  "worktree": "../too-many-watts-worktrees/coaching-save-replan",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T06:34:55.733Z",
+  "ownedPaths": [
+    "doc/coaching.md",
+    "src/coaching/planner.js",
+    "src/coaching/service.js",
+    "src/db.js",
+    "test/coaching/planning.test.js",
+    "test/coaching/service.test.js",
+    "test/platform/db-state.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 6 changed JavaScript module(s).",
+      "command": "npx eslint src/coaching/planner.js src/coaching/service.js src/db.js test/coaching/planning.test.js test/coaching/service.test.js test/platform/db-state.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/coaching/ test/coaching/microcycle.test.js test/coaching/planning.test.js test/coaching/service.test.js test/coaching/ui.test.js test/platform/db-state.test.js test/platform/profile-sync.test.js test/server/backup.test.js test/storage/ test/views/activity-details.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

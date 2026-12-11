@@ -730,7 +730,7 @@ export function generatePlan({profile, goal, state, startDate, generatedAt,
     if(referenceDate < startDate || referenceDate > state.date) {
         throw new Error('Plan reference date must be between its start and state snapshot.');
     }
-    for(const key of ['ftpTestDate', 'thresholdPaceDate']) {
+    for(const key of sport === 'running' ? ['thresholdPaceDate'] : ['ftpTestDate']) {
         if(profile[key] && profile[key] > referenceDate) {
             throw new Error(`${key} cannot be after the ${referenceDate === startDate ? 'plan start' : 'plan reference'} date.`);
         }

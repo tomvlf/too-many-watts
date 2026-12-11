@@ -420,7 +420,8 @@ async function autoDetectReferences() {
             }
         }
         // Running: a faster threshold-pace estimate replaces the known pace.
-        const paceEstimate = thresholdPaceFromHistory(considered);
+        while(service.saving) await service.whenIdle();
+        const paceEstimate = thresholdPaceFromHistory(service.data.activities);
         const currentPace = runningPaceReference(service.data)?.pace;
         if(paceEstimate && (!(currentPace > 0) || paceEstimate.pace < currentPace)) {
             await service.setThresholdPace(paceEstimate.pace, 'history-estimate');
