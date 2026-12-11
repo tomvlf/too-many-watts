@@ -11,7 +11,7 @@
   "base": "f40890578a678e9c6e4b94de3eb1639168fb3e46",
   "branch": "docs/agent-validation-throughput",
   "worktree": "../too-many-watts-worktrees/agent-validation-throughput",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-11T23:09:37.081Z",
   "ownedPaths": [
     ".github/agent-work/README.md",
@@ -48,5 +48,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-11T23:49:39.952Z"
 }
