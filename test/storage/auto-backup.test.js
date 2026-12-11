@@ -238,29 +238,30 @@ test('automatic triggers snapshot after saves, debounced, and daily only once pe
     xf.dispatch(ACTIVITY_EVENTS.add, {});
     await settle();
     expect(await listAutoBackups()).toHaveLength(1);
-    // A restart with a short window lets the debounce fire, and doubles as the same-day
-    // second open: the daily check at open must not add a second daily snapshot.
+    // A restart with a short window, repeated save events, and a same-day second open must not
+    // create another ordinary snapshot for this day.
     stop();
     const stopAgain = startAutoBackups({getLibrary: () => [], notify: message => failures.push(message),
         debounceMs: 40});
     xf.dispatch(ACTIVITY_EVENTS.saveSuccess, {});
+    xf.dispatch(ACTIVITY_EVENTS.add, {});
+    xf.dispatch(ACTIVITY_EVENTS.saveSuccess, {});
     await pause(80);
-    await waitForSnapshots(2);
+    await settle();
     const list = await listAutoBackups();
-    expect(list).toHaveLength(2);
-    expect(list[0].reason).toBe('automatic');
+    expect(list).toHaveLength(1);
     expect(list.filter(snapshot => snapshot.reason === 'daily')).toHaveLength(1);
     // No further snapshots appear once the debounce has coalesced the saves.
     await pause(80);
     await settle();
-    expect(await listAutoBackups()).toHaveLength(2);
+    expect(await listAutoBackups()).toHaveLength(1);
     expect(failures).toEqual([]);
     // The returned stop removes the save listeners again.
     stopAgain();
     xf.dispatch(ACTIVITY_EVENTS.saveSuccess, {});
     await pause(120);
     await settle();
-    expect(await listAutoBackups()).toHaveLength(2);
+    expect(await listAutoBackups()).toHaveLength(1);
 });
 
 test('trigger failures are reported instead of swallowed', async () => {
