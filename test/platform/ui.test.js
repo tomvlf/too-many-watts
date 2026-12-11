@@ -484,6 +484,19 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
 
     await go('settings');
     await settle();
+    /** Settings exposes the app license, source and attribution notices for used resources. */
+    const licensesJump = root.querySelector('[data-settings-jump="settings-licenses"]');
+    expect(licensesJump).not.toBeNull();
+    const licenses = root.querySelector('#settings-licenses');
+    expect(licenses).not.toBeNull();
+    expect(licenses.textContent).toContain('GNU Affero General Public License v3');
+    expect(licenses.querySelector('a[href="https://github.com/tomvlf/too-many-watts"]')).not.toBeNull();
+    expect(licenses.querySelector('a[href="https://github.com/tomvlf/too-many-watts/blob/master/LICENSE.txt"]')).not.toBeNull();
+    expect(licenses.textContent).toContain('Leaflet');
+    expect(licenses.textContent).toContain('Garmin FIT SDK');
+    expect(licenses.textContent).toContain('CycleTrip');
+    expect(licenses.textContent).toContain('OpenStreetMap');
+    expect(licenses.textContent).toContain('Open-Meteo');
     /** The Appearance group lists every scheme the CSS implements and dispatches its choice. */
     const schemeSelect = root.querySelector('#color-scheme');
     expect(schemeSelect).not.toBeNull();

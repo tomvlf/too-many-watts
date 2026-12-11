@@ -1218,6 +1218,7 @@ export async function launchPlatform(root) {
         backup: '<path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4.5 16.5v2.2a1.8 1.8 0 0 0 1.8 1.8h11.4a1.8 1.8 0 0 0 1.8-1.8v-2.2"/>',
         storage: '<rect x="3.6" y="4.5" width="16.8" height="6.5" rx="2"/><rect x="3.6" y="14" width="16.8" height="5.5" rx="2"/><path d="M7 7.8h.01M7 16.8h.01"/>',
         devices: '<path d="M12 18.5v.01"/><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10 5.5h4"/>',
+        licenses: '<path d="M6 3.5h9l3 3V20.5H6z"/><path d="M15 3.5V7h3M9 11h6M9 14h6M9 17h4"/>',
         danger: '<path d="M4.5 7h15"/><path d="M9.5 7V5.6a1.6 1.6 0 0 1 1.6-1.6h1.8a1.6 1.6 0 0 1 1.6 1.6V7"/><path d="M6.6 7l.7 11.9a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9L17.4 7"/>',
     };
     const settingsSections = [
@@ -1228,6 +1229,7 @@ export async function launchPlatform(root) {
         ['settings-strava', 'Strava', 'integration'],
         ['settings-backup', 'Backup', 'backup'],
         ['settings-storage', 'Storage', 'storage'],
+        ['settings-licenses', 'Licenses', 'licenses'],
         ['settings-danger', 'Delete', 'danger'],
     ];
     /** Selector labels for the color scheme ids stored by models.colorScheme. */
@@ -1522,6 +1524,50 @@ export async function launchPlatform(root) {
                         <p class="settings-row--help settings-row--status" id="storage-status">Checking local storage...</p>
                     </div>
                 </div>
+            `)}
+            ${settingsGroup('settings-licenses', 'Licenses', 'licenses', html`
+                <p class="settings-lede">License notices and source links for Too Many Watts and the resources used by the application.</p>
+                ${settingsRow('Too Many Watts',
+                    'GNU Affero General Public License v3. The source, license and build information are available without an account.',
+                    html`<div class="button-row">
+                        <a class="button secondary" href="https://github.com/tomvlf/too-many-watts" target="_blank" rel="noopener noreferrer">View source</a>
+                        <a class="button secondary" href="https://github.com/tomvlf/too-many-watts/blob/master/LICENSE.txt" target="_blank" rel="noopener noreferrer">View license</a>
+                    </div>`)}
+                ${settingsRow('Leaflet',
+                    '1.9.4 · BSD 2-Clause. Used for opt-in interactive route maps.',
+                    html`<div class="button-row">
+                        <a class="button secondary" href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Project</a>
+                        <a class="button secondary" href="https://github.com/Leaflet/Leaflet/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
+                    </div>`)}
+                ${settingsRow('Garmin FIT SDK',
+                    '21.223.0 · FIT Protocol License Agreement. Used to read and write FIT activity recordings.',
+                    html`<div class="button-row">
+                        <a class="button secondary" href="https://github.com/garmin/fit-javascript-sdk" target="_blank" rel="noopener noreferrer">Project</a>
+                        <a class="button secondary" href="https://github.com/garmin/fit-javascript-sdk/blob/main/LICENSE.txt" target="_blank" rel="noopener noreferrer">License</a>
+                    </div>`)}
+                ${settingsRow('CycleTrip European climbs',
+                    'Vendored climb reference data · CC BY 4.0.',
+                    html`<div class="button-row">
+                        <a class="button secondary" href="https://cycletrip.pro" target="_blank" rel="noopener noreferrer">CycleTrip</a>
+                        <a class="button secondary" href="https://github.com/cycletrip/european-climbs-dataset" target="_blank" rel="noopener noreferrer">Dataset</a>
+                        <a class="button secondary" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
+                    </div>`)}
+                ${settingsRow('OpenStreetMap',
+                    'Map data and road geometry · © OpenStreetMap contributors · ODbL.',
+                    html`<div class="button-row">
+                        <a class="button secondary" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">Copyright and license</a>
+                    </div>`)}
+                ${settingsRow('Open-Meteo',
+                    'External elevation lookup is off by default. Copernicus DEM GLO-90 elevation is requested only when enabled.',
+                    html`<div class="button-row">
+                        <a class="button secondary" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+                        <a class="button secondary" href="https://spacedata.copernicus.eu/collections/copernicus-digital-elevation-model" target="_blank" rel="noopener noreferrer">Copernicus DEM</a>
+                    </div>`)}
+                ${settingsRow('Auuki',
+                    'Too Many Watts grew out of the earlier open, source-available Auuki project.',
+                    html`<div class="button-row">
+                        <a class="button secondary" href="https://github.com/dvmarinoff/Auuki" target="_blank" rel="noopener noreferrer">View project</a>
+                    </div>`)}
             `)}
             ${settingsGroup('settings-danger', 'Delete local data', 'danger', html`
                 <p class="settings-lede">Erase workouts, rides, coaching history, settings, calendar, offline files and any saved Intervals.icu key from this browser. This cannot be undone.</p>
