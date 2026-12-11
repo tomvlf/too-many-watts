@@ -8,7 +8,7 @@ import { encodeActivityData, putActivityData, getActivityData, decodeActivityDat
 import { getAllSegments, putSegment } from '../../src/storage/segments.js';
 import {buildEuropeanClimbIndex, matchEuropeanClimb}
     from '../../src/analysis/european-climbs.js';
-import { automaticSegmentDiscoveryEnabled, dismissSegmentSuggestion,
+import { automaticSegmentDiscoveryEnabled,
     automaticSegmentDiscoveryAvailable,
     discoveryProgressPercent, dismissClimb, runAutomaticSegmentDiscovery, segmentDiscoveryIsCurrent,
     scanImportedClimbRoutes, segmentDiscoveryState, setAutomaticSegmentDiscovery, withSegmentLock,
@@ -76,20 +76,30 @@ test('discoveryProgressPercent maps phase events onto a monotonic 0-100 scale', 
     expect(discoveryProgressPercent()).toBeNull();
 });
 
-test('manual discovery persists automatic segments idempotently', async () => {
+test('manual discovery persists automatic climbs idempotently', async () => {
     expect(segmentDiscoveryIsCurrent()).toBe(false);
-    await storeActivities(3);
-    const first = await runAutomaticSegmentDiscovery(activities(3));
-    expect(first).toMatchObject({activitiesScanned: 3, created: 1, updated: 0});
+    const altitude = Array.from({length: 80}, (_, index) => 100 + index * 1.5);
+    const climbRoute = altitude.map((_, index) => [52, 4 + index * 0.0004]);
+    const ride = activities(1)[0];
+    await putActivityData(encodeActivityData({
+        id: ride.id,
+        start: ride.start,
+        streams: {time: altitude.map((_, index) => index), altitude},
+        altitudeSource: 'intervals-altitude',
+        advertisedStreamTypes: ['time', 'altitude', 'latlng'],
+        route: {latlngs: climbRoute},
+    }));
+    const first = await runAutomaticSegmentDiscovery([ride]);
+    expect(first).toMatchObject({activitiesScanned: 1, created: 1, updated: 0});
     const segments = await getAllSegments();
     expect(segments).toHaveLength(1);
     expect(segments[0]).toMatchObject({source: 'auto', sport: 'cycling',
-        classification: 'sprint', evidenceCount: 3, directional: true,
+        classification: 'climb', climbConfidence: 'provisional',
         discoveryVersion: 4});
     expect(segmentDiscoveryIsCurrent()).toBe(true);
     const {updateSegment} = await import('../../src/storage/segments.js');
     await updateSegment(segments[0].id, {enabled: false});
-    const second = await runAutomaticSegmentDiscovery(activities(3));
+    const second = await runAutomaticSegmentDiscovery([ride]);
     expect(second).toMatchObject({created: 0, updated: 1});
     expect(await getAllSegments()).toMatchObject([{enabled: false}]);
 });
@@ -176,14 +186,11 @@ test('incremental scans preserve named-climb geometry through persistence', asyn
     });
 });
 
-test('two activities create a dismissible suggestion rather than a segment', async () => {
+test('two activities over a flat route create neither segments nor suggestions', async () => {
     await storeActivities(2);
     const result = await runAutomaticSegmentDiscovery(activities(2));
-    expect(result.suggestions).toBe(1);
+    expect(result.suggestions).toBe(0);
     expect(await getAllSegments()).toEqual([]);
-    const fingerprint = segmentDiscoveryState().suggestions[0].fingerprint;
-    dismissSegmentSuggestion(fingerprint);
-    expect(segmentDiscoveryState().suggestions).toEqual([]);
 });
 
 test('a second discovery waits for the active scan instead of dropping its history', async () => {
@@ -198,7 +205,7 @@ test('a second discovery waits for the active scan instead of dropping its histo
     expect(segmentDiscoveryIsCurrent()).toBe(true);
 });
 
-test('records without an altitude stream are scanned and can form flat segments', async () => {
+test('records without an altitude stream are scanned but form no flat segments', async () => {
     for(const activity of activities(3)) {
         await putActivityData(encodeActivityData({
             id: activity.id,
@@ -209,11 +216,8 @@ test('records without an altitude stream are scanned and can form flat segments'
         }));
     }
     const result = await runAutomaticSegmentDiscovery(activities(3));
-    expect(result).toMatchObject({activitiesScanned: 3, skippedWithoutRoute: 0, created: 1});
-    const segments = await getAllSegments();
-    expect(segments).toHaveLength(1);
-    expect(segments[0]).toMatchObject({source: 'auto', classification: 'sprint',
-        evidenceCount: 3, altitudeSource: null});
+    expect(result).toMatchObject({activitiesScanned: 3, skippedWithoutRoute: 0, created: 0});
+    expect(await getAllSegments()).toEqual([]);
 });
 
 test('records without a GPS route are skipped and counted', async () => {
@@ -227,7 +231,7 @@ test('records without a GPS route are skipped and counted', async () => {
     }));
     const result = await runAutomaticSegmentDiscovery([...activities(2),
         {id: 'segment-activity-indoor', day: '2026-11-04', sport: 'cycling', indoor: true}]);
-    expect(result).toMatchObject({activitiesScanned: 2, skippedWithoutRoute: 1, suggestions: 1});
+    expect(result).toMatchObject({activitiesScanned: 2, skippedWithoutRoute: 1, suggestions: 0});
 });
 
 test('automatic discovery is enabled by default and can be disabled locally', () => {
@@ -525,9 +529,11 @@ test('v2 discovery supersedes an equivalent legacy auto-flat but preserves manua
         source: 'manual', classification: 'flat', enabled: true,
     });
     const result = await runAutomaticSegmentDiscovery(activities(3));
-    expect(result).toMatchObject({created: 1, supersededLegacy: 1});
+    // Discovery no longer creates flat/sprint segments, so the legacy flat stays enabled and
+    // manual segments keep working next to it.
+    expect(result).toMatchObject({created: 0, supersededLegacy: 0});
     const segments = await getAllSegments();
-    expect(segments.find(segment => segment.id === 'legacy-flat').enabled).toBe(false);
+    expect(segments.find(segment => segment.id === 'legacy-flat').enabled).toBe(true);
     expect(segments.find(segment => segment.id === 'manual-flat').enabled).toBe(true);
 });
 

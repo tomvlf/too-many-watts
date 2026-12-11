@@ -741,8 +741,9 @@ async function runDiscovery(activities, {
         ?? ((activities, options) => discoverSegmentsAsync(activities, options));
     const candidates = await match(eligible, {signal, onProgress});
     const climbs = mergeSimilarClimbs([...directClimbs, ...repeatedClimbs(candidates)]);
-    const allCandidates = [...candidates.filter(candidate => candidate.classification !== 'climb'),
-        ...climbs];
+    // Only climbs are persisted: sprint candidates are dropped, so no flat or sprint segment
+    // is created from this run.
+    const allCandidates = climbs;
     if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
     let created = chunkTotals.created;
     let updated = chunkTotals.updated;

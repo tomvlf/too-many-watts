@@ -27,7 +27,6 @@ const routes = [
     ['player', '/#/player'],
     ['progress', '/#/progress'],
     ['heatmap', '/#/heatmap'],
-    ['segments', '/#/segments'],
     ['climbs', '/#/climbs'],
     ['settings', '/#/settings'],
     ['editor', '/#/editor'],

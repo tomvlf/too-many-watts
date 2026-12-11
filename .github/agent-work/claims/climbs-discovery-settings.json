@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "taskId": "climbs-discovery-settings",
+  "title": "Discover climbs from settings and retire the segments page",
+  "routeIds": [
+    "settings-backup"
+  ],
+  "agent": "app-engineer",
+  "base": "9331dc8c72d9d9131ef19e5594a54f4fcc3a3aaa",
+  "branch": "fix/climbs-discovery-settings",
+  "worktree": "../too-many-watts-worktrees/climbs-discovery-settings",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T21:37:14.907Z",
+  "ownedPaths": [
+    "src/platform/router.js",
+    "src/platform/ui.js",
+    "src/storage/segment-discovery.js",
+    "src/views/climbs.js",
+    "src/views/segments.js",
+    "test/e2e/visual-matrix.spec.js",
+    "test/platform/mobile.test.js",
+    "test/platform/router.test.js",
+    "test/platform/ui.test.js",
+    "test/storage/segment-discovery.test.js",
+    "test/views/climbs.test.js",
+    "test/views/segments.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 8 changed JavaScript module(s).",
+      "command": "npx eslint src/platform/router.js src/platform/ui.js src/storage/segment-discovery.js src/views/climbs.js test/platform/router.test.js test/platform/ui.test.js test/storage/segment-discovery.test.js test/views/climbs.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/models/api.test.js test/models/intervals.test.js test/platform/branding.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/router.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/ test/storage/segment-discovery.test.js test/views/climbs.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/router.js, src/platform/ui.js Screenshot-baseline specs excluded.",
+      "command": "npm run test:e2e -- test/e2e/accessibility.spec.js test/e2e/app.spec.js test/e2e/critical-journeys.spec.js test/e2e/journeys.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
