@@ -10,6 +10,7 @@
   "branch": "feat/ftp-detection-freeze",
   "worktree": "../too-many-watts-worktrees/ftp-detection-freeze",
   "status": "claimed",
+  "released": true,
   "claimedAt": "2026-12-10T21:34:34.735Z",
   "ownedPaths": [
     "src/analysis/best-efforts.js",

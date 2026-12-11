@@ -10,6 +10,8 @@
   "branch": "feat/clean-heatmap-traces",
   "worktree": "../too-many-watts-worktrees/clean-heatmap-traces",
   "status": "claimed",
+  "released": true,
+  "releaseReason": "Released by user on 2026-12-11 after confirming the claimed branch and worktree were missing.",
   "claimedAt": "2026-12-10T20:50:37.762Z",
   "ownedPaths": [
     "src/activity/route-signature.js",

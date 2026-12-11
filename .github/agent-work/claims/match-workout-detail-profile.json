@@ -10,6 +10,7 @@
   "branch": "feat/match-workout-detail-profile",
   "worktree": "../too-many-watts-worktrees/match-workout-detail-profile",
   "status": "claimed",
+  "released": true,
   "claimedAt": "2026-12-10T21:11:57.681Z",
   "ownedPaths": [
     "src/platform/ui.js",

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "taskId": "release-stale-claims",
+  "title": "release-stale-agent-claims-and-coach-notes",
+  "routeIds": [
+    "agent-workflow"
+  ],
+  "agent": "app-engineer",
+  "base": "d9d4f2802a2416bcf7d6172bfda6742020dc5451",
+  "branch": "chore/release-stale-claims",
+  "worktree": "../too-many-watts-worktrees/release-stale-claims",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T12:23:17.655Z",
+  "ownedPaths": [
+    ".github/agent-work/claims/clean-heatmap-traces.json",
+    ".github/agent-work/claims/ftp-detection-freeze.json",
+    ".github/agent-work/claims/match-workout-detail-profile.json",
+    "working/coach.md"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/agentic/affected-checks.test.js test/agentic/agent-guard.test.js test/agentic/agent-task.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
