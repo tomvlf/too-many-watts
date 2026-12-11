@@ -7,9 +7,19 @@
  */
 
 import { haversineDistance, densify, sanitize } from '../activity/route-signature.js';
+import {ROUTE_CORRIDOR_METERS} from './route-corridor.js';
 
-export const SEGMENT_MATCH_THRESHOLD_METERS = 90;
+export const SEGMENT_MATCH_THRESHOLD_METERS = ROUTE_CORRIDOR_METERS;
 export const SEGMENT_MIN_COVERAGE = 0.6;
+export const SEGMENT_MATCH_STATUS = Object.freeze({
+    matched: 'matched',
+    routeUnavailable: 'route-unavailable',
+    segmentUnavailable: 'segment-unavailable',
+    sportMismatch: 'sport-mismatch',
+    outsideCorridor: 'outside-corridor',
+    insufficientCoverage: 'insufficient-coverage',
+    wrongDirection: 'wrong-direction',
+});
 
 /** Cross-track distance in metres from point p to the segment a→b (local equirectangular approximation around p). */
 export function pointToSegmentDistanceMeters(p, a, b) {
@@ -187,9 +197,13 @@ export function segmentMetrics(segment) {
  * densifies and projects the segment only once.
  */
 function findWindowInRoute(geometry, segmentMeters, route, routeBox = routeBBox(route)) {
-    if(segmentMeters <= 0 || route.length < 2) return null;
+    if(segmentMeters <= 0 || route.length < 2) {
+        return {status: SEGMENT_MATCH_STATUS.routeUnavailable, window: null};
+    }
     if(routeBox.maxLat < geometry.bbox.minLat || routeBox.minLat > geometry.bbox.maxLat ||
-        routeBox.maxLon < geometry.bbox.minLon || routeBox.minLon > geometry.bbox.maxLon) return null;
+        routeBox.maxLon < geometry.bbox.minLon || routeBox.minLon > geometry.bbox.maxLon) {
+        return {status: SEGMENT_MATCH_STATUS.outsideCorridor, window: null};
+    }
     const distances = distancesToSegment(geometry, route);
     let best = null;
     let runStart = -1;
@@ -202,11 +216,16 @@ function findWindowInRoute(geometry, segmentMeters, route, routeBox = routeBBox(
             runStart = -1;
         }
     }
-    if(!best) return null;
+    if(!best) return {status: SEGMENT_MATCH_STATUS.outsideCorridor, window: null};
     const covered = route.slice(best.startIndex, best.endIndex + 1);
     const coveredMeters = polylineLength(covered);
-    if(coveredMeters < segmentMeters * SEGMENT_MIN_COVERAGE) return null;
-    return {...best, coveredMeters, segmentMeters};
+    if(coveredMeters < segmentMeters * SEGMENT_MIN_COVERAGE) {
+        return {status: SEGMENT_MATCH_STATUS.insufficientCoverage, window: null};
+    }
+    return {
+        status: SEGMENT_MATCH_STATUS.matched,
+        window: {...best, coveredMeters, segmentMeters},
+    };
 }
 
 /**
@@ -219,7 +238,49 @@ export function findSegmentWindow(segmentLatlngs, routeLatlngs) {
     const route = sanitize(routeLatlngs);
     if(segment.length < 2 || route.length < 2) return null;
     const segmentMeters = polylineLength(segment);
-    return findWindowInRoute(prepareSegmentGeometry(segment), segmentMeters, route);
+    return findWindowInRoute(prepareSegmentGeometry(segment), segmentMeters, route).window;
+}
+
+export function createSegmentRouteMatcher(segment) {
+    const segmentLatlngs = segment?.latlngs;
+    if(segment?.enabled === false || !Array.isArray(segmentLatlngs) ||
+        segmentLatlngs.length < 2) {
+        return () => ({status: SEGMENT_MATCH_STATUS.segmentUnavailable});
+    }
+    const segmentPoints = densify(sanitize(segmentLatlngs), 0.0005, 25000);
+    if(segmentPoints.length < 2) {
+        return () => ({status: SEGMENT_MATCH_STATUS.segmentUnavailable});
+    }
+    const geometry = prepareSegmentGeometry(segmentPoints);
+    const segmentMeters = polylineLength(segmentPoints);
+    return activity => {
+        if(segment.sport && activity?.sport !== segment.sport) {
+            return {status: SEGMENT_MATCH_STATUS.sportMismatch};
+        }
+        const latlngs = activity?.latlngs || activity?.map?.latlngs;
+        if(!Array.isArray(latlngs) || latlngs.length < 2) {
+            return {status: SEGMENT_MATCH_STATUS.routeUnavailable};
+        }
+        const route = sanitize(latlngs);
+        const matched = findWindowInRoute(geometry, segmentMeters, route,
+            activity.bbox ?? routeBBox(route));
+        if(matched.status !== SEGMENT_MATCH_STATUS.matched) return matched;
+        const {window} = matched;
+        if(segment.directional) {
+            const routeStart = route[window.startIndex];
+            const routeEnd = route[window.endIndex];
+            const segmentStart = segmentLatlngs[0];
+            const segmentEnd = segmentLatlngs.at(-1);
+            if(!routeStart || !routeEnd ||
+                haversineDistance(...routeStart, ...segmentStart) >
+                    SEGMENT_MATCH_THRESHOLD_METERS ||
+                haversineDistance(...routeEnd, ...segmentEnd) >
+                    SEGMENT_MATCH_THRESHOLD_METERS) {
+                return {status: SEGMENT_MATCH_STATUS.wrongDirection};
+            }
+        }
+        return {...matched, route};
+    };
 }
 
 /**
@@ -228,37 +289,14 @@ export function findSegmentWindow(segmentLatlngs, routeLatlngs) {
  * [{activityId, day, start, duration, distance, averagePower}].
  */
 export function createSegmentEffortMatcher(segment) {
-    const segmentLatlngs = segment?.latlngs;
-    if(segment?.enabled === false || !Array.isArray(segmentLatlngs) ||
-        segmentLatlngs.length < 2) return () => [];
-    // Densify and project the segment once for all activities; per activity this previously
-    // re-densified the segment and recomputed every edge's trigonometry per route point.
-    const segmentPoints = densify(sanitize(segmentLatlngs), 0.0005, 25000);
-    if(segmentPoints.length < 2) return () => [];
-    const geometry = prepareSegmentGeometry(segmentPoints);
-    const segmentMeters = polylineLength(segmentPoints);
+    const matchRoute = createSegmentRouteMatcher(segment);
     return activities => {
         const efforts = [];
         for(const activity of Array.isArray(activities) ? activities : []) {
-            if(segment?.sport && activity.sport !== segment.sport) continue;
+            const matched = matchRoute(activity);
+            if(matched.status !== SEGMENT_MATCH_STATUS.matched) continue;
+            const {route, window} = matched;
             const latlngs = activity.latlngs || activity.map?.latlngs;
-            if(!Array.isArray(latlngs) || latlngs.length < 2) continue;
-            // A precomputed bbox (ledger batches) skips the per-pair O(route) bbox scan.
-            const route = sanitize(latlngs);
-            const window = findWindowInRoute(geometry, segmentMeters, route,
-                activity.bbox ?? routeBBox(route));
-            if(!window) continue;
-            if(segment.directional) {
-                const routeStart = route[window.startIndex];
-                const routeEnd = route[window.endIndex];
-                const segmentStart = segmentLatlngs[0];
-                const segmentEnd = segmentLatlngs.at(-1);
-                if(!routeStart || !routeEnd ||
-                    haversineDistance(...routeStart, ...segmentStart) >
-                        SEGMENT_MATCH_THRESHOLD_METERS ||
-                    haversineDistance(...routeEnd, ...segmentEnd) >
-                        SEGMENT_MATCH_THRESHOLD_METERS) continue;
-            }
             const power = activity.streams?.power ?? activity.streams?.watts;
             const time = activity.streams?.time;
             const indexes = Array.isArray(activity.streamIndexes)

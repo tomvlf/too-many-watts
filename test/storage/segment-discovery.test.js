@@ -666,10 +666,10 @@ test('discovery disables stored duplicate climbs and keeps the evidence-densest 
     ]));
 });
 
-test('two extents of one hill store one climb whose ledger counts efforts', async () => {
+test('two extents of one hill store one climb with complete ride evidence', async () => {
     // Ride A covers the whole hill; ride B shares the start but turns off early.
     // The same-start extents must reconcile into one stored climb (previously the
-    // strict sameClimb gates stored both), and the effort ledger must count rides.
+    // strict sameClimb gates stored both), and the stored evidence must count distinct rides.
     const hillRide = (id, day, lastPoint, jitter) => {
         const altitude = Array.from({length: lastPoint + 1}, (_, index) => 100 + index * 1.5);
         return {altitude, activity: {
@@ -699,9 +699,12 @@ test('two extents of one hill store one climb whose ledger counts efforts', asyn
         .filter(segment => segment.classification === 'climb' && segment.enabled !== false);
     expect(climbs).toHaveLength(1);
     expect(climbs[0].evidenceCount).toBe(2);
+    expect(climbs[0].activityIds).toEqual(expect.arrayContaining([
+        'dup-ride-a', 'dup-ride-b',
+    ]));
 
     // Discovery backfills the missing sport from the imported activity and refreshes the
-    // effort ledger before returning, so both existing rides count without a page reload.
+    // effort ledger before returning, so both existing rides have timing details without a reload.
     for(const id of ['dup-ride-a', 'dup-ride-b']) {
         const decoded = decodeActivityData(await getActivityData(id));
         expect(decoded.sport).toBe('cycling');

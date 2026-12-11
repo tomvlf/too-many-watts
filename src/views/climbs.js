@@ -7,6 +7,7 @@ import {getAllSegmentEfforts, getSegmentEfforts, getSegmentEffortsRevision,
     refreshSegmentEfforts} from '../storage/segment-efforts.js';
 import {CLIMB_CATEGORY_MARKERS, initClimbMaps, initInteractiveMaps} from './interactive-map.js';
 import {CLIMB_CATEGORIES} from '../analysis/climbs.js';
+import {climbRideCount} from '../analysis/climb-evidence.js';
 import {projectRoutes, routePath, sampleRoute} from '../platform/activities.js';
 
 const CATEGORY_ORDER = ['hc', 'cat-1', 'cat-2', 'cat-3', 'cat-4',
@@ -90,9 +91,9 @@ const climbRowOrder = (a, b) => Number(Boolean(b.segment.europeanClimb)) -
 
 /**
  * One row per climb segment: its own metrics plus its ledger efforts. Rows keep the given
- * (store) order; the overview sorts them via sortClimbRows. A climb without a ledger entry yet
- * has `efforts: null` (not yet calculated: count renders as "--", never a fabricated zero). A
- * disabled climb mirrors the live matcher and reports no efforts while keeping its history.
+ * (store) order; the overview sorts them via sortClimbRows. Discovery evidence supplies the
+ * ride count while the ledger supplies timing details. Counts are unavailable only when neither
+ * source has evidence. A disabled climb mirrors the live matcher and reports no new efforts.
  */
 export function climbRows(segments, effortRecords) {
     const bySegment = new Map((Array.isArray(effortRecords) ? effortRecords : [])
@@ -105,7 +106,7 @@ export function climbRows(segments, effortRecords) {
             const efforts = segment.enabled === false ? [] : stored;
             return {
                 segment, metrics, efforts,
-                count: efforts == null ? null : efforts.length,
+                count: climbRideCount(segment, efforts),
                 best: efforts?.[0] ?? null, gainMeters: positiveGain(segment),
                 last: (efforts ?? []).reduce((day, effort) =>
                     !day || effort.day > day ? effort.day : day, null),
@@ -361,7 +362,7 @@ export function renderClimbDetail(row, {maps = null} = {}) {
         </div>
         ${segment.europeanClimb ? europeanDetailPanel(segment.europeanClimb) : ''}
         <div class="panel">
-            <h3>Efforts (${number(count)})</h3>
+            <h3>Efforts (${number(efforts?.length)})</h3>
             ${efforts == null ? html`<p class="muted" role="status">Effort history is being calculated from your recorded rides…</p>`
                 : efforts.length ? html`<div class="table-scroll"><table class="segments-table">
                 <thead><tr><th>Date</th><th>Time</th><th>Average power</th></tr></thead>
@@ -369,7 +370,11 @@ export function renderClimbDetail(row, {maps = null} = {}) {
                     <td>${effort.day ?? '--'}</td><td>${time(effort.duration)}</td>
                     <td>${effort.averagePower == null ? '--' : `${number(effort.averagePower)} W`}</td>
                 </tr>`)}</tbody>
-            </table></div>` : html`<p class="muted">No matched ride covers this climb yet.</p>`}
+            </table></div>` : count > 0
+                ? html`<p class="muted">${number(count)} recorded
+                    ${count === 1 ? 'ride established' : 'rides established'} this climb, but no
+                    timed effort could be matched yet.</p>`
+                : html`<p class="muted">No matched ride covers this climb yet.</p>`}
             <p class="muted">Elevation data: ${segment.altitudeSource === 'dem-altitude'
                 ? 'Copernicus DEM GLO-90 via Open-Meteo' : 'recorded provider/GPS altitude'}.</p>
         </div>
@@ -379,13 +384,10 @@ export function renderClimbDetail(row, {maps = null} = {}) {
 let fillToken = 0;
 
 /**
- * Render the climbs overview or — when selectedId is set — one climb's detail from the persisted
- * effort ledger. No activity route is decoded here: the ledger takes the route-matching hit when
- * activities are stored. When the ledger is behind (new activities, new climbs), a single
- * background ledger refresh runs and the page repaints when it changed. A ledger entry that has
- * not been computed yet renders as "--", never as a fabricated zero. Shows a loading state
- * immediately, an explicit error state on failure, and drops stale fills so rapid navigation
- * never paints out of order.
+ * Render the climbs overview or, when selectedId is set, one climb's detail. Discovery evidence
+ * provides known ride IDs; the persisted effort ledger supplies optional timing details. No route
+ * is decoded here. When the ledger is behind, one background refresh runs and the page repaints
+ * when it changed. Unknown timing remains unavailable, and rapid navigation drops stale fills.
  */
 export async function fillClimbs(container, data, {
     selectedId = '', maps = null, filters = initialClimbFilters(),
@@ -408,7 +410,7 @@ export async function fillClimbs(container, data, {
             void refreshSegmentEfforts({
                 isCurrent: () => token === fillToken && container.isConnected,
             }).then(changed => { if(changed) repaint(); })
-                .catch(() => {}); // Stale ledger counts stay visible; the next visit retries.
+                .catch(() => {}); // Existing evidence stays visible; the next visit retries.
         };
         if(selectedId) {
             const selected = climbs.find(climb => climb.id === selectedId);

@@ -58,7 +58,7 @@ test('fillClimbs names a climb that matches the European climbs dataset', async 
     container.remove();
 });
 
-test('fillClimbs paints effort counts from the ledger without decoding activity routes', async () => {
+test('fillClimbs paints known rides and effort details without decoding activity routes', async () => {
     getAllSegments.mockResolvedValue([climb]);
     getAllSegmentEfforts.mockResolvedValue([{segmentId: climb.id, efforts: [{
         activityId: 'ride-1', day: '2026-01-01', start: null, duration: 900,
@@ -69,7 +69,7 @@ test('fillClimbs paints effort counts from the ledger without decoding activity 
     await fillClimbs(container, {activities: []});
     expect(container.querySelector('[data-cell="climb-count"]').textContent).toBe('1');
     expect(container.querySelector('[data-cell="climb-best"]').textContent).toBe('15:00');
-    // The overview hands the ledger its matching hit; the page fill itself only reads segments.
+    // The overview hands the ledger its matching hit; the page fill itself does no route work.
     expect(refreshSegmentEfforts).toHaveBeenCalled();
     container.remove();
 });
@@ -92,6 +92,20 @@ test('an uncalculated ledger entry paints as -- and repaints after the ledger re
     }]}]);
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(container.querySelector('[data-cell="climb-count"]').textContent).toBe('1');
+    container.remove();
+});
+
+test('a calculated empty ledger keeps automatic discovery evidence visible', async () => {
+    getAllSegments.mockResolvedValue([{...climb, climbConfidence: 'provisional',
+        evidenceCount: 1}]);
+    getAllSegmentEfforts.mockResolvedValue([{segmentId: climb.id, efforts: []}]);
+    refreshSegmentEfforts.mockResolvedValue(false);
+    const container = document.createElement('div');
+    document.body.append(container);
+    await fillClimbs(container, {activities: []});
+    expect(container.textContent).toContain('Seen once');
+    expect(container.querySelector('[data-cell="climb-count"]').textContent).toBe('1');
+    expect(container.querySelector('[data-cell="climb-best"]').textContent).toBe('--');
     container.remove();
 });
 

@@ -84,6 +84,27 @@ test('v3 climb category, confidence and DEM provenance round-trip', () => {
     });
 });
 
+test('ride ids normalize automatic climb counts and confidence at the storage boundary', () => {
+    const route = [[52, 4], [52.01, 4.01], [52.02, 4.02]];
+    const encoded = encodeSegment({
+        id: 'auto-climb-evidence', name: 'Auto climb', latlngs: route,
+        source: 'auto', classification: 'climb', activityIds: ['ride-b', 'ride-a', 'ride-b'],
+        activityDays: ['2026-12-01', '2026-12-02', '2026-12-01'],
+        evidenceCount: 9, evidenceDays: 9, climbConfidence: 'provisional',
+    });
+    expect(encoded.evidenceCount).toBe(2);
+    expect(encoded.evidenceDays).toBe(2);
+    expect(encoded.climbConfidence).toBe('suggested');
+
+    const decoded = decodeSegment({
+        ...encoded, evidenceCount: 1, evidenceDays: 1, climbConfidence: 'provisional',
+    });
+    expect(decoded.evidenceCount).toBe(2);
+    expect(decoded.evidenceDays).toBe(2);
+    expect(decoded.climbConfidence).toBe('suggested');
+    expect(decoded.activityIds).toEqual(['ride-b', 'ride-a']);
+});
+
 test('encodeSegment rejects invalid input', () => {
     expect(() => encodeSegment({name: 'x', latlngs: [[1, 2], [3, 4]]})).toThrow('stable id');
     expect(() => encodeSegment({id: 'a', name: ' ', latlngs: [[1, 2], [3, 4]]})).toThrow('name');
