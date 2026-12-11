@@ -143,7 +143,7 @@ export const MAX_ROUTE_LINE_POINTS = 2000;
 const MAX_ROUTE_RDP_INPUT_POINTS = 4000;
 
 const ROUTE_LINE_MAX_JUMP_METRES = 250;
-const ROUTE_LINE_SMOOTH_TOLERANCE_METRES = 18;
+const ROUTE_LINE_SMOOTH_TOLERANCE_METRES = 35;
 
 function pointDistanceMetres(a, b) {
     const meanLat = (a[0] + b[0]) / 2 * Math.PI / 180;
@@ -284,7 +284,7 @@ export const HEAT_STEPS = 16;
 
 // Segment-merge tolerances, in scaled E5 plane units (~meters) and radians.
 export const MERGE_ANGLE = Math.PI / 6;   // curve chords of one road merge, crossings stay apart
-export const MERGE_LATERAL = 25;         // same road across rides and directions; parallel roads stay apart
+export const MERGE_LATERAL = 40;         // same road across rides and directions; parallel roads stay apart
 export const CHAIN_GAP = 50;             // bridges the fit gap between consensus edges of adjacent cells
 export const CHAIN_ANGLE = Math.PI / 6;  // chained edges keep the road's direction
 

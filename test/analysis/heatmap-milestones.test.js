@@ -247,6 +247,14 @@ test('mergedHeatEdges keeps roads that cross one cell as separate lines', () => 
     expect(groups[0].t).toBe(1);
 });
 
+test('mergedHeatEdges merges GPS traces offset by a wider lateral tolerance', () => {
+    const {west, horizontal, lat, lng} = cellFixtures();
+    const offsetTrace = [[lat + 0.00035, lng - 0.0001], [lat + 0.00035, lng + 0.0001]];
+    const groups = mergedHeatEdges([horizontal(), offsetTrace], new Map([[west, 2]]), 2);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].paths).toHaveLength(1); // nearby parallel GPS noise becomes one consensus road
+});
+
 test('mergedHeatEdges chains the consensus edges of adjacent cells into one continuous line', () => {
     const {west, east, westPiece, eastPiece, lat} = cellFixtures();
     const counts = new Map([[west, 1], [east, 1]]);

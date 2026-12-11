@@ -108,7 +108,7 @@ test('putActivityData updates cells and track line incrementally so page visits 
     // Simulate a reload: memory is gone, the persisted document remains, the store is emptied.
     heatmapCacheReset();
     accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify({
-        version: 5,
+        version: 6,
         complete: true,
         records: {
             'act-a': {cells: [11, 12], line: []},
@@ -126,7 +126,7 @@ test('an interrupted rebuild resumes from its persisted checkpoint', async () =>
     await seedStore(recordA(), recordB(), recordR());
     heatmapCacheReset();
     accountStorage.setItem(HEATMAP_CACHE_KEY, JSON.stringify({
-        version: 5,
+        version: 6,
         complete: false,
         processedIds: ['act-a'],
         records: {
