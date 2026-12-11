@@ -9,7 +9,7 @@
   "base": "f40890578a678e9c6e4b94de3eb1639168fb3e46",
   "branch": "fix/focus-refresh-repaint",
   "worktree": "../too-many-watts-worktrees/focus-refresh-repaint",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-11T22:54:52.134Z",
   "ownedPaths": [
     "src/platform/ui.js",
@@ -48,5 +48,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-11T23:34:34.675Z"
 }
