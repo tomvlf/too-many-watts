@@ -4,6 +4,7 @@ import {
     buildClaim,
     deduplicateClaims,
     findClaimOverlaps,
+    markReleasedClaims,
     normalizeScope,
     scopesOverlap,
 } from '../../scripts/agent-task.js';
@@ -95,4 +96,17 @@ test('claim discovery deduplicates the same task branch while preferring active 
     };
 
     expect(deduplicateClaims([completed, active, completed])).toEqual([active]);
+});
+
+test('a claimed task found in the master worktree is released', () => {
+    const claim = {
+        taskId: 'merged-task',
+        branch: 'feat/merged-task',
+        status: 'claimed',
+        worktreeBranch: 'master',
+        ownedPaths: ['src/platform/ui.js'],
+    };
+
+    expect(markReleasedClaims([claim], {base: 'master', isMerged: () => false})[0].released)
+        .toBe(true);
 });

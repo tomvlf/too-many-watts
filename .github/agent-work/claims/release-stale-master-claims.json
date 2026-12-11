@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "taskId": "release-stale-master-claims",
+  "title": "Release",
+  "routeIds": [
+    "agent-workflow"
+  ],
+  "agent": "app-engineer",
+  "base": "41e28cb92c6bdf0d87be21c1bc35fa36702e97dd",
+  "branch": "chore/release-stale-master-claims",
+  "worktree": "../too-many-watts-worktrees/release-stale-master-claims",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T22:12:18.276Z",
+  "ownedPaths": [
+    "scripts/agent-task.js",
+    "test/agentic/agent-task.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint scripts/agent-task.js test/agentic/agent-task.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/agentic/affected-checks.test.js test/agentic/agent-guard.test.js test/agentic/agent-task.test.js test/platform/security-headers.test.js test/platform/version-build.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

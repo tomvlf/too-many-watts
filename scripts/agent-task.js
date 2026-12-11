@@ -89,7 +89,9 @@ export function markReleasedClaims(claims, {
     });
     for (const claim of claims) {
         if (claim.released || !claim.branch) continue;
-        if (merged(claim.branch)) claim.released = true;
+        const locatedOnBase = claim.worktreeBranch === base ||
+            claim.claimRef === base || claim.claimRef === `origin/${base}`;
+        if (locatedOnBase || merged(claim.branch)) claim.released = true;
     }
     return claims;
 }
