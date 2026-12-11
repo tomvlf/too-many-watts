@@ -57,10 +57,12 @@ test('cellPixelSize measures one cell on screen and blockFactor keeps blocks vis
 });
 
 test('heatmapLineFactor only coarsens the consensus grid at close zoom tiers', () => {
-    expect(heatmapLineFactor(14.5)).toBe(1);
-    expect(heatmapLineFactor(15)).toBe(2);
-    expect(heatmapLineFactor(16.5)).toBe(2);
-    expect(heatmapLineFactor(17)).toBe(4);
+    expect(heatmapLineFactor(12)).toBe(1);
+    expect(heatmapLineFactor(13)).toBe(4);
+    expect(heatmapLineFactor(14.5)).toBe(4);
+    expect(heatmapLineFactor(15)).toBe(8);
+    expect(heatmapLineFactor(16.5)).toBe(8);
+    expect(heatmapLineFactor(17)).toBe(16);
     expect(heatmapLineFactor(NaN)).toBe(1);
 });
 

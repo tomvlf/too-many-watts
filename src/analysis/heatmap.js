@@ -136,9 +136,9 @@ export function blockBounds(key, factor = 1) {
  * blockFactor merges them into fat blocks. Each recorded GPS route is therefore also kept as a
  * simplified polyline (E5-quantized, capped to MAX_ROUTE_LINE_POINTS), and at render time the
  * segments of all routes merge into one consensus edge per stretch of road
- * (mergedHeatEdges) — drawn as thin heat-colored lines. The interactive map switches to
- * increasingly coarse grid tiers at close zoom so GPS wobble and nearby parallel traces do
- * not resolve into a fan of "spaghetti" strokes.
+ * (mergedHeatEdges) — drawn as thin heat-colored lines below close-zoom levels. At close zoom
+ * the interactive map replaces those lines with increasingly coarse aggregate heat blocks, so
+ * GPS wobble and nearby parallel traces do not resolve into a fan of "spaghetti" strokes.
  */
 export const MAX_ROUTE_LINE_POINTS = 2000;
 const MAX_ROUTE_RDP_INPUT_POINTS = 4000;
@@ -290,8 +290,9 @@ export const HEAT_STEPS = 16;
  */
 export function heatmapLineFactor(zoom) {
     if(!Number.isFinite(zoom)) return 1;
-    if(zoom >= 17) return 4;
-    if(zoom >= 15) return 2;
+    if(zoom >= 17) return 16;
+    if(zoom >= 15) return 8;
+    if(zoom >= 13) return 4;
     return 1;
 }
 
@@ -365,7 +366,7 @@ function rasterChord(aLatE5, aLngE5, bLatE5, bLngE5, emit, factor = 1) {
  * onto one Leaflet multipolyline or one SVG subpath set.
  */
 export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS, factor = 1) {
-    const gridFactor = factor === 2 || factor === 4 ? factor : 1;
+    const gridFactor = [2, 4, 8, 16].includes(factor) ? factor : 1;
     const heatCounts = gridFactor === 1 ? counts : aggregateBlocks(counts, gridFactor);
     let heatMax = max;
     if(gridFactor > 1) {
@@ -498,10 +499,10 @@ export function mergedHeatEdges(lines, counts, max, steps = HEAT_STEPS, factor =
                     const ex = ei ? edge.bx : edge.ax, ey = ei ? edge.by : edge.ay;
                     const jx = ej ? edges[j].bx : edges[j].ax, jy = ej ? edges[j].by : edges[j].ay;
                     const gapX = jx - ex, gapY = jy - ey;
-                    if(Math.hypot(gapX, gapY) > CHAIN_GAP) continue;
+                    if(Math.hypot(gapX, gapY) > CHAIN_GAP * gridFactor) continue;
                     // The joint must not run backwards along either edge's direction.
-                    if(gapX * edge.dx + gapY * edge.dy < -MERGE_LATERAL) continue;
-                    if(-gapX * edges[j].dx - gapY * edges[j].dy < -MERGE_LATERAL) continue;
+                    if(gapX * edge.dx + gapY * edge.dy < -MERGE_LATERAL * gridFactor) continue;
+                    if(-gapX * edges[j].dx - gapY * edges[j].dy < -MERGE_LATERAL * gridFactor) continue;
                     links.push({gap: Math.hypot(gapX, gapY), i, j, ei, ej});
                 }
             }

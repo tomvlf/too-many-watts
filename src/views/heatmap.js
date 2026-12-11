@@ -151,12 +151,11 @@ export function renderHeatmapFallback(container, model) {
  * and chain into continuous lines (mergedHeatEdges in src/analysis/heatmap.js), so a road
  * ridden many times draws as one crisp unbroken line, not a bundle of jittered traces. The
  * chained runs group by heat bucket into at most one multipolyline per ramp color, colored on
- * the shared log-scaled ramp by the visit count of the underlying cell. Close zooms merge the
- * native 111 m cells into 2×2 and 4×4 consensus grids, redrawn only when the tier changes, so
- * GPS noise cannot turn into a fine-grained fan. Records without a cached track line fall back
- * to the per-cell rectangles, merged into power-of-two blocks when zoomed out (blockFactor),
- * redrawn on zoom. Throws when Leaflet or the route data is unavailable so the caller can fall
- * back to the SVG sketch.
+ * the shared log-scaled ramp by the visit count of the underlying cell. Close zooms replace
+ * route polylines with 4×4, 8×8 and 16×16 aggregate heat blocks, redrawn only when the tier
+ * changes, so GPS noise cannot turn into a fine-grained fan. At lower zooms, records without
+ * a cached track line fall back to per-cell rectangles merged by blockFactor. Throws when
+ * Leaflet or the route data is unavailable so the caller can fall back to the SVG sketch.
  */
 export async function mountHeatmapMap(container, model, tileLayerUrl) {
     const L = await loadLeaflet();
@@ -174,6 +173,13 @@ export async function mountHeatmapMap(container, model, tileLayerUrl) {
     const max = model?.stats?.max || 0;
     const drawLines = () => {
         const factor = heatmapLineFactor(map.getZoom());
+        if(factor > 1) {
+            if(drawnLineFactor !== -1) {
+                drawnLineFactor = -1;
+                while(polylines.length) polylines.pop().remove();
+            }
+            return;
+        }
         if(factor === drawnLineFactor || !lines.length) return;
         drawnLineFactor = factor;
         while(polylines.length) polylines.pop().remove();
@@ -191,6 +197,22 @@ export async function mountHeatmapMap(container, model, tileLayerUrl) {
         }
     };
     const drawCells = () => {
+        const closeFactor = heatmapLineFactor(map.getZoom());
+        if(closeFactor > 1) {
+            if(closeFactor === drawnFactor) return;
+            drawnFactor = closeFactor;
+            while(rectangles.length) rectangles.pop().remove();
+            const blocks = heatmapEntries(aggregateBlocks(model?.counts, closeFactor));
+            for(const [block, count] of blocks) {
+                rectangles.push(L.rectangle(blockBounds(block, closeFactor), {
+                    weight: 0,
+                    fillColor: heatColor(count, max),
+                    fillOpacity: heatOpacity(count, max),
+                    interactive: false,
+                }).addTo(map));
+            }
+            return;
+        }
         // Only the records without a cached track line still draw cells; theirs merge into
         // aligned power-of-two blocks so a zoomed-out cell never fades to nothing.
         if(!entries.length) return;

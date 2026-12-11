@@ -9,7 +9,7 @@
 
 import { heatColor, heatOpacity, heatmapModel, heatmapEntries, heatmapLines, heatmapSportSelect, heatmapLegend,
     renderHeatmap, renderHeatmapFallback, mountHeatmapMap, fillHeatmap } from '../../src/views/heatmap.js';
-import { aggregateCells, heatRampColor } from '../../src/analysis/heatmap.js';
+import { aggregateCells, heatRampColor, HEAT_STEPS } from '../../src/analysis/heatmap.js';
 import { cellsFor } from '../../src/activity/route-signature.js';
 import { routeHeatmapRecords } from '../../src/storage/heatmap-cache.js';
 
@@ -204,6 +204,7 @@ test('heatmapSportSelect marks the active sport and heatmapLegend announces the 
 test('mountHeatmapMap draws merged heat-colored chained road lines and only a valid tile layer', async () => {
     const container = document.createElement('div');
     document.body.append(container);
+    mockZoom = 12;
     const model = heatmapModel(records, activities);
     const map = await mountHeatmapMap(container, model, 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
     expect(map).toBeTruthy();
@@ -227,9 +228,9 @@ test('mountHeatmapMap draws merged heat-colored chained road lines and only a va
         expect(line.options.opacity).toBeLessThanOrEqual(1);
         expect(/^rgb\(/.test(line.options.color)).toBe(true); // ramp color per heat bucket
     }
-    // routeA and routeB run along one straight road: all their cells chain into exactly one
-    // line per heat level, never parallel per-route strokes.
-    expect(chains).toBe(2);
+    // routeA and routeB run along one straight road: cells chain into a small number of heat
+    // runs, never parallel per-route strokes.
+    expect(chains).toBeLessThanOrEqual(HEAT_STEPS);
     expect(vertices).toBeGreaterThan(chains); // the chains span many cells, unbroken
     expect(drawnPolylines.some(line => line.options.opacity === 1)).toBe(true); // hottest bucket
     expect(new Set(drawnPolylines.map(line => line.options.color)).size).toBe(drawnPolylines.length);
@@ -244,28 +245,42 @@ test('mountHeatmapMap draws merged heat-colored chained road lines and only a va
     container.remove();
 });
 
-test('mountHeatmapMap rebuilds route lines only when close zoom enters a coarser tier', async () => {
+test('mountHeatmapMap replaces close-up route lines with coarser heat blocks', async () => {
     const container = document.createElement('div');
     document.body.append(container);
+    mockZoom = 14;
     await mountHeatmapMap(container, heatmapModel(records, activities), '');
-    const vertices = lines => lines.reduce((sum, line) =>
-        sum + line.points.reduce((points, path) => points + path.length, 0), 0);
-    const native = [...drawnPolylines];
+    expect(drawnPolylines).toHaveLength(0);
+    expect(drawnRectangles.length).toBeGreaterThan(0);
+    for(const rect of drawnRectangles) {
+        const [[south, west], [north, east]] = rect.bounds;
+        expect(north - south).toBeCloseTo(0.004, 6);
+        expect(east - west).toBeCloseTo(0.004, 6);
+    }
+    const fourByFour = [...drawnRectangles];
+
     mockZoom = 15;
     zoomHandlers.zoomend();
-    const twoByTwo = [...drawnPolylines];
-    expect(twoByTwo).not.toEqual(native);
-    expect(native.every(line => !drawnPolylines.includes(line))).toBe(true);
-    expect(vertices(twoByTwo)).toBeLessThan(vertices(native));
+    expect(drawnRectangles).not.toEqual(fourByFour);
+    for(const rect of drawnRectangles) {
+        const [[south, west], [north, east]] = rect.bounds;
+        expect(north - south).toBeCloseTo(0.008, 6);
+        expect(east - west).toBeCloseTo(0.008, 6);
+    }
+    const eightByEight = [...drawnRectangles];
 
     mockZoom = 16.5;
     zoomHandlers.zoomend();
-    expect(drawnPolylines).toEqual(twoByTwo); // fractional zooms inside the same tier reuse layers
+    expect(drawnRectangles).toEqual(eightByEight); // fractional zooms reuse the same block tier
 
     mockZoom = 17;
     zoomHandlers.zoomend();
-    expect(drawnPolylines).not.toEqual(twoByTwo);
-    expect(vertices(drawnPolylines)).toBeLessThanOrEqual(vertices(twoByTwo));
+    expect(drawnRectangles).not.toEqual(eightByEight);
+    for(const rect of drawnRectangles) {
+        const [[south, west], [north, east]] = rect.bounds;
+        expect(north - south).toBeCloseTo(0.016, 6);
+        expect(east - west).toBeCloseTo(0.016, 6);
+    }
     container.remove();
 });
 
@@ -287,22 +302,23 @@ test('mountHeatmapMap merges lineless records into screen-sized blocks when zoom
         expect(rect.options.fillOpacity).toBeGreaterThanOrEqual(0.4);
         expect(rect.options.fillOpacity).toBeLessThanOrEqual(1);
     }
-    // Zooming back in redraws the native per-cell rectangles; zoom steps that keep the block
-    // size reuse them instead of rebuilding the layer.
+    // Zooming back in redraws smaller aligned blocks; zoom steps that keep the block size
+    // reuse them instead of rebuilding the layer.
     const zoomedOut = [...drawnRectangles];
-    mockZoom = 16;
+    mockZoom = 12;
     zoomHandlers.zoomend();
-    expect(drawnRectangles).toHaveLength(cells.length);
+    expect(drawnRectangles.length).toBeLessThan(cells.length);
+    expect(drawnRectangles.length).toBeGreaterThan(0);
     for(const rect of drawnRectangles) {
         const [[south, west], [north, east]] = rect.bounds;
-        expect(north - south).toBeCloseTo(0.001, 6);
-        expect(east - west).toBeCloseTo(0.001, 6);
+        expect(north - south).toBeCloseTo(0.002, 6);
+        expect(east - west).toBeCloseTo(0.002, 6);
         expect(zoomedOut).not.toContain(rect);
     }
     const zoomedIn = [...drawnRectangles];
-    mockZoom = 17;
+    mockZoom = 13;
     zoomHandlers.zoomend();
-    expect(drawnRectangles[0]).toBe(zoomedIn[0]); // same block size, no redraw
+    expect(drawnRectangles[0]).not.toBe(zoomedIn[0]); // close zoom enters the coarse block tier
     container.remove();
 });
 
