@@ -9,7 +9,7 @@
   "base": "5f95a660b53922a5bb96d165257e3668f3c37f58",
   "branch": "feat/fix-agent-workflow-route",
   "worktree": "../too-many-watts-worktrees/fix-agent-workflow-route",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-10T20:41:12.437Z",
   "ownedPaths": [
     ".github/agent-work/claims/post-merge-hook.json",
@@ -38,5 +38,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-10T20:47:16.007Z"
 }
