@@ -132,6 +132,7 @@ test('the climbs page no longer hosts discovery controls', () => {
     expect(host.querySelector('[data-action="segment-discover"]')).toBeNull();
     expect(host.querySelector('[role="progressbar"]')).toBeNull();
     expect(host.querySelector('.climbs-intro')).not.toBeNull();
+    expect(host.textContent).not.toContain('Repeated and one-off climbs');
 });
 
 test('empty climbs state explains the required route data', () => {

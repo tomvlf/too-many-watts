@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "taskId": "remove-climb-intro-copy",
+  "title": "Remove-climb-intro-copy",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "1176cae951703bd64b2d53f1f410636cddc914a5",
+  "branch": "feat/remove-climb-intro-copy",
+  "worktree": "../too-many-watts-worktrees/remove-climb-intro-copy",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T08:54:09.788Z",
+  "ownedPaths": [
+    "src/views/climbs.js",
+    "test/views/climbs.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "The-climbs-page-no-longer-displays-the-repeated-and-one-off-explanatory-paragraph"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/views/climbs.js test/views/climbs.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/views/climbs.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

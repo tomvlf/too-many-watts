@@ -266,7 +266,6 @@ export function renderClimbsPage(rows, {
             <div>
                 <p class="eyebrow">Your recorded ascents</p>
                 <h2>Climbs</h2>
-                <p class="muted">Repeated and one-off climbs are merged by their route, with effort history from your local activity data.</p>
             </div>
         </div>
         ${!climbs.length ? html`<div class="panel climbs-empty"><h3>No climbs found yet</h3>
