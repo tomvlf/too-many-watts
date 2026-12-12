@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "taskId": "independent-running-pace",
+  "title": "IndependentRunningPace",
+  "routeIds": [
+    "coach-panel"
+  ],
+  "agent": "app-engineer",
+  "base": "6730207b2b8d0594b4db2836acc23adf1e7b6943",
+  "branch": "feat/independent-running-pace",
+  "worktree": "../too-many-watts-worktrees/independent-running-pace",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T22:57:19.206Z",
+  "ownedPaths": [
+    "doc/backend.md",
+    "doc/coaching.md",
+    "src/coaching/domain.js",
+    "src/coaching/planner.js",
+    "src/coaching/running.js",
+    "src/coaching/service.js",
+    "src/db.js",
+    "src/platform/running-pace-guide.js",
+    "src/platform/ui.js",
+    "src/sound.js",
+    "src/storage/backup.js",
+    "src/views/coaching-panel.js",
+    "src/views/editor.js",
+    "test/coaching/service.test.js",
+    "test/coaching/ui.test.js",
+    "test/e2e/journeys.spec.js",
+    "test/platform/db-state.test.js",
+    "test/platform/running-pace-guide.test.js",
+    "test/platform/ui.test.js",
+    "test/server/backup.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 11 changed JavaScript module(s).",
+      "command": "npx eslint src/coaching/domain.js src/coaching/service.js src/db.js src/platform/running-pace-guide.js src/platform/ui.js src/storage/backup.js test/coaching/service.test.js test/platform/db-state.test.js test/platform/running-pace-guide.test.js test/platform/ui.test.js test/server/backup.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/coaching/ test/coaching/microcycle.test.js test/coaching/planning.test.js test/coaching/service.test.js test/coaching/ui.test.js test/models/api.test.js test/models/intervals.test.js test/platform/branding.test.js test/platform/db-state.test.js test/platform/guest.test.js test/platform/mobile.test.js test/platform/profile-sync.test.js test/platform/router.test.js test/platform/running-pace-guide.test.js test/platform/train-now-ui.test.js test/platform/ui.test.js test/server/backup.test.js test/storage/ test/views/activity-details.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 2 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js Screenshot-baseline specs excluded.",
+      "command": "npm run test:e2e -- test/e2e/accessibility.spec.js test/e2e/app.spec.js test/e2e/critical-journeys.spec.js test/e2e/journeys.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
