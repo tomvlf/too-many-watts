@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "taskId": "indexeddb-closing-race",
+  "title": "Fix-closed-IndexedDB-race",
+  "routeIds": [
+    "settings-backup"
+  ],
+  "agent": "app-engineer",
+  "base": "1176cae951703bd64b2d53f1f410636cddc914a5",
+  "branch": "fix/indexeddb-closing-race",
+  "worktree": "../too-many-watts-worktrees/indexeddb-closing-race",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T08:45:11.565Z",
+  "ownedPaths": [
+    "src/storage/idb.js",
+    "test/storage/idb.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Closed-singleton-connections-reopen-before-checked-reads-and-writes"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/storage/idb.js test/storage/idb.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/storage/idb.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

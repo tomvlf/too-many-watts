@@ -123,6 +123,36 @@ describe('IDB', () => {
         }
     });
 
+    test('checked writes reopen the singleton after another tab closes it for a schema upgrade', async () => {
+        const isolated = IDB();
+        const name = 'version-change-reopen';
+        await isolated.open(name, 1, ['numbers']);
+        await new Promise((resolve, reject) => {
+            const request = window.indexedDB.open(name, 2);
+            request.onupgradeneeded = () => {
+                if(!request.result.objectStoreNames.contains('activity')) {
+                    request.result.createObjectStore('activity');
+                }
+            };
+            request.onsuccess = () => {
+                request.result.close();
+                resolve();
+            };
+            request.onerror = () => reject(request.error);
+        });
+
+        await isolated.putChecked('numbers', {id: 'after-upgrade', value: 2});
+        await expect(isolated.getChecked('numbers', 'after-upgrade'))
+            .resolves.toEqual({id: 'after-upgrade', value: 2});
+        isolated.close();
+        await new Promise(resolve => {
+            const request = window.indexedDB.deleteDatabase(name);
+            request.onsuccess = () => resolve();
+            request.onerror = () => resolve();
+            request.onblocked = () => resolve();
+        });
+    });
+
     test('add', async () => {
         let resAdd0 = await idb.add('numbers', idb.setId(values[0]));
         let resAdd1 = await idb.add('numbers', idb.setId(values[1]));

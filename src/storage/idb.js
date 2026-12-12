@@ -31,6 +31,11 @@ function promisify(request) {
  */
 function IDB(args = {}) {
     let db;
+    let databaseName = '';
+    let databaseVersion = 1;
+    let databaseStoreNames = [];
+    let openPromise = null;
+    let openPromiseKey = '';
 
     function setDB(idb) {
         db = idb;
@@ -50,15 +55,40 @@ function IDB(args = {}) {
         await open(database, version, stores);
     }
 
+    async function ensureOpen() {
+        if(db) return db;
+        if(!databaseName) throw new Error('IndexedDB database is not initialized.');
+        return open(databaseName, databaseVersion, databaseStoreNames);
+    }
+
+    function close() {
+        if(db) {
+            const closing = db;
+            db = undefined;
+            closing.close();
+        }
+    }
+
     /**
      * Open the requested database version. Migrations live in migrations.js and are filtered by
      * version explicitly, so an older database receives every intervening update there.
      */
-    function open(name, version, storeNames) {
+    async function open(name, version, storeNames = []) {
         print.log(`:idb :open :db '${name}' :store-name '${storeNames}' ...`);
-        let openReq = window.indexedDB.open(name, version);
+        databaseName = name;
+        databaseVersion = version;
+        databaseStoreNames = [...storeNames];
+        const key = JSON.stringify([name, version, databaseStoreNames]);
+        if(db && db.name === name && db.version === version) return db;
+        if(openPromise && openPromiseKey === key) return openPromise;
+        if(openPromise) await openPromise;
+        if(db && (db.name !== name || db.version !== version)) {
+            close();
+        }
 
-        return new Promise((resolve, reject) => {
+        openPromiseKey = key;
+        openPromise = new Promise((resolve, reject) => {
+            let openReq = window.indexedDB.open(name, version);
             openReq.onupgradeneeded = function(e) {
                 setDB(openReq.result);
                 print.log(`:idb :version ${db.version} :old ${e.oldVersion}`);
@@ -82,13 +112,24 @@ function IDB(args = {}) {
                 return reject(error);
             };
             openReq.onsuccess = function() {
-                setDB(openReq.result);
+                const opened = openReq.result;
+                setDB(opened);
                 print.log(`:idb :version ${db.version}`);
                 // Release the connection when a newer tab needs to upgrade, so it is not blocked.
-                db.onversionchange = () => db.close();
-                return resolve(openReq.result);
+                opened.onversionchange = event => {
+                    if(db === opened) db = undefined;
+                    if(Number.isFinite(event?.newVersion)) databaseVersion = event.newVersion;
+                    opened.close();
+                };
+                return resolve(opened);
             };
         });
+        try {
+            return await openPromise;
+        } finally {
+            openPromise = null;
+            openPromiseKey = '';
+        }
     }
 
     function deleteStore(name) {
@@ -122,7 +163,8 @@ function IDB(args = {}) {
      * distinguish failure from success. Use the Checked read methods when unavailable storage
      * must not be mistaken for empty data.
      */
-    function transaction(storeName, method, param = undefined, type = 'readonly') {
+    async function transaction(storeName, method, param = undefined, type = 'readonly') {
+        await ensureOpen();
         if(!db.objectStoreNames.contains(storeName)) return undefined;
 
         let transaction = db.transaction(storeName, type);
@@ -150,29 +192,31 @@ function IDB(args = {}) {
      */
     function readChecked(storeName, method, param = undefined) {
         return new Promise((resolve, reject) => {
-            if(!db?.objectStoreNames.contains(storeName)) {
-                reject(new Error(`IndexedDB store is unavailable: ${storeName}`));
-                return;
-            }
             let result;
             let request;
             let transaction;
-            try {
-                transaction = db.transaction(storeName, 'readonly');
-                const store = transaction.objectStore(storeName);
-                request = param === undefined ? store[method]() : store[method](param);
-                request.onsuccess = () => { result = request.result; };
-                request.onerror = () => reject(request.error ||
-                    new Error(`Unable to read IndexedDB store: ${storeName}`));
-                transaction.oncomplete = () => resolve(result);
-                transaction.onabort = () => reject(transaction.error ||
-                    new Error(`Unable to read IndexedDB store: ${storeName}`));
-                transaction.onerror = () => reject(transaction.error || request.error ||
-                    new Error(`Unable to read IndexedDB store: ${storeName}`));
-            } catch(error) {
-                transaction?.abort();
-                reject(error);
-            }
+            ensureOpen().then(() => {
+                if(!db?.objectStoreNames.contains(storeName)) {
+                    reject(new Error(`IndexedDB store is unavailable: ${storeName}`));
+                    return;
+                }
+                try {
+                    transaction = db.transaction(storeName, 'readonly');
+                    const store = transaction.objectStore(storeName);
+                    request = param === undefined ? store[method]() : store[method](param);
+                    request.onsuccess = () => { result = request.result; };
+                    request.onerror = () => reject(request.error ||
+                        new Error(`Unable to read IndexedDB store: ${storeName}`));
+                    transaction.oncomplete = () => resolve(result);
+                    transaction.onabort = () => reject(transaction.error ||
+                        new Error(`Unable to read IndexedDB store: ${storeName}`));
+                    transaction.onerror = () => reject(transaction.error || request.error ||
+                        new Error(`Unable to read IndexedDB store: ${storeName}`));
+                } catch(error) {
+                    transaction?.abort();
+                    reject(error);
+                }
+            }).catch(reject);
         });
     }
 
@@ -212,7 +256,8 @@ function IDB(args = {}) {
      * Save related records in one transaction: either every write commits or the transaction is
      * cancelled. Reject on failure so the UI can report that data was not saved.
      */
-    function putManyChecked(entries) {
+    async function putManyChecked(entries) {
+        await ensureOpen();
         return new Promise((resolve, reject) => {
             const write = db.transaction([...new Set(entries.map(([name]) => name))], 'readwrite');
             write.oncomplete = () => resolve();
@@ -243,7 +288,8 @@ function IDB(args = {}) {
      * Delete one record and report success only after the deletion commits; reject if the write
      * fails.
      */
-    function removeChecked(storeName, id) {
+    async function removeChecked(storeName, id) {
+        await ensureOpen();
         return new Promise((resolve, reject) => {
             const write = db.transaction(storeName, 'readwrite');
             write.oncomplete = () => resolve();
@@ -259,7 +305,8 @@ function IDB(args = {}) {
     }
 
     /** Delete related records in one transaction and resolve only after the whole batch commits. */
-    function removeManyChecked(storeName, ids) {
+    async function removeManyChecked(storeName, ids) {
+        await ensureOpen();
         return new Promise((resolve, reject) => {
             if(!ids.length) {
                 resolve();
@@ -301,6 +348,7 @@ function IDB(args = {}) {
     return Object.freeze({
         start,
         open,
+        close,
         createStore,
         deleteStore,
         add,
