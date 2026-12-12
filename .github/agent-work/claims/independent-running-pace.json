@@ -9,7 +9,7 @@
   "base": "6730207b2b8d0594b4db2836acc23adf1e7b6943",
   "branch": "feat/independent-running-pace",
   "worktree": "../too-many-watts-worktrees/independent-running-pace",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-10T22:57:19.206Z",
   "ownedPaths": [
     "doc/backend.md",
@@ -65,5 +65,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-12T13:48:05.407Z"
 }
