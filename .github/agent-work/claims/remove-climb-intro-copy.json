@@ -9,7 +9,7 @@
   "base": "1176cae951703bd64b2d53f1f410636cddc914a5",
   "branch": "feat/remove-climb-intro-copy",
   "worktree": "../too-many-watts-worktrees/remove-climb-intro-copy",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-12T08:54:09.788Z",
   "ownedPaths": [
     "src/views/climbs.js",
@@ -39,5 +39,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-12T13:31:24.037Z"
 }
