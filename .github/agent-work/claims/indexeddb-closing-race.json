@@ -9,7 +9,7 @@
   "base": "1176cae951703bd64b2d53f1f410636cddc914a5",
   "branch": "fix/indexeddb-closing-race",
   "worktree": "../too-many-watts-worktrees/indexeddb-closing-race",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-12T08:45:11.565Z",
   "ownedPaths": [
     "src/storage/idb.js",
@@ -39,5 +39,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-12T13:36:30.918Z"
 }
