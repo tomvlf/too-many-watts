@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "taskId": "limit-daily-snapshots",
+  "title": "Limit-daily-automatic-snapshots",
+  "routeIds": [
+    "settings-backup"
+  ],
+  "agent": "app-engineer",
+  "base": "b1f18b7371f51c8be1e4314c403c031d2c0b0a2e",
+  "branch": "fix/limit-daily-snapshots",
+  "worktree": "../too-many-watts-worktrees/limit-daily-snapshots",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T21:08:19.793Z",
+  "ownedPaths": [
+    "src/storage/auto-backup.js,test/storage/auto-backup.test.js,src/platform/ui.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 1 changed JavaScript module(s).",
+      "command": "npx eslint src/storage/auto-backup.js,test/storage/auto-backup.test.js,src/platform/ui.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/profile-sync.test.js test/server/backup.test.js test/storage/"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
