@@ -2,14 +2,17 @@
  * Pure GPS math for outdoor run sessions: semicircle conversion for the FIT position, the
  * distance between fixes (with the accuracy jitter gate), pace, speed smoothing and the
  * per-fix state application that decides distance, quality and the free-run kilometre split.
- * The geolocation wrapper itself needs a real browser API and stays untested here.
+ * Browser callback and watch lifecycle behavior is mocked here; real hardware remains a browser
+ * journey check.
  */
 
 /** @jest-environment jsdom */
 jest.mock('../../src/db.js', () => ({db: {}}));
 
-import { applyFix, fixDistance, paceFor, smoothSpeed, toSemicircles,
-    SPLIT_METRES, WEAK_ACCURACY_METRES } from '../../src/gps.js';
+import { db } from '../../src/db.js';
+import { applyFix, fixDistance, mapGpsError, paceFor, smoothSpeed, startGps, stopGps,
+    toSemicircles, GPS_WATCH_OPTIONS, SPLIT_METRES, STALE_FIX_MAX_AGE_MS,
+    WEAK_ACCURACY_METRES } from '../../src/gps.js';
 
 const freshState = () => ({watchId: null, lastPoint: null, lastFixAt: 0, speed: 0,
     nextSplit: SPLIT_METRES});
@@ -102,13 +105,54 @@ test('a free run marks a split at every covered kilometre', () => {
 test('weak fixes report a weak signal and standing fixes report exactly zero speed', () => {
     const live = {watchStatus: 'started', workoutStatus: 'started', distance: 0};
     const state = freshState();
-    applyFix(live, {latitude: 51.5, longitude: -0.12, accuracy: WEAK_ACCURACY_METRES + 1, speed: 3},
-        state, {now: 1000});
+    const weak = applyFix(live, {latitude: 51.5, longitude: -0.12,
+        accuracy: WEAK_ACCURACY_METRES + 1, speed: 3}, state, {now: 1000});
+    expect(weak).toEqual({position: null, split: false});
     expect(live.gpsStatus).toBe('weak');
+    expect(live.distance).toBe(0);
+    expect(live.speed).toBeUndefined();
+    expect(live.gpsRoute).toEqual([[51.5, -0.12]]);
     applyFix(live, {latitude: 51.5, longitude: -0.12, accuracy: 10, speed: 0},
         state, {now: 2000});
     expect(live.speed).toBe(0);
     expect(live.gpsStatus).toBe('active');
+});
+
+test('missing accuracy is weak rather than a confident GPS fix', () => {
+    const live = {watchStatus: 'started', workoutStatus: 'started', distance: 0};
+    const state = freshState();
+    const result = applyFix(live, {latitude: 51.5, longitude: -0.12,
+        accuracy: undefined, speed: 3}, state, {now: 1000});
+    expect(result).toEqual({position: null, split: false});
+    expect(live).toMatchObject({gpsStatus: 'weak', gpsAccuracy: null, distance: 0});
+});
+
+test('browser timestamps drive elapsed speed instead of callback wall time', () => {
+    const live = {watchStatus: 'started', workoutStatus: 'started', distance: 0};
+    const state = freshState();
+    applyFix(live, {latitude: 0, longitude: 0, accuracy: 10, timestamp: 1000},
+        state, {now: 1000});
+    const result = applyFix(live, {latitude: 0, longitude: 0.01, accuracy: 10,
+        timestamp: 61000}, state, {now: 61000});
+    expect(result.position).not.toBe(null);
+    expect(live.distance).toBeGreaterThan(1000);
+    expect(live.speed).toBeGreaterThan(0);
+});
+
+test('stale and future-dated fixes are rejected without changing live state', () => {
+    const live = {watchStatus: 'started', workoutStatus: 'started', distance: 25,
+        gpsStatus: 'active', gpsAccuracy: 10};
+    const state = freshState();
+    const stale = applyFix(live, {latitude: 0, longitude: 0.01, accuracy: 10,
+        timestamp: 1000}, state, {now: 1000 + STALE_FIX_MAX_AGE_MS + 1});
+    expect(stale).toEqual({position: null, split: false});
+    expect(live).toMatchObject({distance: 25, gpsStatus: 'active', gpsAccuracy: 10});
+    expect(state.lastPoint).toBe(null);
+
+    const future = applyFix(live, {latitude: 0, longitude: 0.01, accuracy: 10,
+        timestamp: 6001}, state, {now: 1000});
+    expect(future).toEqual({position: null, split: false});
+    expect(live).toMatchObject({distance: 25, gpsStatus: 'active', gpsAccuracy: 10});
 });
 
 test('invalid fixes change nothing', () => {
@@ -134,4 +178,59 @@ test('cycling GPS capture records position and altitude without changing trainer
     expect(result).toMatchObject({split: false, position: {
         gps_altitude: 125, gps_altitude_accuracy: 4, gps: true,
     }});
+});
+
+test('GPS errors map permission, timeout and positioning failures distinctly', () => {
+    expect(mapGpsError({code: 1})).toBe('denied');
+    expect(mapGpsError({code: 2})).toBe('unavailable');
+    expect(mapGpsError({code: 3})).toBe('timeout');
+    expect(mapGpsError({code: 99})).toBe('unavailable');
+    expect(mapGpsError(null)).toBe('unavailable');
+});
+
+test('GPS watch starts with high accuracy and clears its session watch on stop', () => {
+    stopGps({geolocation: null});
+    const geolocation = {
+        watchPosition: jest.fn(() => 42),
+        clearWatch: jest.fn(),
+    };
+    startGps({geolocation});
+    expect(geolocation.watchPosition).toHaveBeenCalledWith(expect.any(Function),
+        expect.any(Function), GPS_WATCH_OPTIONS);
+    stopGps({geolocation});
+    expect(geolocation.clearWatch).toHaveBeenCalledWith(42);
+    expect(db.gpsStatus).toBe('off');
+});
+
+test('GPS callbacks apply weak-fix and timeout states through the live watch', () => {
+    stopGps({geolocation: null});
+    db.watchStatus = 'started';
+    db.workoutStatus = 'started';
+    db.workout = {meta: {outdoor: true}};
+    db.distance = 0;
+    db.gpsRoute = [];
+    let success;
+    let error;
+    const geolocation = {
+        watchPosition: jest.fn((onSuccess, onError) => {
+            success = onSuccess;
+            error = onError;
+            return 73;
+        }),
+        clearWatch: jest.fn(),
+    };
+    startGps({geolocation});
+    success({timestamp: Date.now(), coords: {
+        latitude: 51.5, longitude: -0.12, accuracy: 60,
+        altitude: 100, altitudeAccuracy: 5, speed: 3,
+    }});
+    expect(db.gpsStatus).toBe('weak');
+    expect(db.gpsAccuracy).toBe(60);
+    expect(db.distance).toBe(0);
+    expect(db.gpsRoute).toEqual([[51.5, -0.12]]);
+    error({code: 3});
+    expect(db.gpsStatus).toBe('timeout');
+    stopGps({geolocation});
+    expect(db.gpsStatus).toBe('off');
+    expect(geolocation.clearWatch).toHaveBeenCalledWith(73);
 });

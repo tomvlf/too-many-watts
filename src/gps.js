@@ -2,7 +2,7 @@
  * Outdoor GPS source for recorded sessions. A thin geolocation wrapper turns each browser fix into
  * live-state updates through applyFix (pure and testable): distance, smoothed speed in metres
  * per second, GPS quality and the FIT semicircle position. Quality stays explicit (waiting,
- * active, weak, denied, unavailable) instead of inventing positions, and a missing fix never
+ * active, weak, denied, unavailable, timeout) instead of inventing positions, and a missing fix never
  * becomes a fabricated zero speed. During free runs each covered kilometre marks an automatic
  * split; structured run workouts split on their intervals. GPS owns distance while a run
  * session records, so the movement model must not be fed from a speed source at the same time.
@@ -18,6 +18,16 @@ import { GPS_EVENTS, MODEL_EVENTS, WATCH_EVENTS } from './state/events.js';
 export const WEAK_ACCURACY_METRES = 50;
 /** Free-run splits land every full kilometre of covered ground. */
 export const SPLIT_METRES = 1000;
+/** Browser fixes older than this are not reliable for elapsed-time or distance calculations. */
+export const STALE_FIX_MAX_AGE_MS = 30000;
+/** Small clock differences between device and browser are tolerated for future fix timestamps. */
+export const FUTURE_FIX_TOLERANCE_MS = 5000;
+/** Stable watch options keep cold-start and cache behavior explicit and testable. */
+export const GPS_WATCH_OPTIONS = Object.freeze({
+    enableHighAccuracy: true,
+    maximumAge: 1000,
+    timeout: 20000,
+});
 
 /** FIT positions are sint32 semicircles: 2^31 semicircles span 180 degrees. */
 export const toSemicircles = degrees => Math.round(degrees * (2 ** 31) / 180);
@@ -50,6 +60,20 @@ export const smoothSpeed = (previous, instant) => {
 };
 
 /**
+ * Accept a finite browser timestamp close to the callback wall clock. The fix timestamp
+ * remains authoritative for elapsed speed; missing timestamps fall back to callback time.
+ * Stale and clearly future timestamps are rejected so cached or delayed callbacks cannot
+ * advance distance or start artificial movement.
+ */
+export function usableFixTimestamp(timestamp, now) {
+    if(timestamp == null) return now;
+    if(!Number.isFinite(timestamp) || timestamp <= 0 || !Number.isFinite(now)) return null;
+    const age = now - timestamp;
+    if(age > STALE_FIX_MAX_AGE_MS || age < -FUTURE_FIX_TOLERANCE_MS) return null;
+    return timestamp;
+}
+
+/**
  * Apply one GPS fix to the live state. Speed and quality update from every fix so a paused
  * runner still sees the signal state and resumes on movement; distance, the recorded position
  * and the split decision only advance while the watch is started. Returns the semicircle
@@ -62,22 +86,27 @@ export function applyFix(liveDb, fix, state, {
     if(!fix || !Number.isFinite(fix.latitude) || !Number.isFinite(fix.longitude)) {
         return {position: null, split: false};
     }
+    const fixAt = usableFixTimestamp(fix.timestamp, now);
+    if(fixAt == null) return {position: null, split: false};
     const point = [fix.latitude, fix.longitude];
-    const moved = fixDistance(state.lastPoint, point, fix.accuracy);
-    const elapsed = state.lastFixAt > 0 ? Math.max(0, (now - state.lastFixAt) / 1000) : 0;
-    // The platform's own speed is authoritative; otherwise derive it from the covered ground.
-    const instant = Number.isFinite(fix.speed) && fix.speed >= 0 ? fix.speed
-        : elapsed > 0 ? moved / elapsed : null;
-    state.lastPoint = point;
-    state.lastFixAt = now;
-    state.speed = instant == null ? state.speed : smoothSpeed(state.speed, instant);
-    liveDb.gpsAccuracy = Number.isFinite(fix.accuracy) ? Math.round(fix.accuracy) : null;
-    liveDb.gpsStatus = fix.accuracy > WEAK_ACCURACY_METRES ? 'weak' : 'active';
-    if(movementAuthoritative && Number.isFinite(state.speed)) liveDb.speed = Math.round(state.speed * 10) / 10;
+    liveDb.gpsAccuracy = Number.isFinite(fix.accuracy) && fix.accuracy >= 0
+        ? Math.round(fix.accuracy) : null;
+    const weak = liveDb.gpsAccuracy == null || liveDb.gpsAccuracy > WEAK_ACCURACY_METRES;
+    liveDb.gpsStatus = weak ? 'weak' : 'active';
     if(liveDb.watchStatus !== 'started') return {position: null, split: false};
     const currentRoute = Array.isArray(liveDb.gpsRoute) ? liveDb.gpsRoute : [];
     const nextRoute = [...currentRoute, point];
     liveDb.gpsRoute = nextRoute.length > 6000 ? nextRoute.slice(-6000) : nextRoute;
+    if(weak) return {position: null, split: false};
+    const moved = fixDistance(state.lastPoint, point, fix.accuracy);
+    const elapsed = state.lastFixAt > 0 ? Math.max(0, (fixAt - state.lastFixAt) / 1000) : 0;
+    // The platform's own speed is authoritative; otherwise derive it from the covered ground.
+    const instant = Number.isFinite(fix.speed) && fix.speed >= 0 ? fix.speed
+        : elapsed > 0 ? moved / elapsed : null;
+    state.lastPoint = point;
+    state.lastFixAt = fixAt;
+    state.speed = instant == null ? state.speed : smoothSpeed(state.speed, instant);
+    if(movementAuthoritative && Number.isFinite(state.speed)) liveDb.speed = Math.round(state.speed * 10) / 10;
     if(movementAuthoritative && moved > 0) liveDb.distance = (liveDb.distance ?? 0) + moved;
     const position = {
         position_lat: toSemicircles(fix.latitude),
@@ -106,7 +135,8 @@ function onFix(position) {
         xf.dispatch(GPS_EVENTS.status, 'unavailable');
         return;
     }
-    const result = applyFix(db, {latitude, longitude, accuracy, speed, altitude, altitudeAccuracy},
+    const result = applyFix(db, {latitude, longitude, accuracy, speed, altitude, altitudeAccuracy,
+        timestamp: position?.timestamp},
         session, {movementAuthoritative: isRunWorkout(db.workout) ||
             db.workout?.meta?.outdoor === true});
     if(result.position) xf.dispatch(MODEL_EVENTS.position, result.position);
@@ -119,15 +149,22 @@ function onFix(position) {
     }
 }
 
+export function mapGpsError(error) {
+    if(error?.code === 1) return 'denied';
+    if(error?.code === 3) return 'timeout';
+    return 'unavailable';
+}
+
 function onGpsError(error) {
-    xf.dispatch(GPS_EVENTS.status, error?.code === 1 ? 'denied' : 'unavailable');
+    xf.dispatch(GPS_EVENTS.status, mapGpsError(error));
 }
 
 /**
  * Watch the device's GPS while a run session records. The browser requires a secure context
  * and a user grant; without the API the status reports unavailable rather than a fake fix.
  */
-export function startGps({geolocation = navigator?.geolocation} = {}) {
+export function startGps({geolocation = navigator?.geolocation,
+    options = GPS_WATCH_OPTIONS} = {}) {
     if(!geolocation) {
         xf.dispatch(GPS_EVENTS.status, 'unavailable');
         return;
@@ -135,14 +172,13 @@ export function startGps({geolocation = navigator?.geolocation} = {}) {
     if(session.watchId != null) return;
     db.gpsRoute = [];
     session.watchId = geolocation.watchPosition(onFix, onGpsError,
-        {enableHighAccuracy: true, maximumAge: 1000, timeout: 20000});
+        options);
     xf.dispatch(GPS_EVENTS.status, 'waiting');
 }
 
 /** Stop watching and forget the previous fix so the next session starts from a clean slate. */
 export function stopGps({geolocation = navigator?.geolocation} = {}) {
-    if(session.watchId == null) return;
-    if(geolocation) geolocation.clearWatch(session.watchId);
+    if(session.watchId != null && geolocation) geolocation.clearWatch(session.watchId);
     Object.assign(session, freshState());
     xf.dispatch(GPS_EVENTS.status, 'off');
 }

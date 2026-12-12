@@ -127,6 +127,11 @@ test('run cockpit shows pace guidance instead of power and trainer controls', as
     xf.dispatch('db:gpsStatus', db);
     await settle();
     expect(root.querySelector('#ride-status').textContent).toBe('Running');
+    db.gpsStatus = 'timeout';
+    xf.dispatch('db:gpsStatus', db);
+    await settle();
+    expect(root.querySelector('#ride-status').textContent).toBe('Running · GPS timeout');
+    expect(root.querySelector('#ride-route-status').textContent).toBe('GPS timeout');
 
     // A slower runner reads as seconds-per-km slow, never as a watt delta.
     db.speed = 2.5; // 6:40/km against a 5:00/km target

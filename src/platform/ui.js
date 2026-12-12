@@ -2290,6 +2290,7 @@ export async function launchPlatform(root) {
                     : db.gpsStatus === 'waiting' ? 'Waiting for GPS'
                     : db.gpsStatus === 'denied' ? 'Location access denied'
                     : db.gpsStatus === 'unavailable' ? 'GPS unavailable'
+                    : db.gpsStatus === 'timeout' ? 'GPS timeout'
                     : db.gpsStatus === 'weak' ? 'Weak GPS signal'
                     : db.gpsStatus === 'active' ? 'Waiting for route'
                     : 'Waiting for GPS';
