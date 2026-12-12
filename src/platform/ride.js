@@ -54,6 +54,7 @@ export function sessionStatus({run, gpsStatus, watchStatus, workoutStatus}) {
         if(gpsStatus === 'waiting') return 'Running · waiting for GPS';
         if(gpsStatus === 'denied') return 'Running · location access denied';
         if(gpsStatus === 'unavailable') return 'Running · GPS unavailable';
+        if(gpsStatus === 'timeout') return 'Running · GPS timeout';
         if(gpsStatus === 'weak') return 'Running · weak GPS signal';
         return 'Running';
     }

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "taskId": "gps-implementation-investigation",
+  "title": "Harden GPS implementation",
+  "routeIds": [
+    "proposal-investigation",
+    "ride-cockpit"
+  ],
+  "agent": "architect",
+  "base": "1176cae951703bd64b2d53f1f410636cddc914a5",
+  "branch": "fix/gps-implementation-hardening",
+  "worktree": "../too-many-watts-worktrees/gps-implementation-investigation",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T08:56:35.490Z",
+  "ownedPaths": [
+    "doc/repository-ai-audit.md",
+    "proposals/gps-implementation-improvements",
+    "src/gps.js",
+    "src/platform/ride.js",
+    "src/platform/ui.js",
+    "test/gps/gps.test.js",
+    "test/platform/ride.test.js",
+    "test/platform/run-trainer-ui.test.js"
+  ],
+  "readOnlyPaths": [
+    "doc/backend.md",
+    "src/watch.js"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

@@ -91,6 +91,8 @@ test('session status names the sport, GPS quality and watch state', () => {
         .toBe('Running · location access denied');
     expect(sessionStatus({run: true, watchStatus: 'started', workoutStatus: 'started', gpsStatus: 'unavailable'}))
         .toBe('Running · GPS unavailable');
+    expect(sessionStatus({run: true, watchStatus: 'started', workoutStatus: 'started', gpsStatus: 'timeout'}))
+        .toBe('Running · GPS timeout');
     expect(sessionStatus({run: true, watchStatus: 'started', workoutStatus: 'started', gpsStatus: 'weak'}))
         .toBe('Running · weak GPS signal');
     expect(sessionStatus({run: true, watchStatus: 'paused', workoutStatus: 'started'})).toBe('Paused · run to resume');

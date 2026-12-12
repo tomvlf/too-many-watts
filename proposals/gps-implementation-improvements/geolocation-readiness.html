@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TMW GPS readiness probe</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+    button { margin-right: .5rem; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1rem; }
+    dt { font-weight: 700; }
+    output, pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <h1>Too Many Watts GPS readiness probe</h1>
+  <p>This probe stays in the browser and does not upload or persist coordinates.</p>
+  <dl>
+    <dt>Secure context</dt><dd id="secure">Checking</dd>
+    <dt>Geolocation API</dt><dd id="api">Checking</dd>
+    <dt>Permission</dt><dd id="permission">Unknown</dd>
+  </dl>
+  <button id="start" type="button">Start watch</button>
+  <button id="stop" type="button" disabled>Stop watch</button>
+  <h2>Latest fix</h2>
+  <pre id="fix">No fix yet</pre>
+
+  <script>
+    const secure = document.querySelector('#secure');
+    const api = document.querySelector('#api');
+    const permission = document.querySelector('#permission');
+    const start = document.querySelector('#start');
+    const stop = document.querySelector('#stop');
+    const fix = document.querySelector('#fix');
+    let watchId = null;
+
+    secure.textContent = window.isSecureContext ? 'Yes' : 'No';
+    api.textContent = 'geolocation' in navigator ? 'Available' : 'Unavailable';
+
+    async function checkPermission() {
+      if (!navigator.permissions?.query) {
+        permission.textContent = 'Permissions API unavailable';
+        return;
+      }
+      try {
+        const result = await navigator.permissions.query({name: 'geolocation'});
+        permission.textContent = result.state;
+        result.addEventListener('change', () => {
+          permission.textContent = result.state;
+        });
+      } catch (error) {
+        permission.textContent = `Unavailable: ${error.message}`;
+      }
+    }
+
+    function onFix(position) {
+      fix.textContent = JSON.stringify({
+        timestamp: position.timestamp,
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+        altitude: position.coords.altitude,
+        altitudeAccuracy: position.coords.altitudeAccuracy,
+        speed: position.coords.speed,
+        heading: position.coords.heading,
+      }, null, 2);
+    }
+
+    function onError(error) {
+      const names = {
+        1: 'PERMISSION_DENIED',
+        2: 'POSITION_UNAVAILABLE',
+        3: 'TIMEOUT',
+      };
+      fix.textContent = JSON.stringify({
+        code: error.code,
+        name: names[error.code] || 'UNKNOWN',
+        message: error.message,
+      }, null, 2);
+    }
+
+    start.addEventListener('click', () => {
+      if (watchId !== null || !navigator.geolocation) return;
+      watchId = navigator.geolocation.watchPosition(onFix, onError, {
+        enableHighAccuracy: true,
+        maximumAge: 1000,
+        timeout: 20000,
+      });
+      start.disabled = true;
+      stop.disabled = false;
+    });
+
+    stop.addEventListener('click', () => {
+      if (watchId === null) return;
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      start.disabled = false;
+      stop.disabled = true;
+    });
+
+    checkPermission();
+  </script>
+</body>
+</html>
