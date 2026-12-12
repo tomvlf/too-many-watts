@@ -8,7 +8,7 @@
 /** @jest-environment jsdom */
 
 import { heatColor, heatOpacity, heatmapModel, heatmapEntries, heatmapLines, heatmapSportSelect, heatmapLegend,
-    renderHeatmap, renderHeatmapFallback, mountHeatmapMap, fillHeatmap } from '../../src/views/heatmap.js';
+    heatmapFilterControls, renderHeatmap, renderHeatmapFallback, mountHeatmapMap, fillHeatmap } from '../../src/views/heatmap.js';
 import { aggregateCells, heatRampColor, HEAT_STEPS } from '../../src/analysis/heatmap.js';
 import { cellsFor } from '../../src/activity/route-signature.js';
 import { routeHeatmapRecords } from '../../src/storage/heatmap-cache.js';
@@ -149,6 +149,32 @@ test('heatmapModel aggregates signatures, lists sports and applies the sport fil
     expect(heatmapModel(null, null).lines).toEqual([]);
 });
 
+test('heatmapModel applies date and distance filters without inventing missing evidence', () => {
+    const datedActivities = [
+        {id: 'a', sport: 'Ride', start: '2026-12-01T12:00:00Z', distance: 60_000},
+        {id: 'b', sport: 'Run', start: '2026-03-01T12:00:00Z', distance: 10_000},
+        {id: 'd', sport: 'Ride', start: '2025-12-01T12:00:00Z', distance: null},
+    ];
+    const datedRecords = [
+        {id: 'a', signature: {cells: [11, 12]}, line: lineA},
+        {id: 'b', signature: {cells: [12, 13]}, line: lineB},
+        {id: 'd', signature: {cells: [14, 15]}, line: null},
+    ];
+    const all = heatmapModel(datedRecords, datedActivities, 'all',
+        {dateRange: 'all', distanceRange: 'all'}, new Date('2026-12-12T12:00:00Z'));
+    expect(all.routes).toBe(3);
+
+    const last90 = heatmapModel(datedRecords, datedActivities, 'all',
+        {dateRange: '90d', distanceRange: 'all'}, new Date('2026-12-12T12:00:00Z'));
+    expect(last90.routes).toBe(1);
+    expect(last90.lines).toEqual([lineA]);
+
+    const long = heatmapModel(datedRecords, datedActivities, 'all',
+        {dateRange: 'all', distanceRange: '50km'}, new Date('2026-12-12T12:00:00Z'));
+    expect(long.routes).toBe(1);
+    expect(long.lines).toEqual([lineA]);
+});
+
 test('heatmapModel keeps lineless records as cells instead of dropping them', () => {
     const model = heatmapModel([lineless, ...records], activities);
     expect(model.routes).toBe(3);
@@ -201,6 +227,15 @@ test('heatmapSportSelect marks the active sport and heatmapLegend announces the 
     expect(legend.querySelector('[role="img"]').getAttribute('aria-label')).toContain('7 times');
 });
 
+test('heatmapFilterControls exposes date, sport and distance controls', () => {
+    const model = heatmapModel(records, activities, 'Run',
+        {dateRange: '90d', distanceRange: '50km'});
+    const el = element(heatmapFilterControls(model));
+    expect(el.querySelector('[data-action="heatmap-date"]').value).toBe('90d');
+    expect(el.querySelector('[data-action="heatmap-sport"]').value).toBe('Run');
+    expect(el.querySelector('[data-action="heatmap-distance"]').value).toBe('50km');
+});
+
 test('mountHeatmapMap draws merged heat-colored chained road lines and only a valid tile layer', async () => {
     const container = document.createElement('div');
     document.body.append(container);
@@ -223,8 +258,8 @@ test('mountHeatmapMap draws merged heat-colored chained road lines and only a va
                 expect(Number.isFinite(lng)).toBe(true);
             }
         }
-        expect(line.options.weight).toBe(3); // thin, Strava/Komoot-style screen pixels
-        expect(line.options.opacity).toBeGreaterThanOrEqual(0.4);
+        expect(line.options.weight).toBe(3.5); // crisp, Strava/Komoot-style screen pixels
+        expect(line.options.opacity).toBeGreaterThanOrEqual(0.72);
         expect(line.options.opacity).toBeLessThanOrEqual(1);
         expect(/^rgb\(/.test(line.options.color)).toBe(true); // ramp color per heat bucket
     }
@@ -245,42 +280,28 @@ test('mountHeatmapMap draws merged heat-colored chained road lines and only a va
     container.remove();
 });
 
-test('mountHeatmapMap replaces close-up route lines with coarser heat blocks', async () => {
+test('mountHeatmapMap keeps crisp consensus route lines at close zoom', async () => {
     const container = document.createElement('div');
     document.body.append(container);
     mockZoom = 14;
     await mountHeatmapMap(container, heatmapModel(records, activities), '');
-    expect(drawnPolylines).toHaveLength(0);
-    expect(drawnRectangles.length).toBeGreaterThan(0);
-    for(const rect of drawnRectangles) {
-        const [[south, west], [north, east]] = rect.bounds;
-        expect(north - south).toBeCloseTo(0.004, 6);
-        expect(east - west).toBeCloseTo(0.004, 6);
-    }
-    const fourByFour = [...drawnRectangles];
+    expect(drawnPolylines.length).toBeGreaterThan(0);
+    expect(drawnRectangles).toHaveLength(0);
+    const initialLines = [...drawnPolylines];
 
     mockZoom = 15;
     zoomHandlers.zoomend();
-    expect(drawnRectangles).not.toEqual(fourByFour);
-    for(const rect of drawnRectangles) {
-        const [[south, west], [north, east]] = rect.bounds;
-        expect(north - south).toBeCloseTo(0.008, 6);
-        expect(east - west).toBeCloseTo(0.008, 6);
-    }
-    const eightByEight = [...drawnRectangles];
+    expect(drawnPolylines.length).toBeGreaterThan(0);
+    expect(drawnPolylines).toEqual(initialLines);
 
     mockZoom = 16.5;
     zoomHandlers.zoomend();
-    expect(drawnRectangles).toEqual(eightByEight); // fractional zooms reuse the same block tier
+    expect(drawnPolylines.length).toBeGreaterThan(0);
 
     mockZoom = 17;
     zoomHandlers.zoomend();
-    expect(drawnRectangles).not.toEqual(eightByEight);
-    for(const rect of drawnRectangles) {
-        const [[south, west], [north, east]] = rect.bounds;
-        expect(north - south).toBeCloseTo(0.016, 6);
-        expect(east - west).toBeCloseTo(0.016, 6);
-    }
+    expect(drawnPolylines.length).toBeGreaterThan(0);
+    expect(drawnRectangles).toHaveLength(0);
     container.remove();
 });
 

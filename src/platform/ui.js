@@ -381,7 +381,7 @@ export async function launchPlatform(root) {
     let state;
     let stateVersion = 0;
     let powerCurvePeriod = 'allTime';
-    let heatmapSport = 'all';
+    let heatmapFilters = {sport: 'all', dateRange: 'all', distanceRange: 'all'};
     let climbFilters = initialClimbFilters();
     let segmentDiscovery = {running: false, controller: null, message: '', error: false, progress: null};
     let discoveryRepaintPending = false;
@@ -2129,7 +2129,8 @@ export async function launchPlatform(root) {
             void fillProgressAnalysis(content.querySelector('#progress-analysis'), data, state, powerCurvePeriod);
         }
         if(route === 'heatmap') {
-            void fillHeatmap(content.querySelector('#heatmap-panel'), data, db.maps, heatmapSport);
+            void fillHeatmap(content.querySelector('#heatmap-panel'), data, db.maps,
+                heatmapFilters.sport, heatmapFilters);
         }
         if(route === 'climbs') {
             void fillClimbs(content.querySelector('#climbs-panel'), data,
@@ -2593,9 +2594,26 @@ export async function launchPlatform(root) {
             return;
         }
         if(event.target.matches('[data-action="heatmap-sport"]')) {
-            heatmapSport = String(event.target.value || 'all');
+            heatmapFilters = {...heatmapFilters, sport: String(event.target.value || 'all')};
             if(ready && route === 'heatmap') {
-                void fillHeatmap(content.querySelector('#heatmap-panel'), coachingData(), db.maps, heatmapSport);
+                void fillHeatmap(content.querySelector('#heatmap-panel'), coachingData(), db.maps,
+                    heatmapFilters.sport, heatmapFilters);
+            }
+            return;
+        }
+        if(event.target.matches('[data-action="heatmap-date"]')) {
+            heatmapFilters = {...heatmapFilters, dateRange: String(event.target.value || 'all')};
+            if(ready && route === 'heatmap') {
+                void fillHeatmap(content.querySelector('#heatmap-panel'), coachingData(), db.maps,
+                    heatmapFilters.sport, heatmapFilters);
+            }
+            return;
+        }
+        if(event.target.matches('[data-action="heatmap-distance"]')) {
+            heatmapFilters = {...heatmapFilters, distanceRange: String(event.target.value || 'all')};
+            if(ready && route === 'heatmap') {
+                void fillHeatmap(content.querySelector('#heatmap-panel'), coachingData(), db.maps,
+                    heatmapFilters.sport, heatmapFilters);
             }
             return;
         }

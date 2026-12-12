@@ -350,21 +350,33 @@ body[data-route="dashboard"] #platform-content { position: relative; }
 #platform .interactive-map-attribution { position: absolute; right: 4px; bottom: 2px; z-index: 1001; padding: 0 4px; border-radius: 4px; background: rgba(16, 24, 32, 0.72); color: #cfd8e3; font-size: 10px; }
 
 /* Route heatmap page (#/heatmap, src/views/heatmap.js): toolbar, legend and the map/fallback host. */
-#platform .heatmap-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+#platform .heatmap-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
 #platform .heatmap-toolbar .stats { margin: 0; }
 #platform .heatmap-toolbar .analysis-period { margin-bottom: 0; }
-#platform .heatmap-legend { display: flex; align-items: center; gap: 3px; margin: 6px 0 8px; color: var(--platform-muted); font-size: 12px; }
+#platform .heatmap-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+#platform .heatmap-filters label { display: grid; gap: 4px; color: var(--platform-muted); font-size: 12px; font-weight: 700; }
+#platform .heatmap-filters select { min-height: 40px; padding: 8px 34px 8px 10px; border: 1px solid var(--platform-border); border-radius: 8px; background: var(--platform-surface); color: var(--platform-text); font: inherit; font-size: 14px; }
+#platform .heatmap-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+#platform .heatmap-legend { display: flex; align-items: center; gap: 4px; margin: 6px 0 8px; color: #c7d3dc; font-size: 12px; }
 #platform .heatmap-legend .heatmap-swatch { width: 12px; height: 12px; margin-right: 0; border-radius: 3px; }
-#platform .heatmap-map { position: relative; display: block; width: 100%; min-height: 420px; flex: 1 1 auto; border: 1px solid var(--platform-border); border-radius: 10px; overflow: hidden; background: #101820; }
-#platform .heatmap-map .leaflet-container { background: #101820; font: inherit; }
+#platform .heatmap-map-note { margin: 0 0 8px; text-align: right; }
+#platform .heatmap-map { position: relative; display: block; width: 100%; min-height: 420px; flex: 1 1 auto; border: 1px solid #263c4f; border-radius: 12px; overflow: hidden; background: #071827; box-shadow: 0 12px 32px rgba(7, 24, 39, .12); }
+#platform .heatmap-map .leaflet-container { background: #071827; font: inherit; }
+#platform .heatmap-map .leaflet-tile-pane { filter: brightness(.58) saturate(.72) contrast(1.12); }
 #platform .heatmap-map .analysis-chart { height: 100%; margin: 0; border: 0; border-radius: 0; }
-#platform .heatmap-map .analysis-chart svg { height: 100%; }
+#platform .heatmap-map .analysis-chart svg { height: 100%; background: #071827; }
+#platform .heatmap-map .analysis-chart svg path { stroke-width: 3.5; filter: drop-shadow(0 0 3px rgba(224, 30, 27, .25)); }
 /* The heatmap page fills the viewport height so the map uses all the space below the heading. */
 body[data-route="heatmap"] #main-content { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 body[data-route="heatmap"] #platform-content { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 body[data-route="heatmap"] #heatmap-panel { flex: 1; display: flex; min-height: 0; }
 body[data-route="heatmap"] .heatmap-page { flex: 1; display: flex; flex-direction: column; margin-bottom: 0; }
 body.mobile-app[data-route="heatmap"] #platform .heatmap-map { min-height: 300px; }
+body.mobile-app[data-route="heatmap"] #platform .heatmap-toolbar { align-items: stretch; }
+body.mobile-app[data-route="heatmap"] #platform .heatmap-filters { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.mobile-app[data-route="heatmap"] #platform .heatmap-filters select { width: 100%; min-height: 44px; font-size: 16px; padding-right: 10px; }
+body.mobile-app[data-route="heatmap"] #platform .heatmap-summary { align-items: start; }
+body.mobile-app[data-route="heatmap"] #platform .heatmap-map-note { max-width: 150px; }
 #platform .settings-text { width: min(100%, 320px); padding: 6px 8px; border: 1px solid var(--platform-border); border-radius: 6px; background: var(--platform-surface); color: var(--platform-text); font-size: 13px; }
 /* Automatic snapshot list in Settings > Local backup. Rows stack under the row text and keep
    their actions reachable on narrow screens. */
