@@ -110,9 +110,12 @@ test('leaving the cockpit keeps the session running and updates the return banne
     expect(root.querySelector('.ride-banner')).toBeNull();
 });
 
-test('outdoor activity menu opens sport selection and starts a live GPS session', async () => {
+test('Train Now selection opens dedicated outdoor sport and GPS tracking', async () => {
     window.innerWidth = 1024;
-    window.history.replaceState({}, '', '/#/outdoor');
+    window.history.replaceState({}, '', '/#/player');
+    db.watchStatus = 'stopped';
+    db.elapsed = 0;
+    db.workoutStatus = 'stopped';
     document.body.innerHTML = '<div id="platform"></div><div class="wrapper" hidden><training-calendar></training-calendar></div>';
     const calendar = document.querySelector('training-calendar');
     calendar.entriesForDate = () => [];
@@ -125,7 +128,12 @@ test('outdoor activity menu opens sport selection and starts a live GPS session'
     await launched;
     await settle();
 
-    expect(document.body.dataset.route).toBe('outdoor');
+    expect(document.body.dataset.route).toBe('player');
+    root.querySelector('[data-action="train-now-tab"]').click();
+    await settle();
+    expect(root.textContent).toContain('Where are you training');
+    root.querySelector('[data-action="train-environment"][data-environment="outdoor"]').click();
+    await settle();
     expect(root.textContent).toContain('Choose a sport');
     const start = root.querySelector('[data-action="outdoor-start"]');
     expect(start.disabled).toBe(true);

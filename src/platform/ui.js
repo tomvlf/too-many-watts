@@ -226,9 +226,14 @@ export async function launchPlatform(root) {
      */
     const navigation = () => mobile
         ? html`${mobileTabs.map(([route, label]) =>
-            html`<a class="tab" data-tab="${route}" href="#/${route}">${icons[route]}<span>${label}</span></a>`)}
+            route === 'player'
+                ? html`<a class="tab" data-action="train-now-tab" data-tab="${route}" href="#/${route}">${icons[route]}<span>${label}</span></a>`
+                : html`<a class="tab" data-tab="${route}" href="#/${route}">${icons[route]}<span>${label}</span></a>`)}
             <button type="button" class="tab" data-tab="more" aria-expanded="false" aria-controls="more-menu">${icons.more}<span>More</span></button>`
-        : Object.keys(routes).filter(r => !['workout', 'activity'].includes(r)).map(route => link(route, routes[route][0]));
+        : Object.keys(routes).filter(r => !['workout', 'activity'].includes(r)).map(route =>
+            route === 'player'
+                ? html`<a href="#/player" data-action="train-now-tab">${routes[route][0]}</a>`
+                : link(route, routes[route][0]));
     // The overlay must live outside .sidebar: the theme gives the pill a backdrop-filter, which
     // would turn any position:fixed descendant into viewport-relative-to-the-pill and collapse it.
     const moreMenu = () => html`<div class="more-menu" id="more-menu" hidden><div class="more-menu-panel">
@@ -324,6 +329,9 @@ export async function launchPlatform(root) {
     let stravaImport = null;
     const activityDataCache = new Map();
     let outdoorSport = null;
+    let trainEnvironment = null;
+    let trainNowRestDay = false;
+    let trainNowSelectionRequested = false;
     let busy = false;
     let ready = false;
     const mobileSections = new Map();
@@ -1107,6 +1115,28 @@ export async function launchPlatform(root) {
         </section>`;
     }
 
+    function trainNowEnvironment() {
+        const active = db.watchStatus !== 'stopped' || db.elapsed > 0;
+        return html`<section class="outdoor-start panel" aria-labelledby="train-environment-title">
+            <p class="eyebrow">Train now</p>
+            <h2 id="train-environment-title">Where are you training?</h2>
+            <p class="muted">Choose indoor or outdoor before starting.</p>
+            <div class="outdoor-choice-grid" role="group" aria-label="Training environment">
+                <button type="button" class="outdoor-choice" data-action="train-environment" data-environment="indoor"
+                    ${active ? 'disabled' : ''}>
+                    <strong>Indoor</strong>
+                    <small>Trainer and guided workout</small>
+                </button>
+                <button type="button" class="outdoor-choice" data-action="train-environment" data-environment="outdoor"
+                    ${active ? 'disabled' : ''}>
+                    <strong>Outdoor</strong>
+                    <small>GPS route and free ride</small>
+                </button>
+            </div>
+            ${active ? html`<p class="outdoor-start-status" role="status">Finish and save your current activity before starting another.</p>` : ''}
+        </section>`;
+    }
+
     /**
      * Build the full-screen ride cockpit (proposal 21: cinematic delta): a slim top bar, an
      * interval bar with the big countdown, a next-interval strip, a TARGET/REMAINING row, the
@@ -1115,6 +1145,9 @@ export async function launchPlatform(root) {
      * updateRide fills the placeholders.
      */
     function player() {
+        const idle = db.watchStatus === 'stopped' && db.elapsed === 0 && db.workoutStatus === 'stopped';
+        if(idle && trainEnvironment === 'outdoor' && db.workout?.meta?.outdoor !== true) return outdoor();
+        if(idle && trainNowSelectionRequested) return trainNowEnvironment();
         const run = isRunWorkout(db.workout);
         // Runs always offer a manual start (GPS speed is slow or absent); bike sessions only when
         // pedal auto-start cannot fire, so the row keeps its compact four-button layout by default.
@@ -2068,7 +2101,6 @@ export async function launchPlatform(root) {
         // One renderer per route; unknown routes render nothing.
         const routeRenderers = {
             player: () => player(),
-            outdoor: () => outdoor(),
             dashboard: () => dashboard(data),
             coach: () => coachPage(),
             library: () => renderLibrary(db.workouts, libraryFilters,
@@ -2114,6 +2146,10 @@ export async function launchPlatform(root) {
         const destination = parsePlatformRoute(window.location.hash);
         route = destination.route;
         selectedId = destination.selectedId;
+        if(/^#\/?outdoor(?:\/|$)/.test(window.location.hash)) {
+            trainEnvironment = 'outdoor';
+            trainNowSelectionRequested = false;
+        }
         report(profileSyncError || coachingError, Boolean(profileSyncError || coachingError));
         render();
         if(route === 'settings') void loadIntegration();
@@ -2168,6 +2204,10 @@ export async function launchPlatform(root) {
                 routeStatus: root.querySelector('#ride-route-status'),
                 routeSignature: '',
             };
+        }
+        if(!rideDom.powerMetric) {
+            rideDom = undefined;
+            return;
         }
         const intervals = db.workout?.intervals || [];
         const current = intervals[db.intervalIndex];
@@ -3277,6 +3317,70 @@ render();
             return;
         }
         void run(async () => {
+            if(action === 'train-now-tab') {
+                if(db.watchStatus !== 'stopped' || db.elapsed > 0) {
+                    throw new Error('Finish and save your current ride before starting another workout.');
+                }
+                trainEnvironment = null;
+                outdoorSport = null;
+                trainNowRestDay = false;
+                trainNowSelectionRequested = true;
+                route = 'player';
+                window.location.hash = '#/player';
+                render();
+                return;
+            }
+            const startTrainNow = async restDay => {
+                if(db.watchStatus !== 'stopped' || db.elapsed > 0) {
+                    throw new Error('Finish and save your current ride before starting another workout.');
+                }
+                if(intervals.status().connected) {
+                    report('Syncing the latest Intervals.icu profile and activity history before Train Now...');
+                    try {
+                        await syncIntegration();
+                    } catch(error) {
+                        const continueWithKnown = confirm(`${error.message}\n\nContinue Train Now using the last known Coach data?`);
+                        if(!continueWithKnown) {
+                            report('Train Now cancelled because Intervals.icu could not be refreshed.', true);
+                            return;
+                        }
+                        report('Using the last known Coach data because Intervals.icu could not be refreshed.');
+                    }
+                }
+                const data = coachingData();
+                const {trainNowWorkout} = await import('../coaching/train-now.js');
+                const result = trainNowWorkout({data, asOf: today(data), restDay});
+                const workout = toAppWorkout(result.workout);
+                workout.coachingWorkoutId = null;
+                workout.trainNow = result.workout.trainNow;
+                trainEnvironment = 'indoor';
+                trainNowRestDay = false;
+                trainNowSelectionRequested = false;
+                xf.dispatch(MODEL_EVENTS.workout, workout);
+                route = 'player';
+                window.location.hash = '#/player';
+                render();
+            };
+            if(action === 'train-environment') {
+                const environment = event.target.closest('[data-action="train-environment"]')?.dataset.environment;
+                if(!['indoor', 'outdoor'].includes(environment)) return;
+                if(engineModels.activity?.pendingRecording) {
+                    throw new Error('Save or download the unsaved FIT recording before continuing.');
+                }
+                if(db.watchStatus !== 'stopped' || db.elapsed > 0) {
+                    throw new Error('Finish and save your current ride before starting another activity.');
+                }
+                if(environment === 'indoor') {
+                    await startTrainNow(trainNowRestDay);
+                    return;
+                }
+                trainEnvironment = 'outdoor';
+                outdoorSport = null;
+                trainNowSelectionRequested = false;
+                route = 'player';
+                render();
+                return;
+            }
             if(action === 'outdoor-sport') {
                 const sport = event.target.closest('[data-action="outdoor-sport"]')?.dataset.sport;
                 if(!['cycling', 'running'].includes(sport)) return;
@@ -3330,8 +3434,12 @@ render();
                 db.watchStatus = 'stopped';
                 db.workoutStatus = 'stopped';
                 db.workout = workout;
+                trainEnvironment = 'outdoor';
+                trainNowSelectionRequested = false;
                 xf.dispatch(MODEL_EVENTS.workout, workout);
+                route = 'player';
                 window.location.hash = '/player';
+                render();
                 xf.dispatch(WATCH_EVENTS.start);
                 outdoorSport = null;
                 return;
@@ -3354,31 +3462,13 @@ render();
                 if(db.watchStatus !== 'stopped' || db.elapsed > 0) {
                     throw new Error('Finish and save your current ride before starting another workout.');
                 }
-                const restDay = event.target.closest('[data-action="train-now"]')?.dataset.restDay === 'true';
-                if(intervals.status().connected) {
-                    report('Syncing the latest Intervals.icu profile and activity history before Train Now...');
-                    try {
-                        await syncIntegration();
-                    } catch(error) {
-                        const continueWithKnown = confirm(`${error.message}\n\nContinue Train Now using the last known Coach data?`);
-                        if(!continueWithKnown) {
-                            report('Train Now cancelled because Intervals.icu could not be refreshed.', true);
-                            return;
-                        }
-                        report('Using the last known Coach data because Intervals.icu could not be refreshed.');
-                    }
-                }
-                const data = coachingData();
-                const {trainNowWorkout} = await import('../coaching/train-now.js');
-                const result = trainNowWorkout({data, asOf: today(data), restDay});
-                const workout = toAppWorkout(result.workout);
-                // An ad-hoc session is not a planned session: record it as unplanned.
-                workout.coachingWorkoutId = null;
-                workout.trainNow = result.workout.trainNow;
-                xf.dispatch(MODEL_EVENTS.workout, workout);
-                window.location.hash = '/player';
-                // Train Now builds cycling sessions only, so the cockpit waits for the first
-                // pedal stroke instead of starting the clock on entry.
+                trainEnvironment = null;
+                outdoorSport = null;
+                trainNowRestDay = event.target.closest('[data-action="train-now"]')?.dataset.restDay === 'true';
+                trainNowSelectionRequested = true;
+                route = 'player';
+                window.location.hash = '#/player';
+                render();
                 return;
             }
             if(action === 'start-workout') {
@@ -3400,6 +3490,8 @@ render();
                     // The engine reports its own rejection through coaching:error; never start the previous workout instead.
                     if(db.workout === previous || db.workout?.coachingWorkoutId !== workout.coachingWorkoutId) return;
                 } else xf.dispatch(MODEL_EVENTS.workout, workout);
+                trainEnvironment = isRunWorkout(workout) ? 'outdoor' : 'indoor';
+                trainNowSelectionRequested = false;
                 window.location.hash = '/player';
                 // Runs start immediately: GPS speed is slow to acquire or absent on a treadmill.
                 // Indoor cycling arms the session; the first pedal stroke starts the watch.
@@ -3620,11 +3712,15 @@ render();
         report(message, true);
     });
     xf.sub(ACTIVITY_EVENTS.discarded, () => {
+        trainEnvironment = null;
+        trainNowSelectionRequested = false;
         report('Ride discarded.');
         updateRide();
     });
     xf.sub(ACTIVITY_EVENTS.saveSuccess, ride => {
         savingRide = false;
+        trainEnvironment = null;
+        trainNowSelectionRequested = false;
         void requestPersistentStorage();
         if(ride?.fullDataError || ride?.elevationError) report(
             `Ride saved, but climb data is incomplete: ${ride.fullDataError ?? ride.elevationError}`,

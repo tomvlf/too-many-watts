@@ -10,7 +10,6 @@ export const routes = Object.freeze({
     'pace-guide': ['Running pace guide', 'One reference for every run'],
     workout: ['Workout details', 'Know the work ahead'],
 
-    outdoor: ['Start outdoor activity', 'Choose a sport and begin tracking'],
     activity: ['Activity', 'One session, every detail'],
     player: ['Train now', 'One interval at a time'],
     progress: ['Progress', 'Consistency, made visible'],
@@ -27,7 +26,7 @@ export const mobileTabs = Object.freeze([
 ]);
 
 export const moreRoutes = Object.freeze([
-    'outdoor', 'coach', 'library', 'heatmap', 'climbs', 'settings',
+    'coach', 'library', 'heatmap', 'climbs', 'settings',
 ]);
 
 /** Retired routes that now live inside another page. */
@@ -36,6 +35,7 @@ export const routeAliases = Object.freeze({
     plan: 'coach',
     activities: 'calendar',
     segments: 'climbs',
+    outdoor: 'player',
 });
 
 export const openOnMobile = new Set(['Up next', 'workout-notes', 'calendar-month']);
