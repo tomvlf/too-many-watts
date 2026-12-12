@@ -9,8 +9,9 @@
   "base": "50ab4bc397a746bc20637762f5f511ad7afc3b96",
   "branch": "chore/quiet-test-warnings",
   "worktree": "../too-many-watts-worktrees/quiet-test-warnings",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-12T00:00:25.764Z",
+  "completedAt": "2026-12-12T00:24:22.000Z",
   "ownedPaths": [
     "test/ble/ftms-power-clamp.test.js",
     "test/fit/fitjs.test.js",
