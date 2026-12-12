@@ -23,6 +23,20 @@ test('release validation scans the exact image artifact and blocks fixed HIGH fi
     expect(workflow).toContain('--severity HIGH,CRITICAL \\');
 });
 
+test('timezone Jest matrix preserves normal suite discovery exclusions', () => {
+    expect(workflow).toContain('--testPathIgnorePatterns');
+    for(const pattern of [
+        '/node_modules/',
+        '<rootDir>/server/',
+        '<rootDir>/test/e2e/',
+        '<rootDir>/test/e2e-pwa/',
+        'test/platform/sw-build-output.test.js',
+        'test/platform/version-build.test.js',
+    ]) {
+        expect(workflow).toContain(pattern);
+    }
+});
+
 test('container build provides the agent task tests with an isolated Git repository', () => {
     const dockerignore = readFileSync('.dockerignore', 'utf8');
 

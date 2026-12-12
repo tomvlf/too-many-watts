@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "taskId": "fix-quality-tz-discovery",
+  "title": "Fix-quality-tz-suite-discovery",
+  "routeIds": [
+    "docker-ci-release"
+  ],
+  "agent": "devops",
+  "base": "1176cae951703bd64b2d53f1f410636cddc914a5",
+  "branch": "chore/fix-quality-tz-discovery",
+  "worktree": "../too-many-watts-worktrees/fix-quality-tz-discovery",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T08:51:05.197Z",
+  "ownedPaths": [
+    ".github/workflows/publish-image.yml",
+    "test/platform/container-policy.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "quality-tz-ignores-e2e",
+    "quality-tz-ignores-pwa"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 1 changed JavaScript module(s).",
+      "command": "npx eslint test/platform/container-policy.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/container-policy.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

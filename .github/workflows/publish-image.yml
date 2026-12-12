@@ -130,6 +130,10 @@ jobs:
         run: >-
           npx jest --silent --runInBand
           --testPathIgnorePatterns
+          /node_modules/
+          '<rootDir>/server/'
+          '<rootDir>/test/e2e/'
+          '<rootDir>/test/e2e-pwa/'
           test/platform/sw-build-output.test.js
           test/platform/version-build.test.js
 
