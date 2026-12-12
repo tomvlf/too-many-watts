@@ -9,7 +9,7 @@
   "base": "306be9146f000a2b3292fa9bce9f11bff3faceee",
   "branch": "proposal/route-heatmap-redesign",
   "worktree": "../too-many-watts-worktrees/route-heatmap-redesign",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-12T10:14:37.079Z",
   "ownedPaths": [
     "doc/repository-ai-audit.md",
@@ -36,5 +36,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-12T13:42:05.689Z"
 }
