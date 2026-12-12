@@ -9,7 +9,7 @@
   "base": "b45734f982dac5d093aac3fff388000edecfb61a",
   "branch": "feat/climb-detail-ui",
   "worktree": "../too-many-watts-worktrees/climb-detail-ui",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-12T12:27:30.106Z",
   "ownedPaths": [
     "src/css/platform.css",
@@ -38,5 +38,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-12T12:46:26.479Z"
 }
