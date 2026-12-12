@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "taskId": "route-heatmap-redesign",
+  "title": "Investigate route heatmap redesign",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "306be9146f000a2b3292fa9bce9f11bff3faceee",
+  "branch": "proposal/route-heatmap-redesign",
+  "worktree": "../too-many-watts-worktrees/route-heatmap-redesign",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T10:14:37.079Z",
+  "ownedPaths": [
+    "doc/repository-ai-audit.md",
+    "proposals/route-heatmap-redesign"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Proposal README compares the heatmap render options and recommendation",
+    "Re-runnable probe/artifact records synthetic route and rendering measurements",
+    "In-flight registry entry is added without implementation changes"
+  ],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

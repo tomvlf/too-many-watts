@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Route heatmap redesign target</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, system-ui, sans-serif;
+      background: #071827;
+      color: #eef4f8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(circle at 72% 18%, rgba(18, 101, 255, .12), transparent 24rem),
+        #071827;
+    }
+    main {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto minmax(420px, 1fr) auto;
+      gap: 12px;
+      padding: 18px;
+    }
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 4vw, 44px);
+      line-height: 1;
+      letter-spacing: -.03em;
+    }
+    .filters {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    select, button {
+      min-height: 44px;
+      border: 1px solid #53687a;
+      border-radius: 10px;
+      background: #0b1f33;
+      color: #eef4f8;
+      font: inherit;
+      padding: 8px 12px;
+    }
+    button { cursor: pointer; }
+    .map {
+      position: relative;
+      min-height: 420px;
+      overflow: hidden;
+      border: 1px solid #53687a;
+      border-radius: 16px;
+      background:
+        linear-gradient(32deg, transparent 48%, rgba(111, 142, 166, .2) 49%, rgba(111, 142, 166, .2) 50%, transparent 51%) 0 0 / 74px 74px,
+        linear-gradient(122deg, transparent 48%, rgba(111, 142, 166, .14) 49%, rgba(111, 142, 166, .14) 50%, transparent 51%) 0 0 / 96px 96px,
+        #10263a;
+    }
+    .map svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .road { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .cold { stroke: #ffd23a; stroke-width: 2.2; opacity: .72; }
+    .warm { stroke: #fc6719; stroke-width: 2.8; opacity: .86; }
+    .hot { stroke: #e01e1b; stroke-width: 3.6; opacity: .98; }
+    .legend {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      color: #c7d3dc;
+    }
+    .ramp {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ffd23a, #fc6719 55%, #e01e1b);
+    }
+    .stats { color: #eef4f8; font-weight: 700; }
+    @media (max-width: 700px) {
+      main { padding: 10px; grid-template-rows: auto minmax(300px, 1fr) auto; }
+      header { align-items: start; flex-direction: column; }
+      .filters { width: 100%; }
+      select { flex: 1 1 30%; }
+      .map { min-height: 300px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Route heatmap</h1>
+      <div class="filters" aria-label="Heatmap filters">
+        <select aria-label="Date range"><option>All time</option><option>Last 12 months</option><option>Last 90 days</option></select>
+        <select aria-label="Sport"><option>All sports</option><option>Ride</option><option>Run</option></select>
+        <select aria-label="Distance"><option>Any distance</option><option>Longer than 50 km</option></select>
+      </div>
+    </header>
+    <section class="map" aria-label="Synthetic Strava-style route heatmap target">
+      <svg viewBox="0 0 900 520" role="img" aria-label="Synthetic repeated route network">
+        <path class="road cold" d="M52 426 C120 390 112 304 194 268 S300 268 334 205 S412 88 472 72"/>
+        <path class="road cold" d="M52 426 C152 448 238 410 306 348 S384 264 454 230 S566 188 664 218"/>
+        <path class="road warm" d="M194 268 C250 246 298 230 334 205 S394 148 412 112 S444 72 472 72"/>
+        <path class="road warm" d="M306 348 C370 340 426 310 454 230 S512 148 566 124 S618 94 664 218"/>
+        <path class="road hot" d="M334 205 C390 206 438 230 454 230 C510 232 554 220 566 188 C604 132 628 112 664 218"/>
+        <path class="road hot" d="M454 230 C480 274 524 328 574 352 C632 380 708 360 756 312"/>
+        <path class="road warm" d="M574 352 C644 420 732 430 848 382"/>
+        <path class="road hot" d="M664 218 C716 246 744 264 802 244"/>
+        <path class="road cold" d="M194 268 C224 184 286 146 334 205"/>
+        <path class="road warm" d="M306 348 C252 334 188 350 148 388"/>
+      </svg>
+    </section>
+    <footer class="legend" aria-label="Heatmap legend">
+      <span>Less</span>
+      <div class="ramp" role="img" aria-label="Less to more repeated visits"></div>
+      <span class="stats">Most-ridden stretch: 18 rides</span>
+    </footer>
+  </main>
+</body>
+</html>
