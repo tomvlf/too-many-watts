@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "taskId": "climb-detail-ui",
+  "title": "Climb-detail-UI",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "b45734f982dac5d093aac3fff388000edecfb61a",
+  "branch": "feat/climb-detail-ui",
+  "worktree": "../too-many-watts-worktrees/climb-detail-ui",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T12:27:30.106Z",
+  "ownedPaths": [
+    "src/css/platform.css",
+    "src/views/climbs.js",
+    "test/views/climbs.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/views/climbs.js test/views/climbs.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/views/climbs.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

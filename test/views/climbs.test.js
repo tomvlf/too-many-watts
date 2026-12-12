@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 
 import {climbRows, renderClimbDetail, renderClimbsPage, filterClimbRows, sortClimbRows,
-    initialClimbFilters} from '../../src/views/climbs.js';
+    initialClimbFilters, climbProfile} from '../../src/views/climbs.js';
 
 const route = Array.from({length: 41}, (_, index) => [52 + index * 0.0002, 4]);
 const segments = [{
@@ -96,6 +96,34 @@ test('climb detail shows category, completion count and effort history', () => {
     expect(host.textContent).toContain('Times climbed');
     expect(host.textContent).toContain('Efforts (1)');
     expect(host.textContent).toContain('2026-12-01');
+    expect(host.querySelector('[data-climb-profile]')).not.toBeNull();
+    expect(host.querySelector('.climb-detail-route')).not.toBeNull();
+    expect(host.querySelector('.climb-grade-legend').children).toHaveLength(6);
+    expect(host.querySelector('.climb-effort-best-label').textContent).toBe('Best');
+    expect(host.querySelectorAll('.climb-detail-metric[data-tooltip]')).toHaveLength(7);
+});
+
+test('climb profile is distance-based, bounded and explicit when altitude is unavailable', () => {
+    const detailed = climbProfile({
+        latlngs: route,
+        altitude: route.map((_, index) => 100 + index * 3),
+    }, 12);
+    expect(detailed.points).toHaveLength(12);
+    expect(detailed.points[0]).toMatchObject({distanceMeters: 0, altitudeMeters: 100});
+    expect(detailed.points.at(-1).distanceMeters).toBeCloseTo(detailed.distanceMeters);
+    expect(detailed.finishElevationMeters).toBe(220);
+    expect(detailed.minElevationMeters).toBe(100);
+    expect(detailed.points.every((point, index) => index === 0 ||
+        point.distanceMeters > detailed.points[index - 1].distanceMeters)).toBe(true);
+
+    expect(climbProfile({...segments[0], altitude: []})).toBeNull();
+    const host = document.createElement('div');
+    host.innerHTML = renderClimbDetail(climbRows([
+        {...segments[0], altitude: null},
+    ], effortRecords)[0], {maps: null});
+    expect(host.querySelector('[data-climb-profile]')).toBeNull();
+    expect(host.textContent).toContain('Altitude data is unavailable');
+    expect(host.textContent).toContain('Elevation range');
 });
 
 test('the climbs page no longer hosts discovery controls', () => {

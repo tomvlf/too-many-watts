@@ -9,9 +9,19 @@ import {CLIMB_CATEGORY_MARKERS, initClimbMaps, initInteractiveMaps} from './inte
 import {CLIMB_CATEGORIES} from '../analysis/climbs.js';
 import {climbRideCount} from '../analysis/climb-evidence.js';
 import {projectRoutes, routePath, sampleRoute} from '../platform/activities.js';
+import {haversineDistance} from '../activity/route-signature.js';
 
 const CATEGORY_ORDER = ['hc', 'cat-1', 'cat-2', 'cat-3', 'cat-4',
     'mountain-pass', 'standard-climb', 'short-hill', 'unclassified'];
+
+const CLIMB_GRADE_BANDS = [
+    {max: 3, color: '#53687a', label: 'Below 3%'},
+    {max: 6, color: '#2f9f62', label: '3–6%'},
+    {max: 9, color: '#e2ae19', label: '6–9%'},
+    {max: 12, color: '#f27b31', label: '9–12%'},
+    {max: 16, color: '#d94f4f', label: '12–16%'},
+    {max: Infinity, color: '#9f2c46', label: '16% and above'},
+];
 
 export const initialClimbFilters = () => ({
     search: '', category: 'all', minDistanceKm: '', maxDistanceKm: '',
@@ -308,11 +318,16 @@ export function renderClimbsPage(rows, {
 
 function routeSketch(segment, maps) {
     const points = segment?.latlngs ?? [];
-    if(points.length < 2) return '';
+    if(points.length < 2) {
+        return html`<figure class="climb-detail-route climb-detail-empty">
+            <figcaption><span>Route</span></figcaption>
+            <p class="muted">Route geometry is unavailable for this climb.</p>
+        </figure>`;
+    }
     const sampled = sampleRoute(points);
     const [screenPoints] = projectRoutes([sampled]);
     const path = routePath(screenPoints);
-    return maps?.interactive
+    const chart = maps?.interactive
         ? html`<div class="activity-route-map"
             data-interactive-map="${JSON.stringify({
                 points: sampled, tileLayerUrl: maps.tileLayerUrl ?? '', path,
@@ -320,10 +335,135 @@ function routeSketch(segment, maps) {
                 finish: screenPoints.at(-1).map(value => Number(value.toFixed(1))),
                 width: 320, height: 140, pointCount: points.length,
             })}"></div>`
-        : html`<svg viewBox="0 0 320 140" role="img" aria-label="Climb route">
+        : html`<svg viewBox="0 0 320 140" role="img" aria-labelledby="climb-route-title climb-route-description">
+            <title id="climb-route-title">Climb route</title>
+            <desc id="climb-route-description">A route sketch from the start to the summit.</desc>
             <path d="${path}" vector-effect="non-scaling-stroke"></path>
+            <circle class="climb-route-start" cx="${screenPoints[0][0]}" cy="${screenPoints[0][1]}" r="4"></circle>
+            <circle class="climb-route-finish" cx="${screenPoints.at(-1)[0]}" cy="${screenPoints.at(-1)[1]}" r="4"></circle>
         </svg>`;
+    return html`<figure class="climb-detail-route">
+        <figcaption><span>Route</span><span>${maps?.interactive ? 'Interactive map' : 'Start to summit'}</span></figcaption>
+        ${chart}
+        <div class="climb-route-key" aria-hidden="true"><span><i class="climb-route-start"></i>Start</span>
+            <span><i class="climb-route-finish"></i>Summit</span></div>
+    </figure>`;
 }
+
+const gradeBand = gradePct => CLIMB_GRADE_BANDS.find(band =>
+    Math.abs(gradePct) < band.max) ?? CLIMB_GRADE_BANDS.at(-1);
+
+/**
+ * Create a bounded profile from the persisted route and altitude streams. The sampled points
+ * keep detail rendering inexpensive even for unusually dense imported climb geometry.
+ */
+export function climbProfile(segment, maxPoints = 180) {
+    const points = Array.isArray(segment?.latlngs) ? segment.latlngs : [];
+    const altitude = Array.isArray(segment?.altitude) ? segment.altitude : [];
+    if(points.length < 2 || altitude.length !== points.length ||
+        points.some(point => !Array.isArray(point) || point.length < 2 ||
+            !point.every(Number.isFinite)) || altitude.some(value => !Number.isFinite(value))) {
+        return null;
+    }
+    const distances = [0];
+    for(let index = 1; index < points.length; index++) {
+        distances.push(distances[index - 1] + haversineDistance(
+            ...points[index - 1], ...points[index]));
+    }
+    if(!(distances.at(-1) > 0)) return null;
+    const requestedLimit = Number.isFinite(maxPoints) ? Math.floor(maxPoints) : 180;
+    const limit = Math.min(points.length, Math.max(2, requestedLimit));
+    const indices = Array.from({length: limit}, (_, index) =>
+        Math.round(index * (points.length - 1) / (limit - 1)));
+    const sampled = indices.map(index => ({
+            distanceMeters: distances[index],
+            altitudeMeters: altitude[index],
+        })).filter((point, index, all) =>
+            index === 0 || point.distanceMeters > all[index - 1].distanceMeters);
+    return {
+        points: sampled,
+        distanceMeters: distances.at(-1),
+        startElevationMeters: altitude[0],
+        finishElevationMeters: altitude.at(-1),
+        minElevationMeters: Math.min(...altitude),
+        maxElevationMeters: Math.max(...altitude),
+    };
+}
+
+const profileSvg = profile => {
+    const width = 720, height = 260;
+    const left = 46, right = 14, top = 16, bottom = 34;
+    const plotWidth = width - left - right, plotHeight = height - top - bottom;
+    const elevationRange = Math.max(20, profile.maxElevationMeters - profile.minElevationMeters);
+    const elevationMin = profile.minElevationMeters - elevationRange * 0.08;
+    const elevationMax = profile.maxElevationMeters + elevationRange * 0.08;
+    const x = meters => left + meters / profile.distanceMeters * plotWidth;
+    const y = elevation => top + (elevationMax - elevation) / (elevationMax - elevationMin) * plotHeight;
+    const line = profile.points.map(point =>
+        `${x(point.distanceMeters).toFixed(2)},${y(point.altitudeMeters).toFixed(2)}`).join(' ');
+    const gridElevations = [
+        profile.minElevationMeters,
+        profile.minElevationMeters + elevationRange / 2,
+        profile.maxElevationMeters,
+    ];
+    const distanceLabels = [0, profile.distanceMeters / 2, profile.distanceMeters];
+    return html`<svg class="climb-profile-svg" viewBox="0 0 ${width} ${height}" role="img"
+        aria-labelledby="climb-profile-title climb-profile-description" data-climb-profile>
+        <title id="climb-profile-title">Elevation profile</title>
+        <desc id="climb-profile-description">${number(profile.distanceMeters / 1000, 2)} kilometres,
+            from ${number(profile.startElevationMeters)} to ${number(profile.finishElevationMeters)} metres.
+            The profile fill is grouped by average grade.</desc>
+        ${gridElevations.map(elevation => html`<line class="climb-profile-grid"
+            x1="${left}" x2="${width - right}" y1="${y(elevation)}" y2="${y(elevation)}"></line>
+            <text class="climb-profile-axis" x="${left - 8}" y="${y(elevation) + 4}"
+                text-anchor="end">${number(elevation, 0)}</text>`)}
+        ${profile.points.slice(0, -1).map((point, index) => {
+            const next = profile.points[index + 1];
+            const gradePct = (next.altitudeMeters - point.altitudeMeters) /
+                (next.distanceMeters - point.distanceMeters) * 100;
+            const band = gradeBand(gradePct);
+            return html`<polygon class="climb-profile-grade"
+                fill="${band.color}" points="${x(point.distanceMeters)},${height - bottom}
+                    ${x(point.distanceMeters)},${y(point.altitudeMeters)}
+                    ${x(next.distanceMeters)},${y(next.altitudeMeters)}
+                    ${x(next.distanceMeters)},${height - bottom}">
+                <title>${number(point.distanceMeters / 1000, 2)}–${number(next.distanceMeters / 1000, 2)} km:
+                    ${number(gradePct, 1)}% average grade</title>
+            </polygon>`;
+        })}
+        <polyline class="climb-profile-line" points="${line}"></polyline>
+        <circle class="climb-profile-endpoint climb-profile-endpoint--start"
+            cx="${x(0)}" cy="${y(profile.startElevationMeters)}" r="4"></circle>
+        <circle class="climb-profile-endpoint climb-profile-endpoint--finish"
+            cx="${x(profile.distanceMeters)}" cy="${y(profile.finishElevationMeters)}" r="4"></circle>
+        ${distanceLabels.map((distance, index) => html`<text class="climb-profile-axis"
+            x="${x(distance)}" y="${height - 10}"
+            text-anchor="${index === 0 ? 'start' : index === 2 ? 'end' : 'middle'}">
+            ${number(distance / 1000, index === 1 ? 1 : 0)} km</text>`)}
+    </svg>`;
+};
+
+const climbProfilePanel = profile => html`<section class="panel climb-detail-profile"
+    aria-labelledby="climb-profile-heading">
+    <div class="climb-detail-panel-head">
+        <div><p class="eyebrow">Gradient at a glance</p>
+            <h3 id="climb-profile-heading">Elevation profile</h3></div>
+        <span class="climb-detail-elevation">${profile
+            ? `${number(profile.startElevationMeters)} → ${number(profile.finishElevationMeters)} m`
+            : 'Altitude unavailable'}</span>
+    </div>
+    ${profile ? html`${profileSvg(profile)}
+        <ul class="climb-grade-legend" aria-label="Average grade bands">
+            ${CLIMB_GRADE_BANDS.map(band => html`<li><i style="background:${band.color}"></i>${band.label}</li>`)}
+        </ul>`
+        : html`<p class="muted climb-detail-profile-empty">Altitude data is unavailable for this climb.
+            Record or import a route with elevation to show its profile.</p>`}
+</section>`;
+
+const climbMetric = (label, value, unit, explanation) => html`<div class="stat climb-detail-metric"
+    tabindex="0" data-tooltip="${explanation}" aria-label="${label}: ${value}${unit ? ` ${unit}` : ''}. ${explanation}">
+    <span>${label}</span><strong>${value}${unit ? html`<small>${unit}</small>` : ''}</strong>
+</div>`;
 
 const europeanDetailPanel = euro => html`<div class="panel">
     <h3>European climbs dataset</h3>
@@ -345,28 +485,70 @@ const europeanDetailPanel = euro => html`<div class="panel">
 </div>`;
 
 export function renderClimbDetail(row, {maps = null} = {}) {
-    const {segment, metrics, efforts, best, count, gainMeters} = row;
+    const {segment, metrics, efforts, best, count, gainMeters, last} = row;
+    const profile = climbProfile(segment);
+    const categoryMarker = CLIMB_CATEGORY_MARKERS[segment.climbCategory ?? 'unclassified'] ??
+        CLIMB_CATEGORY_MARKERS.unclassified;
+    const confidence = confidenceName(segment.climbConfidence);
     return html`<section class="climbs-page climb-detail">
         <p>${link('climbs', '← All climbs', 'overview-text-link')}</p>
-        <div class="panel">
-            <p class="eyebrow">${categoryName(segment)} · ${confidenceName(segment.climbConfidence)}</p>
-            <h2>${segment.name}</h2>
-            <div class="stats">
-                ${stat('Distance', number(metrics.distanceMeters / 1000, 2), 'km')}
-                ${stat('Elevation gain', gainMeters == null ? '--' : number(gainMeters), 'm')}
-                ${stat('Average grade', metrics.averageGradientPct == null ? '--' : number(metrics.averageGradientPct, 1), '%')}
-                ${stat('Times climbed', number(count))}
-                ${stat('Best time', best ? time(best.duration) : '--')}
+        <div class="panel climb-detail-hero">
+            <div class="climb-detail-heading">
+                <div>
+                    <p class="eyebrow">Your recorded ascent</p>
+                    <h2>${segment.name}</h2>
+                    <p class="muted">${last ? `Last climbed ${last}` : confidence}</p>
+                </div>
+                <div class="climb-detail-badges">
+                    <span class="climb-category-badge" style="--climb-marker:${categoryMarker.color}">
+                        ${categoryName(segment)}</span>
+                    <span class="climb-detail-status" tabindex="0"
+                        data-tooltip="${confidence === 'Automatic' ?
+                            'This climb has been confirmed by repeated route evidence.' :
+                            confidence === 'Suggested' ?
+                                'This climb has supporting route evidence but has not been confirmed.' :
+                                confidence === 'Seen once' ?
+                                    'This climb is provisional and was detected in one recorded ride.' :
+                                    'There is not enough evidence to confirm this climb yet.'}">
+                        ${confidence}</span>
+                </div>
             </div>
-            ${routeSketch(segment, maps)}
+            <div class="stats climb-detail-metrics">
+                ${climbMetric('Distance', number(metrics.distanceMeters / 1000, 2), 'km',
+                    'Distance follows the stored climb route geometry.')}
+                ${climbMetric('Elevation gain', gainMeters == null ? '--' : number(gainMeters), 'm',
+                    'The sum of every positive elevation change on the climb.')}
+                ${climbMetric('Average grade', metrics.averageGradientPct == null ? '--' :
+                    number(metrics.averageGradientPct, 1), '%',
+                    'Net elevation gain divided by climb distance.')}
+                ${climbMetric('Maximum grade', metrics.maxGradientPct == null ? '--' :
+                    number(metrics.maxGradientPct, 1), '%',
+                    'The steepest grade between adjacent stored route points.')}
+                ${climbMetric('Elevation range', profile
+                    ? `${number(profile.minElevationMeters)}–${number(profile.maxElevationMeters)}` : '--', 'm',
+                    'The lowest and highest stored altitudes on this climb.')}
+                ${climbMetric('Times climbed', number(count), '',
+                    'Unique recorded rides found through discovery evidence and matched efforts.')}
+                ${climbMetric('Best time', best ? time(best.duration) : '--', '',
+                    'The fastest fully matched recorded effort.')}
+            </div>
+        </div>
+        <div class="climb-detail-visuals">
+            ${climbProfilePanel(profile)}
+            <div class="panel climb-detail-route-panel">${routeSketch(segment, maps)}</div>
         </div>
         ${segment.europeanClimb ? europeanDetailPanel(segment.europeanClimb) : ''}
-        <div class="panel">
-            <h3>Efforts (${number(efforts?.length)})</h3>
+        <div class="panel climb-detail-efforts">
+            <div class="climb-detail-panel-head">
+                <div><p class="eyebrow">Your history</p><h3>Efforts (${number(efforts?.length)})</h3></div>
+                ${best ? html`<span class="climb-detail-best">Best ${time(best.duration)}</span>` : ''}
+            </div>
             ${efforts == null ? html`<p class="muted" role="status">Effort history is being calculated from your recorded rides…</p>`
                 : efforts.length ? html`<div class="table-scroll"><table class="segments-table">
-                <thead><tr><th>Date</th><th>Time</th><th>Average power</th></tr></thead>
-                <tbody>${efforts.map(effort => html`<tr>
+                <thead><tr><th>Rank</th><th>Date</th><th>Time</th><th>Average power</th></tr></thead>
+                <tbody>${efforts.map((effort, index) => html`<tr class="${index === 0 ? 'climb-effort-best' : ''}">
+                    <td><span class="climb-effort-rank">${index + 1}</span>${index === 0
+                        ? html`<span class="climb-effort-best-label">Best</span>` : ''}</td>
                     <td>${effort.day ?? '--'}</td><td>${time(effort.duration)}</td>
                     <td>${effort.averagePower == null ? '--' : `${number(effort.averagePower)} W`}</td>
                 </tr>`)}</tbody>

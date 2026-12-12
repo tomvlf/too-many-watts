@@ -1347,7 +1347,67 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 #platform .climb-category-badge { display: inline-block; padding: 4px 10px; border: 1px solid #101820; border-radius: 999px; background: var(--climb-marker, var(--platform-panel)); color: #101820; font-weight: 650; white-space: nowrap; }
 #platform .climbs-table th, #platform .climbs-table td { white-space: nowrap; }
 #platform .climbs-table th:first-child, #platform .climbs-table td:first-child { min-width: 240px; white-space: normal; }
-#platform .climb-detail .stats { margin-bottom: 20px; }
+#platform .climb-detail { max-width: 1240px; margin: 0 auto; }
+#platform .climb-detail-hero { padding: 28px 30px 18px; }
+#platform .climb-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+#platform .climb-detail-heading h2 { max-width: 760px; margin: 4px 0 6px; font-size: clamp(28px, 3vw, 42px); letter-spacing: -.035em; }
+#platform .climb-detail-heading > div > .muted { margin: 0; }
+#platform .climb-detail-badges { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+#platform .climb-detail-status { position: relative; min-height: 32px; display: inline-flex; align-items: center; padding: 5px 10px; border: 1px solid var(--platform-border); border-radius: 999px; color: var(--platform-muted); background: var(--platform-surface); font-size: 12px; font-weight: 700; }
+#platform .climb-detail-status::after,
+#platform .climb-detail-metric::after { position: absolute; z-index: 20; left: 50%; bottom: calc(100% + 9px); width: max-content; max-width: min(280px, 80vw); padding: 8px 10px; border-radius: 7px; background: var(--tmw-navy, #071827); color: #fff; font-size: 12px; font-weight: 500; line-height: 1.4; text-align: left; box-shadow: 0 8px 22px rgb(7 24 39 / .2); content: attr(data-tooltip); opacity: 0; pointer-events: none; transform: translate(-50%, 4px); transition: opacity .14s ease, transform .14s ease; }
+#platform .climb-detail-status:hover::after,
+#platform .climb-detail-status:focus-visible::after,
+#platform .climb-detail-metric:hover::after,
+#platform .climb-detail-metric:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+#platform .climb-detail .climb-detail-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 28px -10px 0; }
+#platform .climb-detail-metric { position: relative; min-width: 0; padding: 15px 20px 12px; border-right: 1px solid var(--platform-border); outline-offset: -3px; }
+#platform .climb-detail-metric:nth-child(4n) { border-right: 0; }
+#platform .climb-detail-metric:nth-child(n + 5) { border-top: 1px solid var(--platform-border); }
+#platform .climb-detail-metric > span { min-height: 18px; }
+#platform .climb-detail-metric > strong { margin-top: 5px; font-size: clamp(22px, 2.2vw, 30px); line-height: 1.05; font-variant-numeric: tabular-nums; }
+#platform .climb-detail-metric > strong small { margin-left: 4px; color: var(--platform-muted); font-size: 13px; font-weight: 600; }
+#platform .climb-detail-visuals { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 24px; margin-bottom: 24px; }
+#platform .climb-detail-visuals > .panel { min-width: 0; margin: 0; }
+#platform .climb-detail-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+#platform .climb-detail-panel-head h3 { margin: 2px 0 0; }
+#platform .climb-detail-panel-head .eyebrow { margin: 0; }
+#platform .climb-detail-elevation, #platform .climb-detail-best { flex: none; padding: 5px 8px; border-radius: 7px; background: var(--platform-surface); color: var(--platform-muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#platform .climb-detail-profile { padding: 22px; overflow: hidden; }
+#platform .climb-profile-svg { display: block; width: 100%; height: auto; min-height: 220px; }
+#platform .climb-profile-grid { stroke: var(--platform-border); stroke-dasharray: 4 5; vector-effect: non-scaling-stroke; }
+#platform .climb-profile-axis { fill: var(--platform-muted); font: 11px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#platform .climb-profile-grade { opacity: .72; }
+#platform .climb-profile-line { fill: none; stroke: var(--platform-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#platform .climb-profile-endpoint { stroke: var(--platform-panel); stroke-width: 2; vector-effect: non-scaling-stroke; }
+#platform .climb-profile-endpoint--start { fill: #2f9f62; }
+#platform .climb-profile-endpoint--finish { fill: #d94f4f; }
+#platform .climb-grade-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--platform-muted); font-size: 11px; font-weight: 600; }
+#platform .climb-grade-legend li { display: inline-flex; align-items: center; gap: 5px; }
+#platform .climb-grade-legend i { width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgb(7 24 39 / .14); }
+#platform .climb-detail-profile-empty { min-height: 220px; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; }
+#platform .climb-detail-route-panel { display: flex; padding: 22px; }
+#platform .climb-detail-route { display: flex; flex: 1; flex-direction: column; min-width: 0; margin: 0; }
+#platform .climb-detail-route figcaption { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; color: var(--platform-text); font-size: 13px; font-weight: 700; }
+#platform .climb-detail-route figcaption span:last-child { color: var(--platform-muted); font-size: 12px; font-weight: 500; }
+#platform .climb-detail-route svg { display: block; width: 100%; height: 250px; border-radius: 10px; background: #101820; }
+#platform .climb-detail-route path { fill: none; stroke: var(--tmw-cyan, #00c8f8); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#platform .climb-detail-route .activity-route-map { height: 250px; margin: 0; border-radius: 10px; }
+#platform .climb-route-start, #platform .climb-route-finish { stroke: #101820; stroke-width: 2; }
+#platform .climb-route-start { fill: #8bd4a8; }
+#platform .climb-route-finish { fill: #f27b75; }
+#platform .climb-route-key { display: flex; justify-content: center; gap: 18px; margin-top: 10px; color: var(--platform-muted); font-size: 11px; }
+#platform .climb-route-key span { display: inline-flex; align-items: center; gap: 5px; }
+#platform .climb-route-key i { display: inline-block; width: 9px; height: 9px; border: 0; border-radius: 50%; }
+#platform .climb-detail-route.climb-detail-empty { min-height: 260px; }
+#platform .climb-detail-route.climb-detail-empty p { display: grid; flex: 1; place-items: center; margin: 0; padding: 24px; text-align: center; }
+#platform .climb-detail-efforts { padding: 22px; }
+#platform .climb-detail-efforts .segments-table { margin: 0; }
+#platform .climb-detail-efforts th, #platform .climb-detail-efforts td { padding-top: 13px; padding-bottom: 13px; }
+#platform .climb-detail-efforts td:first-child { min-width: 110px; }
+#platform .climb-effort-rank { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--platform-surface); color: var(--platform-text); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#platform .climb-effort-best-label { margin-left: 7px; color: var(--platform-accent); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+#platform .climb-effort-best { box-shadow: inset 3px 0 var(--platform-accent); }
 #platform .climbs-empty { padding: 28px; }
 #platform .settings-advanced { margin: 8px 0; padding: 12px 0; border-top: 1px solid var(--platform-border); border-bottom: 1px solid var(--platform-border); }
 #platform .settings-advanced > summary { cursor: pointer; font-weight: 650; }
@@ -1360,6 +1420,21 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
     .mobile-app #platform .climbs-map { height: 280px; }
     .mobile-app #platform .climbs-intro { align-items: flex-start; }
     .mobile-app #platform .climbs-intro .button-row { width: 100%; }
+    .mobile-app #platform .climb-detail-hero, .mobile-app #platform .climb-detail-profile,
+    .mobile-app #platform .climb-detail-route-panel, .mobile-app #platform .climb-detail-efforts { padding: 20px; }
+    .mobile-app #platform .climb-detail-heading { flex-direction: column; gap: 16px; }
+    .mobile-app #platform .climb-detail-badges { justify-content: flex-start; }
+    .mobile-app #platform .climb-detail-heading h2 { font-size: 30px; }
+    .mobile-app #platform .climb-detail .climb-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; }
+    .mobile-app #platform .climb-detail-metric { padding: 14px 12px; }
+    .mobile-app #platform .climb-detail-metric:nth-child(2n) { border-right: 0; }
+    .mobile-app #platform .climb-detail-metric:nth-child(n + 3) { border-top: 1px solid var(--platform-border); }
+    .mobile-app #platform .climb-detail-metric > strong { font-size: 23px; }
+    .mobile-app #platform .climb-detail-visuals { grid-template-columns: 1fr; gap: 16px; }
+    .mobile-app #platform .climb-detail-panel-head { flex-direction: column; gap: 8px; }
+    .mobile-app #platform .climb-profile-svg { min-height: 190px; }
+    .mobile-app #platform .climb-detail-route svg, .mobile-app #platform .climb-detail-route .activity-route-map { height: 220px; }
+    .mobile-app #platform .climb-detail-efforts th, .mobile-app #platform .climb-detail-efforts td { padding: 12px 10px; }
 }
 
 @media print {
