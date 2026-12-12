@@ -381,6 +381,16 @@ describe('persistent coaching loop', () => {
             start: timestamp, duration: 3600});
         await expect(service.acceptQuickGoal(preview)).rejects.toThrow(/stale|preview changed/i);
     });
+    test('rejects a quick goal preview after an unrelated profile change', async () => {
+        const {service} = await setup();
+        const preview = service.previewQuickGoal({profile,
+            goal: {...goal, date: addDays(start, 182), name: 'Changed goal'}});
+        await service.setHeartRateZones('cycling', {
+            reference: 'maxHeartRate',
+            cuts: [0.6, 0.7, 0.8, 0.9],
+        });
+        await expect(service.acceptQuickGoal(preview)).rejects.toThrow(/stale|preview changed/i);
+    });
     test('creates a first plan atomically from a quick goal and existing profile', async () => {
         const storage = memoryStorage();
         const service = new CoachingService(storage, () => timestamp);

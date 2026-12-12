@@ -32,6 +32,11 @@ export const COACH_EVENTS = Object.freeze({
     error: 'coaching:error',
 });
 
+export const AI_EVENTS = Object.freeze({
+    changed: 'ai:changed',
+    chatChanged: 'ai:chat:changed',
+});
+
 export const ACTIVITY_EVENTS = Object.freeze({
     add: 'activity:add',
     saving: 'activity:saving',

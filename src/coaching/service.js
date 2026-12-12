@@ -549,6 +549,8 @@ export class CoachingService {
                 planId: next.plan?.id || null,
                 revision: next.plan?.revision || 0,
                 goalId: this.data.goal?.id || null,
+                profile: JSON.stringify(this.data.profile),
+                goal: JSON.stringify(this.data.goal),
             },
             profile,
             goal,
@@ -574,7 +576,9 @@ export class CoachingService {
         }
         if((this.data.plan?.id || null) !== preview.source.planId ||
            (this.data.plan?.revision || 0) !== preview.source.revision ||
-           (this.data.goal?.id || null) !== preview.source.goalId) {
+           (this.data.goal?.id || null) !== preview.source.goalId ||
+           JSON.stringify(this.data.profile) !== preview.source.profile ||
+           JSON.stringify(this.data.goal) !== preview.source.goal) {
             throw new Error('The quick-goal preview is stale. Build a new preview.');
         }
         const rebuilt = this.previewQuickGoal({profile: preview.profile, goal: preview.goal});

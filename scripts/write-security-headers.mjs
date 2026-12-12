@@ -39,7 +39,7 @@ const policy = [
     // OpenStreetMap standard tile hosts; every other third-party host stays blocked.
     "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org",
     "font-src 'self'",
-    "connect-src 'self' https://intervals.icu https://api.open-meteo.com/v1/elevation",
+    "connect-src 'self' https://intervals.icu https://api.mistral.ai https://api.open-meteo.com/v1/elevation",
     "worker-src 'self'",
     "manifest-src 'self'",
     "media-src 'self' blob:",

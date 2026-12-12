@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "taskId": "mistral-ai-coach",
+  "title": "Mistral-AI-Coach",
+  "routeIds": [
+    "coach-panel",
+    "settings-backup",
+    "theming-mobile"
+  ],
+  "agent": "app-engineer",
+  "base": "327b3daa1f73c87098d9161ecb07c21018b79673",
+  "branch": "feat/mistral-ai-coach",
+  "worktree": "../too-many-watts-worktrees/mistral-ai-coach",
+  "status": "claimed",
+  "claimedAt": "2026-12-11T23:53:43.580Z",
+  "ownedPaths": [
+    "doc/repository-ai-audit.md",
+    "proposals/mistral-browser-client",
+    "scripts/write-security-headers.mjs",
+    "src/coaching/service.js",
+    "src/css/cyberpunk.css",
+    "src/css/platform.css",
+    "src/models/mistral.js",
+    "src/platform/ui.js",
+    "src/privacy.html",
+    "src/state/events.js",
+    "src/storage/erase.js",
+    "src/storage/mistral-chat.js",
+    "src/views/coaching-panel.js",
+    "test/coaching/service.test.js",
+    "test/coaching/ui.test.js",
+    "test/models/mistral.test.js",
+    "test/platform/mobile.test.js",
+    "test/platform/security-headers.test.js",
+    "test/platform/ui.test.js",
+    "test/storage/erase.test.js",
+    "test/storage/mistral-chat.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 16 changed JavaScript module(s).",
+      "command": "npx eslint scripts/write-security-headers.mjs src/coaching/service.js src/models/mistral.js src/platform/ui.js src/state/events.js src/storage/erase.js src/storage/mistral-chat.js src/views/coaching-panel.js test/coaching/service.test.js test/coaching/ui.test.js test/models/mistral.test.js test/platform/mobile.test.js test/platform/security-headers.test.js test/platform/ui.test.js test/storage/erase.test.js test/storage/mistral-chat.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run related, route, changed, and 1 contract test group(s).",
+      "command": "npm test -- --runInBand test/coaching/service.test.js test/coaching/ui.test.js test/models/mistral.test.js test/platform/mobile.test.js test/platform/security-headers.test.js test/platform/ui.test.js test/state/events.test.js test/storage/erase.test.js test/storage/mistral-chat.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "build",
+      "reason": "Build because a bundling/runtime path changed: scripts/write-security-headers.mjs",
+      "command": "npm run build"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js Screenshot-baseline specs excluded.",
+      "command": "npm run test:e2e -- test/e2e/accessibility.spec.js test/e2e/app.spec.js test/e2e/critical-journeys.spec.js test/e2e/journeys.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

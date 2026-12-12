@@ -35,6 +35,12 @@ beforeEach(async () => {
         request.onsuccess = () => { request.result.close(); resolve(); };
         request.onerror = () => reject(request.error);
     });
+    await new Promise((resolve, reject) => {
+        const request = indexedDB.open('too-many-watts-mistral-chat', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('state');
+        request.onsuccess = () => { request.result.close(); resolve(); };
+        request.onerror = () => reject(request.error);
+    });
 });
 
 test('erases settings, credentials, app databases and caches', async () => {
@@ -48,5 +54,9 @@ test('erases settings, credentials, app databases and caches', async () => {
     expect(sessionStorage.length).toBe(0);
     expect(deleted).toEqual(expect.arrayContaining(['too-many-watts-shell-v1', 'other']));
     const remaining = await indexedDB.databases?.() ?? [];
-    expect(remaining.map(database => database.name)).not.toEqual(expect.arrayContaining(['store', 'too-many-watts-coaching']));
+    expect(remaining.map(database => database.name)).not.toEqual(expect.arrayContaining([
+        'store',
+        'too-many-watts-coaching',
+        'too-many-watts-mistral-chat',
+    ]));
 });

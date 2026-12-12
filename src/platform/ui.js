@@ -17,6 +17,7 @@
 
 import { xf } from '../functions.js';
 import intervals from '../models/intervals.js';
+import mistral from '../models/mistral.js';
 import strava from '../models/strava.js';
 import { ELEVATION_ATTRIBUTION, externalElevationEnabled,
     setExternalElevationEnabled } from '../models/elevation.js';
@@ -55,8 +56,9 @@ import { ridePowerZone, rideTimeline, ridePosition, rideProfile, runTimeline, ru
     sessionStatus, describeNextStep } from './ride.js';
 import { mountVersions, versionMarkup } from './version.js';
 import { requestPersistentStorage, storageStatus } from '../storage/persist.js';
+import {openMistralChatStorage} from '../storage/mistral-chat.js';
 import { routes, mobileTabs, moreRoutes, openOnMobile, parsePlatformRoute } from './router.js';
-import { ACTION_EVENTS, ACTIVITY_EVENTS, APP_EVENTS, COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from '../state/events.js';
+import { ACTION_EVENTS, ACTIVITY_EVENTS, AI_EVENTS, APP_EVENTS, COACH_EVENTS, DB_EVENTS, MODEL_EVENTS, UI_EVENTS, WATCH_EVENTS } from '../state/events.js';
 /**
  * Draw the small line icons used in navigation, settings and cards. `icon` wraps path data in a
  * shared svg shell; `dot` adds the round marks some icons are built from.
@@ -1260,6 +1262,7 @@ export async function launchPlatform(root) {
         ['settings-appearance', 'Appearance', 'appearance'],
         ['settings-devices', 'Devices', 'devices'],
         ['settings-intervals', 'Intervals.icu', 'integration'],
+        ['settings-ai', 'AI assistant', 'integration'],
         ['settings-strava', 'Strava', 'integration'],
         ['settings-backup', 'Backup', 'backup'],
         ['settings-storage', 'Storage', 'storage'],
@@ -1538,6 +1541,7 @@ export async function launchPlatform(root) {
             `)}
             ${settingsGroup('settings-devices', 'Devices', 'devices', devicesGroup())}
             ${settingsGroup('settings-intervals', 'Intervals.icu', 'integration', integrationView())}
+            ${settingsGroup('settings-ai', 'AI assistant', 'integration', aiIntegrationView())}
             ${settingsGroup('settings-strava', 'Strava', 'integration', stravaImportView())}
             ${settingsGroup('settings-backup', 'Local backup', 'backup', html`
                 <p class="settings-lede">Your coaching history, plans, workout files, recent FIT recordings, settings and calendar in one file. Keep one before clearing browser data or changing devices.</p>
@@ -1628,6 +1632,53 @@ export async function launchPlatform(root) {
      * Present connection setup or import progress without displaying the saved API key. Imported
      * history is separate from the connection credentials.
      */
+    function aiIntegrationView() {
+        let status;
+        try { status = mistral.status(); }
+        catch(error) {
+            return html`
+                <p class="settings-lede" role="alert">${escape(error.message)}</p>
+                ${settingsRow('Personal Mistral API key', 'The key stays in this browser and is not included in backups.',
+                    html`<form id="mistral-connect"><input id="mistral-api-key" name="apiKey" type="password" required
+                        autocomplete="off" maxlength="1024" aria-describedby="mistral-key-help">
+                    <label class="settings-check"><input type="checkbox" name="remember" checked> Keep this connection on this device</label>
+                    <div class="settings-foot"><button class="settings-save">Connect Mistral</button></div></form>`,
+                    {for: 'mistral-api-key', helpId: 'mistral-key-help'})}`;
+        }
+        if(!status.connected) return html`
+            <p class="settings-lede">Use your own Mistral API key to ask about your Coach plan and recent training. No training data is sent before you review and approve each request.</p>
+            <form id="mistral-connect">
+                ${settingsRow('Personal Mistral API key', 'Anyone with access to this browser profile can use this key. It is never shown again or included in backups.',
+                    html`<input id="mistral-api-key" name="apiKey" type="password" required autocomplete="off" maxlength="1024"
+                        aria-describedby="mistral-key-help">`, {for: 'mistral-api-key', helpId: 'mistral-key-help'})}
+                ${settingsRow(html`<label class="settings-check"><input type="checkbox" name="remember" checked>Keep this connection on this device</label>`,
+                    'Uncheck to forget the key when this tab closes.', '')}
+                ${settingsRow('Model', 'The integration starts with Mistral Small. The model identifier is pinned so provider updates do not silently change behavior.',
+                    html`<input value="${status.model}" readonly aria-label="Mistral model">`)}
+                <div class="settings-foot">
+                    <button class="settings-save">Test &amp; connect</button>
+                    <p class="settings-foot--note">Direct browser request to api.mistral.ai. Provider privacy and billing terms apply.</p>
+                </div>
+            </form>`;
+        return html`
+            <p class="settings-lede">Mistral is connected. The Coach chat appears on an active plan and remains hidden while disconnected.</p>
+            <div class="settings-facts">
+                <div><span>Status</span><strong>Connected</strong></div>
+                <div><span>Provider</span><strong>Mistral</strong></div>
+                <div><span>Model</span><strong>${status.model}</strong></div>
+                <div><span>Retention</span><strong>${status.remembered ? 'Remembered on this device' : 'This tab only'}</strong></div>
+            </div>
+            ${settingsRow('Coach chat history', 'Chat text is stored locally, not in Too Many Watts backups. Clearing it does not remove data already sent to Mistral.',
+                html`<button type="button" class="secondary" data-action="mistral-clear-chat">Clear chat history</button>`)}
+            <div class="settings-foot settings-foot--actions">
+                <button type="button" class="secondary" data-action="mistral-test">Test connection</button>
+                <button type="button" data-action="mistral-disconnect">Disconnect Mistral</button>
+            </div>
+            <p class="settings-note">The API key is browser credential storage, not encrypted account state. Disconnect removes it and hides Coach chat. Clear chat separately if needed.</p>`;
+    }
+    /**
+      * Present the Intervals.icu connection setup or import progress.
+      */
     function integrationView() {
         if(!integration) return html`<p class="settings-lede" role="status">Loading integration status...</p>`;
         if(!integration.connected) return html`
@@ -2624,7 +2675,7 @@ export async function launchPlatform(root) {
         }
     });
     root.addEventListener('submit', event => {
-        if(!['profile-form', 'intervals-connect', 'hr-zones-form'].includes(event.target.id)) return;
+        if(!['profile-form', 'intervals-connect', 'mistral-connect', 'hr-zones-form'].includes(event.target.id)) return;
         event.preventDefault();
         const form = event.target;
         const values = new FormData(form);
@@ -2672,6 +2723,14 @@ export async function launchPlatform(root) {
                 xf.dispatch(UI_EVENTS.ftpSet, Number(values.get('ftp')));
                 xf.dispatch(UI_EVENTS.weightSet, Number(values.get('weight')));
                 report('Device profile saved.');
+            } else if(form.id === 'mistral-connect') {
+                const apiKey = values.get('apiKey');
+                const remember = values.get('remember') !== null;
+                await mistral.connect({apiKey, remember, model: mistral.status().model});
+                form.reset();
+                xf.dispatch(AI_EVENTS.changed);
+                render();
+                report('Mistral connected. Coach chat is now available on active plans.');
             } else {
                 const apiKey = values.get('apiKey');
                 const remember = values.get('remember') !== null;
@@ -2981,6 +3040,35 @@ export async function launchPlatform(root) {
         }
         const action = event.target.closest('[data-action]')?.dataset.action;
         if(!action) return;
+        if(action === 'mistral-test') {
+            void run(async () => {
+                await mistral.testConnection();
+                xf.dispatch(AI_EVENTS.changed);
+                render();
+                report('Mistral connection is working.');
+            });
+            return;
+        }
+        if(action === 'mistral-disconnect') {
+            if(!confirm('Disconnect Mistral? Local chat history will be kept until cleared separately.')) return;
+            mistral.disconnect();
+            xf.dispatch(AI_EVENTS.changed);
+            render();
+            report('Mistral disconnected. Coach chat is hidden.');
+            return;
+        }
+        if(action === 'mistral-clear-chat') {
+            if(!confirm('Clear local Mistral chat history? This does not delete anything already sent to Mistral.')) return;
+            void run(async () => {
+                const storage = await openMistralChatStorage(window.indexedDB);
+                await storage.clear();
+                storage.close();
+                xf.dispatch(AI_EVENTS.chatChanged);
+                render();
+                report('Local Mistral chat history cleared.');
+            });
+            return;
+        }
         if(action === 'ftp-use-estimate') {
             const watts = Number(event.target.closest('[data-watts]')?.dataset.watts);
             if(Number.isFinite(watts) && watts > 0) {
@@ -3524,6 +3612,8 @@ render();
         }
         if(!['player', 'settings'].includes(route) && !deferEstimateRender) render();
     });
+    xf.sub(AI_EVENTS.changed, () => { if(ready) render(); });
+    xf.sub(AI_EVENTS.chatChanged, () => { if(ready) render(); });
     xf.sub(ACTIVITY_EVENTS.saving, () => { savingRide = true; updateRide(); });
     xf.sub(ACTIVITY_EVENTS.recoveryError, message => {
         recoveryError = message;

@@ -6,11 +6,22 @@
 import { accountDatabase } from './account.js';
 import { heatmapCacheReset } from './heatmap-cache.js';
 import { openCoachingStorage } from '../coaching/storage.js';
+import { MISTRAL_CHAT_DATABASE, openMistralChatStorage } from './mistral-chat.js';
 
 /** Close any open coaching connection before deleting its database. */
 async function closeCoachingDatabase() {
     try {
         const storage = await openCoachingStorage(window.indexedDB);
+        storage.close();
+    } catch {
+        // A missing or blocked database still needs to be deleted below.
+    }
+}
+
+/** Close an open Mistral chat connection before the erase transaction deletes its database. */
+async function closeMistralChatDatabase() {
+    try {
+        const storage = await openMistralChatStorage(window.indexedDB);
         storage.close();
     } catch {
         // A missing or blocked database still needs to be deleted below.
@@ -45,8 +56,9 @@ async function clearCaches() {
  */
 export async function eraseLocalData() {
     await closeCoachingDatabase();
+    await closeMistralChatDatabase();
     // Include legacy account-scoped databases as well as the current names.
-    const names = new Set([accountDatabase(), 'too-many-watts-coaching']);
+    const names = new Set([accountDatabase(), 'too-many-watts-coaching', MISTRAL_CHAT_DATABASE]);
     try {
         for(const database of await window.indexedDB.databases?.() ?? []) {
             if(database.name) names.add(database.name);

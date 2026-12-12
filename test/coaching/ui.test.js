@@ -499,3 +499,36 @@ test('the FTP editor estimates FTP from recorded power and follows into the prof
         panel.remove();
     }
 });
+
+test('Coach chat appears only while Mistral is linked', async () => {
+    const service = await initializeCoaching(new IDBFactory());
+    const panel = new CoachingPanel();
+    document.body.append(panel);
+    service.data.profile = {...profile};
+    service.data.goal = {id: 'ai-goal', name: 'AI goal', type: 'ftp_improvement',
+        date: '2026-12-21', priority: 'A', active: true};
+    service.data.plan = {
+        id: 'ai-plan', status: 'active', revision: 1, startDate: '2026-12-01',
+        endDate: '2026-12-21', rationale: 'Local test plan.', workouts: [],
+        goalDefinition: service.data.goal, validationWarnings: [], adaptations: [],
+        phases: [], weeks: [],
+    };
+    try {
+        panel.render();
+        expect(panel.querySelector('#coach-ai-chat')).toBeNull();
+        localStorage.setItem('too-many-watts-mistral-v1', JSON.stringify({
+            provider: 'mistral',
+            apiKey: 'test-key',
+            model: 'mistral-small-latest',
+        }));
+        panel.render();
+        expect(panel.querySelector('#coach-ai-chat')).not.toBeNull();
+        expect(panel.textContent).toContain('Ask Mistral about your training');
+        localStorage.removeItem('too-many-watts-mistral-v1');
+        panel.render();
+        expect(panel.querySelector('#coach-ai-chat')).toBeNull();
+    } finally {
+        localStorage.removeItem('too-many-watts-mistral-v1');
+        panel.remove();
+    }
+});

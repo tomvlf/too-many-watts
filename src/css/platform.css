@@ -644,6 +644,22 @@ coaching-panel [hidden] { display: none; }
 .coach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .coach-grid > .coach-card { margin-bottom: 20px; }
 #platform .coach-card p { margin: 6px 0 12px; }
+.ai-chat-card { min-width: 0; }
+.ai-chat-history { max-height: 360px; overflow-y: auto; display: grid; gap: 10px; padding: 12px 0; }
+.ai-chat-message { max-width: 82%; padding: 10px 12px; border: 1px solid var(--platform-border); border-radius: 12px; background: var(--platform-surface); }
+.ai-chat-message--user { justify-self: end; background: var(--platform-accent-soft, var(--platform-panel)); }
+.ai-chat-message--assistant { justify-self: start; }
+.ai-chat-message > span { display: block; margin-bottom: 4px; color: var(--platform-muted); font-size: 12px; font-weight: 700; }
+#platform .ai-chat-message p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#platform .ai-chat-empty { margin: 0 0 8px; }
+#platform .ai-chat-busy { margin: 0; }
+.ai-chat-form { display: grid; gap: 10px; }
+.ai-chat-form textarea { width: 100%; min-height: 84px; resize: vertical; }
+.ai-chat-form fieldset { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 12px; border: 1px solid var(--platform-border); border-radius: 12px; }
+.ai-chat-form fieldset legend { padding: 0 6px; color: var(--platform-muted); font-size: 12px; font-weight: 700; }
+.ai-chat-form fieldset label { display: inline-flex; align-items: center; gap: 6px; }
+.ai-send-review, .ai-proposal, .ai-preview { margin-top: 12px; padding: 14px; border: 1px solid var(--platform-border); border-radius: 12px; background: var(--platform-surface); }
+.ai-send-review pre, .ai-proposal pre { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .coach-upcoming { list-style: none; padding: 0; margin: 0 0 12px; }
 .coach-upcoming li { display: grid; grid-template-columns: 90px 1fr auto; gap: 10px; padding: 8px 0; border-top: 1px solid var(--platform-border); }
 .coach-upcoming li:first-child { border-top: 0; }
@@ -1006,6 +1022,8 @@ html:has(> body.mobile-app) { scroll-padding-bottom: calc(76px + env(safe-area-i
 .mobile-app .coach-upcoming li { grid-template-columns: minmax(72px, 0.8fr) minmax(0, 1.8fr); }
 .mobile-app .coach-actions { grid-template-columns: minmax(0, 1fr); }
 .mobile-app .coach-actions button { width: 100%; margin-left: 0; }
+.mobile-app .ai-chat-message { max-width: 92%; }
+.mobile-app .ai-chat-form textarea { font-size: 16px; }
 .mobile-app .coach-ftp--row input { flex: 1 1 100%; }
 .mobile-app .coach-ftp--row button { width: 100%; }
 /* Mobile calendar: a compact 7-day grid and unboxed day details inside a padded workspace. */

@@ -497,6 +497,32 @@ test('desktop shell wires every screen to real data, workout commands, accessibl
     expect(licenses.textContent).toContain('CycleTrip');
     expect(licenses.textContent).toContain('OpenStreetMap');
     expect(licenses.textContent).toContain('Open-Meteo');
+    /** AI integration is a separate provider section and starts disconnected. */
+    expect(root.querySelector('#settings-ai')).not.toBeNull();
+    expect(root.querySelector('#settings-ai').textContent).toContain('AI assistant');
+    expect(root.querySelector('#mistral-connect')).not.toBeNull();
+    expect(root.querySelector('#mistral-api-key')).not.toBeNull();
+    const mistralForm = root.querySelector('#mistral-connect');
+    global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({data: [{id: 'mistral-small-latest'}]}),
+    });
+    mistralForm.elements.apiKey.value = 'test-mistral-key';
+    mistralForm.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    await settle();
+    expect(root.querySelector('#settings-ai').textContent).toContain('Connected');
+    expect(root.querySelector('[data-action="mistral-test"]')).not.toBeNull();
+    expect(root.querySelector('[data-action="mistral-clear-chat"]')).not.toBeNull();
+    root.querySelector('[data-action="mistral-test"]').click();
+    await settle();
+    expect(root.querySelector('#platform-message').textContent).toContain('Mistral connection is working');
+    const realConfirm = window.confirm;
+    window.confirm = jest.fn(() => true);
+    root.querySelector('[data-action="mistral-disconnect"]').click();
+    await settle();
+    expect(root.querySelector('#mistral-connect')).not.toBeNull();
+    window.confirm = realConfirm;
     /** The Appearance group lists every scheme the CSS implements and dispatches its choice. */
     const schemeSelect = root.querySelector('#color-scheme');
     expect(schemeSelect).not.toBeNull();

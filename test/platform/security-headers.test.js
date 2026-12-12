@@ -31,7 +31,7 @@ test('authorizes the exact generated import map without allowing arbitrary inlin
     expect(result).toContain("script-src-attr 'none'");
     expect(result).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
     expect(result).toContain("img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org");
-    expect(result).toContain("connect-src 'self' https://intervals.icu https://api.open-meteo.com/v1/elevation");
+    expect(result).toContain("connect-src 'self' https://intervals.icu https://api.mistral.ai https://api.open-meteo.com/v1/elevation");
     expect(result).toContain("worker-src 'self'");
     expect(result).toContain("require-trusted-types-for 'script'");
     expect(result).toContain("trusted-types too-many-watts");
