@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "taskId": "heatmap-strava-redesign",
+  "title": "heatmap-strava-redesign",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "306be9146f000a2b3292fa9bce9f11bff3faceee",
+  "branch": "feat/heatmap-strava-redesign",
+  "worktree": "../too-many-watts-worktrees/heatmap-strava-redesign",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T10:17:24.351Z",
+  "ownedPaths": [
+    "doc/repository-ai-audit.md",
+    "proposals/route-heatmap-redesign",
+    "src/analysis/heatmap.js",
+    "src/css/platform.css",
+    "src/platform/ui.js",
+    "src/storage/heatmap-cache.js",
+    "src/views/heatmap.js",
+    "test/analysis/heatmap-milestones.test.js",
+    "test/platform/mobile.test.js",
+    "test/platform/ui.test.js",
+    "test/storage/heatmap-cache.test.js",
+    "test/views/heatmap.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Heatmap renders crisp consensus route lines with an exact repeat-count legend",
+    "Desktop and mobile heatmap layouts remain usable and accessible",
+    "Existing cache, fallback, storage error and sport filter behavior remain covered"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 9 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/heatmap.js src/platform/ui.js src/storage/heatmap-cache.js src/views/heatmap.js test/analysis/heatmap-milestones.test.js test/platform/mobile.test.js test/platform/ui.test.js test/storage/heatmap-cache.test.js test/views/heatmap.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/heatmap-milestones.test.js test/platform/mobile.test.js test/platform/ui.test.js test/storage/heatmap-cache.test.js test/views/heatmap.test.js"
+    },
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/ui.js Screenshot-baseline specs excluded.",
+      "command": "npm run test:e2e -- test/e2e/accessibility.spec.js test/e2e/app.spec.js test/e2e/critical-journeys.spec.js test/e2e/journeys.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
