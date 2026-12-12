@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "taskId": "merge-climb-duplicates",
+  "title": "MergeDuplicateClimbDetections",
+  "routeIds": [
+    "analysis-reports"
+  ],
+  "agent": "app-engineer",
+  "base": "d812d8b3c501960a005918c92d1d9a7d573d663b",
+  "branch": "feat/merge-climb-duplicates",
+  "worktree": "../too-many-watts-worktrees/merge-climb-duplicates",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T21:24:52.879Z",
+  "ownedPaths": [
+    "src/analysis/climbs.js",
+    "test/analysis/climbs.test.js"
+  ],
+  "readOnlyPaths": [
+    "src/storage/segment-discovery.js",
+    "test/storage/segment-discovery.test.js"
+  ],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 2 changed JavaScript module(s).",
+      "command": "npx eslint src/analysis/climbs.js test/analysis/climbs.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/analysis/ test/analysis/climbs.test.js test/platform/progress-analysis.test.js test/storage/segments.test.js test/views/analysis.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
