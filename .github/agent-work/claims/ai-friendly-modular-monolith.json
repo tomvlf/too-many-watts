@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "taskId": "ai-friendly-modular-monolith",
+  "title": "Propose an AI-friendly modular monolith",
+  "routeIds": [
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "6730207b2b8d0594b4db2836acc23adf1e7b6943",
+  "branch": "docs/ai-friendly-modular-monolith",
+  "worktree": "../too-many-watts-worktrees/ai-friendly-modular-monolith",
+  "status": "claimed",
+  "claimedAt": "2026-12-10T23:03:24.238Z",
+  "ownedPaths": [
+    "doc/repository-ai-audit.md",
+    "proposals/ai-friendly-modular-monolith"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Proposal records context, options, trade-offs, recommendation, status, and rollback strategy",
+    "Recommendation may replace current storage schemas and module wiring because backward compatibility is not required",
+    "Registry records the dedicated proposal claim"
+  ],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
