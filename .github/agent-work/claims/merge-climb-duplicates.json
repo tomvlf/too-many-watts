@@ -9,7 +9,7 @@
   "base": "d812d8b3c501960a005918c92d1d9a7d573d663b",
   "branch": "feat/merge-climb-duplicates",
   "worktree": "../too-many-watts-worktrees/merge-climb-duplicates",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-10T21:24:52.879Z",
   "ownedPaths": [
     "src/analysis/climbs.js",
@@ -40,5 +40,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-12T13:51:31.856Z"
 }
