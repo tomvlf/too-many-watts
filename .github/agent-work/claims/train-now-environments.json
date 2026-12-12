@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "taskId": "train-now-environments",
+  "title": "Train-Now-environment-selection",
+  "routeIds": [
+    "app-startup-routes"
+  ],
+  "agent": "app-engineer",
+  "base": "1176cae951703bd64b2d53f1f410636cddc914a5",
+  "branch": "feat/train-now-environments",
+  "worktree": "../too-many-watts-worktrees/train-now-environments",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T09:10:05.329Z",
+  "ownedPaths": [
+    "src/platform/router.js",
+    "src/platform/ui.js",
+    "test/platform/mobile.test.js",
+    "test/platform/ride-cockpit.test.js",
+    "test/platform/router.test.js",
+    "test/platform/train-now-ui.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "Train-Now-opens-indoor-or-outdoor-selection-outdoor-has-GPS-route-and-the-standalone-outdoor-menu-route-is-removed"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 6 changed JavaScript module(s).",
+      "command": "npx eslint src/platform/router.js src/platform/ui.js test/platform/mobile.test.js test/platform/ride-cockpit.test.js test/platform/router.test.js test/platform/train-now-ui.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/platform/mobile.test.js test/platform/ride-cockpit.test.js test/platform/router.test.js test/platform/train-now-ui.test.js"
+    },
+    {
+      "type": "e2e",
+      "reason": "Run browser journeys because a route or E2E path changed: src/platform/router.js, src/platform/ui.js Screenshot-baseline specs excluded.",
+      "command": "npm run test:e2e -- test/e2e/accessibility.spec.js test/e2e/app.spec.js test/e2e/critical-journeys.spec.js test/e2e/journeys.spec.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

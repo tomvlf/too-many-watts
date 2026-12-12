@@ -66,10 +66,15 @@ test('Train Now refuses an unfinished ride, then generates and starts an ad-hoc 
     expect(root.querySelector('#daily-goal-form')).toBeNull();
     expect(root.querySelector('[data-today-goal-card]').textContent).toMatch(/set a goal/i);
 
-    db.elapsed = 300;
+    db.elapsed = 0;
     trainNowWorkout.mockClear();
     xf.dispatch.mockClear();
     button.click();
+    await settle();
+    expect(document.body.dataset.route).toBe('player');
+    expect(root.textContent).toMatch(/Where are you training/i);
+    db.elapsed = 300;
+    root.querySelector('[data-action="train-environment"][data-environment="indoor"]').click();
     await settle();
     expect(trainNowWorkout).not.toHaveBeenCalled();
     expect(xf.dispatch).not.toHaveBeenCalledWith('workout', expect.anything());
@@ -77,7 +82,7 @@ test('Train Now refuses an unfinished ride, then generates and starts an ad-hoc 
 
     db.elapsed = 0;
     xf.dispatch.mockClear();
-    button.click();
+    root.querySelector('[data-action="train-environment"][data-environment="indoor"]').click();
     await settle();
     expect(trainNowWorkout).toHaveBeenCalledWith(expect.objectContaining({
         data: expect.objectContaining({profile}), asOf: expect.any(String),
@@ -106,7 +111,12 @@ test('Train Now refuses an unfinished ride, then generates and starts an ad-hoc 
     intervals.syncProfile.mockClear();
     intervals.sync.mockClear();
     xf.dispatch.mockClear();
-    button.click();
+    window.location.hash = '/';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await settle();
+    root.querySelector('[data-action="train-now"]').click();
+    await settle();
+    root.querySelector('[data-action="train-environment"][data-environment="indoor"]').click();
     await settle();
     expect(intervals.syncProfile).toHaveBeenCalledTimes(1);
     expect(intervals.sync).toHaveBeenCalledTimes(1);
@@ -124,13 +134,20 @@ test('Train Now refuses an unfinished ride, then generates and starts an ad-hoc 
     const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false);
     root.querySelector('[data-action="train-now"]').click();
     await settle();
+    root.querySelector('[data-action="train-environment"][data-environment="indoor"]').click();
+    await settle();
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('last known Coach data'));
     expect(trainNowWorkout).not.toHaveBeenCalled();
     expect(root.querySelector('#platform-message').textContent).toMatch(/cancelled/i);
 
     intervals.syncProfile.mockRejectedValueOnce(new Error('Intervals.icu unavailable'));
     confirm.mockReturnValueOnce(true);
+    window.location.hash = '/';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await settle();
     root.querySelector('[data-action="train-now"]').click();
+    await settle();
+    root.querySelector('[data-action="train-environment"][data-environment="indoor"]').click();
     await settle();
     expect(trainNowWorkout).toHaveBeenCalledWith(expect.objectContaining({data: syncedData}));
     expect(root.querySelector('#platform-message').textContent).toMatch(/last known Coach data/i);
@@ -153,6 +170,8 @@ test('Train Now refuses an unfinished ride, then generates and starts an ad-hoc 
     expect(restPrompt.textContent).toMatch(/feeling like riding today/i);
     trainNowWorkout.mockClear();
     restPrompt.click();
+    await settle();
+    root.querySelector('[data-action="train-environment"][data-environment="indoor"]').click();
     await settle();
     expect(trainNowWorkout).toHaveBeenCalledWith(expect.objectContaining({
         data: restData,
@@ -190,6 +209,8 @@ test('Train Now starts even when the Coach profile FTP lags the device FTP (the 
     db.ftp = 265;
     xf.dispatch.mockClear();
     root.querySelector('[data-action="train-now"]').click();
+    await settle();
+    root.querySelector('[data-action="train-environment"][data-environment="indoor"]').click();
     await settle();
     expect(root.querySelector('#platform-message').textContent).not.toMatch(/FTP/i);
     expect(xf.dispatch).toHaveBeenCalledWith('workout', expect.objectContaining({id: 'train-now:test'}));
