@@ -18,6 +18,8 @@ import { CoachingService } from '../../src/coaching/service.js';
 import { memoryStorage } from '../coaching/fixtures.js';
 import { idb } from '../../src/storage/idb.js';
 import { getActivityData, decodeActivityData } from '../../src/storage/activity-data.js';
+import {getActivityClimbs} from '../../src/storage/activity-climbs.js';
+import {scanImportedClimbRoutes} from '../../src/storage/segment-discovery.js';
 import strava, { parseCsv, parseArchiveDate, csvNumber, resolveColumns, stravaActivity }
     from '../../src/models/strava.js';
 import { parseStravaGpx, parseStravaTcx, parseStravaFit } from '../../src/models/strava-file.js';
@@ -192,7 +194,7 @@ const tcx = `<?xml version="1.0" encoding="UTF-8"?>
 const service = () => new CoachingService(memoryStorage(), () => '2026-11-23T10:00:00Z');
 
 beforeAll(async () => {
-    await idb.start('strava-import-test', 4, ['session', 'workouts', 'activity']);
+    await idb.start('strava-import-test', 8, ['session', 'workouts', 'activity']);
 });
 
 beforeEach(async () => {
@@ -337,6 +339,10 @@ test('incremental archive discovery runs before the activity-data budget evicts 
         expect(activity.day).toBe('2024-02-18');
         expect(activity.routeAltitudes).toHaveLength(activity.latlngs.length);
         expect(await getActivityData(activity.id)).not.toBeNull();
+        const cached = await getActivityClimbs(activity.id);
+        expect(activity.inputFingerprint).toBe(cached.inputFingerprint);
+        await scanImportedClimbRoutes([activity]);
+        expect(await getActivityClimbs(activity.id)).toEqual(cached);
     });
     const result = await strava.importArchive(coaching, archiveFile({
         'activities.csv': `${EN_HEADERS}\n${enRideRow(1)}\n`,

@@ -14,9 +14,11 @@
 import { idb } from './idb.js';
 import { heatmapCacheAdd, heatmapCacheRemove } from './heatmap-cache.js';
 import { ACTIVITY_DATA_STORE, TOTAL_BUDGET_BYTES, unpackTypedArray,
-    getActivityData, getAllActivityData } from './activity-data-codec.js';
+    getActivityData, getAllActivityData, decodeActivityData } from './activity-data-codec.js';
 import { encodeRouteLine, simplifyRouteLine, MAX_ROUTE_LINE_POINTS } from '../analysis/heatmap.js';
 import { signatureFor } from '../activity/route-signature.js';
+import {localDay} from '../coaching/domain.js';
+import {storedClimbInputFingerprint} from './activity-climbs.js';
 
 export { ACTIVITY_DATA_STORE, ACTIVITY_DATA_FORMAT_VERSION, MAX_RECORD_BYTES, TOTAL_BUDGET_BYTES,
     MAX_ROUTE_POINTS, packTypedArray, unpackTypedArray, encodeActivityData, decodeActivityData,
@@ -141,6 +143,27 @@ export async function putActivityData(record, {
     await heatmapCacheAdd(String(record.id), signatureCellsOf(record), routeLineOf(record));
     storedActivityDataIds.add(String(record.id));
     revision++;
+    if(refreshEfforts && ['cycling', 'running'].includes(record.sport)) {
+        const {scanImportedClimbRoutes, automaticSegmentDiscoveryEnabled} =
+            await import('./segment-discovery.js');
+        const decoded = decodeActivityData(record, {
+            streams: record.route?.altitudes ? [] : ['altitude'], includeSignature: false,
+        });
+        const route = decoded.map;
+        const altitude = route?.altitudes ??
+            (record.altitudeSource === 'intervals-altitude'
+                ? route?.indexes.map(index => decoded.streams.altitude?.[index] ?? null)
+                : decoded.streams.altitude?.length === route?.latlngs.length
+                    ? decoded.streams.altitude : null);
+        await scanImportedClimbRoutes([{
+            id: record.id, sport: record.sport, indoor: record.indoor,
+            day: record.day ?? (record.start ? localDay(record.start, record.timeZone ??
+                Intl.DateTimeFormat().resolvedOptions().timeZone) : null),
+            latlngs: route?.latlngs, routeAltitudes: altitude,
+            altitudeSource: record.altitudeSource,
+            inputFingerprint: storedClimbInputFingerprint(record),
+        }], {link: automaticSegmentDiscoveryEnabled()});
+    }
     const evicted = evict || record?.retained === true
         ? await evictActivityData(budgetBytes) : 0;
     if(refreshEfforts && record?.route?.latlngs) {

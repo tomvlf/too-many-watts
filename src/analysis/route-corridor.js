@@ -59,6 +59,9 @@ export function sameClimbRoute(a, b) {
     const coverage = routeCorridorCoverage(shorter, longer);
     const startDistance = haversineDistance(...a.points[0], ...b.points[0]);
     const endDistance = haversineDistance(...a.points.at(-1), ...b.points.at(-1));
+    const reverseDistance = haversineDistance(...a.points[0], ...b.points.at(-1)) +
+        haversineDistance(...a.points.at(-1), ...b.points[0]);
+    if(reverseDistance < startDistance + endDistance) return false;
     const sharedEvidence = (a.activityIds ?? []).some(id =>
         (b.activityIds ?? []).includes(id));
     if(sharedEvidence && coverage >= 0.85) return true;

@@ -36,7 +36,7 @@ const activities = count => Array.from({length: count}, (_, index) => ({
 }));
 
 beforeAll(async () => {
-    await idb.start('segment-discovery-test', 7, ['session', 'workouts', 'activity']);
+    await idb.start('segment-discovery-test', 8, ['session', 'workouts', 'activity']);
 });
 
 beforeEach(async () => {
@@ -45,6 +45,7 @@ beforeEach(async () => {
     await idb.clear('segments');
     await idb.clear('activity');
     await idb.clear('segment-efforts');
+    await idb.clear('activity-climbs');
 });
 
 async function storeActivities(count) {
@@ -132,7 +133,7 @@ test('low-memory devices compare the whole history without skipping one-off clim
         // device class only paces the work (proposals/segment-discovery-no-limits/).
         expect(result).toMatchObject({
             activitiesScanned: 101,
-            repeatedActivitiesCompared: 101,
+            repeatedActivitiesCompared: 0,
         });
     } finally {
         if(originalMemory) Object.defineProperty(navigator, 'deviceMemory', originalMemory);

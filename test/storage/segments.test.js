@@ -106,6 +106,8 @@ test('ride ids normalize automatic climb counts and confidence at the storage bo
 });
 
 test('encodeSegment rejects invalid input', () => {
+    expect(() => encodeSegment({id: 'a', name: 'ok', latlngs: [[1, 2], [3, 4]],
+        climbStats: {distanceMeters: 200, gradePct: Infinity}})).toThrow('climb statistics');
     expect(() => encodeSegment({name: 'x', latlngs: [[1, 2], [3, 4]]})).toThrow('stable id');
     expect(() => encodeSegment({id: 'a', name: ' ', latlngs: [[1, 2], [3, 4]]})).toThrow('name');
     expect(() => encodeSegment({id: 'a', name: 'x'.repeat(MAX_SEGMENT_NAME + 1), latlngs: [[1, 2], [3, 4]]})).toThrow('name');

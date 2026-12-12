@@ -49,6 +49,13 @@ export const mainDatabaseMigrations = Object.freeze([
             createStore('segment-efforts');
         },
     },
+    {
+        version: 8,
+        name: 'add-activity-climbs-store',
+        apply({createStore}) {
+            createStore('activity-climbs');
+        },
+    },
 ]);
 
 /**

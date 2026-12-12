@@ -1,4 +1,15 @@
 import {classifyClimb, detectClimbs, mergeSimilarClimbs, sameClimb} from '../../src/analysis/climbs.js';
+import {activityClimbStats, validActivityClimbStats} from '../../src/analysis/activity-climbs.js';
+
+test('steepest windows include a finish on an altitude turning point', () => {
+    const stats = activityClimbStats({
+        points: [0, 80, 150, 250].map(meters => [0, meters / 6371000 * 180 / Math.PI]),
+        altitude: [0, 0, 14, 4],
+    });
+    expect(stats.windows[100].gradePct).toBeCloseTo(14);
+    expect(stats.windows[100].startMeters).toBeCloseTo(50);
+    expect(stats.windows[100].endMeters).toBeCloseTo(150);
+});
 
 const sampled = (distanceMetres, altitude) => altitude.map((value, index) => ({
     point: [52, 4 + (distanceMetres / (altitude.length - 1) * index) / 68000],
@@ -200,4 +211,31 @@ test('larger offsets do not merge clearly separate roads', () => {
         classification: 'climb',
         points: separatePoints,
     })).toBe(false);
+});
+
+test('opposite-direction traces cannot merge even when they share activity evidence', () => {
+    const points = Array.from({length: 30}, (_, index) => [52 + index * 0.0001, 4]);
+    expect(sameClimb({
+        sport: 'cycling', classification: 'climb', points, activityIds: ['ride'],
+    }, {
+        sport: 'cycling', classification: 'climb',
+        points: [...points].reverse(), activityIds: ['ride'],
+    })).toBe(false);
+});
+
+test('climb statistics keep net gain distinct from gain and exact-distance steepest windows', () => {
+    const points = Array.from({length: 101}, (_, index) => [52 + index * 0.0001, 4]);
+    const altitude = points.map((_, index) => 100 + index);
+    const stats = activityClimbStats({points, altitude});
+    expect(stats.netGainMeters).toBe(100);
+    expect(stats.gainMeters).toBe(100);
+    expect(stats.lossMeters).toBe(0);
+    expect(stats.fiets).toBeCloseTo(10000 / (stats.distanceMeters * 10));
+    expect(stats.windows[100].distanceMeters).toBe(100);
+    expect(stats.windows[1000].endMeters - stats.windows[1000].startMeters).toBeCloseTo(1000);
+    expect(validActivityClimbStats(stats)).toBe(true);
+    expect(validActivityClimbStats({...stats, fiets: Infinity})).toBe(false);
+    const short = activityClimbStats({points: points.slice(0, 20), altitude: altitude.slice(0, 20)});
+    expect(short.windows[500]).toBeNull();
+    expect(short.windows[1000]).toBeNull();
 });

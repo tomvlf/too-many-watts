@@ -45,7 +45,7 @@ const storeActivity = async record =>
     putActivityData(record, {evict: false, refreshEfforts: false});
 
 beforeAll(async () => {
-    await idb.start('segment-efforts-test', 7, ['session', 'workouts', 'activity']);
+    await idb.start('segment-efforts-test', 8, ['session', 'workouts', 'activity']);
 });
 
 beforeEach(async () => {

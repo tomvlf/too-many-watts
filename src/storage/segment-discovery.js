@@ -1,9 +1,8 @@
-import { discoverSegmentsAsync, prepareRouteForDiscovery,
+import { prepareRouteForDiscovery,
     SEGMENT_DISCOVERY_VERSION }
     from '../analysis/segment-discovery.js';
 import { scanClimbsBatch } from '../analysis/climb-scan.js';
-import { CLIMB_CATEGORY_VERSION, classifyClimb, climbFingerprint,
-    mergeSimilarClimbs, sameClimb } from '../analysis/climbs.js';
+import { CLIMB_CATEGORY_VERSION, climbFingerprint, sameClimb } from '../analysis/climbs.js';
 import {climbConfidenceFor, uniqueClimbActivityIds} from '../analysis/climb-evidence.js';
 import {polylineDistance, routeCorridorCoverage} from '../analysis/route-corridor.js';
 import { yieldToBrowser } from '../scheduler.js';
@@ -11,8 +10,11 @@ import { haversineDistance, signatureFor } from '../activity/route-signature.js'
 import { localDay } from '../coaching/domain.js';
 import { decodeActivityData, encodeActivityData, putActivityData, packTypedArray,
     ACTIVITY_DATA_STORE } from './activity-data.js';
-import { getAllSegments, putSegment } from './segments.js';
+import { getAllSegments, putSegment, decodeSegment, SEGMENTS_STORE } from './segments.js';
 import { idb } from './idb.js';
+import {ACTIVITY_CLIMB_VERSION, climbInputFingerprint} from '../analysis/activity-climbs.js';
+import {ACTIVITY_CLIMBS_STORE, encodeActivityClimbs, getActivityClimbs,
+    putActivityClimbs, storedClimbInputFingerprint} from './activity-climbs.js';
 
 export const AUTO_DISCOVERY_SETTING = 'segmentAutoDiscovery';
 export const DISCOVERY_STATE_KEY = 'too-many-watts-segment-discovery-v1';
@@ -76,7 +78,9 @@ export function segmentDiscoveryState() {
 }
 
 export function segmentDiscoveryIsCurrent() {
-    return readState().discoveryVersion === SEGMENT_DISCOVERY_VERSION;
+    const state = readState();
+    return state.discoveryVersion === SEGMENT_DISCOVERY_VERSION &&
+        state.activityClimbVersion === ACTIVITY_CLIMB_VERSION;
 }
 
 export function dismissSegmentSuggestion(fingerprint) {
@@ -199,7 +203,6 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
     }
     const storedIds = new Set();
     const upgrades = [];
-    const repeated = [];
     let batch = [];
     let records = 0;
     let withRoute = 0;
@@ -216,21 +219,6 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
             }
         }
     };
-    const retainRepeated = prepared => {
-        if(!prepared.sampled) return;
-        const source = prepared.sampled.points;
-        const points = source.filter((_, index) =>
-            index % 2 === 0 || index === source.length - 1);
-        const compact = prepareRouteForDiscovery({
-            id: prepared.id,
-            day: prepared.day,
-            sport: prepared.sport,
-            altitudeSource: prepared.altitudeSource,
-            sampled: {...prepared.sampled, points},
-        });
-        if(!compact) return;
-        repeated.push(compact);
-    };
     const consume = async record => {
         records++;
         storedIds.add(String(record.id));
@@ -239,7 +227,20 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
         const storedRecord = ['cycling', 'running'].includes(activity?.sport) &&
                 record.sport !== activity.sport
             ? {...record, sport: activity.sport} : record;
-        const route = prepareStoredRoute(activity, storedRecord, upgrades);
+        const inputFingerprint = storedClimbInputFingerprint({...storedRecord,
+            day: activity?.day ?? storedRecord.day, indoor: activity?.indoor ?? storedRecord.indoor});
+        const cache = await getActivityClimbs(record.id);
+        const cached = cache?.inputFingerprint === inputFingerprint && activity &&
+            !activity.indoor && ['cycling', 'running'].includes(activity.sport);
+        const route = cached ? {
+            hasRoute: Boolean(record.route?.latlngs),
+            prepared: {...activity, cachedClimbs: cache, inputFingerprint,
+                sampled: {hasAltitude: cache.status === 'analyzed', points: []}},
+        } : prepareStoredRoute(activity, storedRecord, upgrades);
+        if(route.prepared) route.prepared.inputFingerprint = storedClimbInputFingerprint({
+            ...storedRecord, day: activity?.day ?? storedRecord.day,
+            indoor: activity?.indoor ?? storedRecord.indoor,
+        });
         if(storedRecord !== record && upgrades.length === upgradeCount) upgrades.push(storedRecord);
         if(route.hasRoute) withRoute++;
         if(route.prepared) {
@@ -247,7 +248,6 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
             if(!route.prepared.sampled?.hasAltitude) skippedAltitudeCoverage++;
             if(!route.prepared.altitudeSource) withoutAltitude++;
             batch.push(route.prepared);
-            retainRepeated(route.prepared);
             if(batch.length >= CLIMB_SCAN_CHUNK) {
                 await onBatch(batch);
                 batch = [];
@@ -291,9 +291,7 @@ async function compactActivitiesWithRoutes(activities, savedActivities = [], {
         await consume(packed);
     }
     if(batch.length) await onBatch(batch);
-    repeated.sort((a, b) => String(b.day ?? '').localeCompare(String(a.day ?? '')));
     return {
-        prepared: repeated,
         records,
         withRoute,
         eligible,
@@ -315,28 +313,6 @@ async function resolveClimbScanner() {
             .then(module => module.scanClimbs, () => null)
         : null;
     return climbScanner;
-}
-
-/** Resolved repeated-route matcher; null means scan inline. Loaded once per page. */
-let segmentMatcher = null;
-
-async function resolveSegmentMatcher() {
-    if(segmentMatcher !== null) return segmentMatcher;
-    segmentMatcher = typeof Worker === 'function'
-        ? await import('./segment-matching.js')
-            .then(module => module.matchRepeatedRoutes, () => null)
-        : null;
-    return segmentMatcher;
-}
-
-/**
- * Activity ids whose climbs are already persisted by an interrupted scan. Only a checkpoint
- * for the current discovery version counts, so a version bump rescans everything.
- */
-function climbScanCheckpoint(state) {
-    const checkpoint = state?.climbScan;
-    return checkpoint?.version === SEGMENT_DISCOVERY_VERSION && Array.isArray(checkpoint.activityIds)
-        ? new Set(checkpoint.activityIds.map(String)) : null;
 }
 
 function saveClimbScanCheckpoint(scanned) {
@@ -373,6 +349,10 @@ const compactStoredSegment = segment => {
 function rememberPersisted(shared, segment) {
     const compact = compactStoredSegment(segment);
     shared.persisted.set(compact.id, compact);
+    if(shared.climbIndex) indexStoredClimb(shared.climbIndex, compact);
+    for(const [fingerprint, previous] of shared.previousByFingerprint) {
+        if(previous.id === compact.id) shared.previousByFingerprint.set(fingerprint, compact);
+    }
     if(compact.fingerprint) shared.previousByFingerprint.set(compact.fingerprint, compact);
     if(shared.persisted.size > 500) {
         const evictedId = shared.persisted.keys().next().value;
@@ -388,92 +368,129 @@ function rememberPersisted(shared, segment) {
 async function createDirectClimbScanner({
     signal, onProgress, onChunk, total, checkpoint = true,
 }) {
-    const scanned = checkpoint ? climbScanCheckpoint(readState()) ?? new Set() : new Set();
+    const scanned = new Set();
     const scan = await resolveClimbScanner();
     let processed = 0;
     const scanBatch = async batch => {
         if(signal?.aborted) throw new DOMException(
             'Automatic segment discovery was cancelled.', 'AbortError');
-        const pending = batch.filter(activity => !scanned.has(String(activity.id)));
-        let scannedCandidates = [];
-        if(scan && pending.length) scannedCandidates = await scan(pending, {signal});
-        else if(pending.length) {
-            for(const activity of pending) {
-                scannedCandidates.push(...scanClimbsBatch([activity]));
-                await yieldToBrowser();
+        for(const activity of batch) {
+            const inputFingerprint = activity.inputFingerprint ?? climbInputFingerprint([
+                activity.sport, activity.indoor, activity.day, activity.altitudeSource,
+                JSON.stringify(activity.sampled?.points ?? null),
+            ]);
+            let cache = activity.cachedClimbs ?? await getActivityClimbs(activity.id);
+            const unchanged = cache?.inputFingerprint === inputFingerprint;
+            if(!unchanged) {
+                const prepared = activity.sampled !== undefined ? activity
+                    : prepareRouteForDiscovery(activity) ?? {...activity, sampled: null};
+                const candidates = scan
+                    ? await scan([prepared], {signal}) : scanClimbsBatch([prepared]);
+                cache = {id: String(activity.id), inputFingerprint,
+                    status: prepared.sampled?.hasAltitude &&
+                        prepared.sampled.points.every(point => Number.isFinite(point.altitude))
+                        ? 'analyzed' : 'unavailable',
+                    candidates: candidates.map(candidate => ({
+                        ...candidate, fingerprint: climbFingerprint(candidate), segmentId: null,
+                    })), linked: false};
+                await putActivityClimbs(cache);
             }
+            const withEvidence = cache.candidates.map(candidate => ({
+                ...toDirectCandidate(candidate), cached: unchanged && cache.linked,
+            }));
+            await onChunk?.(withEvidence, cache);
+            scanned.add(String(activity.id));
+            await yieldToBrowser();
         }
-        const withEvidence = scannedCandidates.map(toDirectCandidate);
-        if(withEvidence.length) await onChunk?.(mergeSimilarClimbs(withEvidence)
-            .map(candidate => ({...candidate, fingerprint: climbFingerprint(candidate)})));
-        for(const activity of pending) scanned.add(String(activity.id));
         if(checkpoint) saveClimbScanCheckpoint(scanned);
         processed += batch.length;
         onProgress({phase: 'climb-scan', activities: total,
             processed: Math.min(processed, total)});
         await yieldToBrowser();
     };
-    const finish = () => [];
-    return {scanBatch, finish};
+    return {scanBatch};
 }
 
-export async function scanImportedClimbRoutes(activities, {signal = null} = {}) {
+export async function scanImportedClimbRoutes(activities, {signal = null, link = true} = {}) {
     return withSegmentLock(async () => {
         const existing = await getAllSegments();
         const previousByFingerprint = new Map(existing.filter(segment => segment.fingerprint)
             .map(segment => [segment.fingerprint, segment]));
         const shared = {existing, existingIds: new Set(existing.map(segment => segment.id)),
             previousByFingerprint, persisted: new Map(), superseded: new Set()};
-        const prepared = (Array.isArray(activities) ? activities : [])
-            .map(prepareRouteForDiscovery).filter(Boolean);
+        const prepared = (Array.isArray(activities) ? activities : []).map(activity => ({
+            ...activity,
+            inputFingerprint: activity.inputFingerprint ?? climbInputFingerprint([
+                activity.sport, activity.indoor, activity.day, activity.altitudeSource,
+                JSON.stringify(activity.latlngs ?? null),
+                JSON.stringify(activity.routeAltitudes ?? null),
+            ]),
+        }));
         const scanner = await createDirectClimbScanner({
             signal,
             checkpoint: false,
             total: prepared.length,
             onProgress: () => {},
-            onChunk: async candidates => {
+            onChunk: async (candidates, cache) => {
+                if(!link) return;
                 const state = readState();
                 const counts = {supersededLegacy: 0,
                     climbConfidenceCounts: {provisional: 0, suggested: 0, automatic: 0}};
                 for(const candidate of candidates) {
                     await persistCandidate(candidate, shared, counts, {
                         state,
+                        cache,
                         suggestions: [],
                         suggestionsByClassification: {sprint: 0, climb: 0},
                     });
                 }
+                await finishActivityClimbLinks(cache, shared);
             },
         });
         for(let start = 0; start < prepared.length; start += CLIMB_SCAN_CHUNK) {
             await scanner.scanBatch(prepared.slice(start, start + CLIMB_SCAN_CHUNK));
         }
+
         return {activitiesScanned: prepared.length};
     });
 }
 
-function repeatedClimbs(candidates) {
-    return candidates.filter(candidate => candidate.classification === 'climb').map(candidate => {
-        const category = classifyClimb({
-            distanceMeters: candidate.geometry.distance,
-            elevationGainMeters: candidate.elevation.gain,
-            gradePct: candidate.elevation.netGrade * 100,
-            sport: candidate.sport,
-        });
-        const support = [...candidate.evidence.values()];
-        return {
-            ...candidate,
-            latlngs: candidate.latlngs,
-            points: candidate.latlngs,
-            category: category?.key ?? null,
-            categoryName: category?.name ?? 'Unclassified climb',
-            confidence: candidate.confidence === 'suggestion'
-                ? 'suggested' : candidate.confidence,
-            activityIds: support.map(entry => entry.activityId),
-            activityDays: [...new Set(support.map(entry => entry.day).filter(Boolean))],
-        };
-    });
+async function finishActivityClimbLinks(cache, shared) {
+    if(cache.linked) return;
+    const linkedIds = new Set(cache.candidates.map(candidate => candidate.segmentId).filter(Boolean));
+    const segments = new Map([...shared.existing, ...shared.persisted.values()]
+        .map(segment => [segment.id, segment]));
+    for(const segment of segments.values()) {
+        if(segment.source !== 'auto' || !segment.activityIds?.includes(cache.id)) continue;
+        const activityIds = linkedIds.has(segment.id) ? segment.activityIds
+            : segment.activityIds.filter(id => id !== cache.id);
+        const days = new Set();
+        for(const id of activityIds) {
+            const evidence = id === cache.id ? cache : await getActivityClimbs(id);
+            const occurrences = evidence?.candidates.filter(candidate => candidate.segmentId === segment.id);
+            if(!occurrences?.length) {
+                for(const day of segment.activityDays ?? []) days.add(day);
+            } else for(const candidate of occurrences) {
+                if(candidate.day) days.add(candidate.day);
+            }
+        }
+        const confidence = climbConfidenceFor(activityIds.length, days.size);
+        if(activityIds.length === segment.activityIds.length &&
+            segment.evidenceCount === activityIds.length && segment.evidenceDays === days.size &&
+            segment.activityDays?.length === days.size &&
+            segment.activityDays.every(day => days.has(day)) &&
+            segment.climbConfidence === confidence) continue;
+        const stored = await putSegment({...segment, activityIds, activityDays: [...days],
+            evidenceCount: activityIds.length, evidenceDays: days.size,
+            climbConfidence: confidence},
+        {relatedEntries: [[ACTIVITY_CLIMBS_STORE, encodeActivityClimbs(cache)]]});
+        rememberPersisted(shared, stored);
+    }
+    if(cache.candidates.every(candidate => candidate.segmentId || candidate.dismissed)) {
+        cache.linked = true;
+        await putActivityClimbs(cache);
+    }
 }
-
 function legacyAutoCovered(candidate, segment) {
     if(segment.source !== 'auto' || segment.classification !== 'flat' ||
         segment.sport !== candidate.sport || segment.enabled === false ||
@@ -558,14 +575,52 @@ async function disableDuplicateClimbs() {
  * leaving a near-duplicate behind. `includePersisted` keeps the run-start view for counting
  * created versus updated segments.
  */
-function previousFor(candidate, {existing, previousByFingerprint, persisted},
+function indexStoredClimb(index, segment) {
+    if(segment.classification !== 'climb' || segment.source !== 'auto') return;
+    for(const point of [segment.latlngs[0], segment.latlngs.at(-1)]) {
+        const key = Math.floor(point[0] * 1000);
+        const bucket = index.cells.get(key) ?? new Map();
+        bucket.set(segment.id, segment);
+        index.cells.set(key, bucket);
+    }
+    for(const id of segment.activityIds ?? []) {
+        const bucket = index.activities.get(id) ?? new Map();
+        bucket.set(segment.id, segment);
+        index.activities.set(id, bucket);
+    }
+}
+
+function previousFor(candidate, shared,
     {includePersisted = true} = {}) {
+    const {existing, previousByFingerprint, persisted} = shared;
     const byFingerprint = previousByFingerprint.get(candidate.fingerprint);
     if(byFingerprint) return byFingerprint;
     if(candidate.classification !== 'climb') return null;
-    const pool = includePersisted ? [...persisted.values(), ...existing] : existing;
+    if(!shared.climbIndex) {
+        shared.climbIndex = {cells: new Map(), activities: new Map()};
+        for(const segment of existing) indexStoredClimb(shared.climbIndex, segment);
+        for(const segment of persisted.values()) indexStoredClimb(shared.climbIndex, segment);
+    }
+    const nearby = new Map();
+    for(const point of [candidate.points[0], candidate.points.at(-1)]) {
+        const cell = Math.floor(point[0] * 1000);
+        for(let offset = -1; offset <= 1; offset++) {
+            for(const [id, segment] of shared.climbIndex.cells.get(cell + offset) ?? []) {
+                nearby.set(id, persisted.get(id) ?? segment);
+            }
+        }
+    }
+    for(const [id, segment] of shared.climbIndex.activities.get(candidate.activityId) ?? []) {
+        nearby.set(id, persisted.get(id) ?? segment);
+    }
+    const pool = includePersisted ? [...nearby.values()]
+        : existing.filter(segment => nearby.has(segment.id));
     return pool.find(segment => segment.classification === 'climb' &&
-        segment.source === 'auto' && sameClimb(candidate, {...segment, points: segment.latlngs}));
+        segment.source === 'auto' &&
+        ((segment.activityIds ?? []).includes(candidate.activityId) ||
+            haversineDistance(...candidate.points[0], ...segment.latlngs[0]) <= 90 ||
+            haversineDistance(...candidate.points.at(-1), ...segment.latlngs.at(-1)) <= 90) &&
+        sameClimb(candidate, {...segment, points: segment.latlngs}));
 }
 
 /**
@@ -599,9 +654,24 @@ function reconciledClimbEvidence(candidate, previous, resumed) {
  * chunk persistence can write segments without touching the run's reported totals.
  */
 async function persistCandidate(candidate, shared, counts,
-    {state, resumed = false, suggestions = null, suggestionsByClassification = null} = {}) {
+    {state, resumed = false, suggestions = null, suggestionsByClassification = null,
+        cache = null, tolerateQuota = false} = {}) {
     if(state.dismissed.includes(candidate.fingerprint) ||
-        (candidate.classification === 'climb' && isDismissedClimb(candidate, state))) return;
+        (candidate.classification === 'climb' && isDismissedClimb(candidate, state))) {
+        if(cache) {
+            const item = cache.candidates.find(item => item.fingerprint === candidate.fingerprint);
+            item.segmentId = null;
+            item.dismissed = true;
+            cache.linked = false;
+        }
+        return;
+    }
+    if(candidate.cached && candidate.segmentId) {
+        const stored = shared.persisted.get(candidate.segmentId) ??
+            shared.existing.find(segment => segment.id === candidate.segmentId);
+        if(stored) return {stored, previousAtStart: shared.existingIds.has(stored.id)};
+        if(cache) cache.linked = false;
+    }
     if(candidate.classification !== 'climb' && candidate.confidence === 'suggestion') {
         suggestions.push({
             fingerprint: candidate.fingerprint,
@@ -644,15 +714,32 @@ async function persistCandidate(candidate, shared, counts,
             .find(support => support.altitudeSource)?.altitudeSource ?? null,
         activityIds: reconciled ? reconciled.activityIds : candidateActivityIds(candidate),
         activityDays: reconciled ? reconciled.activityDays : candidateActivityDays(candidate),
+        climbStats: candidate.stats,
     };
+    if(previous?.climbStats?.distanceMeters >= candidate.geometry.distance) {
+        const full = decodeSegment(await idb.getChecked(SEGMENTS_STORE, previous.id));
+        if(full) {
+            segment.latlngs = full.latlngs;
+            segment.altitude = full.altitude;
+            segment.climbStats = full.climbStats;
+            segment.climbCategory = full.climbCategory;
+            segment.altitudeSource = full.altitudeSource;
+        }
+    }
+    if(cache) {
+        cache.candidates.find(item => item.fingerprint === candidate.fingerprint).segmentId = segment.id;
+    }
     let stored;
     try {
-        stored = await putSegment(segment);
+        stored = await putSegment(segment, {relatedEntries: cache
+            ? [[ACTIVITY_CLIMBS_STORE, encodeActivityClimbs(cache)]] : []});
     } catch(error) {
-        if(isStorageQuotaError(error)) {
+        if(tolerateQuota && isStorageQuotaError(error)) {
             // Keep discovering: climbs persisted by earlier chunks stay, and the summary
             // reports how many segments the browser refused to store.
             shared.storageSkipped = (shared.storageSkipped ?? 0) + 1;
+            if(cache) cache.candidates.find(item =>
+                item.fingerprint === candidate.fingerprint).segmentId = null;
             return;
         }
         throw error;
@@ -687,7 +774,6 @@ async function runDiscovery(activities, {
     const shared = {existing, existingIds: new Set(existing.map(segment => segment.id)),
         previousByFingerprint, persisted: new Map(), superseded: new Set(),
         storageSkipped: 0};
-    const resumed = (climbScanCheckpoint(readState())?.size ?? 0) > 0;
     const countedSegmentIds = new Set();
     const chunkTotals = {
         created: 0,
@@ -696,13 +782,13 @@ async function runDiscovery(activities, {
         updatedByClassification: {sprint: 0, climb: 0},
         climbConfidenceCounts: {provisional: 0, suggested: 0, automatic: 0},
     };
-    const chunkPersist = async candidates => {
+    const chunkPersist = async (candidates, cache) => {
         const counts = {supersededLegacy: 0,
             climbConfidenceCounts: {provisional: 0, suggested: 0, automatic: 0}};
         const state = readState();
         for(const candidate of candidates) {
             if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
-            const outcome = await persistCandidate(candidate, shared, counts, {state,
+            const outcome = await persistCandidate(candidate, shared, counts, {state, cache, tolerateQuota: true,
                 suggestions: [], suggestionsByClassification: {sprint: 0, climb: 0}});
             if(!outcome?.stored || countedSegmentIds.has(outcome.stored.id)) continue;
             countedSegmentIds.add(outcome.stored.id);
@@ -713,6 +799,7 @@ async function runDiscovery(activities, {
                 chunkTotals.climbConfidenceCounts[outcome.stored.climbConfidence]++;
             }
         }
+        await finishActivityClimbLinks(cache, shared);
     };
     const directScanner = await createDirectClimbScanner({
         signal, onProgress, onChunk: chunkPersist,
@@ -721,23 +808,10 @@ async function runDiscovery(activities, {
     const compacted = await compactActivitiesWithRoutes(activities, savedActivities, {
         onBatch: directScanner.scanBatch,
     });
-    const directClimbs = directScanner.finish();
-    const eligible = compacted.prepared;
-    onProgress({phase: 'preparing', activities: eligible.length});
-    // The direct worker scan and repeated-route matcher run sequentially. During the first
-    // phase only four compact routes are alive at a time; the repeated-route matcher then
-    // runs in its own worker (inline cooperative fallback when Workers are unavailable) over
-    // the whole compacted history, with no work budget (proposals/segment-discovery-no-limits/).
-    const match = await resolveSegmentMatcher()
-        ?? ((activities, options) => discoverSegmentsAsync(activities, options));
-    const candidates = await match(eligible, {signal, onProgress});
-    const climbs = mergeSimilarClimbs([...directClimbs, ...repeatedClimbs(candidates)]);
-    // Only climbs are persisted: sprint candidates are dropped, so no flat or sprint segment
-    // is created from this run.
-    const allCandidates = climbs;
+    onProgress({phase: 'preparing', activities: compacted.eligible});
     if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
-    let created = chunkTotals.created;
-    let updated = chunkTotals.updated;
+    const created = chunkTotals.created;
+    const updated = chunkTotals.updated;
     const createdByClassification = {...chunkTotals.createdByClassification};
     const updatedByClassification = {...chunkTotals.updatedByClassification};
     const suggestionsByClassification = {sprint: 0, climb: 0};
@@ -745,36 +819,30 @@ async function runDiscovery(activities, {
     const finalCounts = {supersededLegacy: 0, climbConfidenceCounts};
     const suggestions = [];
     const state = readState();
-    for(const candidate of allCandidates) {
-        if(signal?.aborted) throw new DOMException('Automatic segment discovery was cancelled.', 'AbortError');
-        const outcome = await persistCandidate(candidate, shared, finalCounts,
-            {state, resumed, suggestions,
-            suggestionsByClassification});
-        if(!outcome?.stored || countedSegmentIds.has(outcome.stored.id)) continue;
-        countedSegmentIds.add(outcome.stored.id);
-        if(outcome.previousAtStart) {
-            updated++;
-            updatedByClassification[candidate.classification]++;
-        } else {
-            created++;
-            createdByClassification[candidate.classification]++;
-        }
-        await yieldToBrowser();
-    }
     const duplicateClimbsDisabled = await disableDuplicateClimbs();
     state.suggestions = suggestions.slice(0, 200);
     delete state.climbScan;
     state.discoveryVersion = SEGMENT_DISCOVERY_VERSION;
+    if(shared.storageSkipped === 0) state.activityClimbVersion = ACTIVITY_CLIMB_VERSION;
+    else delete state.activityClimbVersion;
     state.lastCompletedAt = new Date().toISOString();
     writeState(state);
     // Totals of what is actually persisted after the run: "0 created" is not "no climbs" —
     // climbs reconciled with an existing segment count as updated, and chunk-persisted climbs
     // from a resumed scan survive even when the rest of the history yields nothing new.
     const storedSegments = await getAllSegments();
+    climbConfidenceCounts.provisional = 0;
+    climbConfidenceCounts.suggested = 0;
+    climbConfidenceCounts.automatic = 0;
+    for(const segment of storedSegments) {
+        if(countedSegmentIds.has(segment.id) && segment.climbConfidence) {
+            climbConfidenceCounts[segment.climbConfidence]++;
+        }
+    }
     const result = {
         duplicateClimbsDisabled,
         activitiesScanned: compacted.eligible,
-        repeatedActivitiesCompared: eligible.length,
+        repeatedActivitiesCompared: 0,
         segmentsTotal: storedSegments.length,
         climbsTotal: storedSegments.filter(segment => segment.classification === 'climb').length,
         created, updated, suggestions: suggestions.length,
@@ -788,7 +856,7 @@ async function runDiscovery(activities, {
         skippedAltitudeCoverage: compacted.skippedAltitudeCoverage,
         skippedWithoutRoute: compacted.records - compacted.withRoute,
         skippedUnsupported: compacted.withRoute - compacted.eligible,
-        matchingPairEvaluations: candidates.matchingPairEvaluations ?? 0,
+        matchingPairEvaluations: 0,
     };
     onProgress({phase: 'done', result});
     return result;

@@ -23,6 +23,34 @@ There is no separate Too Many Watts account server. The web host delivers the ap
 files; your browser runs them. Node, Jest and Parcel are development/build
 tools, not services each athlete must run.
 
+### Precalculated activity climbs
+
+[activity-climbs.js](../src/storage/activity-climbs.js) stores each activity's
+detected climbs in the derived IndexedDB `activity-climbs` store (schema 8).
+It keeps the route, aligned altitude, stable candidate fingerprint, gain, grade,
+FIETS and steepest 100 m/500 m/1 km windows. An analyzed flat activity is
+different from an activity whose altitude is unavailable.
+
+New activity writes analyze their route before the write flow finishes.
+Strava archive batches carry the stored input fingerprint so their discovery
+callback reuses that analysis rather than detecting the unpacked route again.
+[segment-discovery.js](../src/storage/segment-discovery.js) links each candidate
+to a canonical `segmentId`, adding its activity ID to the segment's evidence.
+Related segment and link writes share a transaction; interrupted linking can
+retry without detecting the activity again. Changed route, altitude, sport or
+analysis version invalidates the cache. Existing routes are backfilled by the
+normal discovery action, without full-history repeated-route matching.
+
+The existing [segment-efforts.js](../src/storage/segment-efforts.js) ledger still
+owns effort calculation. Unchanged visits reuse cached candidates and links.
+Provider-route eviction keeps compact climb evidence; restoring a backup clears
+the derived climb cache and schedules rebuilding. Canonical segments, names,
+disabled states and activity evidence remain backed up.
+
+The detector and category rules remain TMW's current rules; this change adopts
+the per-activity precomputation architecture, not a wholesale replacement with
+the external GPX analyzer.
+
 ## Code vocabulary, without assuming a programming course
 
 | Word or notation | What it means |

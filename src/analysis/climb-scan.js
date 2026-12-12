@@ -7,6 +7,7 @@
 
 import { detectClimbs } from './climbs.js';
 import { sampleRouteForDiscovery } from './segment-discovery.js';
+import {activityClimbStats} from './activity-climbs.js';
 
 /**
  * Scan a batch of aligned route activities for climb atoms. Each detected climb carries
@@ -25,6 +26,7 @@ export function scanClimbsBatch(activities) {
                 activityId: String(activity.id),
                 day: activity.day ?? null,
                 altitudeSource: activity.altitudeSource ?? null,
+                stats: activityClimbStats(candidate),
             });
         }
     }

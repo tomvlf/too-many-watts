@@ -27,6 +27,7 @@ import { sportForType } from '../coaching/activity-types.js';
 import { normalizeActivity } from '../coaching/normalizer.js';
 import { encodeActivityData, putActivityData, evictActivityData,
     getAllActivityDataKeys, TOTAL_BUDGET_BYTES } from '../storage/activity-data.js';
+import {storedClimbInputFingerprint} from '../storage/activity-climbs.js';
 import { signatureFor } from '../activity/route-signature.js';
 import { compactProfile } from './intervals-data.js';
 import { openZip } from './zip.js';
@@ -458,6 +459,7 @@ export async function importArchive(service, file, onProgress = () => {}, {
                         result.routesStored++;
                         routeBatch.push({
                             id: activity.id,
+                            inputFingerprint: storedClimbInputFingerprint(packed),
                             day: normalizedActivity.day,
                             sport: activity.sport,
                             indoor: activity.indoor === true,

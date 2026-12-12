@@ -21,15 +21,15 @@ if(!globalThis.structuredClone) {
 describe('IDB', () => {
 
     test('main database migrations are named and create the current stores once', () => {
-        expect(mainDatabaseMigrations.map(migration => migration.version)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+        expect(mainDatabaseMigrations.map(migration => migration.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
         const created = [];
         runMainDatabaseMigrations({
             oldVersion: 0,
-            newVersion: 7,
+            newVersion: 8,
             createStore: name => created.push(name),
             storeNames: ['session', 'workouts', 'activity'],
         });
-        expect(created).toEqual(['session', 'workouts', 'activity', 'activity-data', 'segments', 'auto-backups', 'segment-efforts']);
+        expect(created).toEqual(['session', 'workouts', 'activity', 'activity-data', 'segments', 'auto-backups', 'segment-efforts', 'activity-climbs']);
     });
 
     test('real IndexedDB upgrade preserves the current store set', async () => {
@@ -45,7 +45,7 @@ describe('IDB', () => {
             request.onerror = () => reject(request.error);
         });
         await new Promise((resolve, reject) => {
-            const request = window.indexedDB.open(name, 7);
+            const request = window.indexedDB.open(name, 8);
             request.onupgradeneeded = event => {
                 runMainDatabaseMigrations({
                     oldVersion: event.oldVersion,
@@ -60,7 +60,7 @@ describe('IDB', () => {
             };
             request.onsuccess = () => {
                 expect(Array.from(request.result.objectStoreNames).sort())
-                    .toEqual(['activity', 'activity-data', 'auto-backups', 'segment-efforts', 'segments', 'session', 'workouts']);
+                    .toEqual(['activity', 'activity-climbs', 'activity-data', 'auto-backups', 'segment-efforts', 'segments', 'session', 'workouts']);
                 request.result.close();
                 resolve();
             };

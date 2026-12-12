@@ -9,6 +9,7 @@
 import { CoachingService, validateCoachingState } from '../coaching/service.js';
 import { openCoachingStorage } from '../coaching/storage.js';
 import { microcycleAuditTrail } from '../coaching/microcycle-history.js';
+import {validActivityClimbStats} from '../analysis/activity-climbs.js';
 
 const SETTINGS = ['ftp', 'weight', 'theme', 'colorScheme', 'dockMode', 'measurement', 'volume',
     'dataTileSwitch', 'maps', 'segmentAutoDiscovery'];
@@ -31,6 +32,7 @@ export const MAX_BACKUP_FILE_BYTES =
 
 const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const validBackupSegment = segment => isPlainObject(segment) &&
+    (segment.climbStats == null || validActivityClimbStats(segment.climbStats)) &&
     typeof segment.id === 'string' && Boolean(segment.id) &&
     typeof segment.name === 'string' && typeof segment.latlngs === 'string' &&
     (segment.altitude == null || typeof segment.altitude === 'string') &&
@@ -310,11 +312,14 @@ export async function commitBackupRestore(prepared) {
         const restoreActivityData = prepared.activityData !== null &&
             database.objectStoreNames.contains(ACTIVITY_DATA_STORE);
         if(restoreActivityData) stores.push(ACTIVITY_DATA_STORE);
+        const resetClimbs = database.objectStoreNames.contains('activity-climbs');
+        if(resetClimbs) stores.push('activity-climbs');
         await new Promise((resolve, reject) => {
             const transaction = database.transaction(stores, 'readwrite');
             transaction.oncomplete = resolve;
             transaction.onabort = () => reject(transaction.error || new Error('Restore failed.'));
             try {
+                if(resetClimbs) transaction.objectStore('activity-climbs').clear();
                 for(const workout of prepared.workouts) transaction.objectStore('workouts').put(workout);
                 for(const activity of prepared.activities) transaction.objectStore('activity').put(activity);
                 if(restoreSegments) for(const segment of prepared.segments) transaction.objectStore('segments').put(segment);
@@ -330,8 +335,17 @@ export async function commitBackupRestore(prepared) {
         if(restoreActivityData) report.activityDataRestored = true;
         try {
             if(prepared.segmentDiscovery) {
-                window.localStorage.setItem(SEGMENT_DISCOVERY_STATE_KEY, JSON.stringify(prepared.segmentDiscovery));
+                const state = {...prepared.segmentDiscovery};
+                delete state.activityClimbVersion;
+                window.localStorage.setItem(SEGMENT_DISCOVERY_STATE_KEY, JSON.stringify(state));
                 report.segmentDiscoveryRestored = true;
+            } else if(resetClimbs) {
+                const stored = window.localStorage.getItem(SEGMENT_DISCOVERY_STATE_KEY);
+                if(stored) {
+                    const state = JSON.parse(stored);
+                    delete state.activityClimbVersion;
+                    window.localStorage.setItem(SEGMENT_DISCOVERY_STATE_KEY, JSON.stringify(state));
+                }
             }
             for(const [key, value] of Object.entries(prepared.settings)) {
                 if(value === null) accountStorage.removeItem(key);

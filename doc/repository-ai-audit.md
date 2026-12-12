@@ -174,6 +174,7 @@ dirty master.
 
 | Branch | Area (AGENTS.md routing table) | Summary | Status |
 |---|---|---|---|
+| `feat/activity-climb-cache` | Analysis of recorded rides (segments); Activities and FIT recordings; Settings, profile, backup or restore | Cache per-activity climb geometry, altitude, statistics and fingerprints at activity writes, link candidates incrementally to canonical segments, reuse the effort ledger and rebuild derived caches after restore | merged |
 | `feat/mistral-ai-coach` | Coach profile, sessions or feedback; Settings, profile, backup or restore; CSS and mobile layout | Add a browser-only Mistral provider, reviewed Coach chat context, bounded local IndexedDB chat history, settings linking/disconnect controls and validated Coach suggestions | merged |
 | `feat/auto-detect-ftp-pace` | Coach profile, sessions or feedback; Settings, profile, backup; Styles and themes | Auto-detect FTP (95% of best 20-min power) and threshold pace (Riegel median) from recorded activities, offered as manual detect actions in Coach and Settings and applied automatically when a new activity improves on the known value; applying replans the active bike or run plan | merged |
 | `chore/remove-proposal-folders` | Proposals record | Remove every proposal topic folder under `proposals/` at the user's request, keep the folder with its `README.md` convention, and relocate the `!important` inventory script to `scripts/inventory-important.mjs` | merged |

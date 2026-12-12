@@ -25,7 +25,7 @@ let database;
  * one individual request to succeed.
  */
 const transaction = (callback, mode = 'readwrite') => new Promise((resolve, reject) => {
-    const tx = database.transaction(['workouts', 'activity', 'segments', 'activity-data'], mode);
+    const tx = database.transaction(['workouts', 'activity', 'segments', 'activity-data', 'activity-climbs'], mode);
     callback(tx);
     tx.oncomplete = resolve;
     tx.onabort = () => reject(tx.error);
@@ -50,6 +50,7 @@ beforeAll(async () => {
             request.result.createObjectStore('activity', {keyPath: 'id'});
             request.result.createObjectStore('segments', {keyPath: 'id'});
             request.result.createObjectStore('activity-data', {keyPath: 'id'});
+            request.result.createObjectStore('activity-climbs', {keyPath: 'id'});
         };
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
@@ -70,6 +71,7 @@ beforeEach(async () => {
         tx.objectStore('activity').clear();
         tx.objectStore('segments').clear();
         tx.objectStore('activity-data').clear();
+        tx.objectStore('activity-climbs').clear();
     });
 });
 
@@ -108,6 +110,24 @@ test('createBackup opens the main database at the app schema version, not a stal
     // a lower version throws VersionError, so a green createBackup proves backup.js shares the
     // version constant with db.js instead of hardcoding an old one.
     await expect(createBackup()).resolves.toMatchObject({version: 2});
+});
+
+test('restore invalidates derived activity climbs without adding them to backups', async () => {
+    await transaction(tx => tx.objectStore('activity-climbs').put({id: 'cached', candidates: []}));
+    localStorage.setItem('too-many-watts-segment-discovery-v1', JSON.stringify({
+        suggestions: [], dismissed: [], discoveryVersion: 4, activityClimbVersion: 1,
+    }));
+    const backup = await createBackup();
+    expect(backup.activityClimbs).toBeUndefined();
+    await restoreBackup(backup);
+    let records;
+    await transaction(tx => {
+        const request = tx.objectStore('activity-climbs').getAll();
+        request.onsuccess = () => { records = request.result; };
+    }, 'readonly');
+    expect(records).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('too-many-watts-segment-discovery-v1'))
+        .activityClimbVersion).toBeUndefined();
 });
 
 test('backups include segments and strip query strings from stored tile URLs', async () => {
