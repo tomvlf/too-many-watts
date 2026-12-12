@@ -98,23 +98,29 @@ describe('IDB', () => {
     });
 
     test('open rejects instead of hanging when another tab blocks the version upgrade', async () => {
-        const name = 'blocked-store';
-        const held = await new Promise((resolve, reject) => {
-            const request = window.indexedDB.open(name, 1);
-            request.onupgradeneeded = () => request.result.createObjectStore('session');
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        // A dedicated instance keeps the blocked request from touching the shared singleton.
-        const isolated = IDB();
-        await expect(isolated.open(name, 2, ['session'])).rejects.toThrow(/blocked by another browser tab/);
-        held.close();
-        await new Promise(resolve => {
-            const request = window.indexedDB.deleteDatabase(name);
-            request.onsuccess = () => resolve();
-            request.onerror = () => resolve();
-            request.onblocked = () => resolve();
-        });
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            const name = 'blocked-store';
+            const held = await new Promise((resolve, reject) => {
+                const request = window.indexedDB.open(name, 1);
+                request.onupgradeneeded = () => request.result.createObjectStore('session');
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+            // A dedicated instance keeps the blocked request from touching the shared singleton.
+            const isolated = IDB();
+            await expect(isolated.open(name, 2, ['session'])).rejects.toThrow(/blocked by another browser tab/);
+            expect(error).toHaveBeenCalledWith(expect.stringContaining('blocked-store'));
+            held.close();
+            await new Promise(resolve => {
+                const request = window.indexedDB.deleteDatabase(name);
+                request.onsuccess = () => resolve();
+                request.onerror = () => resolve();
+                request.onblocked = () => resolve();
+            });
+        } finally {
+            error.mockRestore();
+        }
     });
 
     test('add', async () => {

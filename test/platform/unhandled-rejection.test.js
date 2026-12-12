@@ -24,41 +24,35 @@ function toast() {
 }
 
 describe('registerUnhandledRejection', () => {
+    let consoleError;
+
     beforeEach(() => {
         jest.useFakeTimers();
+        consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
         dismissUnhandledRejectionToast();
         registerUnhandledRejection();
     });
 
     afterEach(() => {
         dismissUnhandledRejectionToast();
+        consoleError.mockRestore();
         jest.useRealTimers();
     });
 
     test('an Error reason is logged and shown as a polite status toast', () => {
-        const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-        try {
-            const failure = new Error('Backup write failed.');
-            window.dispatchEvent(rejectionEvent(failure));
+        const failure = new Error('Backup write failed.');
+        window.dispatchEvent(rejectionEvent(failure));
 
-            expect(spy).toHaveBeenCalledWith('Unhandled promise rejection:', failure);
-            expect(toast()).not.toBeNull();
-            expect(toast().getAttribute('role')).toBe('status');
-            expect(toast().textContent).toBe('Backup write failed.');
-        } finally {
-            spy.mockRestore();
-        }
+        expect(consoleError).toHaveBeenCalledWith('Unhandled promise rejection:', failure);
+        expect(toast()).not.toBeNull();
+        expect(toast().getAttribute('role')).toBe('status');
+        expect(toast().textContent).toBe('Backup write failed.');
     });
 
     test('a non-Error reason is stringified, not dropped', () => {
-        const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-        try {
-            window.dispatchEvent(rejectionEvent('sensor gone'));
+        window.dispatchEvent(rejectionEvent('sensor gone'));
 
-            expect(toast().textContent).toBe('sensor gone');
-        } finally {
-            spy.mockRestore();
-        }
+        expect(toast().textContent).toBe('sensor gone');
     });
 
     test('a second failure replaces the message instead of stacking a second toast', () => {

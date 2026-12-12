@@ -26,7 +26,13 @@ describe('minimal', () => {
 
 describe('malformed input', () => {
     test('a data record without a definition does not loop or throw past the caller', () => {
-        const view = new DataView(new Uint8Array([0x00, 0x00, 0x00, 0x00]).buffer);
-        expect(FITjs.decode(view).length).toBeLessThanOrEqual(4);
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            const view = new DataView(new Uint8Array([0x00, 0x00, 0x00, 0x00]).buffer);
+            expect(FITjs.decode(view).length).toBeLessThanOrEqual(4);
+            expect(error).toHaveBeenCalled();
+        } finally {
+            error.mockRestore();
+        }
     });
 });
