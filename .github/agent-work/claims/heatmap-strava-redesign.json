@@ -9,7 +9,7 @@
   "base": "306be9146f000a2b3292fa9bce9f11bff3faceee",
   "branch": "feat/heatmap-strava-redesign",
   "worktree": "../too-many-watts-worktrees/heatmap-strava-redesign",
-  "status": "claimed",
+  "status": "completed",
   "claimedAt": "2026-12-12T10:17:24.351Z",
   "ownedPaths": [
     "doc/repository-ai-audit.md",
@@ -61,5 +61,6 @@
       "known limitations"
     ],
     "finalGate": "integration-only"
-  }
+  },
+  "completedAt": "2026-12-12T13:46:25.125Z"
 }
