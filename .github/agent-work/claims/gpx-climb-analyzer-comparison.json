@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "taskId": "gpx-climb-analyzer-comparison",
+  "title": "gpx-climb-analyzer-comparison",
+  "routeIds": [
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "306be9146f000a2b3292fa9bce9f11bff3faceee",
+  "branch": "docs/gpx-climb-analyzer-comparison",
+  "worktree": "../too-many-watts-worktrees/gpx-climb-analyzer-comparison",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T10:28:13.486Z",
+  "ownedPaths": [
+    "doc/repository-ai-audit.md",
+    "proposals/gpx-climb-analyzer-comparison"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
