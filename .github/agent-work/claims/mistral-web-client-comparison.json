@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "taskId": "mistral-web-client-comparison",
+  "title": "Mistral-browser-client-reference",
+  "routeIds": [
+    "proposal-investigation"
+  ],
+  "agent": "architect",
+  "base": "4de5fc5d61ef56551e07afd1cf1e9b211ed74457",
+  "branch": "proposal/mistral-web-client-comparison",
+  "worktree": ".",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T13:43:51.489Z",
+  "ownedPaths": [
+    "doc/repository-ai-audit.md",
+    "proposals/mistral-browser-client"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [],
+  "developmentChecks": [
+    {
+      "type": "links",
+      "reason": "Check links after 1 Markdown file change(s).",
+      "command": "npm run check:links"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}
