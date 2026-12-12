@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "taskId": "quiet-test-warnings",
+  "title": "Quiet-test-failure-logs",
+  "routeIds": [
+    "agent-workflow"
+  ],
+  "agent": "app-engineer",
+  "base": "50ab4bc397a746bc20637762f5f511ad7afc3b96",
+  "branch": "chore/quiet-test-warnings",
+  "worktree": "../too-many-watts-worktrees/quiet-test-warnings",
+  "status": "claimed",
+  "claimedAt": "2026-12-12T00:00:25.764Z",
+  "ownedPaths": [
+    "test/ble/ftms-power-clamp.test.js",
+    "test/fit/fitjs.test.js",
+    "test/platform/unhandled-rejection.test.js",
+    "test/storage/account.test.js",
+    "test/storage/idb.test.js"
+  ],
+  "readOnlyPaths": [],
+  "dependencies": [],
+  "acceptanceCriteria": [
+    "expected-failure-logs-suppressed",
+    "jest-open-handle-clean"
+  ],
+  "developmentChecks": [
+    {
+      "type": "lint",
+      "reason": "Lint 5 changed JavaScript module(s).",
+      "command": "npx eslint test/ble/ftms-power-clamp.test.js test/fit/fitjs.test.js test/platform/unhandled-rejection.test.js test/storage/account.test.js test/storage/idb.test.js"
+    },
+    {
+      "type": "jest",
+      "reason": "Run the union of related, route, and changed tests.",
+      "command": "npm test -- --runInBand test/ble/ftms-power-clamp.test.js test/fit/fitjs.test.js test/platform/unhandled-rejection.test.js test/storage/account.test.js test/storage/idb.test.js"
+    }
+  ],
+  "handoff": {
+    "requires": [
+      "diff summary",
+      "exact command results",
+      "known limitations"
+    ],
+    "finalGate": "integration-only"
+  }
+}

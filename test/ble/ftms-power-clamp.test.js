@@ -95,10 +95,19 @@ describe('FTMS supported power range', () => {
     });
 
     test('a failed read leaves targets unclamped rather than blocking control', async () => {
-        const {service, control, ok} = await connectedTrainer({failRead: true});
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            const {service, control, ok} = await connectedTrainer({failRead: true});
 
-        expect(ok).toBe(true);
-        await service.setPowerTarget({power: 2000});
-        expect(lastWrittenPower(control)).toBe(2000);
+            expect(ok).toBe(true);
+            await service.setPowerTarget({power: 2000});
+            expect(lastWrittenPower(control)).toBe(2000);
+            expect(error).toHaveBeenCalledWith(
+                expect.stringContaining('supportedPowerRange'),
+                expect.any(Error),
+            );
+        } finally {
+            error.mockRestore();
+        }
     });
 });
