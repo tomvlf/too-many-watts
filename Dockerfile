@@ -1,6 +1,6 @@
 # Stage 1 uses Node to turn editable source into browser-ready files.
 # The digest fixes the exact base image; it must be updated deliberately for patches.
-FROM docker.io/library/node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM docker.io/library/node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS build
 
 WORKDIR /app
 
@@ -28,7 +28,7 @@ RUN git init -q \
 # Stage 2 serves only the built files. Use the maintained NGINX unprivileged registry; the former
 # nginxinc registry is archived. Pin the patched stable release, refresh every installed Alpine
 # package, and let the vulnerability gate verify the complete runtime package set before publication.
-FROM docker.io/nginx/nginx-unprivileged:1.31.10-alpine3.24@sha256:2f67b750ab262c5821e067286dd0dc1adaee0ee8418fbe4956e751ac614b668a
+FROM docker.io/nginx/nginx-unprivileged:1.31.10-alpine3.24@sha256:0b6e0a5899ea3f5f9cb08ffa346501ffce05bc2e7b88f45e1289386667eaaf97
 
 USER root
 RUN apk upgrade --no-cache
